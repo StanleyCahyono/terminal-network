@@ -22,14 +22,14 @@
   ::selection { background: var(--accRing); }
   body { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 900px) { body { grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); } .brand { display: flex !important; } }
-  .brand { display: none; position: relative; overflow: hidden; flex-direction: column; justify-content: space-between; padding: 44px 52px; background: var(--side); color: #f4f5f6; }
+  .brand { display: none; position: relative; overflow: hidden; flex-direction: column; justify-content: space-between; padding: 44px 52px 52px; background: var(--side); color: #f4f5f6; }
   .brand img { width: 34px; height: auto; display: block; }
   .brand h2 { margin: 0 0 14px; font-size: clamp(40px, 4.4vw, 64px); line-height: 1.02; font-weight: 300; letter-spacing: -.04em; max-width: 11ch; }
   .brand p { margin: 0; color: #8c929a; font-size: 16px; max-width: 36ch; }
   .brand small { color: #8c929a; font-size: 12.5px; }
   .brand .top { display: flex; align-items: center; gap: 12px; font-weight: 500; font-size: 14px; letter-spacing: -.005em; }
   .brand .copy { position: relative; z-index: 1; }
-  .pipes { position: absolute; inset: 18% -4% 22% 0; width: 104%; height: 60%; pointer-events: none; }
+  .pipes { position: absolute; top: 19%; left: 0; width: 104%; height: 32%; pointer-events: none; }
   .pipes path { fill: none; stroke-linecap: round; }
   .pipes .t { stroke: var(--track); stroke-width: 6; }
   .pipes .d { stroke: #5f87f2; stroke-width: 4; stroke-dasharray: 0 26; animation: run 2.6s linear infinite; }
