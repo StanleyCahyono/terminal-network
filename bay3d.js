@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { makeTanker, makeWater } from './ship3d.js';
 
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }
@@ -213,7 +214,7 @@ class BayView {
     const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 600);
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.47; ctl.minDistance = 6; ctl.maxDistance = 190; ctl.screenSpacePanning = false;
     this.flowTex = stripeTexture(); this.flowTex.repeat.set(1, 3);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.94, metalness: 0.0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const floor = this.floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.94, metalness: 0.0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
     this.onClick = e => this.pick(e); rend.domElement.addEventListener('click', this.onClick);
     this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
@@ -301,84 +302,98 @@ class BayView {
   // Jetty: tanker alongside, marine loading arm connected to the ship's manifold, trestle to shore
   buildJetty() {
     const P = this.P, sc = this.scene, d = this.detail, sh = d.ship;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.18, metalness: 0.6 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.01; water.receiveShadow = true; sc.add(water);
-    this.scene.children.filter(o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.geometry.parameters.width === 600).forEach(o => { o.position.set(0, -0.2, 330); });
-    const conc = this.mat(P.concrete, { r: 0.85, m: 0 }), steel = this.mat(P.steel, { m: 0.75, r: 0.35 });
-    // jetty head on piles, trestle to the shore, dolphins
-    const deckY = 3.2; this.box(40, 1.2, 11, conc, 0, deckY, 6.5); for (let x = -18; x <= 18; x += 6) for (let z = 2; z <= 11; z += 9) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, deckY, 12), conc); p.position.set(x, deckY / 2, z); sc.add(p); }
-    this.box(7, 1.0, 120, conc, -8, deckY - 0.1, 78); [-40, 40].forEach(x => { this.box(6, 3.8, 6, conc, x, 1.9, 9); const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 14), this.mat(0x1a1b1d, { m: 0.6 })); bol.position.set(x, 4.2, 9); sc.add(bol); });
-    for (let x = -18; x <= 18; x += 12) { const f = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 18), this.mat(0x16171a, { r: 0.95 })); f.rotation.x = Math.PI / 2; f.position.set(x, 2.2, 0.6); sc.add(f); }
-    // ship (alongside, parallel to the jetty face at z < 0)
-    const L = sh.loa * 0.5, B = sh.beam * 0.55, fb = 5.2, sg = new THREE.Group(); sg.position.set(-L * 0.08, 0, -B / 2 - 1.4); sc.add(sg); this.ship = sg;
-    const shape = new THREE.Shape(); shape.moveTo(-L / 2, -B / 2); shape.lineTo(L * 0.32, -B / 2); shape.quadraticCurveTo(L * 0.5, -B * 0.32, L * 0.52, 0); shape.quadraticCurveTo(L * 0.5, B * 0.32, L * 0.32, B / 2); shape.lineTo(-L / 2, B / 2); shape.lineTo(-L / 2, -B / 2);
-    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: fb + 3, bevelEnabled: false, curveSegments: 24 }), this.mat(P.hull, { m: 0.35, r: 0.55 })); hull.rotation.x = -Math.PI / 2; hull.position.y = -3; hull.castShadow = true; sg.add(hull);
-    const boot = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.6, bevelEnabled: false, curveSegments: 24 }), this.mat(0x9b2a22, { r: 0.6 })); boot.rotation.x = -Math.PI / 2; boot.position.y = -0.3; boot.scale.set(1.004, 1.004, 1); sg.add(boot);
-    const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), this.mat(P.deck, { r: 0.8 })); deck.rotation.x = -Math.PI / 2; deck.position.y = fb + 0.02; deck.receiveShadow = true; sg.add(deck);
-    // deck pipework, walkway, tank domes
-    this.box(L * 0.8, 0.5, 0.9, this.mat(0xc9ced4, { m: 0.8, r: 0.35 }), L * 0.02, fb + 0.6, 0, sg);
-    for (let x = -L * 0.32; x <= L * 0.36; x += L * 0.11) { const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 16), this.mat(0xb8bec6, { m: 0.8 })); dome.position.set(x, fb + 0.35, B * 0.22); sg.add(dome); const d2 = dome.clone(); d2.position.z = -B * 0.22; sg.add(d2); }
-    // superstructure aft with funnel and bridge windows
-    const white = this.mat(P.superW, { r: 0.45 }), glassB = this.mat(0x0b0e12, { e: 0x3a4a66, ei: P.light ? 0.05 : 0.18, m: 0.6, r: 0.2 });
-    this.box(L * 0.14, 3.2, B * 0.92, white, -L * 0.42, fb + 1.6, 0, sg); this.box(L * 0.12, 2.8, B * 0.8, white, -L * 0.425, fb + 4.6, 0, sg); this.box(L * 0.1, 2.6, B * 1.12, white, -L * 0.43, fb + 7.3, 0, sg);
-    const winTex = (cols, rows) => { const c = document.createElement('canvas'); c.width = 512; c.height = 128 * rows; const x = c.getContext('2d'); x.fillStyle = '#d9dbde'; x.fillRect(0, 0, c.width, c.height); for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) { x.fillStyle = (i * 7 + r * 3) % 5 === 0 ? '#e8d9a0' : '#1b2129'; x.fillRect(14 + i * (488 / cols), 34 + r * 128, 488 / cols - 22, 56); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const hx = -L * 0.42; [[fb + 1.6, 3.2, B * 0.92, L * 0.14, 9, 1], [fb + 4.6, 2.8, B * 0.8, L * 0.12, 8, 1], [fb + 7.3, 2.6, B * 1.12, L * 0.1, 10, 1]].forEach(([y, hh, w, d2, cols]) => { const fm = new THREE.MeshStandardMaterial({ map: winTex(cols, 1), roughness: 0.4, emissive: 0x6f86a8, emissiveMap: winTex(cols, 1), emissiveIntensity: P.light ? 0 : 0.25 });
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, hh * 0.9), fm); f.rotation.y = Math.PI / 2; f.position.set(hx + d2 / 2 + 0.03, y, 0); sg.add(f);
-      const sd = new THREE.Mesh(new THREE.PlaneGeometry(d2 * 0.95, hh * 0.9), fm); sd.position.set(hx, y, w / 2 + 0.03); sg.add(sd); });
-    const fun = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 4.2, 20), this.mat(0x23272d, { m: 0.4 })); fun.position.set(-L * 0.47, fb + 10.6, 0); sg.add(fun); const band = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.3, 0.7, 20), this.mat(0xc23a2e)); band.position.set(-L * 0.47, fb + 11.6, 0); sg.add(band);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8), white); mast.position.set(L * 0.44, fb + 4.5, 0); sg.add(mast);
-    const rm = this.mat(0xd9dbde, { m: 0.5, r: 0.4 }); [-1, 1].forEach(sd => { const r1 = new THREE.Mesh(new THREE.BoxGeometry(L * 0.1, 0.05, 0.05), rm); r1.position.set(-L * 0.43, fb + 9.15, sd * B * 0.56); sg.add(r1); });
-    const rmast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 3, 8), rm); rmast.position.set(-L * 0.43, fb + 10.1, 0); sg.add(rmast); const scan = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 2.6), rm); scan.position.set(-L * 0.43, fb + 11.5, 0); sg.add(scan);
-    const nameTex = textTexture(d.vessel || 'Vessel', { size: 96, color: '#ffffff', w: 1024, h: 160 }); const nmW = Math.min(12, L * 0.2), nm = new THREE.Mesh(new THREE.PlaneGeometry(nmW, nmW * 0.157), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.position.set(L * 0.36, fb - 1.6, B / 2 + 0.02); sg.add(nm);
-    // ship manifold midships on the jetty side
-    const manLocal = new THREE.Vector3(L * 0.02, fb + 1.45, B / 2 - 0.9); { const red = this.mat(0xc8402f, { m: 0.45, r: 0.45 }), stl = this.mat(0xc6ccd3, { m: 0.85, r: 0.3 }), wheel = this.mat(0xe0a12a, { m: 0.4, r: 0.4 });
-      const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 14), red); hdr.rotation.z = Math.PI / 2; hdr.position.set(manLocal.x, fb + 0.55, manLocal.z - 0.9); sg.add(hdr);
-      [-1.4, 0, 1.4].forEach((dx, i) => { const x = manLocal.x + dx;
-        const up = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 14), red); up.position.set(x, fb + 1.0, manLocal.z - 0.9); sg.add(up);
-        const el = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.1, 14), red); el.rotation.x = Math.PI / 2; el.position.set(x, fb + 1.45, manLocal.z - 0.35); sg.add(el);
-        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 18), stl); fl.rotation.x = Math.PI / 2; fl.position.set(x, fb + 1.45, manLocal.z + 0.22); sg.add(fl);
-        const vb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.32), red); vb.position.set(x, fb + 1.45, manLocal.z - 0.45); sg.add(vb);
-        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), stl); st.position.set(x, fb + 1.85, manLocal.z - 0.45); sg.add(st);
-        const hw = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 18), wheel); hw.rotation.x = Math.PI / 2; hw.position.set(x, fb + 2.1, manLocal.z - 0.45); sg.add(hw);
-        if (i !== 1) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 18), stl); cap.rotation.x = Math.PI / 2; cap.position.set(x, fb + 1.45, manLocal.z + 0.3); sg.add(cap); } });
-      const rail = this.mat(0xd9dbde, { m: 0.6, r: 0.4 }); [-2.4, 2.4].forEach(dx => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.05), rail); p.position.set(manLocal.x + dx, fb + 0.55, manLocal.z + 0.4); sg.add(p); }); const tr2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.05, 0.05), rail); tr2.position.set(manLocal.x, fb + 1.1, manLocal.z + 0.4); sg.add(tr2); }
-    this.box(2.6, 0.12, 2.0, this.mat(0x6b7077, { m: 0.7, r: 0.4 }), manLocal.x, fb + 0.07, manLocal.z, sg);
-    sg.updateWorldMatrix(true, true); this.manifoldW = sg.localToWorld(manLocal.clone());
-    // mooring lines: bow and stern lines to the dolphins, breast lines to the jetty, with a little sag
+    if (this.floor) this.floor.visible = false; sc.fog = new THREE.Fog(P.fog, 170, 560);
+    const water = makeWater(P.light); sc.add(water.mesh); this.waterTick = water.tick;
+    const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), steel = this.mat(0xc9ced4, { m: 0.75, r: 0.35 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 });
+    // jetty head on piles, fendered face, edge beam
+    const deckY = 3.4, faceZ = 1.4; this.box(56, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(56.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
+    const piles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, deckY + 3, 10), concDark, 40), m4 = new THREE.Matrix4(); let pi = 0;
+    for (let x = -26; x <= 26.1; x += 6.5) for (const z of [faceZ + 1.6, faceZ + 7, faceZ + 12.4]) { if (pi < 40) { m4.makeTranslation(x, (deckY - 3) / 2, z); piles.setMatrixAt(pi++, m4); } } piles.count = pi; sc.add(piles);
+    [-21, -7, 7, 21].forEach(x => { this.box(3.2, 3.6, 0.35, dark, x, 2.3, faceZ - 0.55); const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 1.2, 18), this.mat(0x0f1012, { r: 0.95 })); cone.rotation.x = Math.PI / 2; cone.position.set(x, 2.3, faceZ + 0.15); sc.add(cone); });
+    // mooring dolphins with quick-release hooks, catwalks, breast hooks on the head
+    const hook = (x, z) => { this.box(1.6, 0.7, 1.2, yellow, x, deckY + 1.05, z); this.box(0.5, 0.5, 0.5, dark, x, deckY + 1.6, z); };
+    [-62, 62].forEach(x => { this.box(8, 4.8, 8, conc, x, 2.4, faceZ + 7.5); hook(x, faceZ + 5.5); this.box(34, 0.25, 1.4, this.mat(0x8f969e, { m: 0.5 }), x * 0.73, deckY + 0.95, faceZ + 7.5); [-0.7, 0.7].forEach(dz => this.box(34, 0.04, 0.04, steel, x * 0.73, deckY + 2.0, faceZ + 7.5 + dz, sc, false)); });
+    [-20, 20].forEach(x => hook(x, faceZ + 2.6));
+    // light poles, gangway tower and gangway
+    [[-24, 12.5], [24, 12.5], [-8, 13.8], [10, 13.8]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 12, 8), steel); p.position.set(x, deckY + 6.7, faceZ + z); sc.add(p); this.box(1.2, 0.3, 0.6, this.mat(0x22252a, { e: 0xfff1d6, ei: P.light ? 0.2 : 1.4 }), x, deckY + 12.6, faceZ + z - 0.3, sc, false); });
+    // the tanker, at real scale, alongside the fenders
+    const ship = makeTanker({ loa: sh.loa, beam: sh.beam, draft: sh.draft, name: d.vessel || 'Vessel', port: 'Jakarta', light: P.light }); this.radars = ship.radars;
+    const sg = ship.group; sg.position.set(1.5, 0, faceZ - 1.25 - ship.B / 2); sc.add(sg); this.ship = sg; sg.updateWorldMatrix(true, true);
+    this.manifoldW = sg.localToWorld(ship.manifold.clone());
+    const tX = sg.position.x - 14, tZ = faceZ + 3.4, tH = 16, tw = 2.6, red = this.mat(0x9e3b2a, { m: 0.4, r: 0.55 }), grate = this.mat(0x6f757c, { m: 0.5, r: 0.6 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => this.box(0.22, tH, 0.22, red, tX + a * tw / 2, deckY + 0.7 + tH / 2, tZ + b * tw / 2));
+    for (let y = 2.4; y <= tH; y += 2.6) { [[tw, 0.16, 0.16, 0, -1], [tw, 0.16, 0.16, 0, 1], [0.16, 0.16, tw, -1, 0], [0.16, 0.16, tw, 1, 0]].forEach(([w, h2, d2, ox, oz]) => this.box(w, h2, d2, red, tX + ox * tw / 2, deckY + 0.7 + y, tZ + oz * tw / 2, sc, false)); this.box(tw - 0.2, 0.08, tw - 0.2, grate, tX, deckY + 0.7 + y - 0.6, tZ, sc, false); }
+    { const gTop = new THREE.Vector3(tX, deckY + 0.7 + tH - 3.5, tZ - 1.3), gEnd = sg.localToWorld(new THREE.Vector3(-14, ship.deckAt(-14) + 1.2, ship.hbAt(-14) - 0.8)), gw = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.18, 1), this.mat(0xb9bfc7, { m: 0.6 }));
+      gw.position.copy(gTop).lerp(gEnd, 0.5); gw.scale.z = gTop.distanceTo(gEnd); gw.lookAt(gEnd); sc.add(gw); }
+    // mooring lines from the ship's fairleads to the hooks
     const ropeM = this.mat(0xd8c9a3, { r: 0.9 });
-    [[L * 0.46, 40], [L * 0.24, 13], [-L * 0.24, -13], [-L * 0.46, -40]].forEach(([lx, bx]) => { const a0 = sg.localToWorld(new THREE.Vector3(lx, fb + 0.9, B / 2 + 0.15)), b0 = new THREE.Vector3(bx, Math.abs(bx) > 20 ? 4.2 : deckY + 0.7, Math.abs(bx) > 20 ? 9 : 2.2);
-      const mid = a0.clone().lerp(b0, 0.5); mid.y -= 0.5; sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a0, mid, b0), 24, 0.07, 6), ropeM)); });
-    // marine loading arm: riser, inboard arm (with counterweight), apex, outboard arm, swivel joint and coupler
-    const base = new THREE.Vector3(2, deckY + 0.6, 4.5); this.armBase = base; const steelArm = this.mat(0xe8e9eb, { m: 0.45, r: 0.4 }), yellow = this.mat(0xf2b233, { m: 0.35, r: 0.45 });
-    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 7.5, 20), steelArm); riser.position.set(base.x, base.y + 3.75, base.z); riser.castShadow = true; sc.add(riser);
-    this.mlaTop = new THREE.Vector3(base.x, base.y + 7.6, base.z);
-    const inb = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 16), steelArm), outb = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, 16), steelArm); inb.castShadow = outb.castShadow = true; sc.add(inb); sc.add(outb);
-    const cw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), this.mat(0x2b2e33, { m: 0.5 })); cw.castShadow = true; sc.add(cw);
-    const apex = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), yellow), top = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), yellow), cpl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 14), yellow); sc.add(apex); sc.add(top); sc.add(cpl); top.position.copy(this.mlaTop);
-    const fm = new THREE.MeshBasicMaterial({ color: this.prodColor, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); this.armFlowM = fm;
-    const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1, 12, 1, true), fm), f2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 12, 1, true), fm); sc.add(f1); sc.add(f2);
-    this.mla = { inb, outb, cw, apex, cpl, f1, f2, L1: 8.2, L2: 8.6 };
-    // shore pipeline along the trestle with moving product
-    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(base.x, base.y + 0.3, base.z + 0.6), new THREE.Vector3(base.x, base.y - 0.2, 12), new THREE.Vector3(-7, base.y - 0.2, 18), new THREE.Vector3(-7, base.y - 0.2, 140)]);
-    sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 120, 0.4, 14), this.mat(0xb9bfc7, { m: 0.9, r: 0.25 })));
-    const pf = new THREE.MeshBasicMaterial({ color: this.prodColor, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); this.pipeFlow = pf; sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 120, 0.46, 14), pf));
-    this.shipL = this.label('b3d-ship', ''); this.shipL.pos.set(sg.position.x - L * 0.1, fb + 13, sg.position.z);
-    this.label('b3d-tag', `${esc(d.arm || 'MLA')} · marine loading arm`).pos.copy(this.mlaTop).add(new THREE.Vector3(0, 4.5, 0));
-    this.label('b3d-tag', `Shore line → ${esc(d.dst)}`).pos.set(-7, base.y + 2, 60);
-    this.home = { pos: new THREE.Vector3(48, 30, 52), look: new THREE.Vector3(0, 4, 0) };
-    this.selectView = { pos: new THREE.Vector3(base.x + 44, 22, base.z + 30), look: new THREE.Vector3((this.manifoldW.x + base.x) / 2, base.y + 4.5, (this.manifoldW.z + base.z) / 2 - 1) };
+    [['bow', 62, faceZ + 5.5], ['fwd', 20, faceZ + 2.6], ['aft', -20, faceZ + 2.6], ['stern', -62, faceZ + 5.5]].forEach(([k, hx, hz]) => { const a = sg.localToWorld(ship.fairleads[k].clone()), b = new THREE.Vector3(hx, deckY + 1.3, hz), mid = a.clone().lerp(b, 0.5); mid.y -= 0.8;
+      sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 30, 0.08, 6), ropeM)); });
+    // marine loading arms: the assigned one connected to the manifold, the other parked
+    // bank of five marine loading arms: the assigned arm carries product, its neighbour is the vapour return, the rest are parked
+    const nA = 5, sp = 3.0, bankX = sg.position.x, flW = ship.flanges.map(p => sg.localToWorld(p.clone()));
+    this.mlas = []; for (let i = 0; i < nA; i++) { const b = new THREE.Vector3(bankX + (i - 2) * sp, deckY + 0.7, faceZ + 4.6), a = this.makeArm(b, i === 1, i + 1);
+      a.role = i === 1 ? 'live' : i === 2 ? 'vapour' : 'park'; a.target = i === 1 ? flW[0] : i === 2 ? flW[1] : null; this.mlas.push(a); }
+    const base = this.mlas[1].base; this.armBase = base; this.mla = this.mlas[1]; this.mlaTop = this.mla.top;
+    this.mlas.forEach((a, i) => { a.L = this.label('b3d-tag', ''); a.L.el.innerHTML = a.role === 'live' ? `<b>${esc(d.arm || 'MLA-2')}</b> · ${esc(d.prod.short || d.code)}` : a.role === 'vapour' ? `Arm ${i + 1} · vapour return` : `Arm ${i + 1} · parked`; if (a.role === 'live') a.L.el.dataset.mine = 'true'; });
+    // shore manifold behind the arms: headers, branch valves with handwheels, supports
+    const pipeM = this.mat(0xb9bfc7, { m: 0.85, r: 0.3 }), valveM = this.mat(0xb3392b, { m: 0.4, r: 0.45 }), wheelM = this.mat(0xe8a92a, { m: 0.3, r: 0.45 }), hz = faceZ + 8.2, hy = deckY + 1.3, hl = nA * sp + 10;
+    [0, 0.9, 1.8].forEach((dz, k) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(k ? 0.32 : 0.42, k ? 0.32 : 0.42, hl, 14), pipeM); p.rotation.z = Math.PI / 2; p.position.set(bankX - 3, hy, hz + dz); p.castShadow = true; sc.add(p); });
+    this.mlas.forEach(a => { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, hz - a.base.z, 12), pipeM); br.rotation.x = Math.PI / 2; br.position.set(a.base.x, hy, (hz + a.base.z) / 2); sc.add(br);
+      this.box(0.6, 0.6, 0.5, valveM, a.base.x, hy, a.base.z + 1.6); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), pipeM); st.position.set(a.base.x, hy + 0.7, a.base.z + 1.6); sc.add(st);
+      const hw = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 20), wheelM); hw.rotation.x = Math.PI / 2; hw.position.set(a.base.x, hy + 1.1, a.base.z + 1.6); sc.add(hw); });
+    for (let x = bankX - 3 - hl / 2 + 2; x < bankX - 3 + hl / 2; x += 5) this.box(0.2, 1.0, 2.6, this.mat(0x6f757c, { m: 0.5 }), x, deckY + 0.95, hz + 0.9);
+    // trestle to shore with walkway and pipe rack carrying the product
+    this.box(9, 1.0, 170, conc, -10, deckY - 0.1, faceZ + 14 + 85);
+    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(base.x, base.y + 0.3, base.z + 0.6), new THREE.Vector3(base.x, base.y + 0.2, faceZ + 10), new THREE.Vector3(-8, base.y + 0.2, faceZ + 15), new THREE.Vector3(-8, base.y + 0.2, faceZ + 190)]);
+    sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 160, 0.42, 14), this.mat(0xb9bfc7, { m: 0.9, r: 0.25 })));
+    const pf = new THREE.MeshBasicMaterial({ color: this.prodColor, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); this.pipeFlow = pf; sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 160, 0.48, 14), pf));
+    [-11.6, -12.6].forEach(x => sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x, base.y + 0.2, faceZ + 15), new THREE.Vector3(x, base.y + 0.2, faceZ + 190)), 4, 0.3, 10), this.mat(0x8f969e, { m: 0.6 }))));
+    this.shipL = this.label('b3d-ship', ''); this.shipL.pos.copy(sg.localToWorld(new THREE.Vector3(-ship.L * 0.36, ship.deckAt(-ship.L * 0.36) + 24, 0)));
+        this.label('b3d-tag', `Shore line → ${esc(d.dst)}`).pos.set(-8, base.y + 2.5, faceZ + 70);
+    this.home = { pos: new THREE.Vector3(150, 72, 132), look: new THREE.Vector3(0, 6, -8) };
+    const mid = this.manifoldW.clone().lerp(base, 0.5);
+    this.selectView = { pos: new THREE.Vector3(mid.x + 46, 24, mid.z + 40), look: new THREE.Vector3(mid.x - 4, mid.y + 2.5, mid.z - 2) };
+    const bc = new THREE.Vector3(bankX, deckY + 9, faceZ + 2);
+    this.selectView = { pos: new THREE.Vector3(bc.x + 30, 17, bc.z + 30), look: new THREE.Vector3(bc.x - 2, bc.y + 1, bc.z - 4) };
+    this.jettyViews = { arm: this.selectView };
   }
-  poseMLA(connected, on) { // two-link arm in the vertical plane from the riser top to the ship manifold (or parked)
-    const m = this.mla, top = this.mlaTop, tgt = connected ? this.manifoldW.clone().add(new THREE.Vector3(0, 0.5, 0)) : new THREE.Vector3(top.x - 1.2, top.y - 6.5, top.z - 1.5);
+  makeArm(base, active, no) { // riser with caged ladder, trunnion, inboard arm with walkway, counterweight on its tail, sheaves, outboard arm, swivels, coupler and ERS
+    const sc = this.scene, white = this.mat(0xe4e6e8, { m: 0.35, r: 0.4 }), grey = this.mat(0x8f969e, { m: 0.5, r: 0.45 }), yellow = this.mat(0xe8b021, { m: 0.3, r: 0.45 }), cwM = this.mat(0x4a5058, { m: 0.4, r: 0.5 }), dark = this.mat(0x23272d, { m: 0.4 });
+    const H = 9.4, riser = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, H, 20), white); riser.position.set(base.x, base.y + H / 2, base.z); riser.castShadow = true; sc.add(riser);
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(1.8, 0.5, 1.8, 2, 0.08), dark); plinth.position.set(base.x, base.y + 0.25, base.z); sc.add(plinth);
+    // caged ladder on the shore side of the riser
+    const lz = base.z + 0.75; [-0.28, 0.28].forEach(dx => this.box(0.05, H - 1, 0.05, yellow, base.x + dx, base.y + H / 2, lz, sc, false));
+    for (let y = 2.4; y < H; y += 0.9) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 4, 16, Math.PI), yellow); ring.position.set(base.x, base.y + y, lz); sc.add(ring); }
+    const top = new THREE.Vector3(base.x, base.y + H + 0.3, base.z);
+    const trun = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.0, 1.4, 2, 0.12), grey); trun.position.copy(top); sc.add(trun);
+    const mk = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; sc.add(o); return o; };
+    const inb = mk(new THREE.BoxGeometry(0.62, 1, 0.62), white), tail = mk(new THREE.BoxGeometry(0.5, 1, 0.5), grey), outb = mk(new THREE.CylinderGeometry(0.27, 0.27, 1, 16), white);
+    const cw = mk(new RoundedBoxGeometry(1.0, 2.6, 2.2, 2, 0.12), cwM), cw2 = mk(new RoundedBoxGeometry(0.7, 1.2, 1.2, 2, 0.1), cwM);
+    const walk = mk(new THREE.BoxGeometry(0.7, 1, 0.06), grey), rail1 = mk(new THREE.BoxGeometry(0.04, 1, 0.04), yellow), rail2 = mk(new THREE.BoxGeometry(0.04, 1, 0.04), yellow);
+    const sheaveG = new THREE.TorusGeometry(0.9, 0.08, 6, 28), sh1 = mk(sheaveG, grey), sh2 = mk(sheaveG, grey);
+    const apex = mk(new THREE.SphereGeometry(0.45, 16, 12), yellow), sw1 = mk(new THREE.CylinderGeometry(0.36, 0.36, 0.6, 16), yellow), sw2 = mk(new THREE.CylinderGeometry(0.36, 0.36, 0.6, 16), yellow), cpl = mk(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 18), yellow), ers = mk(new RoundedBoxGeometry(0.7, 0.5, 0.7, 2, 0.08), yellow);
+    let f1 = null, f2 = null; if (active) { const fm = new THREE.MeshBasicMaterial({ color: this.prodColor, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); this.armFlowM = fm; f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1, 12, 1, true), fm); f2 = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 1, 12, 1, true), fm); sc.add(f1); sc.add(f2); }
+    return { no, base, top, inb, tail, outb, cw, cw2, walk, rail1, rail2, sh1, sh2, apex, sw1, sw2, cpl, ers, f1, f2, L1: 11.2, L2: 13.2 };
+  }
+  poseArm(m, target, on) {
+    const top = m.top, tgt = target ? target.clone().add(new THREE.Vector3(0, 0.9, 0)) : new THREE.Vector3(top.x, top.y - (m.L2 - m.L1) - 0.6, top.z - 1.5); // parked: inboard arm up, outboard hanging beside the riser
     const dir = new THREE.Vector3().subVectors(tgt, top), dh = Math.hypot(dir.x, dir.z), dv = dir.y, dist = Math.min(m.L1 + m.L2 - 0.05, Math.hypot(dh, dv));
     const a = Math.atan2(dv, dh), c = Math.acos(clamp((m.L1 * m.L1 + dist * dist - m.L2 * m.L2) / (2 * m.L1 * dist), -1, 1)), th1 = a + c;
     const hd = new THREE.Vector3(dir.x, 0, dir.z).normalize(); if (!isFinite(hd.x)) hd.set(0, 0, -1);
     const apex = top.clone().add(hd.clone().multiplyScalar(Math.cos(th1) * m.L1)).add(new THREE.Vector3(0, Math.sin(th1) * m.L1, 0));
-    const end = top.clone().add(hd.clone().multiplyScalar(dh * dist / Math.hypot(dh, dv))).add(new THREE.Vector3(0, dv * dist / Math.hypot(dh, dv), 0));
-    const place = (mesh, p, q, extra = 0) => { const mid = p.clone().add(q).multiplyScalar(0.5), len = p.distanceTo(q) + extra; mesh.position.copy(mid); mesh.scale.set(1, len, 1); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()); };
-    place(m.inb, top, apex, 0.3); place(m.outb, apex, end, 0.2); place(m.f1, top, apex); place(m.f2, apex, end);
-    m.apex.position.copy(apex); m.cpl.position.copy(end); m.cw.position.copy(top.clone().add(top.clone().sub(apex).normalize().multiplyScalar(2.2)));
-    this.armFlowM.opacity = on ? 0.9 : 0; this.pipeFlow.opacity = on ? 0.85 : 0;
+    const k = dist / Math.hypot(dh, dv), end = top.clone().add(hd.clone().multiplyScalar(dh * k)).add(new THREE.Vector3(0, dv * k, 0));
+    const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(hd, up).normalize(), place = (mesh, p, q, extra = 0) => { const mid = p.clone().add(q).multiplyScalar(0.5), len = p.distanceTo(q) + extra; mesh.position.copy(mid); mesh.scale.set(1, len, 1); mesh.quaternion.setFromUnitVectors(up, q.clone().sub(p).normalize()); };
+    const inDir = apex.clone().sub(top).normalize(), tailEnd = top.clone().sub(inDir.clone().multiplyScalar(3.6));
+    place(m.inb, top, apex, 0.4); place(m.tail, top, tailEnd); place(m.outb, apex, end.clone().add(new THREE.Vector3(0, 1.2, 0)));
+    const lift = new THREE.Vector3(0, 0.62, 0), off = side.clone().multiplyScalar(0.36), w0 = top.clone().lerp(apex, 0.12).add(lift), w1 = top.clone().lerp(apex, 0.86).add(lift), r = new THREE.Vector3(0, 0.9, 0); place(m.walk, w0, w1); place(m.rail1, w0.clone().add(off).add(r), w1.clone().add(off).add(r)); place(m.rail2, w0.clone().sub(off).add(r), w1.clone().sub(off).add(r));
+    m.cw.position.copy(tailEnd); m.cw.quaternion.copy(m.inb.quaternion); m.cw2.position.copy(top.clone().sub(inDir.clone().multiplyScalar(1.6))).add(new THREE.Vector3(0, -0.9, 0)); m.cw2.quaternion.copy(m.inb.quaternion);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), side); m.sh1.position.copy(apex); m.sh1.quaternion.copy(q); m.sh2.position.copy(top); m.sh2.quaternion.copy(q);
+    m.apex.position.copy(apex); m.sw1.position.copy(end).add(new THREE.Vector3(0, 1.4, 0)); m.sw2.position.copy(end).add(new THREE.Vector3(0, 0.75, 0)); m.sw2.rotation.set(Math.PI / 2, 0, 0); m.ers.position.copy(end).add(new THREE.Vector3(0, 0.25, 0)); m.cpl.position.copy(end).add(new THREE.Vector3(0, -0.2, 0)); m.cpl.rotation.set(Math.PI / 2, 0, 0);
+    if (m.f1) { place(m.f1, top, apex); place(m.f2, apex, end); this.armFlowM.opacity = on ? 0.9 : 0; this.pipeFlow.opacity = on ? 0.85 : 0; }
+    if (m.L) m.L.pos.copy(apex).add(new THREE.Vector3(0, 2.2, 0));
   }
+  poseMLA(connected, on) { (this.mlas || [this.mla]).forEach(a => this.poseArm(a, connected && a.target ? a.target : null, a.role === 'live' && on)); }
 
   // ── data → HUD + scene ──
   refresh(first) {
@@ -386,6 +401,7 @@ class BayView {
     if (!tr) { this.q('.b3d-left').innerHTML = '<p class="b3d-empty">This transfer is no longer active.</p>'; return; }
     if (this.kind === 'jetty') this.detail = D.berthDetail(tr); else this.detail = D.bayDetail(tr);
     this.board = this.kind === 'gantry' ? D.gantryBoard(this.t) : null;
+    if (first && this.sel == null && this.kind === 'jetty') this.sel = 'arm';
     if (first && this.sel == null && this.kind !== 'jetty') this.sel = this.detail.slots[0] ? this.detail.slots[0].bay : null;
     this.renderHud(tr); if (this.scene) this.syncScene(first);
   }
@@ -416,6 +432,7 @@ class BayView {
     else { const b = this.slotFor(this.sel) || d.slots[0]; if (b) right = this.truckCard(b, d); }
     this.q('.b3d-right').innerHTML = right;
     // bay pills
+    if (this.kind === 'jetty') this.q('.b3d-bays').innerHTML = [['all', 'Overview'], ['arm', 'Loading arms']].map(([k, l]) => `<button data-bay="${k}" aria-pressed="${k === 'all' ? this.sel == null : this.sel === k}">${l}</button>`).join('');
     if (this.kind !== 'jetty') {
       const bays = this.kind === 'gantry' && this.board ? this.board.bays : d.slots.map(s => ({ ...s, idle: false, tr: tr.id }));
       this.q('.b3d-bays').innerHTML = `<button data-bay="all" aria-pressed="${this.sel == null}">Overview</button>` + bays.map(b => { const mine = b.tr === tr.id, st = b.idle ? 'idle' : b.phase === 'Isolated' ? 'fault' : /Loading|Unloading/.test(b.phase) ? 'run' : /Stopped/.test(b.phase || '') ? 'warn' : 'busy';
@@ -507,7 +524,7 @@ class BayView {
   }
   driveIn(T, x) { const g = T.api.group, from = -this.layout.depth / 2 - 22, t0 = performance.now(), dur = this.reduced ? 0 : 3200; g.position.set(x, 0, from); this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = from + (0 - from) * ease(k); return k < 1; }); }
   driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { this.scene.remove(g); return false; } return true; }); }
-  bayView(bay) { if (this.kind === 'jetty') return this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
+  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
   fly(to, dur = 1500, from) {
     if (!this.cam) return; if (this.reduced) dur = 0;
     if (!dur) { this.cam.position.copy(to.pos); this.ctl.target.copy(to.look); this.ctl.update(); return; }
@@ -529,6 +546,7 @@ class BayView {
     if (this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true; // shadows refresh a few times a second, not every frame
     this.anims = this.anims.filter(a => a(now));
     if (!this.reduced) this.flowTex.offset.y -= dt * 1.6;
+    if (this.waterTick && !this.reduced) this.waterTick(dt); if (this.radars && !this.reduced) { this.radars[0].rotation.y += dt * 2.1; this.radars[1].rotation.y -= dt * 1.4; }
     // compartments ease toward live values
     this.trucks.forEach(T => { T.api.segs.forEach(s => { s.v += (s.target - s.v) * Math.min(1, dt * 1.8); }); T.api.apply(); });
     if (this.arms) Object.values(this.arms).forEach(a => { const t = a.target; if (!t) return; a.cur = a.cur || { ...t }; ['dx', 'dz', 'drop'].forEach(k => { a.cur[k] += (t[k] - a.cur[k]) * Math.min(1, dt * 2.2); }); a.pose(a.cur.dx, a.cur.dz, a.cur.drop, t.on); });
