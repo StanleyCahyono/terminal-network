@@ -70,6 +70,10 @@ Below the terminal schematic. Panels on `--surf`, `--r-p`; tiles on `--surf2` wi
 
 Three.js scene in a full-screen overlay, the Tesla configurator idiom: dark studio (`#08090b`, light theme `#e9eaec`), ACES tone mapping, room-environment reflections, one key light with soft shadows and a cool rim light. Trucks: white clear-coated cabs, see-through metallic tanks (opacity ~0.26) with one liquid body per compartment clipped at the live level (volume converted to level for a horizontal cylinder). The canopy roof fades to x-ray when the camera rises above it. Product flow is a moving pulse texture in the product colour. HUD: translucent panels (`rgba(14,15,18,.78)` with blur, for legibility over a live scene), 40px light numerals, a truck card with compartment cells, pill bay selector at the bottom; floating labels track bays and trucks. Camera flies in on open (2.6 s ease) and between bays (1.3 s); reduced motion cuts both.
 
+## Insights (insights.js)
+
+A management page on the same tokens. The headline strip is unboxed: a 2px top rule in the state colour, a 30px light numeral and one plain sentence. The stock-cover grid uses cells on `--surf2` with 8px radius, and only risk tints them (`--critSoft`, `--warnSoft`). The number and a word carry the meaning, with a legend under the grid. Charts follow the dataviz rules: one series in the product colour, recessive grid, a dashed one-day-of-demand line, a crosshair tooltip, and stock-out hours shaded in `--critSoft`. Laytime bars show used time solid, projected time hatched and the allowance as a tick. Loss and gain sparklines are bars from zero inside a shaded tolerance band, with red only outside it. Truck turnaround uses amber for waiting, blue for loading and grey for the gate. The hourly heatmap runs from `--surf2` to `--acc` in one hue. Layout reflows with container queries at 1180, 980 and 680 px.
+
 ## Preserved
 
 Red flame logo (`assets/logo.png`, app icons). All layouts, functions,

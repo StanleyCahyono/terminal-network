@@ -369,6 +369,7 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
       <sc-if value="{{ showPage }}" hint-placeholder-val="{{ false }}">
         <div key="{{ pageKey }}" class="tn-sh-page" style="position:absolute;inset:0">
           <sc-if value="{{ show.network }}" hint-placeholder-val="{{ false }}"><dc-import name="Network" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
+          <sc-if value="{{ show.insights }}" hint-placeholder-val="{{ false }}"><dc-import name="Insights" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.superhub }}" hint-placeholder-val="{{ false }}"><dc-import name="Superhub" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.terminal }}" hint-placeholder-val="{{ false }}"><dc-import name="Terminal Workspace" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.transfers }}" hint-placeholder-val="{{ false }}"><dc-import name="Transfers" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
@@ -494,7 +495,7 @@ class Component extends DCLogic {
     this.mnavRef = React.createRef();
   }
   componentDidMount() {
-    Promise.all([import(new URL('./data.js?v=8', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
+    Promise.all([import(new URL('./data.js?v=9', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
     });
@@ -619,7 +620,7 @@ class Component extends DCLogic {
     const railPx = mobile ? 0 : railOpen ? 224 : 72, hw = s.vw - railPx;
     const tier = mobile ? 0 : hw >= 1440 ? 4 : hw >= 1180 ? 3 : hw >= 860 ? 2 : 1;
 
-    const prim = [['network', 'Network', 'Network', I.network], ['terminal', 'Terminals & Tanks', 'Terminals', I.tank], ['transfers', 'Transfers', 'Transfers', I.transfer], ['blending', 'Blending', 'Blending', I.blend], ['quality', 'Quality', 'Quality', I.quality], ['schedule', 'Scheduling', 'Schedule', I.schedule], ['inventory', 'Inventory & Reconciliation', 'Inventory', I.inventory]];
+    const prim = [['network', 'Network', 'Network', I.network], ['insights', 'Insights', 'Insights', I.insights], ['terminal', 'Terminals & Tanks', 'Terminals', I.tank], ['transfers', 'Transfers', 'Transfers', I.transfer], ['blending', 'Blending', 'Blending', I.blend], ['quality', 'Quality', 'Quality', I.quality], ['schedule', 'Scheduling', 'Schedule', I.schedule], ['inventory', 'Inventory & Reconciliation', 'Inventory', I.inventory]];
     const navItems = prim.map(([id, label, short, icon]) => {
       const on = s.screen === id;
       return { label, short, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? 'var(--railOn)' : 'transparent', fg: on ? 'var(--railHi)' : 'var(--railInk)', barS: on ? 1 : 0, gap: railOpen ? '10px' : '4px', pad: railOpen ? '0 10px' : '8px 2px 7px', dir: railOpen ? 'row' : 'column' };
@@ -695,7 +696,7 @@ class Component extends DCLogic {
     const bannerTerm = !bn && stale && s.scope === 'terminal' ? [I.st.attention, `${t.name}: data is stale.`, `Last update ${D.tm(D.NOW - t.upd, t.tz)} (${Math.round(t.upd)} min). Values are the last received and are not current.`, 'var(--warnSoft)', 'var(--warn)', 'var(--warnInk)'] : null;
     const B = bn || bannerTerm;
 
-    const screenIds = ['network', 'terminal', 'transfers', 'blending', 'quality', 'schedule', 'inventory', 'config'];
+    const screenIds = ['network', 'insights', 'terminal', 'transfers', 'blending', 'quality', 'schedule', 'inventory', 'config'];
     const loadingView = s.demo === 'loading' || s.switching;
     const show = {}; screenIds.forEach(id => { show[id] = !loadingView && s.screen === id; });
     const ph = { maint: [I.maint, 'Maintenance', 'Planned maintenance windows that affect operations are shown on the Scheduling board. Work orders open in the maintenance system.'], docs: [I.docs, 'Documents', 'Certificates and documents linked to batches can be traced from the Quality workspace.'], admin: [I.lock, 'Administration — access restricted', 'Your current role does not include user administration. Switch role from the user menu to explore permission-limited states.'] };
