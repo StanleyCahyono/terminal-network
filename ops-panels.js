@@ -32,7 +32,7 @@ function bayTile(h, D, b, onOpen, unload) {
   return h('button', { key: b.bay, type: 'button', className: 'op-tile', 'data-st': s, onClick: () => onOpen(b.tr, b.bay), title: `${label} · ${b.phase}${k ? ' · ' + k.plate : ''} · open 3D view`, 'aria-label': `${label}, ${b.phase}${k ? ', truck ' + k.plate : ''}. Open the 3D view.` },
     h('div', { className: 'op-th' }, h('b', null, label), h('span', { className: 'op-prod' }, h('i', { style: { background: color } }), b.code || ''), h('i', { className: 'op-dot' })),
     b.phase === 'Isolated' ? h('div', { className: 'op-fault' }, b.fault || 'Bay isolated') : k ? truckSvg(h, k.comps, color, loading || /Earth/.test(b.phase) ? k.active : -1, loading, (unload ? 'u' : 'g') + b.bay) : null,
-    big ? h('div', { className: 'op-big' }, h('span', null, big), loading && b.minsLeft != null ? h('small', null, `${b.minsLeft} min`) : null) : null,
+    big ? h('div', { className: 'op-big', 'data-word': loading ? 'false' : 'true' }, h('span', null, big), loading && b.minsLeft != null ? h('small', null, `${b.minsLeft} min`) : null) : null,
     k && b.phase !== 'Isolated' ? h('div', { className: 'op-sub' }, `${k.plate} · ${k.size} kL`) : null);
 }
 
@@ -40,14 +40,14 @@ function gantryPanel(h, D, t, onOpen) {
   const g = D.gantryBoard && D.gantryBoard(t); if (!g) return null;
   return h('section', { key: 'gantry', className: 'op-panel op-wide', 'aria-label': 'Truck loading gantry' },
     h('header', { className: 'op-ph' }, h('h3', null, 'Truck gantry'), h('div', { className: 'op-stats' },
-      h('span', null, h('b', null, g.loading), ` of ${t.truck} loading`), h('span', null, h('b', null, D.fmt(g.trucksH, 1)), ' trucks/h'), h('span', null, h('b', null, D.fmt(g.kLh)), ' kL/h'), h('span', null, h('b', null, D.fmt(g.today)), ' today'), h('span', { 'data-warn': g.queue > t.truck * 4 ? 'true' : 'false' }, h('b', null, g.queue), ' in queue'))),
+      h('span', null, h('b', null, g.loading), ` of ${t.truck} loading`), h('span', null, h('b', null, D.fmt(g.trucksH, 1)), ' trucks/h'), h('span', null, h('b', null, D.fmt(g.kLh)), ' kL/h'), h('span', null, h('b', null, D.fmt(g.today)), ' today'), h('span', { 'data-warn': g.queue > t.truck * 4 ? 'true' : 'false' }, h('b', null, g.queue), ' waiting at the gantry'))),
     h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b, onOpen, false))));
 }
 function unloadPanel(h, D, t, onOpen) {
   const u = D.unloadBoard && D.unloadBoard(t); if (!u) return null;
   const dsts = [...new Set(u.bays.map(b => b.dst))].map(id => t.tanks.find(k => k.id === id)).filter(Boolean);
   return h('section', { key: 'unload', className: 'op-panel', 'aria-label': 'Road tanker unloading' },
-    h('header', { className: 'op-ph' }, h('h3', null, 'Road receipts'), h('div', { className: 'op-stats' }, h('span', null, h('b', null, D.fmt(u.kLh)), ' kL/h'), h('span', null, h('b', null, u.queue), ' in queue'))),
+    h('header', { className: 'op-ph' }, h('h3', null, 'Road receipts'), h('div', { className: 'op-stats' }, h('span', null, h('b', null, D.fmt(u.kLh)), ' kL/h'), h('span', null, h('b', null, u.queue), ' waiting to unload'))),
     h('div', { className: 'op-bays op-bays-s' }, ...u.bays.map(b => bayTile(h, D, b, onOpen, true))),
     h('div', { className: 'op-tanks' }, ...dsts.map(k => { const f = k.nominal ? k.vol / k.nominal : 0, p = D.prod(k.code);
       return h('div', { key: k.id, className: 'op-tankrow' }, h('span', null, `Into ${k.id}`), h('span', { className: 'op-bar' }, h('i', { style: { width: pct(f) + '%', background: p.color } })), h('b', null, `${pct(f)}%`), h('span', { className: 'op-mute' }, `${D.fmt(k.vol)} kL ${p.short}`)); })));
@@ -63,7 +63,7 @@ function marinePanel(h, D, t, onOpen) {
         h('div', { className: 'op-th' }, h('b', null, bn), h('span', { className: 'op-prod' }, h('i', { style: { background: p.color } }), tr.code), h('i', { className: 'op-dot' })),
         h('div', { className: 'op-vessel' }, d.vessel), h('span', { className: 'op-bar' }, h('i', { style: { width: pct(d.pct) + '%', background: p.color } })),
         h('div', { className: 'op-big' }, h('span', null, `${D.fmt(d.flow)}`), h('small', null, 'kL/h')),
-        h('div', { className: 'op-sub' }, `${D.fmt(d.done)} / ${D.fmt(d.planned)} kL · ${tr.state === 'In progress' && d.eta ? 'done ' + D.tm(d.eta, t.tz) : tr.state}`)); })));
+        h('div', { className: 'op-sub op-wrap' }, `${D.fmt(d.done)} of ${D.fmt(d.planned)} kL`), h('div', { className: 'op-sub op-wrap' }, tr.state === 'In progress' && d.eta ? `Completes ${D.tm(d.eta, t.tz)}` : tr.state)); })));
 }
 function blendPanel(h, D, t) {
   const b = D.BLENDS.find(x => x.term === t.id && x.state === 'In progress'); if (!b) return null;
@@ -96,19 +96,20 @@ export function opsBand(h, D, t, o = {}) {
 export const OPS_CSS = `
 .op-band{--op-tank:color-mix(in srgb,var(--ink) 6%,transparent);--op-line:color-mix(in srgb,var(--ink) 22%,transparent);--op-cab:var(--surf3);--op-win:color-mix(in srgb,var(--ink) 55%,transparent);--op-wheel:var(--ink2);--op-arm:var(--ink2);--op-surf:var(--surf);
   display:flex;flex-direction:column;gap:14px;min-width:0}
-.op-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;min-width:0}
+.op-grid{display:flex;flex-direction:column;gap:14px;min-width:0}
 .op-panel{background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .op-ph{display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;min-width:0}
 .op-ph h3{margin:0;font-size:16px;font-weight:500;letter-spacing:-.015em}
 .op-stats{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink3)}
 .op-stats b{font-weight:500;color:var(--ink);font-size:14px;margin-right:2px}.op-stats [data-warn="true"] b{color:var(--warnInk)}
-.op-bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
-.op-bays-s{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
-.op-tile,.op-berth{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:10px 11px 11px;border-radius:12px;background:var(--surf2);box-shadow:inset 0 0 0 1px transparent;min-width:0;transition:box-shadow var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out),transform var(--t-fast) var(--ease-out)}
-.op-tile:hover,.op-berth:hover{box-shadow:inset 0 0 0 1px var(--accLine);background:var(--surf3)}
+.op-bays{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:0;border-top:3px solid var(--op-line);border-radius:2px;padding-top:6px}
+.op-bays-s{grid-template-columns:repeat(auto-fill,minmax(150px,200px))}
+.op-tile,.op-berth{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:10px 12px 11px;border-radius:12px;background:transparent;box-shadow:inset 0 0 0 1px transparent;min-width:0;position:relative;transition:box-shadow var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out),transform var(--t-fast) var(--ease-out)}
+.op-tile+.op-tile::before,.op-berth+.op-berth::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--line2)}
+.op-tile:hover,.op-berth:hover{background:var(--surf2)}
 .op-tile:active,.op-berth:active{transform:scale(.98)}
 .op-tile:focus-visible,.op-berth:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-berth:hover{box-shadow:none;background:var(--surf2)}
+div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-berth:hover{background:transparent}
 .op-tile[data-st="fault"]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--crit) 55%,transparent)}
 .op-th{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px}.op-th b{font-weight:500}
 .op-prod{display:inline-flex;align-items:center;gap:4px;color:var(--ink3);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.op-prod i{width:7px;height:7px;border-radius:50%;flex:none}
@@ -116,7 +117,7 @@ div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-ber
 [data-st="run"] .op-dot{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}[data-st="warn"] .op-dot{background:var(--warn)}[data-st="fault"] .op-dot{background:var(--crit)}[data-st="busy"] .op-dot{background:var(--acc)}
 .op-truck{display:block;width:100%;height:auto;overflow:visible}
 .op-flow{animation:opflow .9s linear infinite}@keyframes opflow{to{stroke-dashoffset:-12}}
-.op-big{display:flex;align-items:baseline;gap:6px;min-width:0}.op-big span{font-size:22px;font-weight:300;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}.op-big small{font-size:12px;color:var(--ink3)}
+.op-big{display:flex;align-items:baseline;gap:6px;min-width:0;min-height:24px}.op-big span{font-size:22px;font-weight:300;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}.op-big[data-word="true"] span{font-size:14px;font-weight:400;letter-spacing:0;color:var(--ink2)}.op-big small{font-size:12px;color:var(--ink3)}
 .op-sub{font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op-idle{font-size:13px;color:var(--ink3);padding:20px 0 10px}
 .op-fault{font-size:12.5px;color:var(--critInk);padding:12px 0 6px;line-height:1.3}
@@ -124,7 +125,7 @@ div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-ber
 .op-tanks{display:flex;flex-direction:column;gap:6px}
 .op-tankrow{display:grid;grid-template-columns:auto minmax(60px,1fr) auto auto;align-items:center;gap:10px;font-size:12.5px}.op-tankrow b{font-weight:500}
 .op-bar{display:block;height:6px;border-radius:6px;background:var(--surf3);overflow:hidden;min-width:0}.op-bar i{display:block;height:100%;border-radius:6px;transition:width .8s var(--ease-out)}
-.op-berths{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.op-berths{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,240px));gap:0}.op-wrap{white-space:normal}
 .op-vessel{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op-blend{display:flex;flex-direction:column;gap:12px}
 .op-ratio{display:flex;flex-direction:column;gap:2px}.op-ratio b{font-size:38px;font-weight:300;letter-spacing:-.035em;line-height:1}.op-ratio b small{font-size:14px;font-weight:500;color:var(--ink3);letter-spacing:0;margin-left:6px}

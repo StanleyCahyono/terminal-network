@@ -1047,10 +1047,14 @@ export function bayDetail(trOrId) {
   const t = term(tr.term), bays = baysOf(tr);
   if (!bays.length) return null;
   const slots = bays.map((b, i) => baySlot(tr, t, b, i, bays.length));
-  const r = seeded(`${tr.id}:queue:${Math.floor(NOW / 15)}`), unload = tr.type === 'Road receipt';
-  const queue = tr.state === 'In progress' ? Math.round((unload ? 0.6 : 1) + r() * (unload ? 3 : 4.5)) : Math.round(2 + r() * 4);
-  const qTrucks = Array.from({ length: queue }, (_, i) => { const rq = seeded(`${tr.id}:q:${Math.floor(NOW / 15)}:${i}`); return { plate: plate(t, rq), size: tr.truck || (/FAME|HEFA/.test(tr.code) ? 32 : 24), wait: Math.round(4 + i * (unload ? 22 : 9) + rq() * 6) }; });
-  const size = tr.truck || (/FAME|HEFA/.test(tr.code) ? 32 : 24);
+  const unload = tr.type === 'Road receipt', size = tr.truck || (/FAME|HEFA/.test(tr.code) ? 32 : 24), nb = bays.length;
+  // queue: drifts smoothly with time (no re-rolls) and advances one truck each time a bay frees, so plates move up the line
+  const sn = hashStr(tr.id) % 997, per = (size / Math.max(20, (tr.flow0 || tr.flow || 100) / nb) * 60 + (unload ? 16 : 11)) / nb;
+  const left = Math.max(0, Math.ceil(tr.planned / size) - Math.floor((tr.qty != null ? tr.qty : tr.recv) / size) - nb);
+  const drift = (unload ? 1.2 : 1.8) + (unload ? 1.1 : 1.6) * (Math.sin(NOW / 47 + sn) + 0.6 * Math.sin(NOW / 113 + sn * 1.7));
+  const queue = Math.min(left, Math.max(0, Math.round(drift)));
+  const pm = Math.max(0, tr.pumpMin || 0), ord = Math.floor(pm / per), into = pm - ord * per;
+  const qTrucks = Array.from({ length: queue }, (_, i) => { const rq = seeded(`${tr.id}:q:${ord + i}`); return { plate: plate(t, rq), size, wait: Math.max(1, Math.round((i + 1) * per - into)) }; });
   return { id: tr.id, kind: unload ? 'unload' : 'gantry', term: t.id, tName: t.name, tz: t.tz, code: tr.code, prod: prod(tr.code), state: tr.state, src: tr.src, dst: tr.dst, pump: tr.pump,
     flow: tr.state === 'In progress' ? (tr.flow || 0) : 0, planned: tr.planned, done: tr.qty != null ? tr.qty : tr.recv, size, trucksTotal: Math.ceil(tr.planned / size), trucksDone: Math.floor((tr.qty != null ? tr.qty : tr.recv) / size),
     trucksH: (tr.flow || 0) / size, eta: tr.etaMin, slots, queue: qTrucks, avgWait: qTrucks.length ? Math.round(qTrucks.reduce((a, q) => a + q.wait, 0) / qTrucks.length) : 0 };

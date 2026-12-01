@@ -28,11 +28,11 @@
             <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;height:30px;padding:0 12px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:var(--r-c);background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:{{ kpiCols }};gap:1px;background:var(--line2);border:1px solid var(--pBd);border-radius:var(--r-p)">
+        <div style="display:grid;grid-template-columns:{{ kpiCols }};gap:10px 28px;padding:4px 2px 2px">
           <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="6">
-            <div style="padding:12px 16px;background:var(--surf);min-width:0">
+            <div style="padding:2px 0;min-width:0">
               <div>
-                <div style="font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.k }}</div>
+                <div style="font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.k }}</div>
                 <div style="font-family:var(--fnum);font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.v }}<span style="font-size:12px;font-weight:400;color:var(--ink3);margin-left:5px">{{ k.unit }}</span></div>
                 <div style="font-size:12px;color:var(--ink2);margin-top:2px">{{ k.sub }}</div>
               </div>
@@ -79,14 +79,14 @@
               <sc-if value="{{ isWide }}" hint-placeholder-val="{{ true }}">
                 <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ cols }};column-gap:12px;min-width:{{ wideMin }};align-items:center;padding:8px 14px;border:0;border-top:{{ r.bt }};border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
                   <span style="min-width:0"><span style="display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.term }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.termSub }}</span></span>
-                  <span style="min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span><span style="display:block;font-family:var(--fid);font-size:11px;letter-spacing:-.02em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.sub }}</span></span>
+                  <span style="min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span><span style="display:block;font-family:var(--fid);font-size:11px;letter-spacing:-.02em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.sub }}</span><sc-if value="{{ r.live3d }}" hint-placeholder-val="{{ false }}"><span style="display:block;margin-top:3px;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.live3d }}</span></sc-if></span>
                   <span style="min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ r.color }}"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ r.prod }}</span></span>
                   <span style="min-width:0;font-family:var(--fnum);font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.route }}</span>
                   <span style="min-width:0;display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0;height:4px;background:var(--surf3);border-radius:4px;overflow:hidden;overflow:hidden"><span class="tn-bar" style="display:block;height:4px;width:{{ r.pctW }};background:{{ r.barBg }};transform-origin:left;animation:{{ r.banim }}"></span></span><span style="font-family:var(--fnum);font-size:11px;width:34px;flex:none;text-align:right">{{ r.pct }}</span></span>
                   <span style="min-width:0;font-family:var(--fnum);font-size:12px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.qty }}</span>
                   <span style="min-width:0;font-family:var(--fnum);font-size:12px;text-align:right;white-space:nowrap">{{ r.flow }}</span>
                   <span style="min-width:0"><span style="display:block;font-family:var(--fnum);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.when }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.whenSub }}</span></span>
-                  <span style="min-width:0;display:flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;color:{{ r.stFg }}">{{ r.icon }}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ r.state }}</span></span>
+                  <span style="min-width:0;display:flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;color:{{ r.stFg }}">{{ r.icon }}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ r.state }}</span><sc-if value="{{ r.has3d }}" hint-placeholder-val="{{ false }}"><span title="Opens the 3D view" style="margin-left:auto;flex:none;height:20px;padding:0 8px;border-radius:99px;background:var(--accSoft);color:var(--acc);font-size:11px;font-weight:500;display:inline-flex;align-items:center">3D</span></sc-if></span>
                 </button>
               </sc-if>
               <sc-if value="{{ isMid }}" hint-placeholder-val="{{ false }}">
@@ -603,6 +603,7 @@ class Component extends DCLogic {
         pct: Math.round(pct(x)) + '%', pctW: pct(x).toFixed(1) + '%', barBg: x.state === 'Paused' ? 'var(--warn)' : 'var(--ink2)', qty: `${D.fmt(x.recv)} / ${D.fmt(x.planned)}`, qtyKl: `${D.fmt(x.recv)} / ${D.fmt(x.planned)} kL`,
         flow: moving ? D.fmt(x.flow) : '—', flowKl: moving ? `${D.fmt(x.flow)} kL/h` : '', when, whenSub, whenLine: `${when} · ${whenSub}`, state: x.state, icon: I.st[D.statKind(x.state)], stFg: warn ? 'var(--warnInk)' : 'var(--ink)',
         tip: `${t.name} · ${x.vessel ? x.vessel + ' · ' : ''}${x.type} · ${x.id} · ${route}${!x.marine && (x.node === 'gantry' || x.type === 'Road receipt') && ['In progress', 'Paused'].includes(x.state) ? ' · open 3D view' : ''}`, anim: anim('tnrise', '--t-med', Math.min(i, 12) * 16 + 'ms'), banim: anim('tngrow', '--t-slow', Math.min(i, 12) * 16 + 'ms'), ganim: anim('tnfade', '--t-med', Math.min(i, 12) * 16 + 'ms'),
+        has3d: !x.marine && this.can3d(x), live3d: (() => { if (x.marine || !this.can3d(x) || !D.bayDetail) return ''; const bd = D.bayDetail(x); return bd.slots.map(b => `${b.label} ${b.phase === 'Isolated' ? 'isolated' : b.truck.plate + ' ' + Math.round(b.frac * 100) + '%'}`).join(' · ') + (bd.queue.length ? ` · ${bd.queue.length} waiting` : ''); })(),
         onClick: () => (!x.marine && this.can3d(x)) ? this.open3D(x.id) : this.props.go(blend ? 'blending' : 'transfers', { terminalId: x.term, focus: { type: blend ? 'blend' : 'transfer', id: x.id } }) };
     });
     const moving = live.filter(x => x.state === 'In progress'), isTank = x => D.term(x.term).tanks.some(k => k.id === x.dst);
@@ -620,7 +621,7 @@ class Component extends DCLogic {
     const cards = mode === 'cards';
     const stateChips = Object.keys(groups).map(g => { const on = g === bs; return { label: g, n: live.filter(groups[g]).length, icon: g === 'All' ? null : I.st[D.statKind(g)], pressed: on ? 'true' : 'false', bd: on ? 'var(--ink)' : 'var(--line)', bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : 'var(--surf2)', nml: cards ? 'auto' : '0', onClick: () => this.upd({ bs: g }) }; });
     return { rows, noRows: !rows.length, kpis, stateChips, isWide: mode === 'wide', isMid: mode === 'mid', isCards: cards,
-      cols: 'minmax(118px,1fr) minmax(160px,1.5fr) 76px minmax(118px,1.1fr) minmax(100px,1fr) 124px 52px minmax(104px,.9fr) 104px', wideMin: '1080px',
+      cols: 'minmax(118px,1fr) minmax(160px,1.5fr) 76px minmax(118px,1.1fr) minmax(100px,1fr) 124px 52px minmax(104px,.9fr) 138px', wideMin: '1110px',
       midCols: 'minmax(140px,1.6fr) minmax(104px,1fr) minmax(116px,1.2fr) minmax(92px,.8fr) 104px',
       kpiCols: `repeat(${mode === 'wide' ? 6 : mode === 'mid' ? 3 : 2},minmax(0,1fr))`, bPad: mode === 'wide' ? '22px 28px 40px' : mode === 'mid' ? '20px 20px 36px' : '16px 16px 32px',
       chipWrap: cards ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%' : 'display:flex;gap:8px;flex-wrap:wrap',
