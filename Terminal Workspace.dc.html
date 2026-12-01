@@ -366,10 +366,10 @@ class Component extends DCLogic {
   select(patch) { const tid = this.props.ctx.terminalId; if (patch.tank) setTimeout(() => this.revealTank(patch.tank), 0); this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
   upd(p) { this.setState(p, () => { const { hl, ht, scale, zv, hov, panning, ...rest } = this.state; this.props.d.ui.save('tw', rest); }); }
 
-  // view = the visible part of the 1400 × 800 schematic. Zoom/pan frames never go through React: each frame paints the
+  // view = the visible part of the W × 800 schematic. Zoom/pan frames never go through React: each frame paints the
   // viewBox straight onto the SVG (this.live) and React state is committed once at the end, so the motion stays smooth
   // however heavy the rest of the page is.
-  view() { return this.live || this.state.zv || { x: 0, y: 0, w: 1400 }; }
+  view() { return this.live || this.state.zv || { x: 0, y: 0, w: (this.S && this.S.W) || 1540 }; }
   clampView(v) { const S = this.S; const w = Math.max(320, Math.min(S.W, v.w)); const h = w * S.H / S.W; return { x: Math.max(-260, Math.min(S.W - w + 420, v.x)), y: Math.max(-80, Math.min(S.H - h + 80, v.y)), w }; }
   paintView(v) { if (!this.S) return; const c = this.clampView(v); this.live = c; const svg = this.svgRef.current; if (svg) svg.setAttribute('viewBox', `${c.x} ${c.y} ${c.w} ${c.w * this.S.H / this.S.W}`); }
   stopAnim() { cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -535,10 +535,10 @@ class Component extends DCLogic {
       showSchematic, wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
       svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
       modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
-      zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: 1400 }),
+      zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: (this.S && this.S.W) || 1540 }),
       noZoomIn: !!(s.zv && s.zv.w <= 321), zoomInOp: s.zv && s.zv.w <= 321 ? 0.35 : 1, noZoomOut: !s.zv, zoomOutOp: s.zv ? 1 : 0.35,
       zoomSel: () => { const a2 = selTank && L.tanks[selTank]; if (a2) this.animView({ x: a2.cx - 300, y: a2.top - 170, w: 640 }); }, noSelZoom: !selTank, selZoomOp: selTank ? 1 : 0.35,
-      zoomHint: 'Drag to pan · Ctrl + scroll to zoom', zoomPct: s.zv ? Math.round(1400 / s.zv.w * 100) + ' %' : 'Fit',
+      zoomHint: 'Drag to pan · Ctrl + scroll to zoom', zoomPct: s.zv ? Math.round(((this.S && this.S.W) || 1540) / s.zv.w * 100) + ' %' : 'Fit',
       toggleSummary: () => this.upd({ sumOpen: !s.sumOpen }), sumBg: s.sumOpen ? 'var(--surf2)' : 'transparent', sumPressed: s.sumOpen ? 'true' : 'false',
       ops: this.OP && !t.superhub ? this.OP.opsBand(React.createElement, D, t, { onOpen: (id, bay) => this.open3D(id, bay) }) : null, hasOps: !!(this.OP && !t.superhub && (t.truck || t.marine || D.TRANSFERS.some(x => x.term === t.id && x.active && x.type === 'Road receipt'))),
       trChips, noTransfers: !active.length, hasSel, clearSel: () => { this.select({ tank: null, eq: null, tr: null }); this.upd({ sumOpen: false }); },
