@@ -88,6 +88,7 @@
                   <span style="min-width:0"><span style="display:block;font-family:var(--fnum);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.when }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.whenSub }}</span></span>
                   <span style="min-width:0;display:flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;color:{{ r.stFg }}">{{ r.icon }}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ r.state }}</span><sc-if value="{{ r.has3d }}" hint-placeholder-val="{{ false }}"><span title="Opens the 3D view" style="margin-left:auto;flex:none;height:20px;padding:0 8px;border-radius:99px;background:var(--accSoft);color:var(--acc);font-size:11px;font-weight:500;display:inline-flex;align-items:center">3D</span></sc-if></span>
                 </button>
+                <sc-if value="{{ r.strip }}" hint-placeholder-val="{{ false }}"><div style="min-width:{{ wideMin }};padding:2px 14px 14px calc(14px + 9%);border-bottom:1px solid var(--line2)">{{ r.strip }}</div></sc-if>
               </sc-if>
               <sc-if value="{{ isMid }}" hint-placeholder-val="{{ false }}">
                 <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ midCols }};column-gap:12px;align-items:center;padding:9px 12px;border:0;border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
@@ -412,10 +413,10 @@ class Component extends DCLogic {
     this.xfEnd = e => { if (e.target !== e.currentTarget) return; if (e.animationName === 'tnpop' && this.state.xo) this.setState({ xo: null }); if (e.animationName === 'tnfade' && this.state.xi) this.setState({ xi: null }); };
     this.rootRef = React.createRef();
   }
-  componentDidMount() { this.watch(); this.applyFocus(false); }
+  componentDidMount() { this.watch(); this.applyFocus(false); import(new URL('./ops-panels.js', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); }
   can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && ['In progress', 'Paused'].includes(tr.state); }
-  open3D(trId) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root');
-    import(new URL('./bay3d.js', document.baseURI).href).then(m => m.openBay3D({ D, trId, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+  open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root');
+    import(new URL('./bay3d.js', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   componentDidUpdate() { this.watch(); this.applyFocus(true); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); this.ro = null; this.roEl = null; clearTimeout(this.xfT); }
   // page width drives the layout (board table / compact table / cards, one or two columns), whatever the nav rail does
@@ -603,6 +604,7 @@ class Component extends DCLogic {
         pct: Math.round(pct(x)) + '%', pctW: pct(x).toFixed(1) + '%', barBg: x.state === 'Paused' ? 'var(--warn)' : 'var(--ink2)', qty: `${D.fmt(x.recv)} / ${D.fmt(x.planned)}`, qtyKl: `${D.fmt(x.recv)} / ${D.fmt(x.planned)} kL`,
         flow: moving ? D.fmt(x.flow) : '—', flowKl: moving ? `${D.fmt(x.flow)} kL/h` : '', when, whenSub, whenLine: `${when} · ${whenSub}`, state: x.state, icon: I.st[D.statKind(x.state)], stFg: warn ? 'var(--warnInk)' : 'var(--ink)',
         tip: `${t.name} · ${x.vessel ? x.vessel + ' · ' : ''}${x.type} · ${x.id} · ${route}${!x.marine && (x.node === 'gantry' || x.type === 'Road receipt') && ['In progress', 'Paused'].includes(x.state) ? ' · open 3D view' : ''}`, anim: anim('tnrise', '--t-med', Math.min(i, 12) * 16 + 'ms'), banim: anim('tngrow', '--t-slow', Math.min(i, 12) * 16 + 'ms'), ganim: anim('tnfade', '--t-med', Math.min(i, 12) * 16 + 'ms'),
+        strip: x.type === 'Road receipt' && this.can3d(x) && this.OP ? this.OP.bayStrip(React.createElement, D, x, (id, bay) => this.open3D(id, bay)) : null,
         has3d: !x.marine && this.can3d(x), live3d: (() => { if (x.marine || !this.can3d(x) || !D.bayDetail) return ''; const bd = D.bayDetail(x); return bd.slots.map(b => `${b.label}: ${b.phase === 'Isolated' ? 'isolated' : b.truck.plate + ', ' + Math.round(b.frac * 100) + '%'}`).join(' · ') + (bd.queue.length ? ` · ${bd.queue.length} waiting` : ''); })(),
         onClick: () => (!x.marine && this.can3d(x)) ? this.open3D(x.id) : this.props.go(blend ? 'blending' : 'transfers', { terminalId: x.term, focus: { type: blend ? 'blend' : 'transfer', id: x.id } }) };
     });

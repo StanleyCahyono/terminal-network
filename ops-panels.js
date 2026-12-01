@@ -86,6 +86,20 @@ function blendPanel(h, D, t) {
       h('div', { className: 'op-tankrow' }, h('span', null, 'Batch'), h('span', { className: 'op-bar' }, h('i', { style: { width: pct(done / b.target) + '%', background: D.prod(b.code).color } })), h('b', null, `${pct(done / b.target)}%`), h('span', { className: 'op-mute' }, `${D.fmt(done)} / ${D.fmt(b.target)} kL`))));
 }
 
+// one transfer's bays as lanes, for an inline row on All ongoing transfers
+export function bayStrip(h, D, tr, onOpen) {
+  const d = D.bayDetail && D.bayDetail(tr); if (!d) return null;
+  const unload = d.kind === 'unload', p = D.prod(tr.code), bays = d.slots.map(s0 => ({ ...s0, idle: false, tr: tr.id, code: tr.code, prod: p }));
+  const lead = d.slots.find(s0 => s0.truck && s0.phase !== 'Isolated'), k = lead && lead.truck;
+  const facts = unload && k ? [`${k.haulier} · from ${k.origin}`, `${k.coa} · seals checked`, `Receipt sample ${D.fmt(k.sample.dens, 1)} kg/m³ · ${k.sample.visual.toLowerCase()}`] : k ? [`${k.haulier}`, `${k.order} → ${k.dest}`] : [];
+  return h('div', { className: 'op-band op-strip', role: 'group', 'aria-label': `${unload ? 'Unloading' : 'Loading'} bays for ${tr.id}` }, h('style', null, OPS_CSS),
+    h('div', { className: 'op-bays op-bays-s' }, ...bays.map(b => bayTile(h, D, b, () => onOpen(tr.id, b.bay), unload))),
+    h('div', { className: 'op-sfacts' },
+      h('div', null, h('b', null, d.queue.length), d.queue.length === 1 ? ' truck waiting' : ' trucks waiting', d.queue.length ? h('span', { className: 'op-mute' }, ` · next ${d.queue[0].plate} in ${d.queue[0].wait} min`) : null),
+      h('div', null, h('b', null, `${D.fmt(d.trucksDone)} / ${D.fmt(d.trucksTotal)}`), ' trucks this run', h('span', { className: 'op-mute' }, ` · ${d.size} kL each`)),
+      ...facts.map((f, i) => h('div', { key: i, className: 'op-mute' }, f))));
+}
+
 export function opsBand(h, D, t, o = {}) {
   const onOpen = o.onOpen || (() => {});
   const gantry = gantryPanel(h, D, t, onOpen), rest = [unloadPanel(h, D, t, onOpen), marinePanel(h, D, t, onOpen), blendPanel(h, D, t)].filter(Boolean);
@@ -122,6 +136,7 @@ div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-ber
 .op-idle{font-size:13px;color:var(--ink3);padding:20px 0 10px}
 .op-fault{font-size:12.5px;color:var(--critInk);padding:12px 0 6px;line-height:1.3}
 .op-mute{color:var(--ink3)}
+.op-strip{flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:12px 28px}.op-strip .op-bays{flex:0 1 auto;min-width:min(100%,320px)}.op-sfacts{display:flex;flex-direction:column;gap:5px;font-size:12.5px;padding-top:12px;min-width:220px;flex:1 1 260px}.op-sfacts b{font-weight:500}
 .op-tanks{display:flex;flex-direction:column;gap:6px}
 .op-tankrow{display:grid;grid-template-columns:auto minmax(60px,1fr) auto auto;align-items:center;gap:10px;font-size:12.5px}.op-tankrow b{font-weight:500}
 .op-bar{display:block;height:6px;border-radius:6px;background:var(--surf3);overflow:hidden;min-width:0}.op-bar i{display:block;height:100%;border-radius:6px;transition:width .8s var(--ease-out)}
