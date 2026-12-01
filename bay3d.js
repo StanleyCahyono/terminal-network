@@ -54,12 +54,12 @@ function makeTruck(P, size, nComp, prodColor, haz) {
   const cabLen = 2.4, gap = semi ? 0.9 : 0.35, total = cabLen + gap + tankLen + 0.6;
   const zCab = total / 2 - cabLen / 2, zTank0 = zCab - cabLen / 2 - gap, zTankC = zTank0 - tankLen / 2;
   const mat = {
-    cab: new THREE.MeshPhysicalMaterial({ color: P.cab, metalness: 0.15, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: P.light ? 0x2a3442 : 0x1d2632, metalness: 0.25, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 }),
+    cab: new THREE.MeshStandardMaterial({ color: P.cab, metalness: 0.15, roughness: 0.32 }),
+    glass: new THREE.MeshStandardMaterial({ color: P.light ? 0x2a3442 : 0x1d2632, metalness: 0.25, roughness: 0.04, envMapIntensity: 2.2 }),
     chassis: new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.6, roughness: 0.5 }),
     rubber: new THREE.MeshStandardMaterial({ color: P.rubber, roughness: 0.92 }),
     hub: new THREE.MeshStandardMaterial({ color: P.hub, metalness: 0.9, roughness: 0.3 }),
-    shell: new THREE.MeshPhysicalMaterial({ color: P.shell, metalness: 0.95, roughness: 0.22, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
+    shell: new THREE.MeshStandardMaterial({ color: P.shell, metalness: 0.95, roughness: 0.22, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ color: 0xaab0b8, metalness: 0.9, roughness: 0.3, transparent: true, opacity: 0.55 }),
     light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 }),
     tail: new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 1.4 }),
@@ -76,25 +76,25 @@ function makeTruck(P, size, nComp, prodColor, haz) {
   // chassis rails
   const ch = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.32, total - 0.6), mat.chassis); ch.position.set(0, 0.95, (zCab - cabLen / 2 + (zTank0 - tankLen)) / 2 + cabLen / 2 - 0.3); g.add(ch);
   // wheels
-  const wheel = (z, dual) => { [-1, 1].forEach(s => { const w = new THREE.Group(); const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, dual ? 0.62 : 0.34, 28), mat.rubber); tire.rotation.z = Math.PI / 2; tire.castShadow = true; w.add(tire);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, (dual ? 0.62 : 0.34) + 0.02, 18), mat.hub); hub.rotation.z = Math.PI / 2; w.add(hub); w.position.set(s * (dual ? 1.02 : 1.08), 0.53, z); g.add(w); }); };
+  const wheel = (z, dual) => { [-1, 1].forEach(s => { const w = new THREE.Group(); const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, dual ? 0.62 : 0.34, 16), mat.rubber); tire.rotation.z = Math.PI / 2; tire.castShadow = true; w.add(tire);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, (dual ? 0.62 : 0.34) + 0.02, 10), mat.hub); hub.rotation.z = Math.PI / 2; w.add(hub); w.position.set(s * (dual ? 1.02 : 1.08), 0.53, z); g.add(w); }); };
   wheel(zCab + 0.55, false); wheel(zCab - cabLen / 2 - (semi ? 0.15 : 0.6), true); if (semi) wheel(zCab - cabLen / 2 - 1.5, true);
   const rearAx = zTank0 - tankLen + (semi ? 1.3 : 1.0); for (let i = 0; i < (semi ? 3 : 1); i++) wheel(rearAx + i * 1.32, true);
   if (semi) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), mat.chassis); leg.position.set(0, 0.6, zTank0 - 1.2); g.add(leg); }
   // tank barrel (elliptical) along z
   const barrel = new THREE.Group(); barrel.position.set(0, 1.25 + b + 0.12, zTankC); g.add(barrel);
-  const shellGeo = new THREE.CylinderGeometry(1, 1, tankLen, 56, 1, true); shellGeo.rotateX(Math.PI / 2);
+  const shellGeo = new THREE.CylinderGeometry(1, 1, tankLen, 32, 1, true); shellGeo.rotateX(Math.PI / 2);
   const shell = new THREE.Mesh(shellGeo, mat.shell); shell.scale.set(a, b, 1); shell.renderOrder = 3; barrel.add(shell);
-  [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), mat.shell); cap.rotation.x = s * Math.PI / 2; cap.scale.set(a, 0.32, b); cap.position.z = s * tankLen / 2; cap.renderOrder = 3; barrel.add(cap); });
+  [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.shell); cap.rotation.x = s * Math.PI / 2; cap.scale.set(a, 0.32, b); cap.position.z = s * tankLen / 2; cap.renderOrder = 3; barrel.add(cap); });
   // compartments: bulkheads, liquid bodies, manholes
   const segs = [], segLen = tankLen / nComp;
   for (let i = 0; i < nComp; i++) {
     const zc = tankLen / 2 - segLen * (i + 0.5); // compartment 1 at the front
-    if (i > 0) { const bh = new THREE.Mesh(new THREE.CircleGeometry(1, 40), mat.rib); bh.scale.set(a * 0.995, b * 0.995, 1); bh.position.z = tankLen / 2 - segLen * i; bh.material = mat.rib; barrel.add(bh); }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 6, 56), mat.rib); ring.scale.set(a, b, 1); ring.position.z = zc - segLen / 2 + 0.01; barrel.add(ring);
+    if (i > 0) { const bh = new THREE.Mesh(new THREE.CircleGeometry(1, 24), mat.rib); bh.scale.set(a * 0.995, b * 0.995, 1); bh.position.z = tankLen / 2 - segLen * i; bh.material = mat.rib; barrel.add(bh); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 4, 32), mat.rib); ring.scale.set(a, b, 1); ring.position.z = zc - segLen / 2 + 0.01; barrel.add(ring);
     const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-    const lm = new THREE.MeshPhysicalMaterial({ color: prodColor, emissive: prodColor, emissiveIntensity: 0.32, roughness: 0.18, metalness: 0.0, transmission: 0, transparent: true, opacity: 0.92, clippingPlanes: [plane], side: THREE.DoubleSide });
-    const lgeo = new THREE.CylinderGeometry(0.965, 0.965, segLen - 0.06, 48, 1, false); lgeo.rotateX(Math.PI / 2);
+    const lm = new THREE.MeshStandardMaterial({ color: prodColor, emissive: prodColor, emissiveIntensity: 0.32, roughness: 0.18, metalness: 0.0, transparent: true, opacity: 0.92, clippingPlanes: [plane], side: THREE.DoubleSide });
+    const lgeo = new THREE.CylinderGeometry(0.965, 0.965, segLen - 0.06, 28, 1, false); lgeo.rotateX(Math.PI / 2);
     const liq = new THREE.Mesh(lgeo, lm); liq.scale.set(a, b, 1); liq.position.z = zc; liq.renderOrder = 1; barrel.add(liq);
     const sm = new THREE.MeshStandardMaterial({ color: prodColor, emissive: prodColor, emissiveIntensity: 0.55, roughness: 0.1, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
     const surf = new THREE.Mesh(new THREE.PlaneGeometry(1, segLen - 0.06), sm); surf.rotation.x = -Math.PI / 2; surf.position.z = zc; surf.renderOrder = 2; barrel.add(surf);
@@ -163,11 +163,20 @@ class BayView {
     this.prodColor = cssColor(this.D.prod(tr.code).color || '#888');
     this.sel = o.bay != null ? o.bay : null; this.anims = []; this.labels = []; this.trucks = new Map(); this.clock = new THREE.Clock();
     this.buildDom(); this.refresh(true);
-    try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.ok = false; this.root.classList.add('b3d-nogl'); }
-    this.refresh(true);
     this.timer = setInterval(() => this.refresh(false), 1000);
-    if (this.ok) { this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop); }
     requestAnimationFrame(() => this.root.classList.add('on'));
+    this.root.classList.add('b3d-loading');
+    // build after the overlay has painted, then compile shaders in the background before the first frame
+    setTimeout(() => this.start(), 30);
+  }
+  async start() {
+    if (this.closed) return;
+    try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.ok = false; this.root.classList.remove('b3d-loading'); this.root.classList.add('b3d-nogl'); return; }
+    this.refresh(true);
+    if (this.introTo) { this.cam.position.copy(this.introTo.pos); this.ctl.target.copy(this.introTo.look); this.ctl.update(); }
+    try { if (this.rend.compileAsync) await Promise.race([this.rend.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 8000))]); } catch (e) {}
+    if (this.closed) return;
+    this.root.classList.remove('b3d-loading'); if (this.introTo) this.intro(this.introTo); this.loop = this.loop.bind(this); this.clock.getDelta(); this.raf = requestAnimationFrame(this.loop);
   }
 
   // ── DOM: overlay, canvas, HUD ──
@@ -192,13 +201,13 @@ class BayView {
   buildScene() {
     const P = this.P = palette(this.theme), stage = this.q('.b3d-stage');
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    rend.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
-    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFSoftShadowMap; rend.localClippingEnabled = true;
+    this.dpr = Math.min(1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
+    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
     stage.appendChild(rend.domElement);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
     const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI; pm.dispose();
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi));
-    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key);
     const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
     const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 600);
@@ -231,8 +240,7 @@ class BayView {
     for (let i = 0; i <= n; i++) { const x = x0 - W / 2 + i * W; [-1, 1].forEach(s => this.box(0.45, 7.4, 0.45, steel, x, 3.7, s * (depth / 2 - 0.4))); }
     const roofW = n * W + 2.4; this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
     this.box(roofW, 0.9, depth + 2, this.roofMats[0], 0, 7.85, 0); this.box(roofW + 0.2, 0.32, depth + 2.2, this.roofMats[1], 0, 8.45, 0);
-    for (let i = 1; i <= n; i++) { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, depth - 4), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(this.bayX(i), 7.38, 0); sc.add(strip);
-      const sp = new THREE.SpotLight(0xffffff, P.light ? 60 : 180, 22, Math.PI / 3.2, 0.6, 1.6); sp.position.set(this.bayX(i), 7.2, 0); sp.target.position.set(this.bayX(i), 0, 0); sc.add(sp); sc.add(sp.target); }
+    for (let i = 1; i <= n; i++) { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, depth - 4), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(this.bayX(i), 7.38, 0); sc.add(strip); }
     // lane markings, bay numbers, stop lines, approach lane
     for (let i = 1; i <= n; i++) { this.paint(String(i), 3.2, 1.6, this.bayX(i), depth / 2 + 3.2, 0, 0.6); const stop = new THREE.Mesh(new THREE.PlaneGeometry(W - 1.6, 0.3), new THREE.MeshBasicMaterial({ color: P.paint, transparent: true, opacity: 0.7 })); stop.rotation.x = -Math.PI / 2; stop.position.set(this.bayX(i), 0.016, depth / 2 + 0.8); sc.add(stop); }
     this.laneLine(x0 - W / 2 - 6, -90, 40, true); this.laneLine(x0 - W / 2 - 1.4, -90, -depth / 2 - 2, false);
@@ -257,7 +265,7 @@ class BayView {
     this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
     this.box(n * W + 2, 0.7, depth + 2, this.roofMats[0], 0, 6.75, 0); this.box(n * W + 2.2, 0.28, depth + 2.2, this.roofMats[1], 0, 7.25, 0);
     for (let i = 0; i < n; i++) { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, depth - 4), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(this.bayX(i), 6.38, 0); sc.add(strip);
-      const sp = new THREE.SpotLight(0xffffff, P.light ? 60 : 170, 20, Math.PI / 3.2, 0.6, 1.6); sp.position.set(this.bayX(i), 6.2, 0); sp.target.position.set(this.bayX(i), 0, 0); sc.add(sp); sc.add(sp.target); this.paint('U' + (d.slots[i] ? d.slots[i].bay : i + 1), 3.2, 1.6, this.bayX(i), depth / 2 + 3, 0, 0.6); }
+      this.paint('U' + (d.slots[i] ? d.slots[i].bay : i + 1), 3.2, 1.6, this.bayX(i), depth / 2 + 3, 0, 0.6); }
     // manifold along the islands, pump skid, filter, meter, pipe to tank
     const manZ = 2, skidX = n * W / 2 + 6;
     this.box(n * W + 4, 0.34, 0.34, pipeM, 0, 1.0, manZ + 2.6 - 3.2);
@@ -273,9 +281,9 @@ class BayView {
     const k = this.t.tanks.find(x => x.id === d.dst) || { vol: 1, nominal: 2, id: d.dst };
     const tg = new THREE.Group(); tg.position.set(skidX + 26, 0, -14); sc.add(tg); this.tankG = tg;
     const R = 9, H = 13;
-    const tshell = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: P.shell, metalness: 0.9, roughness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })); tshell.position.y = H / 2; tg.add(tshell);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.2, 2.2, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: P.shell, metalness: 0.9, roughness: 0.25, transparent: true, opacity: 0.35, side: THREE.DoubleSide })); roof.position.y = H + 1.1; tg.add(roof);
-    const tl = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.15, R - 0.15, 1, 64), new THREE.MeshPhysicalMaterial({ color: this.prodColor, emissive: this.prodColor, emissiveIntensity: 0.3, roughness: 0.2, transparent: true, opacity: 0.9 })); tg.add(tl); this.tankLiq = tl; this.tankH = H;
+    const tshell = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 64, 1, true), new THREE.MeshStandardMaterial({ color: P.shell, metalness: 0.9, roughness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })); tshell.position.y = H / 2; tg.add(tshell);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.2, 2.2, 64, 1, true), new THREE.MeshStandardMaterial({ color: P.shell, metalness: 0.9, roughness: 0.25, transparent: true, opacity: 0.35, side: THREE.DoubleSide })); roof.position.y = H + 1.1; tg.add(roof);
+    const tl = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.15, R - 0.15, 1, 64), new THREE.MeshStandardMaterial({ color: this.prodColor, emissive: this.prodColor, emissiveIntensity: 0.3, roughness: 0.2, transparent: true, opacity: 0.9 })); tg.add(tl); this.tankLiq = tl; this.tankH = H;
     for (let y = 2; y < H; y += 2.2) { const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.02, 0.04, 6, 80), this.mat(0xb5bbc3, { m: 0.9, r: 0.3, t: 0.5 })); ring.rotation.x = Math.PI / 2; ring.position.y = y; tg.add(ring); }
     const stair = this.box(1.0, 0.1, 0.1, steel, R + 0.5, 0, 0, tg, false); stair.visible = false;
     this.tankL = this.label('b3d-tank', ''); this.tankL.pos.set(skidX + 26, H + 4.5, -14); this.tankRec = k;
@@ -293,7 +301,7 @@ class BayView {
   // Jetty: tanker alongside, marine loading arm connected to the ship's manifold, trestle to shore
   buildJetty() {
     const P = this.P, sc = this.scene, d = this.detail, sh = d.ship;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshPhysicalMaterial({ color: P.water, roughness: 0.18, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.12 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.01; water.receiveShadow = true; sc.add(water);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.18, metalness: 0.6 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.01; water.receiveShadow = true; sc.add(water);
     this.scene.children.filter(o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.geometry.parameters.width === 600).forEach(o => { o.position.set(0, -0.2, 330); });
     const conc = this.mat(P.concrete, { r: 0.85, m: 0 }), steel = this.mat(P.steel, { m: 0.75, r: 0.35 });
     // jetty head on piles, trestle to the shore, dolphins
@@ -420,10 +428,10 @@ class BayView {
   syncScene(first) {
     const d = this.detail;
     if (this.kind === 'jetty') { const live = d.state === 'In progress'; if (first) this.poseMLA(d.ship.armConnected, live); this.mlaTarget = { conn: d.ship.armConnected, on: live };
-      this.shipL.el.innerHTML = `<b>${esc(d.vessel)}</b><span>${nf(d.done)} / ${nf(d.planned)} kL · ${nf(d.flow)} kL/h</span>`; if (first) this.intro(this.selectView); return; }
+      this.shipL.el.innerHTML = `<b>${esc(d.vessel)}</b><span>${nf(d.done)} / ${nf(d.planned)} kL · ${nf(d.flow)} kL/h</span>`; if (first) this.introTo = this.selectView; return; }
     if (this.kind === 'gantry') this.syncGantry(first); else this.syncUnload(first);
     this.syncQueue();
-    if (first) this.intro(this.sel != null ? this.bayView(this.sel) : this.home);
+    if (first) this.introTo = this.sel != null ? this.bayView(this.sel) : this.home;
   }
   ensureTruck(key, size, nComp, color, code) {
     let T = this.trucks.get(key);
@@ -502,7 +510,11 @@ class BayView {
   // ── frame ──
   loop() {
     if (this.closed) return; this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.05, this.clock.getDelta()), now = performance.now();
+    const dt0 = this.clock.getDelta(), dt = Math.min(0.05, dt0), now = performance.now();
+    // adaptive quality: sustained slow frames drop the resolution, then the shadows
+    this.ft = (this.ft || 16) * 0.95 + dt0 * 1000 * 0.05; this.frame = (this.frame || 0) + 1;
+    if (this.frame > 90 && this.frame % 60 === 0 && this.ft > 30 && this.dpr > 0.6) { this.dpr = this.dpr > 1 ? 1 : this.dpr > 0.8 ? 0.75 : 0.6; this.rend.setPixelRatio(this.dpr); this.onResize(); }
+    if (this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true; // shadows refresh a few times a second, not every frame
     this.anims = this.anims.filter(a => a(now));
     if (!this.reduced) this.flowTex.offset.y -= dt * 1.6;
     // compartments ease toward live values
@@ -518,7 +530,7 @@ class BayView {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
     this.labels.forEach(L => { v.copy(L.pos).project(this.cam); const vis = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15;
       if (!vis) { L.el.style.display = 'none'; return; } L.el.style.display = ''; const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
-      L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; const w = L.el.offsetWidth, hgt = L.el.offsetHeight;
+      L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; if (L.w == null || (this.frame || 0) % 20 === 0) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; } const w = L.w, hgt = L.h;
       items.push({ L, z: v.z, pri: L.el.dataset.mine === 'true' ? 0 : L.el.classList.contains('b3d-tag') ? 2 : 1, box: [x - w / 2 - 3, y - hgt - 3, x + w / 2 + 3, y + 3] }); });
     items.sort((a, b) => a.pri - b.pri || a.z - b.z);
     const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.b3d-title, .b3d-live, .b3d-x, .b3d-left > *, .b3d-card, .b3d-bays')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
@@ -599,6 +611,7 @@ const CSS = `
 .b3d-bays button[data-mine="true"]:not([aria-pressed="true"]){box-shadow:inset 0 0 0 1px var(--acc)}
 .b3d-hint{position:absolute;left:26px;bottom:32px;font-size:12px;color:var(--ink3);pointer-events:none}
 .b3d-empty{color:var(--ink3)}
+.b3d-loading .b3d-stage::after{content:'Building the 3D scene…';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--ink3);font-size:14px}.b3d-loading .b3d-bays,.b3d-loading .b3d-hint{opacity:.4;pointer-events:none}
 .b3d-nogl .b3d-stage{display:grid;place-items:center}.b3d-nogl .b3d-stage::after{content:'3D needs WebGL, which this browser has turned off. The live figures are still shown.';color:var(--ink3);font-size:14px}
 .b3d-nogl .b3d-hint{display:none}
 @media (max-width:900px){.b3d-top{padding:12px 14px;gap:10px}.b3d-k{font-size:11.5px}.b3d-title h2{font-size:21px}.b3d-title h2 small{display:block;margin:2px 0 0;font-size:13px}
