@@ -223,7 +223,7 @@ function Transfer({ p, app }) {
   const toTank = id => id && T.tanks.some(k => k.id === id) ? () => app.push(T.superhub ? 'hubItem' : 'tank', T.superhub ? ['tank', id] : [T.id, id]) : undefined;
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
-  const open3d = () => import('../bay3d.js').then(m => m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off' })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open3d = () => import('../bay3d.js?v=8').then(m => m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off' })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Screen, { title: `${plabel(tr.code)} · ${tl}`, navTitle: tr.id, large: true, sub: `${T.name} · ${tr.id}` },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split', style: { gap: 18 } },
       h(Ring, { v: f, size: 104, w: 9, color: t === 'warn' ? 'var(--warn)' : t === 'ok' ? 'var(--ok)' : P.color || 'var(--acc)', label: `${pct(f)} done` }, h('b', { className: 'num', style: { fontSize: 23, letterSpacing: '-.02em' } }, pct(f)), h('span', { style: { fontSize: 11.5, color: 'var(--ink3)' } }, tr.state === 'Completed' ? 'complete' : 'done')),
