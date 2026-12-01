@@ -860,10 +860,10 @@ export function lineChart(h, o) {
   const X = t => L + (t - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const kids = [];
   const ticks = o.yTicks || 4;
-  for (let i = 0; i <= ticks; i++) { const v = y0 + (y1 - y0) * i / ticks; kids.push(h('line', { key: 'g' + i, x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--line2)', strokeWidth: 1 })); kids.push(h('text', { key: 'gt' + i, x: L - 6, y: Y(v) + 3.5, textAnchor: 'end', fontSize: 10, fill: 'var(--ink3)', fontFamily: 'Barlow' }, fmt(v, o.ydp ?? 0))); }
-  (o.bands || []).forEach((b, i) => { const a = X(Math.max(b.a, x0)), z = X(Math.min(b.b ?? x1, x1)); kids.push(h('rect', { key: 'b' + i, x: a, y: T, width: Math.max(0, z - a), height: H - T - B, fill: b.fill || 'var(--warnSoft)' })); if (b.label) kids.push(h('text', { key: 'bt' + i, x: a + 4, y: T + 11, fontSize: 10, fill: 'var(--warnInk)', fontFamily: 'Barlow', fontWeight: 500 }, b.label)); });
-  (o.refs || []).forEach((r, i) => { kids.push(h('line', { key: 'r' + i, x1: L, x2: W - R, y1: Y(r.v), y2: Y(r.v), stroke: r.color || 'var(--ink3)', strokeDasharray: '4 3', strokeWidth: 1 })); kids.push(h('text', { key: 'rt' + i, x: W - R - 2, y: Y(r.v) - 4, textAnchor: 'end', fontSize: 10, fill: r.color || 'var(--ink3)', fontFamily: 'Barlow' }, r.label)); });
-  (o.xTicks || []).forEach((t, i) => { kids.push(h('line', { key: 'x' + i, x1: X(t.t), x2: X(t.t), y1: H - B, y2: H - B + 4, stroke: 'var(--line)' })); kids.push(h('text', { key: 'xt' + i, x: X(t.t), y: H - 6, textAnchor: 'middle', fontSize: 10, fill: 'var(--ink3)', fontFamily: 'Barlow' }, t.label)); });
+  for (let i = 0; i <= ticks; i++) { const v = y0 + (y1 - y0) * i / ticks; kids.push(h('line', { key: 'g' + i, x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--line2)', strokeWidth: 1 })); kids.push(h('text', { key: 'gt' + i, x: L - 6, y: Y(v) + 3.5, textAnchor: 'end', fontSize: 10, fill: 'var(--ink3)', fontFamily: 'Hanken Grotesk' }, fmt(v, o.ydp ?? 0))); }
+  (o.bands || []).forEach((b, i) => { const a = X(Math.max(b.a, x0)), z = X(Math.min(b.b ?? x1, x1)); kids.push(h('rect', { key: 'b' + i, x: a, y: T, width: Math.max(0, z - a), height: H - T - B, fill: b.fill || 'var(--warnSoft)' })); if (b.label) kids.push(h('text', { key: 'bt' + i, x: a + 4, y: T + 11, fontSize: 10, fill: 'var(--warnInk)', fontFamily: 'Hanken Grotesk', fontWeight: 500 }, b.label)); });
+  (o.refs || []).forEach((r, i) => { kids.push(h('line', { key: 'r' + i, x1: L, x2: W - R, y1: Y(r.v), y2: Y(r.v), stroke: r.color || 'var(--ink3)', strokeDasharray: '4 3', strokeWidth: 1 })); kids.push(h('text', { key: 'rt' + i, x: W - R - 2, y: Y(r.v) - 4, textAnchor: 'end', fontSize: 10, fill: r.color || 'var(--ink3)', fontFamily: 'Hanken Grotesk' }, r.label)); });
+  (o.xTicks || []).forEach((t, i) => { kids.push(h('line', { key: 'x' + i, x1: X(t.t), x2: X(t.t), y1: H - B, y2: H - B + 4, stroke: 'var(--line)' })); kids.push(h('text', { key: 'xt' + i, x: X(t.t), y: H - 6, textAnchor: 'middle', fontSize: 10, fill: 'var(--ink3)', fontFamily: 'Hanken Grotesk' }, t.label)); });
   kids.push(h('line', { key: 'base', x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: 'var(--line)' }));
   o.series.forEach((s, si) => {
     let d = ''; let pen = false;
@@ -871,7 +871,7 @@ export function lineChart(h, o) {
     if (s.area && d) { const f = s.pts.filter(p => p.v != null); kids.push(h('path', { key: 'a' + si, d: d + `L${X(f[f.length - 1].t)} ${H - B}L${X(f[0].t)} ${H - B}Z`, fill: s.color, opacity: 0.08 })); }
     kids.push(h('path', { key: 's' + si, d, fill: 'none', stroke: s.color, strokeWidth: s.width || 1.6, strokeDasharray: s.dash, strokeLinejoin: 'round' }));
   });
-  (o.gaps || []).forEach((g, i) => { const a = X(g.a), z = X(Math.min(g.b ?? x1, x1)); kids.push(h('rect', { key: 'gp' + i, x: a, y: T, width: Math.max(0, z - a), height: H - T - B, fill: 'url(#hatch)', opacity: 0.9 })); kids.push(h('text', { key: 'gpt' + i, x: Math.min(a + 4, W - R - 60), y: T + 11, fontSize: 10, fill: 'var(--ink2)', fontFamily: 'Barlow' }, g.label)); });
+  (o.gaps || []).forEach((g, i) => { const a = X(g.a), z = X(Math.min(g.b ?? x1, x1)); kids.push(h('rect', { key: 'gp' + i, x: a, y: T, width: Math.max(0, z - a), height: H - T - B, fill: 'url(#hatch)', opacity: 0.9 })); kids.push(h('text', { key: 'gpt' + i, x: Math.min(a + 4, W - R - 60), y: T + 11, fontSize: 10, fill: 'var(--ink2)', fontFamily: 'Hanken Grotesk' }, g.label)); });
   if (o.hover != null) {
     const ht = o.hover; const hx = X(ht);
     kids.push(h('line', { key: 'hv', x1: hx, x2: hx, y1: T, y2: H - B, stroke: 'var(--ink2)', strokeWidth: 1, strokeDasharray: '2 2' }));
@@ -879,8 +879,8 @@ export function lineChart(h, o) {
     o.series.forEach((s, si) => { let best = null; s.pts.forEach(p => { if (best == null || Math.abs(p.t - ht) < Math.abs(best.t - ht)) best = p; }); if (best && best.v != null) { kids.push(h('circle', { key: 'hd' + si, cx: X(best.t), cy: Y(best.v), r: 3, fill: 'var(--surf)', stroke: s.color, strokeWidth: 1.6 })); } rows.push({ s, p: best }); });
     const bw = 172, bh = 22 + rows.length * 15; const bx = hx + 10 + bw > W - R ? hx - 10 - bw : hx + 10;
     kids.push(h('rect', { key: 'tb', x: bx, y: T + 4, width: bw, height: bh, rx: 0, fill: 'var(--surf)', stroke: 'var(--line)' }));
-    kids.push(h('text', { key: 'tt', x: bx + 8, y: T + 18, fontSize: 10.5, fill: 'var(--ink3)', fontFamily: 'Barlow' }, tm(rows[0].p ? rows[0].p.t : ht, o.tz || 'WIB', { date: true })));
-    rows.forEach((r, i) => kids.push(h('text', { key: 'tr' + i, x: bx + 8, y: T + 34 + i * 15, fontSize: 11, fill: 'var(--ink)', fontFamily: 'Barlow' }, `${r.s.label}: ${r.p && r.p.v != null ? fmt(r.p.v, r.s.dp ?? 0) + ' ' + r.s.unit : 'Unavailable'}`)));
+    kids.push(h('text', { key: 'tt', x: bx + 8, y: T + 18, fontSize: 10.5, fill: 'var(--ink3)', fontFamily: 'Hanken Grotesk' }, tm(rows[0].p ? rows[0].p.t : ht, o.tz || 'WIB', { date: true })));
+    rows.forEach((r, i) => kids.push(h('text', { key: 'tr' + i, x: bx + 8, y: T + 34 + i * 15, fontSize: 11, fill: 'var(--ink)', fontFamily: 'Hanken Grotesk' }, `${r.s.label}: ${r.p && r.p.v != null ? fmt(r.p.v, r.s.dp ?? 0) + ' ' + r.s.unit : 'Unavailable'}`)));
   }
   const onMove = e => { if (!o.onHover) return; const rc = e.currentTarget.getBoundingClientRect(); const px = (e.clientX - rc.left) / rc.width * W; if (px < L || px > W - R) { o.onHover(null); return; } const t = x0 + (px - L) / (W - L - R) * (x1 - x0); o.onHover(t); };
   return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', style: { display: 'block', maxHeight: H * 1.4 }, onMouseMove: onMove, onMouseLeave: () => o.onHover && o.onHover(null), role: 'img', 'aria-label': o.aria || 'Trend chart' },
@@ -888,3 +888,103 @@ export function lineChart(h, o) {
     ...kids);
 }
 export const HATCH = 'repeating-linear-gradient(135deg, var(--holdA) 0 3px, var(--holdB) 3px 6px)';
+
+// ── Live flow: product moving into storage, through blending and out again (shared by the console and the app) ──
+const FLOW_IN = [['sea', 'Sea', 'Ship-to-shore receipts', tr => tr.type === 'Ship-to-shore', 'vessel'], ['pipe', 'Pipeline', 'Pipeline receipts', tr => tr.type === 'Pipeline receipt', 'line'], ['road', 'Road', 'Road tanker receipts', tr => tr.type === 'Road receipt', 'tanker']];
+const FLOW_OUT = [['truck', 'Road', 'Gantry truck loading', tr => tr.type === 'Truck dispatch' || tr.type === 'Rail loading', 'line'], ['air', 'Aviation', 'Hydrant supply to aircraft', tr => tr.type === 'Hydrant dispatch', 'line'], ['pipe', 'Pipeline', 'Pipeline dispatch', tr => tr.type === 'Pipeline dispatch', 'line'], ['sea', 'Sea', 'Ship loading', tr => tr.type === 'Ship loading', 'vessel']];
+const rateOf = tr => (tr.state === 'In progress' ? (tr.flow ?? tr.lastFlow ?? 0) : 0);
+export function networkFlow(o = {}) {
+  const prods = o.prods || [], terms = o.terms;
+  const act = TRANSFERS.filter(tr => tr.active && (!prods.length || prods.includes(tr.code)) && (!terms || terms.includes(tr.term)));
+  const lane = ([key, label, long, test, unit]) => { const xs = act.filter(test); const run = xs.filter(tr => rateOf(tr) > 0); return { key, label, long, n: xs.length, run: run.length, rate: run.reduce((a, tr) => a + rateOf(tr), 0), paused: xs.length - run.length, unit, vessels: new Set(xs.map(tr => tr.vessel).filter(Boolean)).size, trucks: xs.reduce((a, tr) => a + (tr.trucksH || 0), 0) }; };
+  const inn = FLOW_IN.map(lane), out = FLOW_OUT.map(lane).filter(l => l.key !== 'sea' || l.n);
+  const bl = act.filter(tr => /blend/i.test(tr.type));
+  let inv = 0, cap = 0; TERMINALS.forEach(t => { if (terms && !terms.includes(t.id)) return; const s = tsum(t, prods); inv += s.inv; cap += s.cap; });
+  return { inn, out, inRate: inn.reduce((a, l) => a + l.rate, 0), outRate: out.reduce((a, l) => a + l.rate, 0), blend: { n: bl.length, rate: bl.reduce((a, tr) => a + rateOf(tr), 0) }, inv: o.inv ?? inv, cap: o.cap ?? cap };
+}
+export const FLOW_CSS = `
+.fl{--fl-row:68px;position:relative;display:grid;align-items:center;min-width:0;color:var(--ink)}
+.fl-h{grid-template-columns:minmax(150px,1fr) minmax(60px,1.1fr) minmax(220px,1.15fr) minmax(60px,1.1fr) minmax(150px,1fr)}
+.fl-v{grid-template-columns:minmax(0,1fr);--fl-row:auto}
+.fl-lanes{display:flex;flex-direction:column;min-width:0}
+.fl-v .fl-lanes{flex-direction:row;justify-content:space-around}
+.fl-lane{all:unset;box-sizing:border-box;height:var(--fl-row);display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center;padding:0 10px;border-radius:14px;cursor:pointer;min-width:0;transition:background-color var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)}
+.fl-out .fl-lane{grid-template-columns:minmax(0,1fr) 40px;text-align:right}
+.fl-out .fl-lane .fl-ic{order:2}
+.fl-v .fl-lane{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;row-gap:6px;height:auto;padding:10px 4px;flex:1 1 0}
+.fl-v .fl-out .fl-lane .fl-ic{order:0}
+.fl-lane:hover{background:var(--fl-hover)}
+.fl-lane:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fl-lane[data-idle="true"]{opacity:.5}
+.fl-ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--fl-node);color:var(--ink);box-shadow:inset 0 0 0 1px var(--fl-ring)}
+.fl-lane[data-on="true"] .fl-ic{color:var(--fl-c);box-shadow:inset 0 0 0 1.5px var(--fl-c)}
+.fl-v1{display:block;font-size:22px;font-weight:300;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl-v1 small{font-size:12px;font-weight:500;color:var(--ink3);letter-spacing:0;margin-left:4px}
+.fl-v2{display:block;font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.fl-v .fl-v1{font-size:19px}.fl-v .fl-v2{font-size:11.5px;max-width:100%}
+.fl-pipes{display:block;width:100%;overflow:visible}
+.fl-pipe{fill:none;stroke:var(--fl-track);vector-effect:non-scaling-stroke;stroke-linecap:round}
+.fl-dots{fill:none;stroke:var(--fl-c);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-dasharray:0 22;animation:flrun linear infinite}
+@keyframes flrun{to{stroke-dashoffset:-44}}
+.fl-core{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 20px;border-radius:24px;background:var(--fl-core);box-shadow:inset 0 0 0 1px var(--fl-ring);text-align:center;min-width:0;transition:box-shadow var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out)}
+.fl-core:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
+.fl-core:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.fl-k{font-size:12.5px;color:var(--ink3)}
+.fl-big{font-size:clamp(30px,3.1vw,44px);font-weight:300;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl-big small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--ink3);margin-left:6px}
+.fl-batt{position:relative;width:100%;max-width:240px;height:12px;border-radius:99px;background:var(--fl-track);overflow:hidden}
+.fl-batt i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--ink);transition:width .6s var(--ease-out)}
+.fl-meta{display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.fl-meta b{font-weight:500;color:var(--ink)}
+.fl-loop{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
+.fl-loop svg{animation:flspin 6s linear infinite}
+@keyframes flspin{to{transform:rotate(360deg)}}
+.fl-tot{position:absolute;bottom:-4px;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.fl-tot b{font-weight:500;color:var(--ink);font-size:13px}
+.fl-v .fl-tot{position:static;text-align:center;padding:2px 0}
+`;
+export function flowStage(h, f, o = {}) {
+  const vert = !!o.vertical, pick = o.onPick || (() => {}), wrap = (kids, s = 22) => h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, ...kids.map((d, i) => h('path', { key: i, d })));
+  const ICON = {
+    sea: wrap(['M3 16l1.6 3.2c.3.5.8.8 1.4.8h12c.6 0 1.1-.3 1.4-.8L21 16H3z', 'M6 16V11h12v5', 'M9 11V7h4l2 4', 'M3 22c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1']),
+    pipe: wrap(['M2 9h7a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3h7', 'M2 6v6M22 12v6', 'M6 7.5v3M18 13.5v3']),
+    road: wrap(['M2 7h11v9H2z', 'M13 10h4l3 3v3h-7', 'M5.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM16.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'M4.5 10.5h6']),
+    truck: wrap(['M2 7h11v9H2z', 'M13 10h4l3 3v3h-7', 'M5.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM16.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z']),
+    air: wrap(['M10.5 21l1.5-1.5 1.5 1.5', 'M12 19.5V14l8 3v-2l-8-5V4.5a1.5 1.5 0 0 0-3 0V10l-8 5v2l8-3', 'M12 4.5v15']),
+    loop: wrap(['M20 12a8 8 0 0 1-14.3 4.9', 'M4 12A8 8 0 0 1 18.3 7.1', 'M18.5 3v4.2h-4.2', 'M5.5 21v-4.2h4.2'], 16),
+  };
+  const fmtR = v => fmt(Math.round(v));
+  const maxR = Math.max(1, ...f.inn.map(l => l.rate), ...f.out.map(l => l.rate));
+  const sub = (l, dir) => !l.n ? 'Idle' : l.unit === 'vessel' ? `${l.vessels} vessel${l.vessels === 1 ? '' : 's'}${l.paused ? ` · ${l.paused} paused` : ''}` : l.key === 'truck' ? `${l.n} bay lines · ≈ ${Math.round(l.trucks)} trucks/h` : `${l.n} ${l.unit === 'tanker' ? 'tanker' : 'line'}${l.n === 1 ? '' : 's'}${l.paused ? ` · ${l.paused} paused` : ''}`;
+  const laneEl = (l, dir) => h('button', { key: l.key, type: 'button', className: 'fl-lane', 'data-on': l.rate > 0 ? 'true' : 'false', 'data-idle': l.n ? 'false' : 'true', style: { '--fl-c': dir === 'in' ? 'var(--fl-in)' : 'var(--fl-out)' }, onClick: () => pick(dir, l.key), 'aria-label': `${l.long}: ${fmtR(l.rate)} kilolitres per hour, ${sub(l, dir)}` },
+    h('span', { className: 'fl-ic' }, ICON[dir === 'out' && l.key === 'sea' ? 'sea' : l.key === 'truck' ? 'truck' : l.key]),
+    h('span', { style: { minWidth: 0, maxWidth: '100%' } }, h('span', { className: 'fl-v1' }, l.n ? fmtR(l.rate) : '—', l.n ? h('small', null, 'kL/h') : null), h('span', { className: 'fl-v2' }, `${l.label} · ${sub(l, dir)}`)));
+  // pipes: one curve per lane from its node to the core; stroke width follows the lane's share of the largest flow, the pulses' speed its rate
+  const pipes = (lanes, dir) => {
+    const n = lanes.length, H = 100, W = 100;
+    return h('svg', { className: 'fl-pipes', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': true, style: vert ? { height: 64 } : { height: `calc(var(--fl-row) * ${n})` } },
+      ...lanes.flatMap((l, i) => {
+        const a = (i + 0.5) / n * 100, mid = 50;
+        const d = vert ? (dir === 'in' ? `M${a} 0 C${a} 50 ${mid} 50 ${mid} 100` : `M${mid} 0 C${mid} 50 ${a} 50 ${a} 100`) : (dir === 'in' ? `M0 ${a} C50 ${a} 50 ${mid} 100 ${mid}` : `M0 ${mid} C50 ${mid} 50 ${a} 100 ${a}`);
+        const w = l.rate > 0 ? 2 + 7 * Math.sqrt(l.rate / maxR) : 1.5, dur = l.rate > 0 ? Math.max(0.7, Math.min(4.5, 2600 / l.rate)) : 0;
+        return [h('path', { key: 'p' + l.key, className: 'fl-pipe', d, style: { strokeWidth: w, opacity: l.n ? 1 : .5 } }),
+          l.rate > 0 ? h('path', { key: 'd' + l.key, className: 'fl-dots', d, style: { strokeWidth: Math.max(3, w - 1.5), '--fl-c': dir === 'in' ? 'var(--fl-in)' : 'var(--fl-out)', animationDuration: dur + 's' } }) : null];
+      }));
+  };
+  const fill = f.cap ? f.inv / f.cap : 0;
+  const core = h('button', { type: 'button', className: 'fl-core', onClick: () => pick('core'), 'aria-label': `In storage: ${fmtR(f.inv)} kilolitres, ${Math.round(fill * 100)} percent of capacity` },
+    h('span', { className: 'fl-k' }, o.coreLabel || 'In storage'),
+    h('span', { className: 'fl-big' }, fmtR(f.inv), h('small', null, 'kL')),
+    h('span', { className: 'fl-batt', role: 'presentation' }, h('i', { style: { width: (fill * 100).toFixed(1) + '%' } })),
+    h('span', { className: 'fl-meta' }, h('span', null, h('b', null, Math.round(fill * 100) + '%'), ' of capacity'), h('span', { className: 'fl-loop' }, f.blend.n ? ICON.loop : null, h('span', null, f.blend.n ? h('b', null, fmtR(f.blend.rate)) : 'No', f.blend.n ? ' kL/h blending' : ' blends running'))));
+  const net = f.inRate - f.outRate;
+  const totIn = h('span', { className: 'fl-tot', style: vert ? null : { left: 10 } }, 'In ', h('b', null, fmtR(f.inRate)), ' kL/h');
+  const totOut = h('span', { className: 'fl-tot', style: vert ? null : { right: 10 } }, 'Out ', h('b', null, fmtR(f.outRate)), ' kL/h · net ', h('b', null, (net >= 0 ? '+' : '−') + fmtR(Math.abs(net))));
+  return h('div', { className: 'fl ' + (vert ? 'fl-v' : 'fl-h'), role: 'group', 'aria-label': 'Live product flow' },
+    h('style', null, FLOW_CSS),
+    vert ? totIn : null,
+    h('div', { className: 'fl-lanes fl-in' }, ...f.inn.map(l => laneEl(l, 'in'))),
+    pipes(f.inn, 'in'), core, pipes(f.out, 'out'),
+    h('div', { className: 'fl-lanes fl-out' }, ...f.out.map(l => laneEl(l, 'out'))),
+    vert ? totOut : null, vert ? null : totIn, vert ? null : totOut);
+}

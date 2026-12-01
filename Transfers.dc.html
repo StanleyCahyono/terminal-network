@@ -21,19 +21,19 @@
       <div style="padding:{{ bPad }};display:flex;flex-direction:column;gap:16px;min-width:0">
         <div style="display:flex;align-items:flex-end;gap:12px 16px;flex-wrap:wrap">
           <div style="flex:1 1 260px;min-width:0">
-            <div style="font-size:22px;font-weight:600;line-height:1.25">All ongoing transfers</div>
+            <div style="font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08;line-height:1.25">All ongoing transfers</div>
             <div style="font-size:13px;color:var(--ink2);margin-top:2px;text-wrap:pretty">{{ bsub }}</div>
           </div>
           <div role="group" aria-label="Transfers view" style="display:flex;flex:{{ bToggleFlex }}">
-            <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;height:30px;padding:0 12px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:0;background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
+            <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;height:30px;padding:0 12px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:var(--r-c);background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:{{ kpiCols }};gap:1px;background:var(--line2);border:1px solid var(--pBd)">
+        <div style="display:grid;grid-template-columns:{{ kpiCols }};gap:1px;background:var(--line2);border:1px solid var(--pBd);border-radius:var(--r-p)">
           <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="6">
             <div style="padding:12px 16px;background:var(--surf);min-width:0">
               <div>
                 <div style="font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.k }}</div>
-                <div style="font-family:var(--fnum);font-size:22px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.v }}<span style="font-size:12px;font-weight:400;color:var(--ink3);margin-left:5px">{{ k.unit }}</span></div>
+                <div style="font-family:var(--fnum);font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.v }}<span style="font-size:12px;font-weight:400;color:var(--ink3);margin-left:5px">{{ k.unit }}</span></div>
                 <div style="font-size:12px;color:var(--ink2);margin-top:2px">{{ k.sub }}</div>
               </div>
             </div>
@@ -42,20 +42,20 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <div role="group" aria-label="Filter by state" style="{{ chipWrap }}">
             <sc-for list="{{ stateChips }}" as="c" hint-placeholder-count="4">
-              <button onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" style="height:32px;padding:0 10px;border:1px solid {{ c.bd }};border-radius:0;background:{{ c.bg }};color:{{ c.fg }};display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;min-width:0;--hbg:{{ c.hbg }}" style-hover="background:var(--hbg)">{{ c.icon }}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ c.label }}</span><span style="font-family:var(--fnum);font-size:11px;opacity:.75;margin-left:{{ c.nml }}">{{ c.n }}</span></button>
+              <button onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" style="height:32px;padding:0 10px;border:1px solid {{ c.bd }};border-radius:var(--r-c);background:{{ c.bg }};color:{{ c.fg }};display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;min-width:0;--hbg:{{ c.hbg }}" style-hover="background:var(--hbg)">{{ c.icon }}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ c.label }}</span><span style="font-family:var(--fnum);font-size:11px;opacity:.75;margin-left:{{ c.nml }}">{{ c.n }}</span></button>
             </sc-for>
           </div>
           <sc-if value="{{ chipSpacer }}" hint-placeholder-val="{{ true }}"><span style="flex:1"></span></sc-if>
           <div style="{{ selWrap }}">
-            <select value="{{ typeVal }}" onChange="{{ onType }}" aria-label="Transfer type" style="height:32px;min-width:0;border:1px solid var(--line);border-radius:0;background:var(--surf);padding:0 8px;font-size:12.5px" style-hover="border-color:var(--ink3)">
+            <select value="{{ typeVal }}" onChange="{{ onType }}" aria-label="Transfer type" style="height:32px;min-width:0;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);padding:0 8px;font-size:12.5px" style-hover="border-color:var(--ink3)">
               <sc-for list="{{ typeOpts }}" as="o" hint-placeholder-count="6"><option value="{{ o }}">{{ o }}</option></sc-for>
             </select>
-            <select value="{{ sortVal }}" onChange="{{ onSort }}" aria-label="Sort transfers" style="height:32px;min-width:0;border:1px solid var(--line);border-radius:0;background:var(--surf);padding:0 8px;font-size:12.5px" style-hover="border-color:var(--ink3)">
+            <select value="{{ sortVal }}" onChange="{{ onSort }}" aria-label="Sort transfers" style="height:32px;min-width:0;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);padding:0 8px;font-size:12.5px" style-hover="border-color:var(--ink3)">
               <sc-for list="{{ sortOpts }}" as="o" hint-placeholder-count="4"><option value="{{ o }}">{{ o }}</option></sc-for>
             </select>
           </div>
         </div>
-        <section aria-label="Ongoing transfers across all terminals" style="background:var(--surf);border:1px solid var(--pBd);{{ secOv }}">
+        <section aria-label="Ongoing transfers across all terminals" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);{{ secOv }}">
           <sc-if value="{{ isWide }}" hint-placeholder-val="{{ true }}">
             <div style="display:grid;grid-template-columns:{{ cols }};column-gap:12px;min-width:{{ wideMin }};padding:8px 14px;font-size:12.5px;color:var(--ink3);border-bottom:1px solid var(--line)">
               <span>Terminal</span><span>Transfer</span><span>Product</span><span>Route</span><span>Progress</span><span style="text-align:right;white-space:nowrap">kL done / planned</span><span style="text-align:right">kL/h</span><span style="white-space:nowrap">Finish · start</span><span>State</span>
@@ -71,14 +71,14 @@
             <sc-for list="{{ rows }}" as="r" hint-placeholder-count="10">
               <sc-if value="{{ r.group }}" hint-placeholder-val="{{ false }}">
                 <div style="{{ groupStyle }};border-top:{{ r.gbt }};animation:{{ r.ganim }}">
-                  <span style="font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.gName }}</span>
+                  <span style="font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.gName }}</span>
                   <span style="font-size:11.5px;color:var(--ink3);white-space:nowrap">{{ r.gSub }}</span>
                   <span style="margin-left:auto;font-family:var(--fnum);font-size:11.5px;color:var(--ink3);white-space:nowrap">{{ r.gCount }}</span>
                 </div>
               </sc-if>
               <sc-if value="{{ isWide }}" hint-placeholder-val="{{ true }}">
-                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ cols }};column-gap:12px;min-width:{{ wideMin }};align-items:center;padding:8px 14px;border:0;border-top:{{ r.bt }};border-bottom:1px solid var(--line2);border-radius:0;background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
-                  <span style="min-width:0"><span style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.term }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.termSub }}</span></span>
+                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ cols }};column-gap:12px;min-width:{{ wideMin }};align-items:center;padding:8px 14px;border:0;border-top:{{ r.bt }};border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
+                  <span style="min-width:0"><span style="display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.term }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.termSub }}</span></span>
                   <span style="min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span><span style="display:block;font-family:var(--fid);font-size:11px;letter-spacing:-.02em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.sub }}</span></span>
                   <span style="min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="width:9px;height:9px;flex:none;background:{{ r.color }}"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">{{ r.prod }}</span></span>
                   <span style="min-width:0;font-family:var(--fnum);font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.route }}</span>
@@ -90,7 +90,7 @@
                 </button>
               </sc-if>
               <sc-if value="{{ isMid }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ midCols }};column-gap:12px;align-items:center;padding:9px 12px;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
+                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:{{ midCols }};column-gap:12px;align-items:center;padding:9px 12px;border:0;border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
                   <span style="min-width:0">
                     <sc-if value="{{ r.showTerm }}" hint-placeholder-val="{{ false }}"><span style="display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.termLine }}</span></sc-if>
                     <span style="display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span>
@@ -112,9 +112,9 @@
                 </button>
               </sc-if>
               <sc-if value="{{ isCards }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:12px 14px;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
+                <button onClick="{{ r.onClick }}" title="{{ r.tip }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:12px 14px;border:0;border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:transparent;text-align:left;animation:{{ r.anim }}" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
                   <sc-if value="{{ r.showTerm }}" hint-placeholder-val="{{ false }}"><span style="grid-column:1 / -1;min-width:0;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.termLine }}</span></sc-if>
-                  <span style="min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span>
+                  <span style="min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</span>
                   <span style="display:flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;justify-self:end;color:{{ r.stFg }}">{{ r.icon }}{{ r.state }}</span>
                   <span style="min-width:0;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);white-space:nowrap"><span style="width:9px;height:9px;flex:none;background:{{ r.color }}"></span><span style="flex:none">{{ r.prod }}</span><span style="flex:none;color:var(--ink4)">·</span><span style="min-width:0;font-family:var(--fnum);overflow:hidden;text-overflow:ellipsis">{{ r.route }}</span></span>
                   <span style="font-family:var(--fnum);font-size:12px;color:var(--ink2);white-space:nowrap;justify-self:end">{{ r.flowKl }}</span>
@@ -133,19 +133,19 @@
   <sc-if value="{{ showList }}" hint-placeholder-val="{{ true }}">
     <aside aria-label="Transfers at terminal" style="width:{{ listW }};flex:none;border-right:1px solid var(--line);background:var(--surf);display:flex;flex-direction:column;min-height:0">
       <div style="padding:18px 18px 14px;border-bottom:1px solid var(--line)">
-        <div style="font-size:18px;font-weight:600">Transfers</div>
+        <div style="font-size:18px;font-weight:500">Transfers</div>
         <div title="{{ t.name }}" style="font-size:13px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.name }}</div>
         <div role="group" aria-label="Transfers view" style="display:flex;margin-top:12px">
-          <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:0;background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
+          <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:var(--r-c);background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
         </div>
       </div>
       <div style="flex:1;min-height:0;overflow:auto">
         <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
-          <div style="font-size:12.5px;font-weight:600;color:var(--ink2);padding:14px 18px 6px;background:var(--surf2);border-bottom:1px solid var(--line2)">{{ g.label }}</div>
+          <div style="font-size:12.5px;font-weight:500;color:var(--ink2);padding:14px 18px 6px;background:var(--surf2);border-bottom:1px solid var(--line2)">{{ g.label }}</div>
           <sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}"><div style="padding:10px 18px;font-size:12.5px;color:var(--ink3)">{{ g.emptyText }}</div></sc-if>
           <sc-for list="{{ g.items }}" as="x" hint-placeholder-count="3">
-            <button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" title="{{ x.tip }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:11px 18px 12px;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:{{ x.bg }};text-align:left;box-shadow:{{ x.sh }};--hbg:{{ x.hbg }}" style-hover="background:var(--hbg)">
-              <span style="min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.title }}</span>
+            <button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" title="{{ x.tip }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:11px 18px 12px;border:0;border-bottom:1px solid var(--line2);border-radius:var(--r-c);background:{{ x.bg }};text-align:left;box-shadow:{{ x.sh }};--hbg:{{ x.hbg }}" style-hover="background:var(--hbg)">
+              <span style="min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.title }}</span>
               <span style="font-family:var(--fnum);font-size:12.5px;white-space:nowrap;color:var(--ink2)">{{ x.pct }}</span>
               <span style="grid-column:1 / -1;min-width:0;font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.sub }}</span>
               <span style="grid-column:1 / -1;min-width:0;display:flex;align-items:center;gap:10px;margin-top:4px">
@@ -164,16 +164,16 @@
     <sc-if value="{{ mobileTop }}" hint-placeholder-val="{{ false }}">
       <div style="padding:12px 16px 0;display:flex;flex-direction:column;gap:12px">
         <div role="group" aria-label="Transfers view" style="display:flex">
-          <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;min-width:0;height:32px;padding:0 12px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:0;background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
+          <sc-for list="{{ viewOpts }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="flex:1;min-width:0;height:32px;padding:0 12px;border:1px solid {{ v.bd }};margin-left:{{ v.ml }};border-radius:var(--r-c);background:{{ v.bg }};color:{{ v.fg }};font-size:12px;white-space:nowrap;--hbg:{{ v.hbg }}" style-hover="background:var(--hbg)">{{ v.label }}</button></sc-for>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
-          <span style="font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.name }}</span>
+          <span style="font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.name }}</span>
           <span style="margin-left:auto;font-size:12px;color:var(--ink3);white-space:nowrap">{{ stripCount }}</span>
         </div>
         <div role="group" aria-label="Transfers at terminal" style="display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 16px;margin:0 -16px;padding:0 16px 6px">
           <sc-for list="{{ strip }}" as="x" hint-placeholder-count="3">
-            <button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" title="{{ x.tip }}" style="flex:none;width:{{ stripW }};scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px 12px;border:1px solid {{ x.sbd }};border-radius:0;background:{{ x.cbg }};text-align:left;box-shadow:{{ x.sh }};--hbg:{{ x.hbg }}" style-hover="background:var(--hbg)">
-              <span style="min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.title }}</span>
+            <button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" title="{{ x.tip }}" style="flex:none;width:{{ stripW }};scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px 12px;border:1px solid {{ x.sbd }};border-radius:var(--r-c);background:{{ x.cbg }};text-align:left;box-shadow:{{ x.sh }};--hbg:{{ x.hbg }}" style-hover="background:var(--hbg)">
+              <span style="min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.title }}</span>
               <span style="font-family:var(--fnum);font-size:12px;white-space:nowrap;color:var(--ink2)">{{ x.pct }}</span>
               <span style="grid-column:1 / -1;min-width:0;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.sub }}</span>
               <span style="grid-column:1 / -1;min-width:0;display:flex;align-items:center;gap:8px;margin-top:3px">
@@ -188,9 +188,9 @@
     </sc-if>
     <sc-if value="{{ noneSelected }}" hint-placeholder-val="{{ false }}">
       <div style="padding:{{ dPad }};max-width:600px;display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:22px;font-weight:600">No transfers at this terminal</div>
+        <div style="font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08">No transfers at this terminal</div>
         <div style="color:var(--ink2);text-wrap:pretty">{{ marineNote }}</div>
-        <button onClick="{{ goNetwork }}" style="align-self:flex-start;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap" style-hover="background:var(--surf2)">Choose another terminal</button>
+        <button onClick="{{ goNetwork }}" style="align-self:flex-start;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);white-space:nowrap" style-hover="background:var(--surf2)">Choose another terminal</button>
       </div>
     </sc-if>
     <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
@@ -199,7 +199,7 @@
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 320px">
           <h1 style="margin:0;font-size:{{ h1Fs }};font-weight:500;letter-spacing:-.015em;line-height:1.15;overflow-wrap:anywhere">{{ x.title }}</h1>
           <div style="display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);align-items:center;min-width:0">
-            <span style="display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;color:{{ x.stFg }}">{{ x.stIcon }}{{ x.state }}</span>
+            <span style="display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap;color:{{ x.stFg }}">{{ x.stIcon }}{{ x.state }}</span>
             <span style="font-family:var(--fid);font-size:12.5px;white-space:nowrap">{{ x.id }}</span>
             <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="width:10px;height:10px;flex:none;background:{{ x.color }}"></span>{{ x.prod }}</span>
             <span style="white-space:nowrap">Batch <span style="font-family:var(--fid);font-size:12.5px">{{ x.batch }}</span></span>
@@ -207,16 +207,16 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;min-width:0">
-          <span style="display:flex;align-items:center;gap:7px;min-height:34px;padding:6px 10px;border:1px solid {{ x.frBd }};background:{{ x.frBg }};font-size:12.5px;color:{{ x.frFg }};min-width:0">{{ x.frIcon }}<span style="min-width:0"><b style="font-weight:600">{{ x.frLabel }}</b> · {{ x.frSub }}</span></span>
+          <span style="display:flex;align-items:center;gap:7px;min-height:34px;padding:6px 10px;border:1px solid {{ x.frBd }};background:{{ x.frBg }};font-size:12.5px;color:{{ x.frFg }};min-width:0">{{ x.frIcon }}<span style="min-width:0"><b style="font-weight:500">{{ x.frLabel }}</b> · {{ x.frSub }}</span></span>
           <sc-if value="{{ x.canSim }}" hint-placeholder-val="{{ false }}">
             <button onClick="{{ toggleLoss }}" style="border:0;background:transparent;padding:0;color:var(--acc);font-size:12.5px;white-space:nowrap" style-hover="text-decoration:underline">{{ lossLabel }}</button>
           </sc-if>
-          <button onClick="{{ logEvent }}" disabled="{{ noAct }}" title="{{ actTitle }}" style="height:34px;padding:0 14px;border:0;border-radius:0;background:var(--ink);color:var(--surf);font-weight:600;display:flex;align-items:center;gap:7px;white-space:nowrap;opacity:{{ actOp }};cursor:{{ actCur }}" style-enabled:hover="background:var(--ink2)">{{ actIcon }}{{ logLabel }}</button>
+          <button onClick="{{ logEvent }}" disabled="{{ noAct }}" title="{{ actTitle }}" style="height:34px;padding:0 14px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;display:flex;align-items:center;gap:7px;white-space:nowrap;opacity:{{ actOp }};cursor:{{ actCur }}" style-enabled:hover="background:var(--ink2)">{{ actIcon }}{{ logLabel }}</button>
         </div>
       </div>
 
-      <section aria-label="Transfer route" style="background:var(--surf);border:1px solid var(--pBd);animation:{{ dA1 }}">
-        <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:600">Route</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.routeText }}</span><div style="flex:1"></div><span style="font-size:12px;color:var(--barInk3);font-weight:400">{{ routeHint }}</span></div>
+      <section aria-label="Transfer route" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);animation:{{ dA1 }}">
+        <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:500">Route</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.routeText }}</span><div style="flex:1"></div><span style="font-size:12px;color:var(--barInk3);font-weight:400">{{ routeHint }}</span></div>
         <sc-if value="{{ routeSvgOn }}" hint-placeholder-val="{{ true }}"><div>{{ routeSvg }}</div></sc-if>
         <sc-if value="{{ routeListOn }}" hint-placeholder-val="{{ false }}">
           <div style="padding:14px 14px 16px;display:flex;flex-direction:column">
@@ -225,13 +225,13 @@
                 <div role="{{ n.role }}" tabIndex="{{ n.tab }}" aria-pressed="{{ n.pressed }}" aria-label="{{ n.aria }}" onClick="{{ n.onClick }}" onKeyDown="{{ n.onKey }}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border:1px solid {{ n.bd }};background:{{ n.bg }};box-shadow:{{ n.sh }};cursor:{{ n.cursor }}">
                   <span style="min-width:0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ n.kicker }}</span>
                   <span style="font-size:11.5px;white-space:nowrap;color:{{ n.asideFg }}">{{ n.aside }}</span>
-                  <span style="grid-column:1 / -1;min-width:0;font-weight:600;overflow-wrap:anywhere">{{ n.title }}</span>
+                  <span style="grid-column:1 / -1;min-width:0;font-weight:500;overflow-wrap:anywhere">{{ n.title }}</span>
                   <span style="grid-column:1 / -1;min-width:0;font-size:12.5px;color:var(--ink2)">{{ n.sub }}</span>
                   <sc-if value="{{ n.hasBar }}" hint-placeholder-val="{{ false }}">
                     <span style="grid-column:1 / -1;min-width:0;display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1;min-width:20px;height:6px;background:var(--surf3);overflow:hidden"><span class="tn-bar" style="display:block;height:6px;width:{{ n.barW }};background:{{ n.barC }}"></span></span><span style="font-size:12px;color:var(--ink2);white-space:nowrap">{{ n.barT }}</span></span>
                   </sc-if>
                   <span style="grid-column:1 / -1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;margin-top:2px">
-                    <sc-for list="{{ n.metrics }}" as="m" hint-placeholder-count="2"><span style="white-space:nowrap"><span style="color:var(--ink3)">{{ m.k }}</span> <b style="font-weight:600;color:{{ m.fg }};font-style:{{ m.fs }}">{{ m.v }}</b></span></sc-for>
+                    <sc-for list="{{ n.metrics }}" as="m" hint-placeholder-count="2"><span style="white-space:nowrap"><span style="color:var(--ink3)">{{ m.k }}</span> <b style="font-weight:500;color:{{ m.fg }};font-style:{{ m.fs }}">{{ m.v }}</b></span></sc-for>
                   </span>
                 </div>
               </sc-if>
@@ -245,12 +245,12 @@
 
       <div style="display:grid;grid-template-columns:{{ mainCols }};gap:{{ dGap }};align-items:start;animation:{{ dA2 }}">
         <div style="display:flex;flex-direction:column;gap:{{ dGap }};min-width:0">
-          <section aria-label="Progress" style="background:var(--surf);border:1px solid var(--pBd)">
-            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:600">Progress</span></div>
+          <section aria-label="Progress" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
+            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:500">Progress</span></div>
             <div style="padding:{{ secPad }};display:flex;flex-direction:column;gap:16px">
               <div style="display:flex;flex-wrap:wrap;gap:14px 20px;align-items:stretch">
                 <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">Planned</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.planned }}</div></div>
-                <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">{{ x.recvWord }}</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:600;line-height:1.15;white-space:nowrap">{{ x.recv }}</div><div style="font-size:12.5px;color:var(--ink2)">{{ x.pctText }}</div></div>
+                <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">{{ x.recvWord }}</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.recv }}</div><div style="font-size:12.5px;color:var(--ink2)">{{ x.pctText }}</div></div>
                 <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">Remaining</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.remaining }}</div></div>
                 <div style="flex:1.6 1 210px;padding:10px 14px;background:var(--surf2)"><div style="font-size:13px;color:var(--ink3)">Estimated completion</div><div style="font-size:{{ numFs }};font-weight:500;line-height:1.15;color:{{ x.etaFg }};font-style:{{ x.etaFs }}">{{ x.eta }}</div><div style="font-size:12.5px;color:var(--ink2);text-wrap:pretty">{{ x.etaNote }}</div></div>
               </div>
@@ -264,25 +264,25 @@
               </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 28px;border-top:1px solid var(--line);padding-top:6px">
                 <sc-for list="{{ x.kpis }}" as="k" hint-placeholder-count="6">
-                  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="flex:none;color:var(--ink2)">{{ k.k }}</span><span style="min-width:0;text-align:right"><b style="font-weight:600;color:{{ k.fg }};font-style:{{ k.fs }};white-space:nowrap">{{ k.v }}</b> <span style="font-size:12px;color:var(--ink3)">{{ k.u }}</span></span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;padding:7px 0;border-bottom:1px solid var(--line2)"><span style="flex:none;color:var(--ink2)">{{ k.k }}</span><span style="min-width:0;text-align:right"><b style="font-weight:500;color:{{ k.fg }};font-style:{{ k.fs }};white-space:nowrap">{{ k.v }}</b> <span style="font-size:12px;color:var(--ink3)">{{ k.u }}</span></span></div>
                 </sc-for>
               </div>
             </div>
           </section>
 
-          <section aria-label="Flow rate trend" style="background:var(--surf);border:1px solid var(--pBd)">
-            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:600">Flow rate</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.flowCaption }}</span></div>
+          <section aria-label="Flow rate trend" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
+            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:500">Flow rate</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.flowCaption }}</span></div>
             <sc-if value="{{ chart }}" hint-placeholder-val="{{ true }}"><div style="padding:12px 16px">{{ chart }}</div></sc-if>
           </section>
 
-          <section aria-label="Measurement basis" style="background:var(--surf);border:1px solid var(--pBd)">
-            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:600">Quantities by measurement basis</span></div>
+          <section aria-label="Measurement basis" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
+            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:500">Quantities by measurement basis</span></div>
             <sc-if value="{{ basisTable }}" hint-placeholder-val="{{ true }}">
-              <div style="display:grid;grid-template-columns:{{ basisCols }};column-gap:12px;padding:9px 16px;font-weight:600;border-bottom:2px solid var(--line)"><span>Basis</span><span style="text-align:right">Planned</span><span style="text-align:right">{{ x.recvWord }}</span><span style="text-align:right">Remaining</span></div>
+              <div style="display:grid;grid-template-columns:{{ basisCols }};column-gap:12px;padding:9px 16px;font-weight:500;border-bottom:2px solid var(--line)"><span>Basis</span><span style="text-align:right">Planned</span><span style="text-align:right">{{ x.recvWord }}</span><span style="text-align:right">Remaining</span></div>
               <sc-for list="{{ x.basis }}" as="b" hint-placeholder-count="3">
                 <div style="display:grid;grid-template-columns:{{ basisCols }};column-gap:12px;padding:9px 16px;border-bottom:1px solid var(--line2);align-items:baseline">
                   <span style="min-width:0">{{ b.label }} <span style="font-size:12.5px;color:var(--ink3)">{{ b.unit }}</span></span>
-                  <span style="text-align:right;white-space:nowrap">{{ b.p }}</span><span style="text-align:right;font-weight:600;white-space:nowrap">{{ b.r }}</span><span style="text-align:right;white-space:nowrap">{{ b.m }}</span>
+                  <span style="text-align:right;white-space:nowrap">{{ b.p }}</span><span style="text-align:right;font-weight:500;white-space:nowrap">{{ b.r }}</span><span style="text-align:right;white-space:nowrap">{{ b.m }}</span>
                 </div>
               </sc-for>
             </sc-if>
@@ -292,7 +292,7 @@
                   <div style="min-width:0">{{ b.label }} <span style="font-size:12.5px;color:var(--ink3)">{{ b.unit }}</span></div>
                   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px">
                     <span style="min-width:0"><span style="display:block;font-size:11.5px;color:var(--ink3)">Planned</span><span style="font-family:var(--fnum);white-space:nowrap">{{ b.p }}</span></span>
-                    <span style="min-width:0"><span style="display:block;font-size:11.5px;color:var(--ink3)">{{ x.recvWord }}</span><span style="font-family:var(--fnum);font-weight:600;white-space:nowrap">{{ b.r }}</span></span>
+                    <span style="min-width:0"><span style="display:block;font-size:11.5px;color:var(--ink3)">{{ x.recvWord }}</span><span style="font-family:var(--fnum);font-weight:500;white-space:nowrap">{{ b.r }}</span></span>
                     <span style="min-width:0"><span style="display:block;font-size:11.5px;color:var(--ink3)">Remaining</span><span style="font-family:var(--fnum);white-space:nowrap">{{ b.m }}</span></span>
                   </div>
                 </div>
@@ -301,10 +301,10 @@
             <div style="padding:9px 16px;font-size:12.5px;color:var(--ink3);text-wrap:pretty">{{ x.basisNote }}</div>
           </section>
 
-          <section aria-label="Reconciliation" style="background:var(--surf);border:1px solid var(--pBd)">
-            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:600">Reconciliation</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.reconState }} · {{ x.reconNote }}</span></div>
+          <section aria-label="Reconciliation" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
+            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:500">Reconciliation</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ x.reconState }} · {{ x.reconNote }}</span></div>
             <sc-if value="{{ reconTable }}" hint-placeholder-val="{{ true }}">
-              <div style="display:grid;grid-template-columns:{{ reconCols }};column-gap:12px;padding:9px 16px;font-weight:600;border-bottom:2px solid var(--line)"><span>Figure</span><span style="text-align:right;white-space:nowrap">kL @ 15 °C</span><span style="text-align:right;white-space:nowrap">Mass t</span><span style="text-align:right;white-space:nowrap">Δ kL</span><span style="text-align:right;white-space:nowrap">Δ %</span></div>
+              <div style="display:grid;grid-template-columns:{{ reconCols }};column-gap:12px;padding:9px 16px;font-weight:500;border-bottom:2px solid var(--line)"><span>Figure</span><span style="text-align:right;white-space:nowrap">kL @ 15 °C</span><span style="text-align:right;white-space:nowrap">Mass t</span><span style="text-align:right;white-space:nowrap">Δ kL</span><span style="text-align:right;white-space:nowrap">Δ %</span></div>
               <sc-for list="{{ x.recon }}" as="r" hint-placeholder-count="5">
                 <div style="display:grid;grid-template-columns:{{ reconCols }};column-gap:12px;padding:9px 16px;border-bottom:1px solid var(--line2);align-items:baseline;background:{{ r.bg }}">
                   <span style="min-width:0"><span style="display:block;font-weight:{{ r.fw }}">{{ r.label }}</span><span style="display:block;font-size:12px;color:var(--ink3);overflow-wrap:anywhere">{{ r.doc }}</span></span>
@@ -332,19 +332,19 @@
         </div>
 
         <div style="{{ sideCol }};gap:{{ dGap }};min-width:0">
-          <section aria-label="Readings" style="background:var(--surf);border:1px solid var(--pBd)">
+          <section aria-label="Readings" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
             <div role="tablist" aria-label="Inspect" style="display:flex;background:var(--bar)">
               <sc-for list="{{ inspTabs }}" as="tb" hint-placeholder-count="2">
-                <button role="tab" aria-selected="{{ tb.on }}" onClick="{{ tb.onClick }}" style="flex:1;min-width:0;height:38px;padding:0 10px;border:0;border-radius:0;background:{{ tb.bg }};color:{{ tb.fg }};font-weight:600;--hbg:{{ tb.hbg }}" style-hover="background:var(--hbg)"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ tb.label }}</span></button>
+                <button role="tab" aria-selected="{{ tb.on }}" onClick="{{ tb.onClick }}" style="flex:1;min-width:0;height:38px;padding:0 10px;border:0;border-radius:var(--r-c);background:{{ tb.bg }};color:{{ tb.fg }};font-weight:500;--hbg:{{ tb.hbg }}" style-hover="background:var(--hbg)"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ tb.label }}</span></button>
               </sc-for>
             </div>
             <div key="{{ inspKey }}" style="padding:14px 16px 10px;animation:{{ inspAnim }}">
-              <div style="font-weight:600;font-size:15px;overflow-wrap:anywhere">{{ insp.title }}</div>
+              <div style="font-weight:500;font-size:15px;overflow-wrap:anywhere">{{ insp.title }}</div>
               <div style="font-size:12.5px;color:var(--ink3);margin:2px 0 8px">{{ insp.sub }}</div>
               <sc-for list="{{ insp.rows }}" as="m" hint-placeholder-count="6">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line2)">
                   <span style="min-width:0">{{ m.k }}</span>
-                  <span style="text-align:right;font-weight:600;font-style:{{ m.fs }};color:{{ m.vf }};white-space:nowrap">{{ m.v }}</span>
+                  <span style="text-align:right;font-weight:500;font-style:{{ m.fs }};color:{{ m.vf }};white-space:nowrap">{{ m.v }}</span>
                 </div>
               </sc-for>
               <sc-if value="{{ insp.link }}" hint-placeholder-val="{{ false }}">
@@ -353,8 +353,8 @@
             </div>
           </section>
 
-          <section aria-label="Event timeline" style="background:var(--surf);border:1px solid var(--pBd)">
-            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:600">Event timeline</span></div>
+          <section aria-label="Event timeline" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
+            <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:500">Event timeline</span></div>
             <div style="padding:14px 16px 4px">
               <sc-for list="{{ x.events }}" as="e" hint-placeholder-count="9">
                 <div key="{{ e.key }}" style="display:grid;grid-template-columns:68px 14px minmax(0,1fr);gap:10px;padding-bottom:14px;animation:{{ e.anim }}">
@@ -368,8 +368,8 @@
         </div>
       </div>
 
-      <section aria-label="Berth occupancy" style="background:var(--surf);border:1px solid var(--pBd);animation:{{ dA3 }}">
-        <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:600">Berth occupancy</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ berthRange }}</span><div style="flex:1"></div><button onClick="{{ goSchedule }}" style="border:0;background:transparent;color:var(--barAcc);display:flex;gap:5px;align-items:center;padding:0;white-space:nowrap" style-hover="text-decoration:underline">Scheduling board {{ I.arrowR }}</button></div>
+      <section aria-label="Berth occupancy" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);animation:{{ dA3 }}">
+        <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap"><span style="font-weight:500">Berth occupancy</span><span style="min-width:0;font-size:12px;color:var(--barInk3);font-weight:400">{{ berthRange }}</span><div style="flex:1"></div><button onClick="{{ goSchedule }}" style="border:0;background:transparent;color:var(--barAcc);display:flex;gap:5px;align-items:center;padding:0;white-space:nowrap" style-hover="text-decoration:underline">Scheduling board {{ I.arrowR }}</button></div>
         <sc-if value="{{ noBerths }}" hint-placeholder-val="{{ false }}"><div style="padding:16px;color:var(--ink3)">This terminal has no berths configured.</div></sc-if>
         <sc-if value="{{ hasBerths }}" hint-placeholder-val="{{ true }}">
         <div style="overflow-x:auto">
@@ -380,10 +380,10 @@
             </div>
             <sc-for list="{{ bLanes }}" as="ln" hint-placeholder-count="2">
               <div style="display:grid;grid-template-columns:110px 1fr;height:{{ ln.h }};border-top:1px solid var(--line2)">
-                <span style="position:sticky;left:0;z-index:4;align-self:stretch;display:flex;align-items:center;min-width:0;margin-left:-16px;padding:0 8px 0 16px;background:var(--surf);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ln.name }}</span>
+                <span style="position:sticky;left:0;z-index:4;align-self:stretch;display:flex;align-items:center;min-width:0;margin-left:-16px;padding:0 8px 0 16px;background:var(--surf);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ln.name }}</span>
                 <div style="position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/12 - 1px),var(--line2) calc(100%/12 - 1px),var(--line2) calc(100%/12))">
                   <sc-for list="{{ ln.items }}" as="b" hint-placeholder-count="2">
-                    <button onClick="{{ b.onClick }}" title="{{ b.title }}" aria-pressed="{{ b.pressed }}" style="position:absolute;top:{{ b.top }};height:26px;left:{{ b.x }};width:{{ b.w }};display:flex;align-items:center;min-width:0;border:1px solid {{ b.bd }};border-radius:0;background:{{ b.bg }};color:{{ b.fg }};padding:0 7px;font-size:12px;text-align:left;overflow:hidden" style-hover="box-shadow:0 0 0 2px var(--accLine);z-index:2"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.label }}</span></button>
+                    <button onClick="{{ b.onClick }}" title="{{ b.title }}" aria-pressed="{{ b.pressed }}" style="position:absolute;top:{{ b.top }};height:26px;left:{{ b.x }};width:{{ b.w }};display:flex;align-items:center;min-width:0;border:1px solid {{ b.bd }};border-radius:var(--r-c);background:{{ b.bg }};color:{{ b.fg }};padding:0 7px;font-size:12px;text-align:left;overflow:hidden" style-hover="box-shadow:0 0 0 2px var(--accLine);z-index:2"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.label }}</span></button>
                   </sc-for>
                   <div style="position:absolute;top:-4px;bottom:-4px;left:{{ nowX }};width:2px;background:var(--acc);z-index:3;pointer-events:none"></div>
                 </div>
@@ -438,7 +438,7 @@ class Component extends DCLogic {
   routeSvg(D, ctx, t, tr, dst, st, p, flow, meterLost, insp) {
     const h = React.createElement, dark = ctx.theme === 'dark';
     const C = dark ? { bg: '#24282c', water: '#1e2a33', quay: '#3a4046', line: '#4b5259', pipe: '#59616a', act: '#e5e8eb', sel: '#7fb0ff', selSoft: 'rgba(127,176,255,.14)', pause: '#f2a531', txt: '#e5e8eb', mute: '#a4abb2', faint: '#7f878f', eq: '#30353a', eqBd: '#a3aab1', hull: '#2f353b', shell: '#353a40', hatch: 'rgba(0,0,0,.38)' } : { bg: '#dcdfe2', water: '#c6d0d8', quay: '#b9bec3', line: '#9ea4aa', pipe: '#9aa0a6', act: '#23272b', sel: '#1f63c4', selSoft: 'rgba(31,99,196,.12)', pause: '#c27a00', txt: '#23272b', mute: '#4f575f', faint: '#6f777e', eq: '#f4f5f6', eqBd: '#5b636b', hull: '#eef0f1', shell: '#f4f5f6', hatch: 'rgba(0,0,0,.30)' };
-    const SANS = 'Barlow, system-ui, sans-serif', MONO = "'Overpass Mono', ui-monospace, monospace";
+    const SANS = "'Hanken Grotesk', system-ui, sans-serif", MONO = "'Hanken Grotesk', system-ui, sans-serif";
     const W = 1200, H = 310, Y = 140, K = []; let n = 0; const k = () => 'r' + (n++);
     const T = (x, y, s, o = {}) => K.push(h('text', { key: k(), x, y, fontFamily: SANS, fontSize: 15, fill: C.mute, ...o }, s));
     const val = (x, y, label, v, o = {}) => { T(x, y, label, { fontSize: 14, fill: C.faint, textAnchor: o.a || 'middle' }); T(x, y + 20, v == null ? 'Unavailable' : v, { fontSize: 17, fontWeight: 600, fill: v == null ? C.faint : C.txt, fontStyle: v == null ? 'italic' : 'normal', textAnchor: o.a || 'middle' }); };

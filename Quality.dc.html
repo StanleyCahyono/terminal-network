@@ -20,42 +20,42 @@
 <div style="padding:{{ L.pad }};display:flex;flex-direction:column;gap:{{ L.secGap }};min-width:0">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px 24px;flex-wrap:wrap">
     <div style="flex:0 1 auto;min-width:0">
-      <h1 style="margin:0;font-size:{{ L.h1 }};font-weight:500;letter-spacing:-.015em;line-height:1.1">Quality and traceability</h1>
+      <h1 style="margin:0;font-size:{{ L.h1 }};font-weight:500;letter-spacing:-.025em;line-height:1.1">Quality and traceability</h1>
       <div style="font-size:12px;color:var(--ink3);margin-top:4px">{{ scopeText }}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0">
       <div role="group" aria-label="Filter samples by status" style="display:flex;flex-wrap:wrap;gap:4px;min-width:0">
         <sc-for list="{{ statusChips }}" as="c" hint-placeholder-count="6">
-          <button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" style="height:{{ L.ctlH }};padding:0 10px;border:1px solid {{ c.bd }};border-radius:0;background:{{ c.bg }};color:{{ c.fg }};display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;--hb:{{ c.hb }};--hbg:{{ c.hbg }}" style-hover="border-color:var(--hb);background:var(--hbg)">{{ c.icon }}<span>{{ c.label }}</span><span style="font-family:var(--fnum);font-size:11px;opacity:.75"><span key="{{ c.nKey }}" style="display:inline-block;animation:tnfade var(--t-med) var(--ease-out) both">{{ c.n }}</span></span></button>
+          <button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" style="height:{{ L.ctlH }};padding:0 10px;border:1px solid {{ c.bd }};border-radius:var(--r-c);background:{{ c.bg }};color:{{ c.fg }};display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;--hb:{{ c.hb }};--hbg:{{ c.hbg }}" style-hover="border-color:var(--hb);background:var(--hbg)">{{ c.icon }}<span>{{ c.label }}</span><span style="font-family:var(--fnum);font-size:11px;opacity:.75"><span key="{{ c.nKey }}" style="display:inline-block;animation:tnfade var(--t-med) var(--ease-out) both">{{ c.n }}</span></span></button>
         </sc-for>
       </div>
       <div role="group" aria-label="Sample scope" style="display:flex;border:1px solid var(--line);background:var(--surf)">
         <sc-for list="{{ scopeOpts }}" as="o" hint-placeholder-count="2">
-          <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" style="height:{{ L.ctlHi }};padding:0 11px;border:0;border-radius:0;background:{{ o.bg }};color:{{ o.fg }};font-size:12px;white-space:nowrap;--hbg:{{ o.hbg }}" style-hover="background:var(--hbg)">{{ o.label }}</button>
+          <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" style="height:{{ L.ctlHi }};padding:0 11px;border:0;border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;white-space:nowrap;--hbg:{{ o.hbg }}" style-hover="background:var(--hbg)">{{ o.label }}</button>
         </sc-for>
       </div>
     </div>
   </div>
 
   <div style="display:grid;grid-template-columns:{{ L.cols2 }};gap:{{ L.colGap }};align-items:start;min-width:0">
-    <section aria-label="Samples" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);min-width:0">
+    <section aria-label="Samples" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);min-width:0">
       <sc-if value="{{ L.head }}" hint-placeholder-val="{{ true }}">
-        <div style="display:grid;grid-template-columns:{{ L.cols }};column-gap:{{ L.cg }};padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--ink);border-bottom:1px solid var(--line)">
+        <div style="display:grid;grid-template-columns:{{ L.cols }};column-gap:{{ L.cg }};padding:8px 14px;font-size:12.5px;font-weight:500;color:var(--ink);border-bottom:1px solid var(--line)">
           <sc-for list="{{ L.heads }}" as="hd" hint-placeholder-count="6"><span title="{{ hd }}" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ hd }}</span></sc-for>
         </div>
       </sc-if>
       <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
         <div key="{{ listKey }}" style="padding:28px 18px 30px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;animation:tnfade var(--t-med) var(--ease-out) both">
           <span style="color:var(--ink3)">{{ I.quality }}</span>
-          <div style="font-weight:600">{{ emptyTitle }}</div>
+          <div style="font-weight:500">{{ emptyTitle }}</div>
           <div style="font-size:12.5px;color:var(--ink3);max-width:440px">{{ emptyText }}</div>
-          <sc-if value="{{ emptyAct }}" hint-placeholder-val="{{ false }}"><button onClick="{{ emptyAct }}" style="margin-top:4px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:var(--surf);font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ emptyActLabel }}</button></sc-if>
+          <sc-if value="{{ emptyAct }}" hint-placeholder-val="{{ false }}"><button onClick="{{ emptyAct }}" style="margin-top:4px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ emptyActLabel }}</button></sc-if>
         </div>
       </sc-if>
       <div key="{{ listKey }}" style="animation:tnfade var(--t-med) var(--ease-out) both">
         <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
           <div role="button" tabindex="0" aria-pressed="{{ r.on }}" onClick="{{ r.onClick }}" onKeyDown="{{ r.onKey }}" style="display:grid;grid-template-columns:{{ L.cols }};grid-template-areas:{{ L.areas }};gap:{{ L.rowGap }};padding:{{ L.rowPad }};border-bottom:1px solid var(--line2);cursor:pointer;align-items:{{ L.rowAlign }};background:{{ r.bg }};box-shadow:{{ r.sh }};--rh:{{ r.rh }};--ra:{{ r.ra }}" style-hover="background:var(--rh)" style-active="background:var(--ra)" style-focus-visible="outline-offset:-2px">
-            <span style="grid-area:id;min-width:0"><span title="{{ r.id }}" style="display:block;font-family:var(--fid);font-size:11.5px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.id }}</span><sc-if value="{{ r.showTerm }}" hint-placeholder-val="{{ false }}"><span title="{{ r.term }}" style="display:block;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.term }}</span></sc-if></span>
+            <span style="grid-area:id;min-width:0"><span title="{{ r.id }}" style="display:block;font-family:var(--fid);font-size:11.5px;font-weight:500;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.id }}</span><sc-if value="{{ r.showTerm }}" hint-placeholder-val="{{ false }}"><span title="{{ r.term }}" style="display:block;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.term }}</span></sc-if></span>
             <span style="grid-area:prod;min-width:0;display:{{ L.prodDisp }};flex-wrap:wrap;align-items:center;column-gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:13px"><span style="width:9px;height:9px;flex:none;background:{{ r.color }}"></span><span title="{{ r.prod }}" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.prod }}</span></span><span title="{{ r.batch }}" style="display:block;min-width:0;max-width:100%;font-family:var(--fid);font-size:11px;letter-spacing:-.02em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.batch }}</span></span>
             <span title="{{ r.loc }}" style="grid-area:loc;min-width:0;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.loc }}</span>
             <span title="{{ r.at }}" style="grid-area:at;min-width:0;max-width:100%;justify-self:{{ L.endSelf }};font-family:var(--fnum);font-size:11.5px;color:{{ L.atFg }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.at }}</span>
@@ -71,25 +71,25 @@
         <section aria-label="Sample detail" style="{{ L.detSec }}">
           <sc-if value="{{ L.sheet }}" hint-placeholder-val="{{ false }}">
             <div style="position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 10px;background:var(--surf);border-bottom:1px solid var(--line)">
-              <button ref="{{ backRef }}" onClick="{{ closeSheet }}" style="height:34px;padding:0 12px 0 6px;border:1px solid var(--line);border-radius:0;background:var(--surf);display:flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ I.chevL }}Samples</button>
-              <span title="{{ sd.id }}" style="flex:1;min-width:0;text-align:right;font-family:var(--fid);font-size:12px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sd.id }}</span>
+              <button ref="{{ backRef }}" onClick="{{ closeSheet }}" style="height:34px;padding:0 12px 0 6px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);display:flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ I.chevL }}Samples</button>
+              <span title="{{ sd.id }}" style="flex:1;min-width:0;text-align:right;font-family:var(--fid);font-size:12px;font-weight:500;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sd.id }}</span>
             </div>
           </sc-if>
           <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
             <div key="{{ sd.key }}" style="animation:{{ M.detailIn }}">
               <div style="padding:12px 16px 14px">
                 <div style="font-size:12.5px;color:var(--ink3)">Sample</div>
-                <div style="display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-top:2px;min-width:0"><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:15px;font-weight:600;overflow-wrap:anywhere">{{ sd.id }}</span><span style="display:flex;align-items:center;gap:6px;font-weight:600">{{ sd.icon }}{{ sd.status }}</span></div>
+                <div style="display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-top:2px;min-width:0"><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:15px;font-weight:500;overflow-wrap:anywhere">{{ sd.id }}</span><span style="display:flex;align-items:center;gap:6px;font-weight:500">{{ sd.icon }}{{ sd.status }}</span></div>
                 <div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:5px 10px;font-size:12px;margin-top:10px;align-items:baseline">
                   <span style="color:var(--ink3)">Product</span><span style="display:flex;align-items:center;gap:6px;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ sd.color }}"></span><span style="min-width:0">{{ sd.prod }}</span></span>
-                  <span style="color:var(--ink3)">Batch</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0"><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:11.5px;overflow-wrap:anywhere">{{ sd.batch }}</span><button onClick="{{ goTrace }}" title="Show the traceability of {{ sd.batch }}" style="height:22px;padding:0 7px 0 5px;border:1px solid var(--line);border-radius:0;background:var(--surf);display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink2);white-space:nowrap" style-hover="border-color:var(--ink4);color:var(--ink)">{{ I.trace }}Trace</button></span>
+                  <span style="color:var(--ink3)">Batch</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0"><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:11.5px;overflow-wrap:anywhere">{{ sd.batch }}</span><button onClick="{{ goTrace }}" title="Show the traceability of {{ sd.batch }}" style="height:22px;padding:0 7px 0 5px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink2);white-space:nowrap" style-hover="border-color:var(--ink4);color:var(--ink)">{{ I.trace }}Trace</button></span>
                   <span style="color:var(--ink3)">Location</span><span style="min-width:0;overflow-wrap:anywhere">{{ sd.loc }}</span>
                   <span style="color:var(--ink3)">Sampled</span><span style="font-family:var(--fnum);font-size:11.5px">{{ sd.at }}</span>
                   <span style="color:var(--ink3)">Laboratory</span><span style="min-width:0;overflow-wrap:anywhere">{{ sd.lab }}</span>
                   <sc-if value="{{ sd.showTerm }}" hint-placeholder-val="{{ false }}"><span style="color:var(--ink3)">Terminal</span><span style="min-width:0">{{ sd.term }}</span></sc-if>
                 </div>
               </div>
-              <div style="display:grid;grid-template-columns:{{ L.testCols }};column-gap:12px;padding:7px 16px;font-size:12.5px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><span style="min-width:0">Test · method</span><span style="min-width:0">Result · spec</span><span style="min-width:0">Status</span></div>
+              <div style="display:grid;grid-template-columns:{{ L.testCols }};column-gap:12px;padding:7px 16px;font-size:12.5px;font-weight:500;color:var(--ink);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><span style="min-width:0">Test · method</span><span style="min-width:0">Result · spec</span><span style="min-width:0">Status</span></div>
               <sc-for list="{{ sd.tests }}" as="x" hint-placeholder-count="4">
                 <div style="display:grid;grid-template-columns:{{ L.testCols }};column-gap:12px;padding:8px 16px;border-bottom:1px solid var(--line2);align-items:start;box-shadow:{{ x.bar }}">
                   <span style="min-width:0"><span style="display:block;overflow-wrap:anywhere">{{ x.prop }}</span><span style="display:block;font-size:11px;color:var(--ink3);overflow-wrap:anywhere">{{ x.method }}</span></span>
@@ -100,12 +100,12 @@
               <div style="padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px">
                 <div style="font-size:12.5px;color:var(--ink3)">Release decision</div>
                 <div key="{{ sd.decKey }}" class="{{ sd.decCls }}" style="border:1px solid var(--line);background:{{ sd.decBg }};padding:9px 12px;display:flex;flex-direction:column;gap:3px;min-width:0">
-                  <div style="display:flex;align-items:center;gap:8px;font-weight:600;animation:{{ sd.decAnim }}">{{ sd.decIcon }}<span style="min-width:0">{{ sd.decision }}</span></div>
+                  <div style="display:flex;align-items:center;gap:8px;font-weight:500;animation:{{ sd.decAnim }}">{{ sd.decIcon }}<span style="min-width:0">{{ sd.decision }}</span></div>
                   <div style="font-size:12px;color:var(--ink2);min-width:0">{{ sd.decBy }}</div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button onClick="{{ doRelease }}" disabled="{{ relDisabled }}" title="{{ relTitle }}" style="height:32px;padding:0 14px;border:0;border-radius:0;background:var(--ink);color:var(--surf);font-weight:600;opacity:{{ relOp }};cursor:{{ relCur }};white-space:nowrap;--hbg:{{ relHover }}" style-hover="background:var(--hbg)">Release</button>
-                  <button onClick="{{ doHold }}" disabled="{{ holdDisabled }}" title="{{ holdTitle }}" style="height:32px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:var(--surf);opacity:{{ holdOp }};cursor:{{ holdCur }};white-space:nowrap;--hb:{{ holdHover }}" style-hover="border-color:var(--hb)">Place on hold</button>
+                  <button onClick="{{ doRelease }}" disabled="{{ relDisabled }}" title="{{ relTitle }}" style="height:32px;padding:0 14px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;opacity:{{ relOp }};cursor:{{ relCur }};white-space:nowrap;--hbg:{{ relHover }}" style-hover="background:var(--hbg)">Release</button>
+                  <button onClick="{{ doHold }}" disabled="{{ holdDisabled }}" title="{{ holdTitle }}" style="height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);opacity:{{ holdOp }};cursor:{{ holdCur }};white-space:nowrap;--hb:{{ holdHover }}" style-hover="border-color:var(--hb)">Place on hold</button>
                 </div>
                 <div style="display:flex;gap:6px;align-items:flex-start;font-size:11.5px;color:var(--ink3)">{{ relIcon }}<span style="min-width:0">{{ relTitle }}</span></div>
               </div>
@@ -114,7 +114,7 @@
           <sc-if value="{{ noSel }}" hint-placeholder-val="{{ false }}">
             <div style="padding:28px 18px 30px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;animation:tnfade var(--t-med) var(--ease-out) both">
               <span style="color:var(--ink3)">{{ I.flask }}</span>
-              <div style="font-weight:600">No sample selected</div>
+              <div style="font-weight:500">No sample selected</div>
               <div style="font-size:12.5px;color:var(--ink3)">Select a sample to see its tests, laboratory and release decision.</div>
             </div>
           </sc-if>
@@ -123,14 +123,14 @@
     </sc-if>
   </div>
 
-  <section ref="{{ traceRef }}" aria-label="Traceability" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);min-width:0;scroll-margin-top:16px">
-    <div style="background:var(--bar);color:var(--barInk);--ink:var(--barInk);--ink2:var(--barInk2);--ink3:var(--barInk3);--acc:var(--barAcc);padding:9px 14px;display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:6px;font-weight:600;align-self:center">{{ I.trace }}Traceability</span><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:12px;overflow-wrap:anywhere">{{ tr.batch }}</span><span style="font-size:11.5px;color:var(--ink3)">Finished batch → components → source tanks and receipts → documents</span></div>
+  <section ref="{{ traceRef }}" aria-label="Traceability" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);min-width:0;scroll-margin-top:16px">
+    <div style="background:var(--bar);color:var(--barInk);--ink:var(--barInk);--ink2:var(--barInk2);--ink3:var(--barInk3);--acc:var(--barAcc);padding:9px 14px;display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:6px;font-weight:500;align-self:center">{{ I.trace }}Traceability</span><span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-size:12px;overflow-wrap:anywhere">{{ tr.batch }}</span><span style="font-size:11.5px;color:var(--ink3)">Finished batch → components → source tanks and receipts → documents</span></div>
     <sc-if value="{{ tr.none }}" hint-placeholder-val="{{ false }}"><div key="{{ tr.key }}" style="padding:16px;color:var(--ink3);animation:tnfade var(--t-med) var(--ease-out) both">{{ tr.noneText }}</div></sc-if>
     <sc-if value="{{ tr.has }}" hint-placeholder-val="{{ true }}">
       <div key="{{ tr.key }}" style="display:grid;grid-template-columns:{{ TL.cols }};padding:16px;min-width:0">
         <div style="border:1.5px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:4px;align-self:{{ TL.batchSelf }};min-width:0;animation:tnpop var(--t-med) var(--ease-out) both">
           <span style="font-size:12.5px;color:var(--ink3)">Finished batch</span>
-          <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:600;font-size:12.5px;overflow-wrap:anywhere">{{ tr.batch }}</span>
+          <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:500;font-size:12.5px;overflow-wrap:anywhere">{{ tr.batch }}</span>
           <span style="display:flex;align-items:center;gap:6px;font-size:12px;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ tr.color }}"></span><span style="min-width:0">{{ tr.prod }} · {{ tr.tank }}</span></span>
           <span style="display:flex;align-items:center;gap:6px;font-size:12px;min-width:0">{{ tr.qIcon }}<span style="min-width:0">{{ tr.q }}</span></span>
           <sc-for list="{{ tr.docs }}" as="d" hint-placeholder-count="2"><span style="display:flex;align-items:flex-start;gap:6px;font-size:11.5px;color:var(--ink2);min-width:0">{{ I.docs }}<span style="min-width:0;overflow-wrap:anywhere">{{ d }}</span></span></sc-for>
@@ -147,16 +147,16 @@
               </div>
               <div style="display:{{ TL.lineDisp }};height:1px;background:var(--line);transform-origin:left center;animation:tngrow var(--t-med) var(--ease-out) {{ c.delay2 }} both"></div>
               <sc-if value="{{ c.canGo }}" hint-placeholder-val="{{ true }}">
-                <button onClick="{{ c.onTank }}" title="{{ c.goTitle }}" style="border:1px solid var(--line);border-radius:0;padding:8px 10px;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--surf);text-align:left;min-width:0;margin-left:{{ TL.indent }}" style-hover="border-color:var(--ink4);background:var(--surf2)">
+                <button onClick="{{ c.onTank }}" title="{{ c.goTitle }}" style="border:1px solid var(--line);border-radius:var(--r-c);padding:8px 10px;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--surf);text-align:left;min-width:0;margin-left:{{ TL.indent }}" style-hover="border-color:var(--ink4);background:var(--surf2)">
                   <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3)"><span style="flex:1;min-width:0">Source tank</span>{{ I.arrowR }}</span>
-                  <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:600;font-size:12px;overflow-wrap:anywhere">{{ c.tank }}</span>
+                  <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:500;font-size:12px;overflow-wrap:anywhere">{{ c.tank }}</span>
                   <span style="min-width:0;font-size:11px;color:var(--ink2);overflow-wrap:anywhere">{{ c.src }}</span>
                 </button>
               </sc-if>
               <sc-if value="{{ c.noGo }}" hint-placeholder-val="{{ false }}">
                 <div style="border:1px solid var(--line);padding:8px 10px;display:flex;flex-direction:column;gap:2px;background:var(--surf);min-width:0;margin-left:{{ TL.indent }}">
                   <span style="font-size:12px;color:var(--ink3)">Source</span>
-                  <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:600;font-size:12px;overflow-wrap:anywhere">{{ c.tank }}</span>
+                  <span style="min-width:0;font-family:var(--fid);letter-spacing:-.02em;font-weight:500;font-size:12px;overflow-wrap:anywhere">{{ c.tank }}</span>
                   <span style="min-width:0;font-size:11px;color:var(--ink2);overflow-wrap:anywhere">{{ c.src }}</span>
                 </div>
               </sc-if>
@@ -246,7 +246,7 @@ class Component extends DCLogic {
       // side inspector stays in view while the list scrolls; on a phone the detail is a full-height sheet over the page
       detWrap: phone ? 'position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;background:var(--surf);animation:tndrawer var(--t-slow) var(--ease-out) both'
         : `position:sticky;top:16px;align-self:start;min-width:0;display:flex;flex-direction:column;max-height:${Math.max(320, vh - 32)}px;animation:tnrise var(--t-slow) var(--ease-out) 40ms both`,
-      detSec: phone ? 'flex:1 1 auto;min-height:0;overflow:auto;background:var(--surf)' : 'flex:0 1 auto;min-height:0;overflow:auto;background:var(--surf);border:1px solid var(--pBd)',
+      detSec: phone ? 'flex:1 1 auto;min-height:0;overflow:auto;background:var(--surf)' : 'flex:0 1 auto;min-height:0;overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)',
     };
     const M = { detailIn: phone ? 'none' : 'tnpop var(--t-med) var(--ease-out) both' };
 

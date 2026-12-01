@@ -10,7 +10,7 @@ export function Login({ onSignedIn }) {
   useEffect(() => { (last ? pRef : uRef).current && (last ? pRef : uRef).current.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(waitSeconds()), 1000); return () => clearTimeout(t); }, [wait]);
   // the theme follows the phone until the app's own setting takes over after sign-in
-  useEffect(() => { let t = 'system'; try { t = (JSON.parse(localStorage.getItem('tnops:app')) || {}).theme || 'system'; } catch (e) {}
+  useEffect(() => { let t = 'dark'; try { t = (JSON.parse(localStorage.getItem('tnops:app')) || {}).theme || 'dark'; } catch (e) {}
     if (t === 'system') t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; }, []);
   const submit = async e => {
     e.preventDefault(); if (busy || wait) return; setErr(''); setBusy(true);
@@ -19,7 +19,7 @@ export function Login({ onSignedIn }) {
   };
   return h('div', { className: 'login' },
     h('form', { className: 'login-in', onSubmit: submit, noValidate: true },
-      h('div', { className: 'login-head' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('h1', null, 'Terminal Network'), h('p', null, 'Sign in with the username and password your administrator gave you.')),
+      h('div', { className: 'login-head' }, h('img', { src: '../assets/logo.png', alt: '' }), h('h1', null, 'Sign in'), h('p', null, 'Sign in with the username and password your administrator gave you.')),
       err ? h('div', { className: 'login-err', role: 'alert' }, ic('warn', 18, { w: 2.2 }), h('span', null, err)) : null,
       h('div', { className: 'grp login-grp' },
         h('label', { className: 'login-row' }, h('span', null, 'Username'), h('input', { ref: uRef, type: 'text', value: user, onChange: x => setUser(x.target.value), autoComplete: 'username', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'next', placeholder: 'e.g. r.hakim', 'aria-label': 'Username' })),

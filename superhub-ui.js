@@ -66,13 +66,13 @@ function kpi(label, value, sub, t, onClick) {
     span({ fontFamily: 'var(--fnum)', fontSize: 17, fontWeight: 500, color: t && t !== 'idle' && t !== 'run' && t !== 'ok' ? TINK[tn] : 'var(--ink)', ...ell }, value),
     sub != null ? span({ fontSize: 11.5, color: 'var(--ink3)', minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.35 }, sub) : null,
   ];
-  const style = { display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 11px', minWidth: 0, background: 'var(--surf)', border: '1px solid var(--line)', borderLeft: t && t !== 'idle' ? `3px solid ${TC[tn]}` : '1px solid var(--line)', textAlign: 'left', color: 'var(--ink)' };
+  const style = { display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 11px', minWidth: 0, background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', overflow: 'hidden', boxShadow: t && t !== 'idle' ? `inset 0 0 0 1px color-mix(in srgb, ${TC[tn]} 55%, transparent)` : undefined, textAlign: 'left', color: 'var(--ink)' };
   return onClick ? h('button', { key: k(), onClick, className: 'sh-press', style: { ...style, cursor: 'pointer', font: 'inherit' } }, ...body) : h('div', { key: k(), style }, ...body);
 }
 function section(title, right, kids, o = {}) {
-  return h('section', { key: o.key || 's-' + title, 'aria-label': o.aria || title, className: o.cls || 'tn-rise', style: { background: 'var(--surf)', border: '1px solid var(--pBd)', minWidth: 0, display: 'flex', flexDirection: 'column', ...(o.style || {}) } },
+  return h('section', { key: o.key || 's-' + title, 'aria-label': o.aria || title, className: o.cls || 'tn-rise', style: { background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', minWidth: 0, display: 'flex', flexDirection: 'column', ...(o.style || {}) } },
     div({ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid var(--line)', minWidth: 0, flexWrap: 'wrap' },
-      h('h2', { style: { margin: 0, fontSize: 14, fontWeight: 600, letterSpacing: '.01em', ...ell, flex: '1 1 auto' } }, title),
+      h('h2', { style: { margin: 0, fontSize: 14, fontWeight: 500, letterSpacing: '.01em', ...ell, flex: '1 1 auto' } }, title),
       right ? div({ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0, justifyContent: 'flex-end' }, ...(Array.isArray(right) ? right : [right])) : null),
     div({ padding: o.pad != null ? o.pad : '10px 12px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: o.gap != null ? o.gap : 8, ...(o.body || {}) }, ...(Array.isArray(kids) ? kids : [kids])));
 }
@@ -103,7 +103,7 @@ function btn(label, onClick, o = {}) {
 function tile(o) {
   const tn = o.tone || 'idle', on = !!o.on;
   return h('button', { key: o.key, onClick: o.onClick, 'aria-pressed': on ? 'true' : 'false', title: o.title || (o.state ? `${o.id} · ${o.state}` : o.id), className: 'sh-tile tn-lift', style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '9px 10px 10px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: on ? 'var(--accSoft)' : 'var(--surf)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--line)'), borderTop: `3px solid ${TC[tn]}`, cursor: 'pointer', position: 'relative' } },
-    div({ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }, o.sw || null, span({ fontFamily: o.sans ? 'var(--fsans)' : 'var(--fid)', fontSize: o.sans ? 13 : 12.5, fontWeight: 600, flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.id), span({ ...ell, flex: 1, fontSize: 11.5, color: TINK[tn], textAlign: 'right' }, o.state || '')),
+    div({ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }, o.sw || null, span({ fontFamily: o.sans ? 'var(--fsans)' : 'var(--fid)', fontSize: o.sans ? 13 : 12.5, fontWeight: 500, flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.id), span({ ...ell, flex: 1, fontSize: 11.5, color: TINK[tn], textAlign: 'right' }, o.state || '')),
     o.line1 != null ? span({ ...ell, fontSize: 12.5 }, o.line1) : null,
     o.line2 != null ? span({ ...ell, fontSize: 11.5, color: 'var(--ink3)' }, o.line2) : null,
     o.frac != null ? bar(o.frac, o.barColor || TC[tn], 5) : null);
@@ -360,8 +360,8 @@ function trend(title, specs, o = {}) {
 // today's material flow, received → stocked → blended → filled → shipped; each stage opens its tab
 function flowStrip() {
   const K = S.kpi, X = S.today, base = K.base.reduce((a, b) => a + b.t, 0), add = K.add.reduce((a, b) => a + b.t, 0);
-  const stage = (title, rows, col, tab) => h('button', { key: 'fs-' + tab, onClick: () => A.tab(tab), title: `Open ${TABS.find(t => t[0] === tab)[1]}`, className: 'sh-tile tn-lift', style: { display: 'flex', flexDirection: 'column', gap: 4, padding: '9px 11px 10px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: 'var(--surf)', border: '1px solid var(--line)', borderTop: `3px solid ${col}`, cursor: 'pointer' } },
-    span({ fontSize: 12.5, fontWeight: 600 }, title),
+  const stage = (title, rows, col, tab) => h('button', { key: 'fs-' + tab, onClick: () => A.tab(tab), title: `Open ${TABS.find(t => t[0] === tab)[1]}`, className: 'sh-tile tn-lift', style: { display: 'flex', flexDirection: 'column', gap: 4, padding: '9px 11px 10px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', overflow: 'hidden', borderTop: `3px solid ${col}`, cursor: 'pointer' } },
+    span({ fontSize: 12.5, fontWeight: 500 }, title),
     ...rows.map(([l, v]) => div({ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, minWidth: 0, fontSize: 12.5 }, span({ ...ell, color: 'var(--ink2)' }, l), span({ fontFamily: 'var(--fnum)', flex: 'none' }, v))));
   const st = [
     stage('Received', [['By sea', T0(K.rec.sea)], ['Rail ISO tanks', T0(K.rec.rail)], ['Road tankers & ISO', T0(K.rec.road + K.rec.iso)], ['Cross-dock pallets', T0(K.hub.xd)]], 'var(--ink3)', 'marine'),
@@ -523,7 +523,7 @@ function blendTab() {
     ...halls.map(([hall, sub]) => section(hall, note(sub), [grid(196, B.filter(b => b.hall === hall).map(blenderTile), 8)], { key: 'h-' + hall })),
     section('Grease plant', note('3 contactors and 2 open kettles saponify; 6 finishing kettles cut back, mill and deaerate into 4 hoppers'), [
       grid(196, S.grease.units.map(greaseTile), 8),
-      div({ fontSize: 12.5, fontWeight: 600, marginTop: 4 }, 'Hoppers to the grease filling lines'),
+      div({ fontSize: 12.5, fontWeight: 500, marginTop: 4 }, 'Hoppers to the grease filling lines'),
       grid(196, S.grease.hoppers.map(hopperTile), 8),
       div({ display: 'flex', gap: 6, flexWrap: 'wrap' }, ...S.grease.aux.map(x => chipBtn(`${x.id} · ${x.fault ? 'Fault' : x.state}`, x.fault ? 'crit' : x.state === 'Running' ? 'run' : 'idle', () => A.sel('gaux', x.id), isSel('gaux', x.id), `${x.kind} ${x.id}`))),
     ], { key: 'grease' }),
@@ -618,7 +618,7 @@ function whTab() {
   const ta = c => K.ta[c] ? `${HRS(K.ta[c].avg)} avg · ${HRS(K.ta[c].p90)} P90 · ${K.ta[c].n} trucks` : 'no trucks out yet today';
   const zones = [['PKG', 'Packaged dispatch docks', 'D-01..64'], ['STF', 'Container stuffing', 'CS-01..28'], ['BLK', 'Bulk tanker loading', 'BT-01..12'], ['MAT', 'Materials receiving', 'RC-01..24'], ['UNL', 'Tanker & ISO discharge', 'UL-01..12']];
   const store = (label, z, cover, tgt) => div({ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 },
-    div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, minWidth: 0 }, span({ ...ell, fontWeight: 600 }, label), span({ fontFamily: 'var(--fnum)', flex: 'none' }, `${D.fmt(z.occ)} / ${D.fmt(z.cap)} pallets`)),
+    div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, minWidth: 0 }, span({ ...ell, fontWeight: 500 }, label), span({ fontFamily: 'var(--fnum)', flex: 'none' }, `${D.fmt(z.occ)} / ${D.fmt(z.cap)} pallets`)),
     bar(z.pct, z.pct >= .88 ? 'var(--warn)' : 'var(--ink3)', 10),
     div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: 'var(--ink3)', flexWrap: 'wrap' }, span({}, `${PCT(z.pct)} full`), span({}, `cover ${DAYS(cover)} · target ${tgt} d`)));
   return div({ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
@@ -646,7 +646,7 @@ function whTab() {
     section('Truck bays · 140', note('press a bay for the truck or box in it'), zones.map(([cls, label, ids]) => {
       const list = S.bays.filter(b => b.cls === cls), busy = list.filter(b => b.state !== 'Free').length;
       return div({ key: 'z' + cls, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
-        div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, minWidth: 0, flexWrap: 'wrap' }, span({ fontWeight: 600 }, label), span({ color: 'var(--ink3)', fontFamily: 'var(--fnum)' }, `${ids} · ${busy}/${list.length} in use`)),
+        div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, minWidth: 0, flexWrap: 'wrap' }, span({ fontWeight: 500 }, label), span({ color: 'var(--ink3)', fontFamily: 'var(--fnum)' }, `${ids} · ${busy}/${list.length} in use`)),
         div({ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${ctx.mobile ? 34 : 38}px, 1fr))`, gap: 4, minWidth: 0 }, ...list.map(bayCell)));
     }), { key: 'bays' }),
     section('Trucks on site', seg([['all', 'All'], ['PKG', 'Packaged'], ['XDK', 'Cross-dock'], ['BLK', 'Bulk'], ['MAT', 'Materials'], ['UNL', 'Discharge'], ['ISO', 'ISO']], tf, x => A.set({ tf: x }), 'Truck filter'), [table([
@@ -857,13 +857,13 @@ function dl(rows) {
   const list = rows.filter(Boolean);
   return div({ display: 'flex', flexDirection: 'column', minWidth: 0 }, ...list.map((r, i) => kv(r[0], r[1] == null || r[1] === '' ? '—' : r[1], { w: 118, ...(r[2] || {}), last: i === list.length - 1 })));
 }
-function sub(title, ...kids) { return div({ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }, h('h3', { style: { margin: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--ink2)' } }, title), ...kids); }
+function sub(title, ...kids) { return div({ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }, h('h3', { style: { margin: 0, fontSize: 12.5, fontWeight: 500, color: 'var(--ink2)' } }, title), ...kids); }
 function link(label, onClick, title) { return h('button', { onClick, title: title || label, className: 'sh-link', style: { border: 0, background: 'transparent', padding: 0, color: 'var(--acc)', font: 'inherit', fontSize: 13, cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, label); }
 // a compact pressable row for lists inside the drawer
 function itemRow(o) {
   const tn = o.tone || 'idle';
   return h('button', { key: o.key, onClick: o.onClick, className: 'sh-row', 'aria-pressed': o.on ? 'true' : 'false', style: { display: 'grid', gridTemplateColumns: '10px 64px minmax(0,1fr) auto', gap: 8, alignItems: 'center', width: '100%', minWidth: 0, padding: '7px 8px', border: 0, borderBottom: '1px solid var(--line2)', background: o.on ? 'var(--accSoft)' : 'transparent', color: 'var(--ink)', font: 'inherit', textAlign: 'left', cursor: 'pointer' } },
-    dot(tn, 8), span({ fontFamily: 'var(--fid)', fontSize: 12.5, fontWeight: 600, ...ell }, o.id), span({ fontSize: 12.5, ...ell }, o.label), span({ fontSize: 11.5, color: TINK[tn], ...ell, maxWidth: 150, textAlign: 'right' }, o.right || ''));
+    dot(tn, 8), span({ fontFamily: 'var(--fid)', fontSize: 12.5, fontWeight: 500, ...ell }, o.id), span({ fontSize: 12.5, ...ell }, o.label), span({ fontSize: 11.5, color: TINK[tn], ...ell, maxWidth: 150, textAlign: 'right' }, o.right || ''));
 }
 function steps(list, si, t0) { // [[name, minutes]] with the current index
   let at = t0;
@@ -1147,7 +1147,7 @@ function drawer() {
     div({ flex: 'none', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px 10px', borderBottom: '1px solid var(--line)', borderTop: `3px solid ${TC[t]}`, minWidth: 0 },
       div({ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 },
         span({ fontSize: 11.5, color: 'var(--ink3)', letterSpacing: '.02em', ...ell }, kicker),
-        h('h2', { style: { margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.25, fontFamily: sel && sel.kind !== 'grade' && sel.kind !== 'vessel' && sel.kind !== 'instr' ? 'var(--fid)' : 'var(--fsans)', overflowWrap: 'anywhere' } }, title),
+        h('h2', { style: { margin: 0, fontSize: 18, fontWeight: 500, lineHeight: 1.25, fontFamily: sel && sel.kind !== 'grade' && sel.kind !== 'vessel' && sel.kind !== 'instr' ? 'var(--fid)' : 'var(--fsans)', overflowWrap: 'anywhere' } }, title),
         subT ? span({ fontSize: 12.5, color: 'var(--ink2)', overflowWrap: 'anywhere' }, subT) : null),
       sel && ST.zone ? h('button', { onClick: () => A.back(), title: 'Back to the zone', 'aria-label': 'Back to the zone', className: 'sh-press', style: { flex: 'none', height: 32, padding: '0 10px', border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 12.5, cursor: 'pointer' } }, 'Back') : null,
       h('button', { onClick: () => A.close(), title: 'Close (Esc)', 'aria-label': 'Close details', className: 'sh-press', style: { flex: 'none', width: 32, height: 32, border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 18, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, '×')),

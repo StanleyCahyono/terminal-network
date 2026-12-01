@@ -35,7 +35,7 @@
       </sc-for>
     </div>
     <sc-if value="{{ showViewToggle }}" hint-placeholder-val="{{ true }}">
-      <div role="group" aria-label="View" style="display:flex;border:1px solid var(--line);border-radius:0;overflow:hidden">
+      <div role="group" aria-label="View" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
         <button onClick="{{ setSplit }}" title="Schematic and table" style="height:32px;padding:0 10px;border:0;display:flex;align-items:center;gap:6px;background:{{ splitBg }};color:{{ splitFg }};white-space:nowrap">{{ I.schematic }}Schematic</button>
         <button onClick="{{ setTable }}" title="Table only" style="height:32px;padding:0 10px;border:0;border-left:1px solid var(--line);display:flex;align-items:center;gap:6px;background:{{ tableBg }};color:{{ tableFg }};white-space:nowrap">{{ I.rows }}Table</button>
       </div>
@@ -45,12 +45,12 @@
   <div style="flex:1;min-height:0;display:flex;position:relative">
     <div style="flex:1;min-width:0;overflow:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px">
       <sc-if value="{{ showSchematic }}" hint-placeholder-val="{{ true }}">
-        <section aria-label="Terminal schematic" style="flex:none;background:var(--surf);border:1px solid var(--pBd);overflow:hidden;color:var(--ink)">
+        <section aria-label="Terminal schematic" style="flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;color:var(--ink)">
           <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--surf)">
             <span style="font-size:12.5px;color:var(--ink3);margin-right:4px">Movements</span>
             <sc-if value="{{ noTransfers }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--ink3)">No active transfers at this terminal.</span></sc-if>
             <sc-for list="{{ trChips }}" as="c" hint-placeholder-count="3">
-              <button class="tn-pop" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" title="{{ c.title }}" style="height:28px;display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid {{ c.bd }};border-radius:0;background:{{ c.bg }};box-shadow:{{ c.sh }};color:var(--ink);font-size:11.5px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;--chipHov:{{ c.bdHov }}" style-hover="border-color:var(--chipHov)">
+              <button class="tn-pop" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" title="{{ c.title }}" style="height:28px;display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid {{ c.bd }};border-radius:var(--r-c);background:{{ c.bg }};box-shadow:{{ c.sh }};color:var(--ink);font-size:11.5px;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;--chipHov:{{ c.bdHov }}" style-hover="border-color:var(--chipHov)">
                 <span style="width:8px;height:8px;flex:none;background:{{ c.color }}"></span>
                 <span style="font-family:var(--fnum);font-size:11px;white-space:nowrap;flex:none">{{ c.short }}</span>
                 <span style="color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ c.route }}</span>
@@ -58,9 +58,9 @@
               </button>
             </sc-for>
             <div style="flex:1"></div>
-            <button onClick="{{ toggleSummary }}" aria-pressed="{{ sumPressed }}" style="height:26px;padding:0 10px;border:1px solid var(--line);border-radius:0;background:{{ sumBg }};color:var(--ink);font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4)">Terminal summary</button>
+            <button onClick="{{ toggleSummary }}" aria-pressed="{{ sumPressed }}" style="height:26px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-c);background:{{ sumBg }};color:var(--ink);font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4)">Terminal summary</button>
             <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
-              <button class="tn-fade" onClick="{{ clearSel }}" style="height:26px;padding:0 9px;border:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-size:11.5px;white-space:nowrap" style-hover="background:var(--surf2)">Clear selection</button>
+              <button class="tn-fade" onClick="{{ clearSel }}" style="height:26px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;color:var(--ink);font-size:11.5px;white-space:nowrap" style-hover="background:var(--surf2)">Clear selection</button>
             </sc-if>
           </div>
           <div style="display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--surf);flex-wrap:wrap">
@@ -98,14 +98,14 @@
       <sc-if value="{{ showMobileList }}" hint-placeholder-val="{{ false }}">
         <section style="flex:none;display:flex;flex-direction:column;gap:8px">
           <sc-for list="{{ mobileEx }}" as="e" hint-placeholder-count="0">
-            <div class="tn-rise" style="display:flex;gap:8px;padding:10px 12px;background:var(--surf);border:1px solid var(--line);border-radius:0"><span style="flex:none;margin-top:2px">{{ e.icon }}</span><div style="min-width:0"><div style="font-weight:600;text-wrap:pretty">{{ e.what }}</div><div style="font-size:11.5px;color:var(--ink3)">{{ e.sub }}</div></div></div>
+            <div class="tn-rise" style="display:flex;gap:8px;padding:10px 12px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r-c)"><span style="flex:none;margin-top:2px">{{ e.icon }}</span><div style="min-width:0"><div style="font-weight:500;text-wrap:pretty">{{ e.what }}</div><div style="font-size:11.5px;color:var(--ink3)">{{ e.sub }}</div></div></div>
           </sc-for>
         </section>
       </sc-if>
 
-      <section aria-label="Tank table" style="flex:none;background:var(--surf);border:1px solid var(--pBd);overflow:hidden">
+      <section aria-label="Tank table" style="flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden">
         <div style="background:var(--bar);color:var(--barInk);--ink:var(--barInk);--ink2:var(--barInk2);--ink3:var(--barInk3);--acc:var(--barAcc);display:flex;align-items:center;gap:10px;padding:9px 14px;">
-          <span style="font-weight:600">Tanks</span>
+          <span style="font-weight:500">Tanks</span>
           <span style="font-size:12px;color:var(--ink3)">{{ tankCount }}</span>
           <div style="flex:1"></div>
           
@@ -122,7 +122,7 @@
             </sc-if>
             <sc-for list="{{ rows }}" as="r" hint-placeholder-count="12">
               <div role="row" tabindex="0" aria-selected="{{ r.ariaSel }}" onClick="{{ r.onClick }}" onKeyDown="{{ r.onKey }}" style="display:grid;grid-template-columns:{{ cols }};padding:0 10px;min-height:38px;align-items:center;border-bottom:1px solid var(--line2);cursor:pointer;background:{{ r.bg }};box-shadow:{{ r.sh }};--rowHov:{{ r.hov }};--rowAct:{{ r.act }};transition:background-color var(--t-fast) var(--ease-out),box-shadow var(--t-med) var(--ease-out)" style-hover="background:var(--rowHov)" style-active="background:var(--rowAct)">
-                <span style="padding:4px 5px;font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-weight:600;font-size:12px">{{ r.id }}</span>
+                <span style="padding:4px 5px;font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-weight:500;font-size:12px">{{ r.id }}</span>
                 <span title="{{ r.prod }}" style="padding:4px 5px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="overflow:hidden;text-overflow:ellipsis;min-width:0">{{ r.prod }}</span></span>
                 <span title="{{ r.status }}" style="padding:4px 5px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;min-width:0">{{ r.stIcon }}<span style="overflow:hidden;text-overflow:ellipsis;min-width:0">{{ r.status }}</span></span>
                 <span style="padding:4px 5px;display:flex;align-items:center;gap:6px;min-width:0"><span style="flex:1;height:5px;background:var(--surf3);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ r.fillW }};background:{{ r.color }};transition:width var(--t-slow) var(--ease-out)"></span><span style="position:absolute;top:-2px;bottom:-2px;left:{{ r.mocW }};width:1px;background:var(--ink)"></span></span><span style="font-family:var(--fnum);font-size:11.5px;width:34px;flex:none;text-align:right">{{ r.fill }}</span></span>
@@ -137,7 +137,7 @@
                 <span title="{{ r.activity }}" style="padding:4px 5px;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ r.activity }}</span>
               </div>
             </sc-for>
-            <div style="display:grid;grid-template-columns:{{ cols }};padding:0 10px;min-height:36px;align-items:center;background:var(--surf2);font-weight:600">
+            <div style="display:grid;grid-template-columns:{{ cols }};padding:0 10px;min-height:36px;align-items:center;background:var(--surf2);font-weight:500">
               <span style="padding:4px 5px">Total</span><span></span><span></span><span></span>
               <span style="padding:4px 5px;text-align:right;font-family:var(--fnum);font-size:12px">{{ tot.vol }}</span>
               <span style="padding:4px 5px;text-align:right;font-family:var(--fnum);font-size:12px">{{ tot.usable }}</span>
@@ -158,15 +158,15 @@
         <sc-if value="{{ mode.summary }}" hint-placeholder-val="{{ true }}">
           <div class="tn-fade" style="padding:14px 16px;border-bottom:1px solid var(--line2)">
             <div style="font-size:12.5px;color:var(--ink3)">Terminal summary</div>
-            <div style="display:flex;align-items:center;gap:8px;margin-top:2px"><div style="font-weight:600;font-size:14px;flex:1;min-width:0">Select a tank, pump, manifold or transfer</div><button onClick="{{ clearSel }}" aria-label="Close summary" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2)" style-hover="background:var(--surf2)">{{ I.close }}</button></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:2px"><div style="font-weight:500;font-size:14px;flex:1;min-width:0">Select a tank, pump, manifold or transfer</div><button onClick="{{ clearSel }}" aria-label="Close summary" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2)" style-hover="background:var(--surf2)">{{ I.close }}</button></div>
           </div>
           <div class="tn-pop" style="flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:18px">
             <div style="display:flex;flex-direction:column;gap:6px">
               <div style="font-size:12.5px;color:var(--ink3)">Active transfers</div>
               <sc-if value="{{ noTransfers }}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink3)">None.</div></sc-if>
               <sc-for list="{{ trChips }}" as="c" hint-placeholder-count="3">
-                <button class="tn-lift" onClick="{{ c.onClick }}" style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border:1px solid var(--line);border-radius:0;background:var(--surf);text-align:left;min-width:0" style-hover="border-color:var(--ink4)">
-                  <div style="display:flex;align-items:center;gap:7px;width:100%;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ c.color }}"></span><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ c.id }}</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:5px;font-size:11.5px;flex:none;white-space:nowrap">{{ c.icon }}{{ c.state }}</span></div>
+                <button class="tn-lift" onClick="{{ c.onClick }}" style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);text-align:left;min-width:0" style-hover="border-color:var(--ink4)">
+                  <div style="display:flex;align-items:center;gap:7px;width:100%;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ c.color }}"></span><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:11.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ c.id }}</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:5px;font-size:11.5px;flex:none;white-space:nowrap">{{ c.icon }}{{ c.state }}</span></div>
                   <div style="font-size:12px;color:var(--ink2);overflow-wrap:anywhere">{{ c.type }} · {{ c.route }}</div>
                   <div style="display:flex;align-items:center;gap:8px;width:100%"><span style="flex:1;height:4px;background:var(--surf3)"><span class="tn-bar" style="display:block;height:4px;width:{{ c.pct }};background:var(--ink2)"></span></span><span style="font-family:var(--fnum);font-size:11px;flex:none;white-space:nowrap">{{ c.prog }}</span></div>
                 </button>
@@ -196,7 +196,7 @@
         <sc-if value="{{ mode.tank }}" hint-placeholder-val="{{ false }}">
           <div style="background:var(--bar);color:var(--barInk);--ink:var(--barInk);--ink2:var(--barInk2);--ink3:var(--barInk3);--acc:var(--barAcc);padding:9px 14px;display:flex;align-items:flex-start;gap:10px">
             <div key="{{ tk.kh }}" class="tn-fade" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
-              <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:17px;font-weight:600;flex:none">{{ tk.id }}</span><span title="{{ tk.prod }}" style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;min-width:0"><span style="width:10px;height:10px;flex:none;background:{{ tk.sw }};border:1px solid {{ tk.swBd }}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">{{ tk.prod }}</span></span></div>
+              <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:17px;font-weight:500;flex:none">{{ tk.id }}</span><span title="{{ tk.prod }}" style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;min-width:0"><span style="width:10px;height:10px;flex:none;background:{{ tk.sw }};border:1px solid {{ tk.swBd }}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">{{ tk.prod }}</span></span></div>
               <div style="display:flex;gap:4px 10px;font-size:12px;color:var(--ink2);flex-wrap:wrap"><span style="display:flex;align-items:center;gap:5px">{{ tk.stIcon }}{{ tk.status }}</span><span style="color:var(--ink3)">Bund {{ tk.bund }} · {{ tk.kindLabel }}</span></div>
             </div>
             <button onClick="{{ clearSel }}" aria-label="Close tank details" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:rgba(255,255,255,.12)">{{ I.close }}</button>
@@ -244,7 +244,7 @@
 
             <div style="display:flex;flex-direction:column;gap:8px">
               <div style="font-size:12.5px;color:var(--ink3)">Current activity</div>
-              <div style="padding:9px 10px;border:1px solid var(--line);border-radius:0;display:flex;flex-direction:column;gap:3px">
+              <div style="padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-c);display:flex;flex-direction:column;gap:3px">
                 <div style="font-weight:500">{{ tk.actTitle }}</div>
                 <div style="font-size:11.5px;color:var(--ink3)">{{ tk.actSub }}</div>
               </div>
@@ -279,7 +279,7 @@
           <div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px">
             <div key="{{ eq.kh }}" class="tn-fade" style="flex:1;min-width:0">
               <div style="font-size:12.5px;color:var(--ink3)">{{ eq.type }}</div>
-              <div style="display:flex;align-items:baseline;gap:2px 8px;margin-top:2px;flex-wrap:wrap;min-width:0"><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:17px;font-weight:600">{{ eq.id }}</span><span style="font-weight:500;min-width:0">{{ eq.name }}</span></div>
+              <div style="display:flex;align-items:baseline;gap:2px 8px;margin-top:2px;flex-wrap:wrap;min-width:0"><span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:17px;font-weight:500">{{ eq.id }}</span><span style="font-weight:500;min-width:0">{{ eq.name }}</span></div>
               <div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:4px">{{ eq.stIcon }}{{ eq.status }}</div>
             </div>
             <button onClick="{{ clearSel }}" aria-label="Close equipment details" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:var(--surf2)">{{ I.close }}</button>
@@ -307,7 +307,7 @@
           <div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px">
             <div key="{{ trd.kh }}" class="tn-fade" style="flex:1;min-width:0">
               <div style="font-size:12.5px;color:var(--ink3)">{{ trd.type }}</div>
-              <div style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:15px;font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis">{{ trd.id }}</div>
+              <div style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:15px;font-weight:500;margin-top:2px;overflow:hidden;text-overflow:ellipsis">{{ trd.id }}</div>
               <div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:4px;flex-wrap:wrap">{{ trd.icon }}{{ trd.state }}<span style="color:var(--ink3)">· {{ trd.prod }}</span></div>
             </div>
             <button onClick="{{ clearSel }}" aria-label="Close transfer details" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:var(--surf2)">{{ I.close }}</button>
@@ -322,10 +322,10 @@
             </div>
             <div style="font-size:11.5px;color:var(--ink3)">Source and destination are highlighted on the schematic. Completing the transfer does not release the product.</div>
             <sc-if value="{{ trd.marine }}" hint-placeholder-val="{{ false }}">
-              <button onClick="{{ trd.open }}" style="height:34px;border:0;border-radius:0;background:var(--ink);color:var(--surf);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap">Open ship-to-shore workspace {{ I.arrowR }}</button>
+              <button onClick="{{ trd.open }}" style="height:34px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap">Open ship-to-shore workspace {{ I.arrowR }}</button>
             </sc-if>
             <sc-if value="{{ trd.blend }}" hint-placeholder-val="{{ false }}">
-              <button onClick="{{ trd.open }}" style="height:34px;border:0;border-radius:0;background:var(--ink);color:var(--surf);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap">Open blend monitor {{ I.arrowR }}</button>
+              <button onClick="{{ trd.open }}" style="height:34px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap">Open blend monitor {{ I.arrowR }}</button>
             </sc-if>
           </div>
         </sc-if>
