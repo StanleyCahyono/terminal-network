@@ -749,7 +749,7 @@ class Component extends DCLogic {
       recon = tr.recon.rows.map((r, i) => ({ label: r[0], v: D.fmt(r[1]), mass: D.fmt(r[1] * dens / 1000, 1), d: i === 2 ? 'Reference' : D.sgn(r[1] - ref), dp: i === 2 ? '' : D.sgn((r[1] - ref) / ref * 100, 2) + ' %', dFg: i === 2 ? 'var(--ink3)' : Math.abs((r[1] - ref) / ref) > 0.003 ? 'var(--critInk)' : 'var(--ink)', doc: r[2], fw: i === 4 ? 600 : 400, bg: i === 2 ? 'var(--surf2)' : 'transparent', fs: 'normal', vf: 'var(--ink)' }));
       reconState = 'Final'; reconNote = 'Shore tank vs vessel arrival −0.11 % — within tolerance.';
     } else {
-      const bl = Math.round(tr.planned * 1.0017), arr = Math.round(tr.planned * 0.99935);
+      const bl = D.billOfLading(tr), arr = Math.round(tr.planned * 0.99935);
       const started = tr.recv > 0;
       const meterSoFar = started ? tr.recv + 8 : null;
       const rows = [['Nominated quantity', tr.planned, 'Nomination'], ['Vessel figures — bill of lading', bl, 'B/L (load port)'], ['Vessel figures — arrival ullage, VEF applied', arr, 'Ullage report'], ['Shore meter ' + (tr.meter || ''), null, 'Meter ticket on completion'], ['Shore tank ' + tr.dst, null, 'Closing gauge on completion']];
@@ -787,7 +787,7 @@ class Component extends DCLogic {
     const row = (k, v) => ({ k, v: v == null ? 'Unavailable' : v, fs: v == null ? 'italic' : 'normal', vf: v == null ? 'var(--ink3)' : 'var(--ink)' });
     let inspObj;
     if (insp === 'src' && tr.marine) {
-      const bl = Math.round(tr.planned * 1.0017), arr = Math.round(tr.planned * 0.99935);
+      const bl = D.billOfLading(tr), arr = Math.round(tr.planned * 0.99935);
       inspObj = { title: `${tr.vessel} · ${tr.voyage}`, sub: `Source · ${tr.comp} · vessel-reported values`, rows: [row('Cargo pump discharge pressure', tr.vesselPress != null && tr.active && !paused ? D.fmt(tr.vesselPress, 1) + ' bar' : null), row('Cargo temperature', tr.vesselTemp != null ? D.fmt(tr.vesselTemp, 1) + ' °C' : null), row('Quantity on board (est.)', tr.state === 'Completed' ? '0 kL' : D.fmt(arr - tr.recv) + ' kL'), row('B/L quantity', D.fmt(bl) + ' kL'), row('Arrival quantity (VEF applied)', D.fmt(arr) + ' kL'), row('Vessel experience factor', '0.9984'), row('Water on board', tr.id.endsWith('0418') ? null : '0.0 kL')], link: null };
     } else if (dst) {
       const ds = D.stock(dst);

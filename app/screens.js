@@ -2,6 +2,7 @@
 import { h, useState, useContext, useMemo, useEffect, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
+import { insightsModel, coverState } from '../insights.js?v=1';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -91,6 +92,7 @@ function Overview({ app }) {
       h(Stat, { label: 'Open alarms', icon: 'bell', value: fmt(open.length), sub: crit.length ? `${crit.length} critical · ${fresh.length} new` : `${fresh.length} new`, t: crit.length ? 'crit' : fresh.length ? 'warn' : 'ok', onPress: () => app.switchTab('alarms') }),
       h(Stat, { label: 'Ships alongside', icon: 'ship', value: fmt(pumping.length), sub: waiting ? `${waiting} waiting to berth` : 'none waiting', onPress: () => { app.switchTab('transfers'); } }),
       h(Stat, { label: 'Truck loading', icon: 'truck', value: fmt(trucking.reduce((a, x) => a + (x.trucksH || 0), 0), 0), unit: '/h', sub: `${fmt(trucking.reduce((a, x) => a + (x.trucksDone || 0), 0))} trucks so far`, onPress: () => app.switchTab('transfers') }))),
+    h(InsightsCard, { app }),
     h(Section, { title: 'Stock by product' }, h('div', { className: 'hero' },
       h('div', { className: 'hero-k' }, h('span', null, 'Finished fuels in storage'), h('span', null, `${pct(inv / cap)} of capacity`)),
       h('div', { className: 'hero-v num' }, fmt(totP), h('small', null, 'kL')),
@@ -379,6 +381,7 @@ function More({ app }) {
     h(Section, null, h(Press, { className: 'card press', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }), label: 'Account' }, h('div', { style: { display: 'flex', gap: 14, alignItems: 'center' } }, h('span', { className: 'avatar' }, initials),
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong', style: { fontSize: 19 } }, app.role.name), h('div', { className: 'row-s' }, app.role.label)), h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 }))))),
     h(Section, { title: 'Operations', small: true }, h(Group, null,
+      h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Insights', sub: 'Stock cover, demurrage, losses, trucks', onPress: () => app.push('insights') }),
       h(Row, { icon: 'shield', iconBg: '#3d9638', title: 'Quality', sub: 'Samples, results and release', value: wait ? String(wait) : null, valueSub: wait ? 'waiting' : null, onPress: () => app.push('quality') }),
       h(Row, { icon: 'flask', iconBg: '#c97a12', title: 'Blending', sub: 'Batches across the network', value: act ? String(act) : null, valueSub: act ? 'active' : null, onPress: () => app.push('blending') }),
       h(Row, { icon: 'factory', iconBg: '#1f8a8a', title: 'Maiza Lubrika', sub: 'Lubricant superhub, Kendal', value: S && S.kpi ? pct(S.kpi.out.pct) : null, valueSub: 'of plan', onPress: () => app.push('hub') }))),
@@ -408,11 +411,47 @@ function Settings({ app }) {
 export function Switch({ on }) { return h('span', { className: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-hidden': true, style: { marginLeft: 'auto' } }, h('i')); }
 
 // ── registry and back-button titles ──
-export const SCREENS = { overview: Overview, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, ...HUB_SCREENS };
+
+// ── Insights: stock cover and stock-out forecast, demurrage, losses and gains, truck turnaround ──
+const usd = v => '$' + fmt(Math.round(v));
+const sgnPct = (v, dp = 2) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(dp) + '%';
+const useInsights = app => useMemo(() => insightsModel(app.D), [app.rev, app.D.NOW]);
+const riskText = (r, tz, D) => r.heldNow ? (r.heldH != null ? `Nothing sellable until ${when(D.NOW + r.heldH * 60, tz)}` : 'All stock on quality hold') : r.stockoutH != null ? `Runs out ${r.stockoutH < 1 ? 'within the hour' : `in ${Math.round(r.stockoutH)} h`}` : `${r.days.toFixed(1)} days of cover`;
+function InsightsCard({ app }) {
+  const D = app.D, M = useInsights(app), proj = M.dem.reduce((a, d) => a + d.projected, 0), risk = M.flat.filter(r => coverState(r) === 'crit' || coverState(r) === 'warn');
+  return h(Section, { title: 'Insights', action: 'See all', onAction: () => app.push('insights') }, h(Group, null,
+    h(Row, { icon: 'tank', iconBg: M.outs.some(r => r.stockoutH <= 24) ? 'var(--crit)' : risk.length ? 'var(--warn)' : 'var(--ok)', title: 'Stock-outs in 72 h', sub: M.outs[0] ? `First: ${plabel(M.outs[0].code)} at ${short(M.outs[0].t)}` : 'Every product holds for 72 h', value: String(M.outs.length), valueSub: `${risk.length} at risk`, onPress: () => app.push('insights') }),
+    h(Row, { icon: 'ship', iconBg: M.dem.some(d => d.over) ? 'var(--crit)' : proj ? 'var(--warn)' : '#3b4450', title: 'Demurrage forecast', sub: M.dem.some(d => d.over) ? `${M.dem.filter(d => d.over).length} ship past laytime` : `${M.dem.length} ships within laytime`, value: usd(proj), onPress: () => app.push('insights') }),
+    h(Row, { icon: 'truck', iconBg: '#3b4450', title: 'Truck turnaround', sub: `Losses and gains today ${sgnPct(M.lgNet)}`, value: `${Math.round(M.tatNet)} min`, valueSub: 'gate to gate', onPress: () => app.push('insights') })));
+}
+function Insights({ app }) {
+  const D = app.D, M = useInsights(app), [tab, setTab] = useMem('tab', 'stock');
+  const risk = M.flat.map(r => ({ ...r, st: coverState(r) })).filter(r => r.st === 'crit' || r.st === 'warn').sort((a, b) => (a.st === 'crit' ? 0 : 1) - (b.st === 'crit' ? 0 : 1) || (a.stockoutH ?? a.heldH ?? 99) - (b.stockoutH ?? b.heldH ?? 99));
+  const proj = M.dem.reduce((a, d) => a + d.projected, 0);
+  return h(Screen, { title: 'Insights', large: true, sub: `${M.terms.length} fuel terminals · live` },
+    h(Section, null, h('div', { className: 'grid2' },
+      h(Stat, { label: 'Stock-outs in 72 h', icon: 'tank', value: fmt(M.outs.length), sub: `${risk.length} products at risk`, t: M.outs.some(r => r.stockoutH <= 24) ? 'crit' : M.outs.length ? 'warn' : 'ok' }),
+      h(Stat, { label: 'Demurrage', icon: 'ship', value: usd(proj), sub: `${M.dem.length} ships at anchor or alongside`, t: M.dem.some(d => d.over) ? 'crit' : proj ? 'warn' : 'ok' }),
+      h(Stat, { label: 'Losses and gains', icon: 'scale', value: sgnPct(M.lgNet), sub: `${M.lg.filter(x => x.over).length} outside ±${D.LG_TOL.toFixed(2)}%`, t: M.lg.some(x => x.over) ? 'warn' : 'ok' }),
+      h(Stat, { label: 'Truck turnaround', icon: 'truck', value: fmt(Math.round(M.tatNet)), unit: 'min', sub: 'gate in to gate out' }))),
+    h(Section, null, h(Seg, { value: tab, onChange: setTab, label: 'Insight', items: [['stock', 'Stock'], ['ships', 'Ships'], ['lg', 'Losses'], ['trucks', 'Trucks']] })),
+    tab === 'stock' ? h(Section, { title: 'Stock at risk', small: true, foot: 'Sellable stock against forecast demand over the next 72 hours. Stock held for quality or blending counts once it is released.' },
+      risk.length ? h(Group, null, ...risk.map(r => h(Row, { key: r.t.id + r.code, lead: h(Sw, { c: r.code }), title: `${plabel(r.code)} · ${short(r.t)}`, sub: h(StateText, { t: r.st }, riskText(r, r.t.tz, D)), value: r.heldNow ? '0' : r.days.toFixed(1), valueSub: 'days', onPress: () => app.push('terminal', [r.t.id]) })))
+        : h(Empty, { icon: 'check', title: 'No product at risk', text: 'Every product holds more than three days and does not run out in 72 hours.' })) : null,
+    tab === 'ships' ? h(Section, { title: 'Ships and demurrage', small: true, foot: 'Laytime runs from six hours after notice of readiness, or from berthing if that comes first.' },
+      M.dem.length ? h(Group, null, ...M.dem.map(d => h(Row, { key: d.id, icon: 'ship', iconBg: d.over ? 'var(--crit)' : d.willOver ? 'var(--warn)' : undefined, iconSoft: !d.over && !d.willOver, title: d.vessel, sub: `${short(D.term(d.term))} · ${d.waiting ? `at anchor ${Math.round(d.waitH)} h${d.reason ? ' · ' + d.reason : ''}` : d.berth}`, sub2: `Laytime ${d.used.toFixed(1)} of ${d.allowed} h · ends at ${d.projUsed.toFixed(0)} h`, value: d.projected ? usd(d.projected) : '—', valueSub: d.projected ? 'forecast' : 'in laytime', onPress: () => app.push('transfer', [d.id]) })))
+        : h(Empty, { icon: 'ship', title: 'No ships waiting', text: 'No ship is at anchor or alongside.' })) : null,
+    tab === 'lg' ? h(Section, { title: 'Losses and gains today', small: true, foot: `Book stock against measured stock. Tolerance ±${D.LG_TOL.toFixed(2)}% of the volume moved.` },
+      h(Group, null, ...M.lg.slice().sort((a, b) => Math.abs(b.today) - Math.abs(a.today)).map(x => h(Row, { key: x.t.id, title: short(x.t), sub: x.over ? h(StateText, { t: 'crit' }, 'Outside tolerance') : `30-day average ${sgnPct(x.avg30, 3)}`, value: sgnPct(x.today), valueSub: Math.abs(x.kl) < 1 ? '<1 kL' : `${D.sgn(x.kl)} kL`, onPress: () => app.push('terminal', [x.t.id]) })))) : null,
+    tab === 'trucks' ? h(Section, { title: 'Truck turnaround today', small: true, foot: 'Gate in to gate out at the loading gantries.' },
+      h(Group, null, ...M.trucks.map(({ t, p }) => h(Row, { key: t.id, icon: 'truck', iconSoft: true, title: short(t), sub: `Wait ${p.wait} · load ${p.load} · gate ${p.gate} min`, sub2: `${fmt(p.today)} loaded · ${p.queue} in the queue`, value: `${p.tat} min`, onPress: () => app.push('terminal', [t.id]) })))) : null);
+}
+
+export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, ...HUB_SCREENS };
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
-    case 'overview': return 'Overview'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search';
+    case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
     default: return hubTitle(D, e) || 'Back';

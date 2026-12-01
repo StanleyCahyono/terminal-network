@@ -17,6 +17,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | --- | --- |
 | `Terminal Network.dc.html` | Shell: navigation, top bar, alarm centre, roles |
 | `Network.dc.html` | Network overview and terminal registry |
+| `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
 | `Terminal Workspace.dc.html` | Terminal schematic, tank table and inspector |
 | `Transfers.dc.html` | Ship-to-shore and other transfers |
 | `Blending.dc.html` | Blend planner, monitor and release |
@@ -92,6 +93,17 @@ Every terminal has a blend skid. Terminals that had no blend components got comp
 
 **Transfers → All terminals** lists every running, paused and scheduled transfer across the network on one live board. It shows progress, quantities, flow, finish or start time and state. You can filter it by state or type and sort it by terminal, finish time, progress or flow. Click a row to open that transfer, or that blend on the Blending screen. A run plays out the same however often the page refreshes, and reopening within 24 hours continues the same run. The header shows **Live** and the time of the last update. Values move in real time but are simulated, not plant telemetry.
 
+## Insights
+
+**Insights** (second item in the navigation) answers the questions a terminal manager asks every morning, for all fuel terminals at once, from the live simulation:
+
+- **Stock cover.** A terminals × products grid of days of *sellable* stock: stock held for laboratory results, a receipt or a blend is not counted. Pick a cell to see the next 72 hours, drawn hour by hour. Inbound ships, pipeline and road receipts and blends become sellable about 6 hours after they finish. Tanks awaiting results release when the laboratory reports, and demand follows the time of day. The chart marks the first hour stock runs dry and shades the hours when demand cannot be met. **What-if:** delay any inbound ship that is not yet discharging by 12 or 24 hours and see what happens to cover.
+- **Ships and demurrage.** Every ship at anchor or alongside, grouped by call, with laytime used against the charter allowance. Laytime runs from six hours after notice of readiness, or from berthing if that is earlier. Each ship shows demurrage accrued so far and the forecast at the finish, with the daily rate, plus berth occupancy over the last 24 hours.
+- **Losses and gains.** Book stock against measured stock for each day of the last 30 days, per terminal, against a ±0.15 % tolerance. It also shows completed ship receipts against the bill of lading (±0.30 %).
+- **Truck turnaround.** Gate in to gate out, split into waiting, loading and gate time, plus bay use, trucks loaded today, loading orders loaded against issued, and trucks turned away and why. It also shows trucks loaded per hour over the last 24 hours.
+
+Demand rates, charter terms, demurrage rates, loss history and turn-away counts are simulated (seeded, so every device shows the same figures); connect them to the real systems as described below. The phone app shows the same insights on the Overview and under More → Insights.
+
 ## Terminal workspace and the 3D bay view
 
 Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
@@ -121,7 +133,7 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 - **On a computer:** press **Phone view** in the console's top bar, or open `…/terminal-network/app/`. The app opens in a phone-sized frame, with a link back to the desktop console.
 - **Install:** on Android use the install prompt; on iPhone use Share → Add to Home Screen (More → Add to Home Screen shows the steps).
 
-- **Overview**: alarm status, live transfers, ships, truck loading, stock by product, a terminal carousel, the superhub's output against plan, and live activity.
+- **Overview**: alarm status, live transfers, ships, truck loading, insights (stock-outs, demurrage, truck turnaround), stock by product, a terminal carousel, the superhub's output against plan, and live activity.
 - **Terminals**: every site with its stock, tanks (level, high-level mark, receiving or dispatching), live and next transfers, berths, blends, samples and equipment. Each tank has a 24-hour level chart you can scrub with a finger.
 - **Transfers**: live, scheduled and finished transfers by type and terminal, each with progress, flow, finish time and route.
 - **Alarms**: open and resolved alarms by severity. Acknowledge and resolve them according to your role. A banner slides in when a new alarm is raised.

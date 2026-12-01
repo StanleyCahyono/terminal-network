@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div ref="{{ boxRef }}" style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<div style="padding:{{ pad }};display:flex;flex-direction:column;gap:28px;min-width:0;max-width:1680px">
+  <div class="tn-rise" style="display:flex;flex-direction:column;gap:4px;min-width:0">
+    <h1 style="margin:0;font-size:{{ h1 }};font-weight:500;letter-spacing:-.025em;line-height:1.1">Insights</h1>
+    <div style="font-size:12px;color:var(--ink3);text-wrap:pretty">{{ sub }}</div>
+  </div>
+  <div class="tn-rise" style="animation-delay:40ms;min-width:0">{{ body }}</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const saved = p.d ? p.d.ui.load('ins', { sel: null }) : { sel: null };
+    this.state = { sel: saved.sel, delays: {}, hover: null, projW: 0 };
+    this.boxRef = React.createRef();
+    this.projRef = el => { if (el === this.projEl) return; if (this.ro) this.ro.disconnect(); this.projEl = el; if (!el || typeof ResizeObserver === 'undefined') return;
+      this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - this.state.projW) > 1) this.setState({ projW: w }); }); this.ro.observe(el); };
+  }
+  componentDidMount() { import(new URL('./insights.js?v=1', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e)); }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  pick(t, code) { this.setState({ sel: { t, code }, delays: {}, hover: null }, () => this.props.d.ui.save('ins', { sel: this.state.sel })); }
+  renderVals() {
+    const D = this.props.d, ctx = this.props.ctx;
+    if (!D || !ctx || !this.IN) return { ready: false, boxRef: this.boxRef };
+    const s = this.state, mobile = !!ctx.mobile, wide = (ctx.vw || 1280) >= 1280;
+    // the whole model is recomputed once per tick (or after an action), not on every pointer move over the chart
+    const key = D.NOW + '|' + ctx.rev;
+    if (this.mKey !== key) { this.mKey = key; this.M = this.IN.insightsModel(D); }
+    const M = this.M, focus = ctx.scope === 'terminal' ? ctx.terminalId : null;
+    const go = this.props.go;
+    const body = this.IN.insightsView(React.createElement, D, {
+      model: M, sel: s.sel, focus, delays: s.delays, hover: s.hover, projW: s.projW, projRef: this.projRef,
+      pick: (t, code) => this.pick(t, code),
+      setDelay: (id, m) => this.setState({ delays: { ...s.delays, [id]: m } }),
+      setHover: hh => { if (hh !== this.state.hover) this.setState({ hover: hh }); },
+      onTerm: id => go('terminal', { terminalId: id, scope: 'terminal' }),
+      onShip: d => go('transfers', { terminalId: d.term, scope: 'terminal' }),
+    });
+    const n = M.terms.length;
+    return { ready: true, boxRef: this.boxRef, body,
+      pad: mobile ? '20px 16px 48px' : wide ? '32px 40px 64px' : '26px 24px 56px', h1: mobile ? '26px' : '30px',
+      sub: `All ${n} fuel terminals · live, updated ${D.tm(D.NOW, 'WIB')} · demand, laytime terms and loss history are simulated` };
+  }
+}
+</script>
+</body>
+</html>
