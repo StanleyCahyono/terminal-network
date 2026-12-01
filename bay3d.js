@@ -6,7 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { makeTanker, makeWater } from './ship3d.js?v=8';
+import { makeTanker, makeWater, seededRng } from './ship3d.js?v=9';
 
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }
@@ -302,6 +302,8 @@ class BayView {
   // Jetty: tanker alongside, marine loading arm connected to the ship's manifold, trestle to shore
   buildJetty() {
     const P = this.P, sc = this.scene, d = this.detail, sh = d.ship;
+    // each berth has its own arm bank: 3 to 6 arms, which one is assigned, tower side and fenders (seeded, so it is the same everywhere)
+    const rb = seededRng('berth:' + this.t.id + ':' + d.berth), armNo = parseInt(String(d.arm || '').replace(/\D/g, ''), 10) || 1, nA = Math.max(armNo + 1, 3 + Math.floor(rb() * 4)), live = armNo - 1, sp = 3.0, armX = i => (i - (nA - 1) / 2) * sp, towerSide = rb() < 0.5 ? -1 : 1, nFend = 3 + Math.floor(rb() * 3);
     if (this.floor) this.floor.visible = false; sc.fog = new THREE.Fog(P.fog, 170, 560);
     const water = makeWater(P.light); sc.add(water.mesh); this.waterTick = water.tick;
     const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), steel = this.mat(0xc9ced4, { m: 0.75, r: 0.35 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 });
@@ -309,7 +311,7 @@ class BayView {
     const deckY = 3.4, faceZ = 1.4; this.box(56, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(56.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
     const piles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, deckY + 3, 10), concDark, 40), m4 = new THREE.Matrix4(); let pi = 0;
     for (let x = -26; x <= 26.1; x += 6.5) for (const z of [faceZ + 1.6, faceZ + 7, faceZ + 12.4]) { if (pi < 40) { m4.makeTranslation(x, (deckY - 3) / 2, z); piles.setMatrixAt(pi++, m4); } } piles.count = pi; sc.add(piles);
-    [-21, -7, 7, 21].forEach(x => { this.box(3.2, 3.6, 0.35, dark, x, 2.3, faceZ - 0.55); const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 1.2, 18), this.mat(0x0f1012, { r: 0.95 })); cone.rotation.x = Math.PI / 2; cone.position.set(x, 2.3, faceZ + 0.15); sc.add(cone); });
+    Array.from({ length: nFend }, (_, i) => -24 + i * 48 / (nFend - 1)).forEach(x => { this.box(3.2, 3.6, 0.35, dark, x, 2.3, faceZ - 0.55); const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 1.2, 18), this.mat(0x0f1012, { r: 0.95 })); cone.rotation.x = Math.PI / 2; cone.position.set(x, 2.3, faceZ + 0.15); sc.add(cone); });
     // mooring dolphins with quick-release hooks, catwalks, breast hooks on the head
     const hook = (x, z) => { this.box(1.6, 0.7, 1.2, yellow, x, deckY + 1.05, z); this.box(0.5, 0.5, 0.5, dark, x, deckY + 1.6, z); };
     [-62, 62].forEach(x => { this.box(8, 4.8, 8, conc, x, 2.4, faceZ + 7.5); hook(x, faceZ + 5.5); this.box(34, 0.25, 1.4, this.mat(0x8f969e, { m: 0.5 }), x * 0.73, deckY + 0.95, faceZ + 7.5); [-0.7, 0.7].forEach(dz => this.box(34, 0.04, 0.04, steel, x * 0.73, deckY + 2.0, faceZ + 7.5 + dz, sc, false)); });
@@ -317,13 +319,13 @@ class BayView {
     // light poles, gangway tower and gangway
     [[-24, 12.5], [24, 12.5], [-8, 13.8], [10, 13.8]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 12, 8), steel); p.position.set(x, deckY + 6.7, faceZ + z); sc.add(p); this.box(1.2, 0.3, 0.6, this.mat(0x22252a, { e: 0xfff1d6, ei: P.light ? 0.2 : 1.4 }), x, deckY + 12.6, faceZ + z - 0.3, sc, false); });
     // the tanker, at real scale, alongside the fenders
-    const ship = makeTanker({ loa: sh.loa, beam: sh.beam, draft: sh.draft, name: d.vessel || 'Vessel', port: 'Jakarta', light: P.light }); this.radars = ship.radars;
-    const sg = ship.group; sg.position.set(1.5, 0, faceZ - 1.25 - ship.B / 2); sc.add(sg); this.ship = sg; sg.updateWorldMatrix(true, true);
+    const ship = makeTanker({ loa: sh.loa, beam: sh.beam, draft: sh.draft, name: d.vessel || 'Vessel', light: P.light }); this.radars = ship.radars;
+    const sg = ship.group; sg.position.set(armX(live) + 3, 0, faceZ - 1.25 - ship.B / 2); sc.add(sg); this.ship = sg; sg.updateWorldMatrix(true, true);
     this.manifoldW = sg.localToWorld(ship.manifold.clone());
-    const tX = sg.position.x - 14, tZ = faceZ + 3.4, tH = 16, tw = 2.6, red = this.mat(0x9e3b2a, { m: 0.4, r: 0.55 }), grate = this.mat(0x6f757c, { m: 0.5, r: 0.6 });
+    const tX = towerSide < 0 ? armX(0) - 9 : armX(nA - 1) + 9, tZ = faceZ + 3.4, tH = 16, tw = 2.6, red = this.mat(0x9e3b2a, { m: 0.4, r: 0.55 }), grate = this.mat(0x6f757c, { m: 0.5, r: 0.6 });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => this.box(0.22, tH, 0.22, red, tX + a * tw / 2, deckY + 0.7 + tH / 2, tZ + b * tw / 2));
     for (let y = 2.4; y <= tH; y += 2.6) { [[tw, 0.16, 0.16, 0, -1], [tw, 0.16, 0.16, 0, 1], [0.16, 0.16, tw, -1, 0], [0.16, 0.16, tw, 1, 0]].forEach(([w, h2, d2, ox, oz]) => this.box(w, h2, d2, red, tX + ox * tw / 2, deckY + 0.7 + y, tZ + oz * tw / 2, sc, false)); this.box(tw - 0.2, 0.08, tw - 0.2, grate, tX, deckY + 0.7 + y - 0.6, tZ, sc, false); }
-    { const gTop = new THREE.Vector3(tX, deckY + 0.7 + tH - 3.5, tZ - 1.3), gEnd = sg.localToWorld(new THREE.Vector3(-14, ship.deckAt(-14) + 1.2, ship.hbAt(-14) - 0.8)), gw = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.18, 1), this.mat(0xb9bfc7, { m: 0.6 }));
+    { const gTop = new THREE.Vector3(tX, deckY + 0.7 + tH - 3.5, tZ - 1.3), gEnd = sg.localToWorld(new THREE.Vector3(tX - sg.position.x, ship.deckAt(tX - sg.position.x) + 1.2, ship.hbAt(tX - sg.position.x) - 0.8)), gw = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.18, 1), this.mat(0xb9bfc7, { m: 0.6 }));
       gw.position.copy(gTop).lerp(gEnd, 0.5); gw.scale.z = gTop.distanceTo(gEnd); gw.lookAt(gEnd); sc.add(gw); }
     // mooring lines from the ship's fairleads to the hooks
     const ropeM = this.mat(0xd8c9a3, { r: 0.9 });
@@ -331,11 +333,11 @@ class BayView {
       sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 30, 0.08, 6), ropeM)); });
     // marine loading arms: the assigned one connected to the manifold, the other parked
     // bank of five marine loading arms: the assigned arm carries product, its neighbour is the vapour return, the rest are parked
-    const nA = 5, sp = 3.0, bankX = sg.position.x, flW = ship.flanges.map(p => sg.localToWorld(p.clone()));
-    this.mlas = []; for (let i = 0; i < nA; i++) { const b = new THREE.Vector3(bankX + (i - 2) * sp, deckY + 0.7, faceZ + 4.6), a = this.makeArm(b, i === 1, i + 1);
-      a.role = i === 1 ? 'live' : i === 2 ? 'vapour' : 'park'; a.target = i === 1 ? flW[0] : i === 2 ? flW[1] : null; this.mlas.push(a); }
-    const base = this.mlas[1].base; this.armBase = base; this.mla = this.mlas[1]; this.mlaTop = this.mla.top;
-    this.mlas.forEach((a, i) => { a.L = this.label('b3d-tag', ''); a.L.el.innerHTML = a.role === 'live' ? `<b>${esc(d.arm || 'MLA-2')}</b> · ${esc(d.prod.short || d.code)}` : a.role === 'vapour' ? `Arm ${i + 1} · vapour return` : `Arm ${i + 1} · parked`; if (a.role === 'live') a.L.el.dataset.mine = 'true'; });
+    const bankX = 0, flW = ship.flanges.map(p => sg.localToWorld(p.clone()));
+    this.mlas = []; for (let i = 0; i < nA; i++) { const b = new THREE.Vector3(armX(i), deckY + 0.7, faceZ + 4.6), a = this.makeArm(b, i === live, i + 1);
+      a.role = i === live ? 'live' : i === live + 1 ? 'vapour' : 'park'; a.target = i === live ? flW[0] : i === live + 1 ? flW[1] : null; this.mlas.push(a); }
+    const base = this.mlas[live].base; this.armBase = base; this.mla = this.mlas[live]; this.mlaTop = this.mla.top;
+    this.mlas.forEach((a, i) => { a.L = this.label('b3d-tag', ''); a.L.el.innerHTML = a.role === 'live' ? `<b>MLA-${i + 1}</b> · ${esc(d.prod.short || d.code)}` : a.role === 'vapour' ? `MLA-${i + 1} · vapour return` : `MLA-${i + 1} · parked`; if (a.role === 'live') a.L.el.dataset.mine = 'true'; });
     // shore manifold behind the arms: headers, branch valves with handwheels, supports
     const pipeM = this.mat(0xb9bfc7, { m: 0.85, r: 0.3 }), valveM = this.mat(0xb3392b, { m: 0.4, r: 0.45 }), wheelM = this.mat(0xe8a92a, { m: 0.3, r: 0.45 }), hz = faceZ + 8.2, hy = deckY + 1.3, hl = nA * sp + 10;
     [0, 0.9, 1.8].forEach((dz, k) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(k ? 0.32 : 0.42, k ? 0.32 : 0.42, hl, 14), pipeM); p.rotation.z = Math.PI / 2; p.position.set(bankX - 3, hy, hz + dz); p.castShadow = true; sc.add(p); });

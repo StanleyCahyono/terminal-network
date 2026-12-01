@@ -4,6 +4,13 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 
+// seeded choices, so a given vessel always wears the same livery on every device
+export function seededRng(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } let a = h >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pickR = (r, a) => a[Math.floor(r() * a.length)];
+const TOPSIDES = [[0.022, 0.040, 0.070], [0.008, 0.009, 0.011], [0.012, 0.035, 0.022], [0.060, 0.065, 0.075], [0.075, 0.012, 0.012], [0.010, 0.045, 0.140]];
+const DECKS = [0x5e2a23, 0x5e2a23, 0x3e5446, 0x6b6e72];
+const FUNNELS = [[0x2b3038, 0xb8342a], [0xe8eaec, 0x1d4fa0], [0x1d3f7a, 0xf2c230], [0x2b3038, 0x2f9a5a], [0xd8dadd, 0xb8342a], [0x8a1f1a, 0xe8eaec]];
+export const PORTS = ['Jakarta', 'Tanjung Priok', 'Surabaya', 'Batam', 'Palembang', 'Makassar', 'Belawan', 'Balikpapan', 'Dumai', 'Semarang', 'Cilacap', 'Pontianak'];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.r ?? 0.6, metalness: o.m ?? 0.1, ...(o.e != null ? { emissive: o.e, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.map ? { map: o.map } : {}), ...(o.side ? { side: o.side } : {}), ...(o.vc ? { vertexColors: true } : {}), ...(o.t != null ? { transparent: true, opacity: o.t, depthWrite: false } : {}) });
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -45,6 +52,7 @@ function waterlineFoam(L, f) { // thin foam band hugging the hull where it meets
 }
 
 export function makeTanker(o) {
+  const rr = seededRng('ship:' + o.name), top3 = pickR(rr, TOPSIDES), deckC = pickR(rr, DECKS), [funC, bandC] = pickR(rr, FUNNELS), tiers = 4 + Math.floor(rr() * 3), strake = rr() < 0.7, crane = rr() < 0.85, redTop = 0.6 + rr() * 1.2;
   const L = o.loa, B = o.beam, T = o.draft, D = Math.max(T + 4.5, B * 0.5), f = form(L, B, D, T), g = new THREE.Group(), add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const X = t => -L / 2 + t * L, deckAt = x => f.deck((x + L / 2) / L);
   // hull, deck, foam
@@ -56,12 +64,12 @@ export function makeTanker(o) {
       float u = clamp((vHX + ${(L / 2).toFixed(2)}) / ${L.toFixed(2)}, 0.0, 1.0);
       float sheer = (u < 0.5 ? 0.7 * pow((0.5 - u) / 0.5, 2.0) : 2.2 * pow((u - 0.5) / 0.5, 2.3)) + 2.0 * smoothstep(0.89, 0.92, u);
       float top = ${deckTopAt.toFixed(2)} + sheer;
-      vec3 c = vHY < 1.25 ? vec3(0.20, 0.018, 0.012) : (vHY < 1.85 ? vec3(0.006, 0.007, 0.008) : vec3(0.022, 0.040, 0.070));
-      if (vHY > top - 0.38) c = vec3(0.70, 0.71, 0.72);
+      vec3 c = vHY < ${redTop.toFixed(2)} ? vec3(0.20, 0.018, 0.012) : (vHY < ${(redTop + 0.6).toFixed(2)} ? vec3(0.006, 0.007, 0.008) : vec3(${top3.map(v => v.toFixed(3)).join(', ')}));
+      ${strake ? 'if (vHY > top - 0.38) c = vec3(0.70, 0.71, 0.72);' : ''}
       diffuseColor.rgb = c;`);
   };
   const hull = new THREE.Mesh(hullGeometry(L, B, D, T, f), hm); hull.castShadow = hull.receiveShadow = true; g.add(hull);
-  const deck = new THREE.Mesh(deckGeometry(L, f), std(0x5e2a23, { r: 0.85, side: THREE.DoubleSide })); deck.receiveShadow = true; g.add(deck);
+  const deck = new THREE.Mesh(deckGeometry(L, f), std(deckC, { r: 0.85, side: THREE.DoubleSide })); deck.receiveShadow = true; g.add(deck);
   g.add(new THREE.Mesh(waterlineFoam(L, f), new THREE.MeshBasicMaterial({ color: 0xe9f1f4, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })));
   const steel = std(0xc9ced4, { m: 0.75, r: 0.35 }), white = std(0xe8eaec, { r: 0.45 }), grey = std(0x8f969e, { m: 0.5, r: 0.45 }), redPipe = std(0xb3392b, { m: 0.4, r: 0.45 }), yellow = std(0xe8a92a, { m: 0.3, r: 0.45 }), dark = std(0x23272d, { m: 0.4, r: 0.5 }), glass = std(0x0b1016, { m: 0.6, r: 0.12, e: 0x2d3d55, ei: o.light ? 0.04 : 0.22 });
   // deck-edge handrails with stanchions
@@ -91,19 +99,19 @@ export function makeTanker(o) {
     const hw = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 20), yellow); hw.rotation.x = Math.PI / 2; add(hw, x, mY + 2.22, mz - 0.55);
     const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 20), steel); fl.rotation.x = Math.PI / 2; add(fl, x, mY + 1.45, mz + 0.42);
   });
-  const cx = mx - 7, cz = B / 2 - 2.6; add(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 3.6, 14), white), cx, mY + 1.8, cz);
+  const cx = mx - 7, cz = B / 2 - 2.6; if (crane) { add(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 3.6, 14), white), cx, mY + 1.8, cz);
   const jib = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 9.5), white); jib.rotation.x = -0.35; add(jib, cx, mY + 4.9, cz + 3.6);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 4.4, 4), dark), cx, mY + 4.5, cz + 7.8);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 4.4, 4), dark), cx, mY + 4.5, cz + 7.8); }
   // accommodation: five tiers stepping back, window bands, wraparound bridge with wings, compass deck, radar mast, funnel, lifeboat
   const ax0 = X(0.035), aDepth = L * 0.115, aY = deckAt(ax0 + aDepth / 2), tierH = 2.85, cols = 22, win = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#e6e8ea'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) { const x0 = 10 + i * (w / cols), ww = w / cols - 20; x.fillStyle = '#b9bec4'; x.fillRect(x0 - 2, 8, ww + 4, h - 16); const gr = x.createLinearGradient(0, 10, 0, h - 10); gr.addColorStop(0, '#3b4a5c'); gr.addColorStop(1, '#1c2530'); x.fillStyle = gr; x.fillRect(x0, 10, ww, h - 20); } }),
     lit = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) if ((i * 7) % 6 === 0) { x.fillStyle = '#ffd99a'; x.fillRect(10 + i * (w / cols), 10, w / cols - 20, h - 20); } });
   const winMat = new THREE.MeshStandardMaterial({ map: win, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: o.light ? 0 : 0.55, roughness: 0.3, metalness: 0.15 });
-  for (let i = 0; i < 5; i++) { const w = B * 0.86 - i * 0.7, dp = aDepth - i * 1.1, xc = ax0 + dp / 2, y = aY + tierH * (i + 0.5);
+  for (let i = 0; i < tiers; i++) { const w = B * 0.86 - i * 0.7, dp = aDepth - i * 1.1, xc = ax0 + dp / 2, y = aY + tierH * (i + 0.5);
     add(new THREE.Mesh(new RoundedBoxGeometry(dp, tierH - 0.05, w, 2, 0.2), white), xc, y, 0);
     const fw = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.88, 1.0), winMat); fw.rotation.y = Math.PI / 2; add(fw, ax0 + dp + 0.02, y + 0.15, 0);
     [-1, 1].forEach(sd => { const sw = new THREE.Mesh(new THREE.PlaneGeometry(dp * 0.86, 1.0), winMat); if (sd < 0) sw.rotation.y = Math.PI; add(sw, xc, y + 0.15, sd * (w / 2 + 0.02)); });
     const deckEdge = new THREE.Mesh(new THREE.BoxGeometry(dp + 0.5, 0.16, w + 0.5), white); add(deckEdge, xc + 0.1, y + tierH / 2, 0); }
-  const bY = aY + tierH * 5, bDp = aDepth - 6.0, bx = ax0 + bDp / 2 + 1.0;
+  const bY = aY + tierH * tiers, bDp = aDepth - 6.0, bx = ax0 + bDp / 2 + 1.0;
   add(new THREE.Mesh(new RoundedBoxGeometry(bDp, 3.1, B * 0.7, 2, 0.25), white), bx, bY + 1.55, 0);
   const bw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.35, B * 0.68), glass); bw.rotation.z = -0.22; add(bw, bx + bDp / 2 + 0.12, bY + 1.85, 0);
   [-1, 1].forEach(sd => { add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, B * 0.17 + 1.2), white), bx + bDp / 2 - 1.7, bY + 0.15, sd * (B * 0.35 + B * 0.085 + 0.6));
@@ -112,8 +120,8 @@ export function makeTanker(o) {
   const mastX = bx - 0.5, mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5.2, 10), white); add(mast, mastX, bY + 5.8, 0);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 5.2), white), mastX, bY + 6.8, 0);
   const radars = [new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 3.2), grey), new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 2.4), grey)]; add(radars[0], mastX + 0.4, bY + 7.6, 0); add(radars[1], mastX + 1.6, bY + 4.1, 0);
-  const funX = ax0 + 3.2, fun = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.1, 6.2, 28), std(0x2b3038, { m: 0.3, r: 0.5 })); fun.scale.z = 1.7; fun.rotation.z = 0.1; add(fun, funX, bY + 3.6, 0);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.86, 1.1, 28), std(0xb8342a, { r: 0.5 })); band.scale.z = 1.7; band.rotation.z = 0.1; add(band, funX + 0.18, bY + 4.4, 0);
+  const funX = ax0 + 3.2, fun = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.1, 6.2, 28), std(funC, { m: 0.3, r: 0.5 })); fun.scale.z = 1.7; fun.rotation.z = 0.1; add(fun, funX, bY + 3.6, 0);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.86, 1.1, 28), std(bandC, { r: 0.5 })); band.scale.z = 1.7; band.rotation.z = 0.1; add(band, funX + 0.18, bY + 4.4, 0);
   [-0.7, 0.7].forEach(z => add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.4, 12), dark), funX - 0.4, bY + 7.2, z * 1.4));
   const lb = new THREE.Mesh(new THREE.CapsuleGeometry(1.0, 5.2, 6, 16), std(0xf06a1c, { r: 0.5 })); lb.rotation.z = Math.PI / 2 + 0.55; add(lb, X(0.012), aY + 2.4, -B * 0.18);
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 2.6), grey); ramp.rotation.z = 0.55; add(ramp, X(0.014), aY + 1.3, -B * 0.18);
@@ -124,7 +132,7 @@ export function makeTanker(o) {
   const nameTex = canvasTex(1024, 140, (x, w, h) => { x.fillStyle = '#ffffff'; x.font = "600 92px 'Hanken Grotesk', Arial, sans-serif"; const tw = x.measureText(o.name.toUpperCase()).width, k = Math.min(1, (w - 40) / tw); x.font = `600 ${Math.floor(92 * k)}px 'Hanken Grotesk', Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.name.toUpperCase(), w / 2, h / 2 + 4); });
   const tN = 0.76, nx = X(tN), slope = Math.atan2(f.hb(tN - 0.02) - f.hb(tN + 0.02), 0.04 * L), nW = Math.min(11, B * 0.42);
   [1, -1].forEach(sd => { const nm = new THREE.Mesh(new THREE.PlaneGeometry(nW, nW * 0.137), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.rotation.y = sd > 0 ? -slope : Math.PI + slope; nm.position.set(nx, f.deck(tN) - 2.0, sd * (f.hb(tN) + 0.18)); g.add(nm); });
-  const sternTex = canvasTex(1024, 280, (x, w, h) => { x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = "600 92px 'Hanken Grotesk', Arial, sans-serif"; const k2 = Math.min(1, (w - 40) / x.measureText(o.name.toUpperCase()).width); x.font = `600 ${Math.floor(92 * k2)}px 'Hanken Grotesk', Arial, sans-serif`; x.fillText(o.name.toUpperCase(), w / 2, 110); x.font = "500 64px 'Hanken Grotesk', Arial, sans-serif"; x.fillText((o.port || 'JAKARTA').toUpperCase(), w / 2, 220); });
+  const sternTex = canvasTex(1024, 280, (x, w, h) => { x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = "600 92px 'Hanken Grotesk', Arial, sans-serif"; const k2 = Math.min(1, (w - 40) / x.measureText(o.name.toUpperCase()).width); x.font = `600 ${Math.floor(92 * k2)}px 'Hanken Grotesk', Arial, sans-serif`; x.fillText(o.name.toUpperCase(), w / 2, 110); x.font = "500 64px 'Hanken Grotesk', Arial, sans-serif"; x.fillText((o.port || pickR(rr, PORTS)).toUpperCase(), w / 2, 220); });
   const st = new THREE.Mesh(new THREE.PlaneGeometry(B * 0.6, B * 0.6 * 0.273), new THREE.MeshBasicMaterial({ map: sternTex, transparent: true, depthWrite: false })); st.rotation.y = -Math.PI / 2; st.position.set(-L / 2 - 0.05, f.deck(0) - 1.8, 0); g.add(st);
   return { group: g, L, B, D, T, deckAt, hbAt: x => f.hb((x + L / 2) / L), manifold: new THREE.Vector3(mx, mY + 1.45, mz + 0.55), flanges: [-3, 0, 3].map(dx => new THREE.Vector3(mx + dx, mY + 1.45, mz + 0.55)), radars,
     fairleads: { bow: new THREE.Vector3(X(0.95), f.deck(0.95) + 0.9, f.hb(0.95) + 0.1), fwd: new THREE.Vector3(X(0.72), f.deck(0.72) + 0.9, f.hb(0.72) + 0.1), aft: new THREE.Vector3(X(0.24), f.deck(0.24) + 0.9, f.hb(0.24) + 0.1), stern: new THREE.Vector3(X(0.05), f.deck(0.05) + 0.9, f.hb(0.05) + 0.1) } };
