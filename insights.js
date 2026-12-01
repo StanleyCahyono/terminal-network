@@ -11,7 +11,8 @@ export function coverState(c) { if (!c) return 'none';
   if (c.heldNow) return c.heldH != null && c.heldH <= 24 ? 'warn' : 'crit';
   if ((c.stockoutH != null && c.stockoutH <= 24) || c.days < 1) return 'crit'; if (c.stockoutH != null || c.days < 3) return 'warn'; return c.days < 7 ? 'mid' : 'ok'; }
 const cellNote = r => r.heldNow ? (r.heldH != null ? `held ${r.heldH} h` : 'on hold') : r.stockoutH != null ? `out ${Math.round(r.stockoutH)} h` : 'days';
-const daysTxt = d => d >= 30 ? '30+' : d >= 10 ? String(Math.round(d)) : d.toFixed(1);
+const daysTxt = d => d >= 30 ? '30+' : d >= 9.95 ? String(Math.round(d)) : d.toFixed(1);
+const klTxt = (D, v) => Math.abs(v) < 1 ? '<1 kL' : `${D.sgn(v)} kL`;
 const inH = h => h <= 0 ? 'now' : h < 1 ? 'within the hour' : `in ${Math.round(h)} h`;
 
 // all numbers for the page in one pass; the page keeps the result per tick
@@ -22,7 +23,7 @@ export function insightsModel(D) {
   const flat = cover.flatMap(x => x.rows.map(r => ({ ...r, t: x.t })));
   const outs = flat.filter(r => r.stockoutH != null).sort((a, b) => a.stockoutH - b.stockoutH), held = flat.filter(r => r.heldNow);
   const lowest = flat.filter(r => !r.heldNow).sort((a, b) => a.days - b.days)[0];
-  const dem = D.demurrage(), occ = terms.map(t => ({ t, o: D.berthOccupancy(t) })).filter(x => x.o);
+  const dem = D.demurrage().filter(d => !D.term(d.term).superhub), occ = terms.map(t => ({ t, o: D.berthOccupancy(t) })).filter(x => x.o);
   const lg = terms.map(t => ({ t, ...D.lossGain(t) }));
   const thr = lg.reduce((a, x) => a + x.throughput, 0) || 1, lgNet = lg.reduce((a, x) => a + x.today * x.throughput, 0) / thr;
   const trucks = terms.map(t => ({ t, p: D.truckPerformance(t) })).filter(x => x.p);
@@ -51,7 +52,7 @@ function strip(h, D, M, o) {
 function heatmap(h, D, M, o) {
   const cols = M.codes, sel = o.sel;
   return h('div', { className: 'in-hm-wrap' },
-    h('div', { className: 'in-hm', role: 'grid', 'aria-label': 'Days of cover by terminal and product', style: { gridTemplateColumns: `minmax(160px,1.4fr) repeat(${cols.length}, minmax(54px,1fr))` } },
+    h('div', { className: 'in-hm', role: 'grid', 'aria-label': 'Days of cover by terminal and product', style: { gridTemplateColumns: `minmax(180px,1.4fr) repeat(${cols.length}, minmax(54px,1fr))` } },
       h('span', { className: 'in-hm-h in-hm-c0', role: 'columnheader' }, 'Terminal'),
       ...cols.map(c => h('span', { key: 'h' + c, className: 'in-hm-h', role: 'columnheader', title: D.prod(c).label }, h('i', { style: { background: D.prod(c).color } }), D.prod(c).short)),
       ...M.cover.flatMap(({ t, rows }) => [
@@ -62,13 +63,18 @@ function heatmap(h, D, M, o) {
             title: `${D.prod(c).label} at ${t.name}: ${D.fmt(r.sellable)} kL sellable, demand about ${D.fmt(r.demand)} kL a day, ${r.days.toFixed(1)} days of cover${r.heldNow ? (r.heldH != null ? `, nothing sellable until a release in ${r.heldH} h` : ', all stock on quality hold') : ''}${r.stockoutH != null ? `, runs out ${inH(r.stockoutH)}` : ''}` },
             h('b', null, daysTxt(r.days)), h('small', null, cellNote(r))); }),
       ])),
+    h('div', { className: 'in-hm-list', role: 'list', 'aria-label': 'Days of cover by terminal' }, ...M.cover.map(({ t, rows }) => h('div', { key: t.id, className: 'in-hl', role: 'listitem' },
+      h('button', { type: 'button', className: cls('in-hm-t', o.focus === t.id && 'on'), onClick: () => o.onTerm(t.id) }, h('b', null, t.short || t.name), h('small', null, t.tz)),
+      h('div', { className: 'in-hl-cells' }, ...rows.map(r => { const st = coverState(r), on = sel && sel.t === t.id && sel.code === r.code;
+        return h('button', { key: r.code, type: 'button', className: cls('in-cell', on && 'sel'), 'data-st': st, 'aria-pressed': on ? 'true' : 'false', onClick: () => o.pick(t.id, r.code), 'aria-label': `${D.prod(r.code).label}: ${daysTxt(r.days)} days, ${cellNote(r)}` },
+          h('span', { className: 'in-cp' }, h('i', { style: { background: D.prod(r.code).color } }), D.prod(r.code).short), h('b', null, daysTxt(r.days)), h('small', null, cellNote(r))); }))))),
     h('div', { className: 'in-legend' }, ...[['crit', 'Runs out within 24 h, under 1 day, or all on hold'], ['warn', 'Runs out within 72 h, under 3 days, or held until a release'], ['mid', '3 to 7 days'], ['ok', '7 days or more']].map(([st, l]) => h('span', { key: st }, h('i', { className: 'in-sw', 'data-st': st }), l))));
 }
 
 // 72 h projection of sellable stock for the picked product, with inbound releases and the one-day safety line
 function projection(h, D, M, o) {
   const t = D.term(o.sel.t), P = D.prod(o.sel.code), p = D.projection(t, o.sel.code, { delays: o.delays });
-  const W = Math.max(300, o.projW || 560), H = 230, L = 52, R = 14, T = 26, B = 30, iw = W - L - R, ih = H - T - B;
+  const W = Math.max(280, o.projW || 560), H = 230, L = 58, R = 14, T = 26, B = 30, iw = W - L - R, ih = H - T - B;
   // stock cannot go below zero: the projection is drawn clamped, and hours with demand that cannot be met are shaded
   const pv = p.pts.map(x => ({ h: x.h, v: Math.max(0, x.v), short: x.v <= 0 }));
   const vmax = Math.max(p.safety * 1.6, ...pv.map(x => x.v), 1) * 1.08, vmin = 0;
@@ -79,10 +85,11 @@ function projection(h, D, M, o) {
   const step = vmax > 40000 ? 10000 : vmax > 16000 ? 5000 : vmax > 6000 ? 2000 : vmax > 2400 ? 1000 : 500;
   const ticks = []; for (let v = 0; v <= vmax; v += step) ticks.push(v);
   const tz = t.tz, hover = o.hover != null && o.hover >= 0 && o.hover <= 72 ? Math.round(o.hover) : null;
-  const evs = p.events.filter(e => e.rel != null && e.rel <= 72);
+  const evs = p.events.filter(e => !e.draw && e.rel != null && e.rel <= 72);
   const kids = [
     ...bands.map((b, i) => h('rect', { key: 'sb' + i, x: X(Math.max(0, b.a - 0.5)), width: Math.max(2, X(Math.min(72, b.b + 0.5)) - X(Math.max(0, b.a - 0.5))), y: T, height: ih, className: 'in-short' })),
-    ...ticks.map(v => h('g', { key: 'y' + v }, h('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), className: v === 0 ? 'in-ax0' : 'in-grid' }), h('text', { x: L - 8, y: Y(v) + 4, textAnchor: 'end', className: 'in-tk' }, v >= 1000 ? D.fmt(v / 1000) + 'k' : v))),
+    ...ticks.map(v => h('g', { key: 'y' + v }, h('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), className: v === 0 ? 'in-ax0' : 'in-grid' }), h('text', { x: L - 8, y: Y(v) + 4, textAnchor: 'end', className: 'in-tk' }, D.fmt(v)))),
+    h('text', { key: 'unit', x: L - 8, y: T - 12, textAnchor: 'end', className: 'in-tk' }, 'kL'),
     ...(W < 560 ? [0, 24, 48, 72] : [0, 12, 24, 36, 48, 60, 72]).map(hh => h('text', { key: 'x' + hh, x: X(hh), y: H - 9, textAnchor: hh === 0 ? 'start' : hh === 72 ? 'end' : 'middle', className: 'in-tk' }, hh === 0 ? 'Now' : hh % 24 || W < 560 ? `+${hh} h` : D.tm(D.NOW + hh * 60, tz, { tz: false }))),
     h('line', { key: 'safe', x1: L, x2: W - R, y1: Y(p.safety), y2: Y(p.safety), className: 'in-safe' }),
     h('text', { key: 'safeT', x: W - R, y: Y(p.safety) - 6, textAnchor: 'end', className: 'in-tk in-tk-s' }, '1 day of demand'),
@@ -100,19 +107,19 @@ function projection(h, D, M, o) {
   const verdict = p.stockoutH != null ? { st: p.stockoutH <= 24 ? 'crit' : 'warn', txt: `Runs out ${inH(p.stockoutH)}, ${D.tm(D.NOW + p.stockoutH * 60, tz, { date: true })}` }
     : p.heldNow ? { st: p.heldH != null && p.heldH <= 24 ? 'warn' : 'crit', txt: p.heldH != null ? `Nothing sellable until ${D.tm(D.NOW + p.heldH * 60, tz, { date: true })}` : 'All stock on quality hold' }
     : p.lowH != null ? { st: 'warn', txt: `Falls under one day of demand ${inH(p.lowH)}` } : { st: 'ok', txt: 'Holds more than one day of demand for the next 72 h' };
-  const delayable = p.events.filter(e => e.delayable);
+  const delayable = p.events.filter(e => e.delayable), draws = p.events.filter(e => e.draw);
   return h('div', { className: 'in-proj' },
     h('div', { className: 'in-proj-h' }, h('h3', null, `${P.label} at ${t.name}`), h('span', { className: 'in-verdict', 'data-st': verdict.st }, h('i', { className: 'in-dot', 'aria-hidden': true }), verdict.txt)),
     h('div', { className: 'in-proj-sub' }, `${D.fmt(p.start)} kL sellable now · demand about ${D.fmt(p.demand)} kL a day · product received is sellable about ${D.RELEASE_LAG / 60} h after the receipt ends`),
     h('div', { className: 'in-chart', ref: o.projRef, onPointerMove: move, onPointerLeave: () => o.setHover(null) },
       h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Projected sellable ${P.label} at ${t.name} over 72 hours. ${verdict.txt}.` }, ...kids), tip),
     h('div', { className: 'in-inb' },
-      h('div', { className: 'in-inb-h' }, h('b', null, 'Inbound'), h('span', null, delayable.length ? 'Delay a ship to see what happens to cover' : evs.length ? '' : 'Nothing inbound within 72 h')),
+      h('div', { className: 'in-inb-h' }, h('b', null, draws.length ? 'Inbound and blend draws' : 'Inbound'), h('span', null, delayable.length ? 'Delay a ship to see what happens to cover' : evs.length ? '' : 'Nothing inbound within 72 h')),
       ...p.events.map(e => { const d = o.delays[e.id] || 0, rel = e.rel != null ? D.tm(D.NOW + e.rel * 60, tz, { date: true }) : 'after 72 h';
         return h('div', { key: e.id, className: 'in-inb-r' },
-          h('span', { className: 'in-inb-n' }, h('b', null, e.label), h('small', null, `${D.fmt(e.kl)} kL · sellable ${rel}`)),
+          h('span', { className: 'in-inb-n' }, h('b', null, e.label), h('small', null, e.draw ? `−${D.fmt(-e.kl)} kL · drawn until ${D.tm(e.relAt, tz, { date: true })}` : `${D.fmt(e.kl)} kL · sellable ${rel}`)),
           e.delayable ? h('span', { className: 'in-seg', role: 'group', 'aria-label': `Delay for ${e.label}` }, ...[0, 12, 24].map(m => h('button', { key: m, type: 'button', 'aria-pressed': d === m * 60 ? 'true' : 'false', onClick: () => o.setDelay(e.id, m * 60) }, m ? `+${m} h` : 'On time')))
-            : h('span', { className: 'in-inb-s' }, e.marine ? 'Discharging' : e.id.startsWith('BLD') ? 'Blending' : 'Receiving')); })));
+            : h('span', { className: 'in-inb-s' }, e.draw ? 'Blend draw' : e.kind === 'lab' ? 'Awaiting results' : e.kind === 'hold' ? 'On hold' : e.kind === 'ship' ? 'Discharging' : e.kind === 'blend' ? 'Blending' : 'Receiving')); })));
 }
 
 function ships(h, D, M, o) {
@@ -123,7 +130,7 @@ function ships(h, D, M, o) {
     ...rows.map(d => { const sc = Math.max(d.allowed * 1.25, d.projUsed * 1.05, 1), w = v => Math.min(100, v / sc * 100) + '%';
       const st = d.over ? 'crit' : d.willOver ? 'warn' : 'ok';
       return h('button', { key: d.id, type: 'button', className: 'in-tr', role: 'row', 'data-st': st, onClick: () => o.onShip(d), title: `Open ${d.vessel} in Transfers` },
-        h('span', { className: 'in-ship' }, h('b', null, d.vessel), h('small', null, `${d.tName} · ${d.waiting ? `at anchor ${Math.round(d.waitH)} h` : d.berth} · ${d.codes.map(c => D.prod(c).short).join(', ')} · ${D.fmt(d.qty)} kL`)),
+        h('span', { className: 'in-ship' }, h('b', null, d.vessel), h('small', null, `${D.term(d.term).short || d.tName} · ${d.waiting ? `at anchor ${Math.round(d.waitH)} h${d.reason ? ', ' + d.reason.charAt(0).toLowerCase() + d.reason.slice(1) : ''}` : d.berth} · ${d.codes.map(c => D.prod(c).short).join(', ')} · ${D.fmt(d.qty)} kL`)),
         h('span', { className: 'in-lay' },
           h('span', { className: 'in-lay-bar', 'aria-hidden': true }, h('i', { className: 'in-lay-p', style: { width: w(d.projUsed) } }), h('i', { className: 'in-lay-u', style: { width: w(d.used) } }), h('i', { className: 'in-lay-a', style: { left: w(d.allowed) } })),
           h('small', null, `${d.used.toFixed(1)} of ${d.allowed} h used · ${d.projUsed > d.allowed ? `${(d.projUsed - d.allowed).toFixed(1)} h over at finish` : `finishes at ${d.projUsed.toFixed(1)} h`}`)),
@@ -141,7 +148,7 @@ function berths(h, D, M) {
 // 30 days of book-to-physical differences per terminal: bars diverge from zero inside a shaded tolerance band
 function spark(h, D, x) {
   const W = 30 * 7, H = 44, mid = H / 2, k = (H / 2 - 2) / 0.4, tol = D.LG_TOL * k;
-  return h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, className: 'in-spark', role: 'img', 'aria-label': `30 days of losses and gains, ${x.overDays} outside tolerance` },
+  return h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', className: 'in-spark', role: 'img', 'aria-label': `30 days of losses and gains, ${x.overDays} outside tolerance` },
     h('rect', { x: 0, y: mid - tol, width: W, height: tol * 2, className: 'in-tolb' }), h('line', { x1: 0, x2: W, y1: mid, y2: mid, className: 'in-ax0' }),
     ...x.series.map((d, i) => { const v = Math.max(-0.4, Math.min(0.4, d.v)), hh = Math.max(1, Math.abs(v) * k), out = Math.abs(d.v) > D.LG_TOL;
       return h('rect', { key: i, x: i * 7 + 1, y: v >= 0 ? mid - hh : mid, width: 5, height: hh, rx: 1, className: cls('in-sb', out && 'out', i === 29 && 'today') }, h('title', null, `${i === 29 ? 'Today' : i === 28 ? 'Yesterday' : `${29 - i} days ago`}: ${pctTxt(d.v)}`)); }));
@@ -152,7 +159,7 @@ function losses(h, D, M) {
     ...M.lg.map(x => h('div', { key: x.t.id, className: 'in-tr', role: 'row', 'data-st': x.over ? 'crit' : 'ok' },
       h('span', { className: 'in-ship' }, h('b', null, x.t.short || x.t.name), h('small', null, `${D.fmt(x.throughput)} kL moved today`)),
       h('span', null, spark(h, D, x)),
-      h('span', { className: 'in-num' }, h('b', { className: x.over ? 'in-bad' : '' }, pctTxt(x.today)), h('small', null, `${D.sgn(x.kl)} kL`)),
+      h('span', { className: 'in-num' }, h('b', { className: x.over ? 'in-bad' : '' }, pctTxt(x.today)), h('small', null, klTxt(D, x.kl))),
       h('span', { className: 'in-num' }, pctTxt(x.avg30, 3)),
       h('span', { className: 'in-num' }, x.overDays ? `${x.overDays} of 30` : 'None'))));
 }
@@ -232,12 +239,19 @@ button.in-kpi:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
 .in-split{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(260px,1fr);gap:20px;align-items:start}
 .in-hm-wrap,.in-proj,.in-tbl,.in-occ,.in-r1,.in-hr{background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);min-width:0}
 .in-hm-wrap{padding:14px 14px 12px;overflow-x:auto}
+.in-hm-list{display:none;flex-direction:column;gap:12px}
+.in-hl{display:flex;flex-direction:column;gap:6px}
+.in-hl .in-hm-t{position:static;min-height:0;padding:0}
+.in-hl-cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:4px}
+.in-hl .in-cell{min-height:56px;padding:6px 4px}
+.in-cp{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink3)}
+.in-cp i{width:7px;height:7px;border-radius:2px}
 .in-hm{display:grid;gap:3px;min-width:min-content}
 .in-hm-h{font-size:11.5px;color:var(--ink3);display:flex;align-items:center;justify-content:center;gap:5px;padding:0 0 6px;white-space:nowrap}
 .in-hm-h i{width:8px;height:8px;border-radius:2px;flex:none}
 .in-hm-c0{justify-content:flex-start}
 .in-hm-t{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;padding:0 8px 0 4px;min-height:42px;border-radius:8px;white-space:nowrap;position:sticky;left:0;background:var(--surf);z-index:1}
-.in-hm-t b{font-weight:500;font-size:13px}
+.in-hm-t b{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 .in-hm-t small{font-size:11px;color:var(--ink4)}
 .in-hm-t.on b{color:var(--acc)}
 .in-hm-t:hover b{text-decoration:underline}
@@ -330,7 +344,7 @@ button.in-tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .in-num b{font-weight:500}
 .in-bad{color:var(--critInk)}
 .in-warn{color:var(--warnInk)}
-.in-spark{display:block}
+.in-spark{display:block;width:100%;max-width:210px}
 .in-tolb{fill:var(--surf2)}
 .in-sb{fill:var(--ink3)}
 .in-sb.out{fill:var(--crit)}
@@ -363,6 +377,13 @@ button.in-tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
   .in-trk .in-tr{grid-template-columns:minmax(110px,1fr) minmax(170px,1.6fr) 60px minmax(80px,.7fr)}
   .in-trk .in-tr>:nth-child(n+5){display:none}
 }
+@container (max-width: 600px){
+  .in-hm{display:none}
+  .in-hm-list{display:flex}
+  .in-hr-g{min-width:0;grid-template-columns:minmax(60px,auto) repeat(24,minmax(0,1fr))!important;gap:2px}
+  .in-hr-t{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;max-width:84px}
+  .in-hr-c{height:18px;border-radius:3px}
+}
 @container (max-width: 680px){
   .in-root{gap:32px}
   .in-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
@@ -371,8 +392,9 @@ button.in-tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
   .in-ships .in-lay{grid-column:1 / -1;order:3}
   .in-ships .in-rate{display:none}
   .in-ships .in-th{display:none}
-  .in-lg .in-tr{grid-template-columns:minmax(0,1fr) 214px}
-  .in-lg .in-tr>:nth-child(n+3){display:none}
+  .in-ships .in-ship small{white-space:normal}
+  .in-lg .in-tr{grid-template-columns:minmax(0,1fr) minmax(80px,140px) 74px;column-gap:10px}
+  .in-lg .in-tr>:nth-child(n+4){display:none}
   .in-lg .in-th{display:none}
   .in-trk .in-tr{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
   .in-trk .in-tr>:nth-child(n+3){display:none}
