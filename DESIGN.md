@@ -62,6 +62,14 @@ reduced-motion toggle.
 - Sign-in: filled inputs, blue pill submit, split layout with an animated
   flow-line motif on the brand side (no live data before sign-in).
 
+## Live operations band (ops-panels.js)
+
+Below the terminal schematic. Panels on `--surf`, `--r-p`; tiles on `--surf2` with 12px radius, blue inset ring on hover. Gantry tiles draw a side-on tanker (SVG) whose compartments fill bottom-up in the product colour; a status dot per tile (green loading, blue busy, amber stopped, red isolated). Headline figures 22px light. The blend monitor is a horizontal gauge: track, green tolerance band, setpoint tick, needle.
+
+## 3D bay view (bay3d.js)
+
+Three.js scene in a full-screen overlay, the Tesla configurator idiom: dark studio (`#08090b`, light theme `#e9eaec`), ACES tone mapping, room-environment reflections, one key light with soft shadows and a cool rim light. Trucks: white clear-coated cabs, see-through metallic tanks (opacity ~0.26) with one liquid body per compartment clipped at the live level (volume converted to level for a horizontal cylinder). The canopy roof fades to x-ray when the camera rises above it. Product flow is a moving pulse texture in the product colour. HUD: translucent panels (`rgba(14,15,18,.78)` with blur, for legibility over a live scene), 40px light numerals, a truck card with compartment cells, pill bay selector at the bottom; floating labels track bays and trucks. Camera flies in on open (2.6 s ease) and between bays (1.3 s); reduced motion cuts both.
+
 ## Preserved
 
 Red flame logo (`assets/logo.png`, app icons). All layouts, functions,
