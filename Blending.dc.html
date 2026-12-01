@@ -49,7 +49,7 @@
         <div id="bld-batch-list" class="{{ L.listCls }}" style="{{ L.list }}">
           <sc-for list="{{ batches }}" as="b" hint-placeholder-count="4">
             <button onClick="{{ b.onClick }}" aria-pressed="{{ b.pressed }}" class="tn-lift" style="width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:9px 10px;margin:0 0 {{ L.cardMb }};border:1px solid {{ b.bd }};border-radius:var(--r-c);background:{{ b.bg }};text-align:left;box-shadow:{{ b.sh }};--bhov:{{ b.hov }}" style-hover="border-color:var(--bhov)" style-focus-visible="outline-offset:-2px">
-              <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ b.color }}"></span><span style="font-family:var(--fid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:-.02em;font-size:11.5px;font-weight:500">{{ b.id }}</span></span>
+              <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ b.color }}"></span><span style="font-family:var(--fid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:-.02em;font-size:11.5px;font-weight:500">{{ b.id }}</span></span>
               <span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:12px">{{ b.icon }}<span style="font-weight:500;flex:1;min-width:0">{{ b.state }}</span><sc-if value="{{ b.live }}" hint-placeholder-val="{{ false }}"><span style="flex:none;font-family:var(--fnum);font-size:11.5px;color:var(--ink2)">{{ b.pct }}</span></sc-if></span>
               <span style="display:block;font-size:11px;color:var(--ink3);text-wrap:pretty">{{ b.sub }}</span>
               <sc-if value="{{ b.live }}" hint-placeholder-val="{{ false }}"><span style="display:block;height:3px;margin-top:2px;background:var(--surf3)"><span class="tn-bar" style="display:block;height:100%;width:{{ b.pct }};background:var(--acc)"></span></span></sc-if>
@@ -75,7 +75,7 @@
             <span key="{{ stKey }}" class="tn-pop" style="display:flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid {{ b.stBd }};background:{{ b.stBg }};border-radius:var(--r-c);font-weight:500;font-size:12px;white-space:nowrap">{{ b.stIcon }}{{ b.state }}</span>
           </div>
           <div style="display:flex;gap:2px 12px;font-size:12px;color:var(--ink2);flex-wrap:wrap;min-width:0">
-            <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;flex:none;background:{{ b.color }}"></span>{{ b.prod }}</span>
+            <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ b.color }}"></span>{{ b.prod }}</span>
             <span>{{ b.mode }} blending</span><span>Destination {{ b.dst }}</span><span>{{ b.meta }}</span>
           </div>
         </div>
@@ -159,7 +159,7 @@
                   <div style="display:grid;grid-template-columns:{{ compCols }};padding:7px 16px;background:var(--surf);font-size:12.5px;font-weight:500;color:var(--ink);border-top:1px solid var(--line2);border-bottom:2px solid var(--line);gap:8px;align-items:end"><span>Component</span><span>Source tank</span><span style="text-align:right">Available</span><span style="text-align:right">Recipe</span><span style="text-align:right">Proposed</span><span style="text-align:right">Planned kL</span><span style="text-align:right">Source after</span><span>Check</span></div>
                   <sc-for list="{{ compRows }}" as="c" hint-placeholder-count="2">
                     <div style="display:grid;grid-template-columns:{{ compCols }};padding:8px 16px;border-top:1px solid var(--line2);gap:8px;align-items:center">
-                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;background:{{ c.sw }};border:1px solid {{ c.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ c.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">{{ c.kind }}</span></span></span>
+                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ c.sw }};border:1px solid {{ c.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ c.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">{{ c.kind }}</span></span></span>
                       <select value="{{ c.tank }}" onChange="{{ c.onTank }}" disabled="{{ noAct }}" aria-label="{{ c.tankAria }}" style="height:30px;width:100%;min-width:0;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);padding:0 6px;color:var(--ink)">
                         <sc-for list="{{ c.tankOpts }}" as="o" hint-placeholder-count="2"><option value="{{ o.id }}">{{ o.label }}</option></sc-for>
                       </select>
@@ -180,7 +180,7 @@
                   <sc-for list="{{ compRows }}" as="c" hint-placeholder-count="2">
                     <div style="padding:12px 16px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:10px;min-width:0">
                       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:4px 12px;flex-wrap:wrap">
-                        <span style="display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 150px"><span style="width:10px;height:10px;flex:none;background:{{ c.sw }};border:1px solid {{ c.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ c.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">{{ c.kind }}</span></span></span>
+                        <span style="display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 150px"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ c.sw }};border:1px solid {{ c.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ c.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">{{ c.kind }}</span></span></span>
                         <span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:{{ c.chkFg }};min-width:0">{{ c.chkIcon }}<span style="min-width:0">{{ c.chk }}</span></span>
                       </div>
                       <div style="display:grid;grid-template-columns:{{ L.ctlCols }};gap:10px 12px">
@@ -313,7 +313,7 @@
                   <div style="display:grid;grid-template-columns:{{ ratioCols }};padding:7px 16px;background:var(--surf);font-size:12.5px;font-weight:500;color:var(--ink);border-bottom:2px solid var(--line);gap:8px;align-items:end"><span>Component</span><span style="text-align:right">Target</span><span style="text-align:right">Cumulative</span><span style="text-align:right">Current</span><span style="text-align:right">Deviation</span><span style="text-align:right">Flow kL/h</span><span style="text-align:right">Delivered</span><span>Ratio · target band</span></div>
                   <sc-for list="{{ mo.rows }}" as="r" hint-placeholder-count="2">
                     <div style="display:grid;grid-template-columns:{{ ratioCols }};padding:9px 16px;border-top:1px solid var(--line2);gap:8px;align-items:center">
-                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ r.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">from {{ r.tank }}</span></span></span>
+                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ r.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">from {{ r.tank }}</span></span></span>
                       <span style="text-align:right;font-family:var(--fnum);font-size:12px">{{ r.target }}</span>
                       <span style="text-align:right;font-family:var(--fnum);font-size:12px">{{ r.cum }}</span>
                       <span style="text-align:right;font-family:var(--fnum);font-size:12px">{{ r.cur }}</span>
@@ -331,7 +331,7 @@
                 <sc-if value="{{ L.narrowRatio }}" hint-placeholder-val="{{ false }}">
                   <sc-for list="{{ mo.rows }}" as="r" hint-placeholder-count="2">
                     <div style="padding:10px 16px 14px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:10px;min-width:0">
-                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ r.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">from {{ r.tank }}</span></span></span>
+                      <span style="display:flex;align-items:center;gap:7px;min-width:0"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0"><span style="display:block;font-weight:500">{{ r.label }}</span><span style="display:block;font-size:11px;color:var(--ink3)">from {{ r.tank }}</span></span></span>
                       <div style="display:grid;grid-template-columns:{{ L.statCols6 }};gap:8px 12px">
                         <span style="display:flex;flex-direction:column;min-width:0"><span style="font-size:11px;color:var(--ink3)">Target</span><span style="font-family:var(--fnum);font-size:12.5px">{{ r.target }}</span></span>
                         <span style="display:flex;flex-direction:column;min-width:0"><span style="font-size:11px;color:var(--ink3)">Current</span><span style="font-family:var(--fnum);font-size:12.5px">{{ r.cur }}</span></span>

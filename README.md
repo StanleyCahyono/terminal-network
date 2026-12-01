@@ -29,6 +29,9 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `superhub.js` | Lubricant superhub: product catalogue, plant layout and live simulation |
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
 | `data.js` | Terminal, tank, transfer and quality data |
+| `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
+| `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, road receipts, berths, inline blender |
+| `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
 | `tools/password.html` | Makes an `accounts.js` line for a new person or a new password |
 | `schematic.js` | Terminal schematic renderer |
@@ -88,6 +91,27 @@ Every terminal has a blend skid. Terminals that had no blend components got comp
 ## All ongoing transfers
 
 **Transfers → All terminals** lists every running, paused and scheduled transfer across the network on one live board. It shows progress, quantities, flow, finish or start time and state. You can filter it by state or type and sort it by terminal, finish time, progress or flow. Click a row to open that transfer, or that blend on the Blending screen. A run plays out the same however often the page refreshes, and reopening within 24 hours continues the same run. The header shows **Live** and the time of the last update. Values move in real time but are simulated, not plant telemetry.
+
+## Terminal workspace and the 3D bay view
+
+Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
+
+- **Truck gantry**: every bay with the truck in it, drawn side-on with its compartments filling in the product colour, the percentage loaded, minutes to departure and the plate. The header counts bays loading, trucks per hour, kL per hour, trucks today and the queue. An isolated bay shows its fault.
+- **Road receipts**: the unloading bays (FAME and HEFA by road tanker, and road-fed products at road-fed terminals) with each tanker draining, the queue and the level of the tank being filled.
+- **Berths**: the ship at each berth with its discharge rate, quantity and completion time.
+- **Inline blender**: while a blend runs, the bio share (for example FAME in B40) against the recipe and its tolerance, with both component flows and the batch progress.
+
+The schematic draws the same trucks in the gantry and in the road unloading bays of marine terminals.
+
+**3D bay view.** Press a movement chip, a gantry bay, an unloading bay, a berth tile, a road or truck row on All ongoing transfers, or *Open 3D view* on a transfer (also in the phone app). The camera flies into a 3D scene of that transfer:
+
+- **Gantry**: the whole canopy with every bay, trucks with see-through tanks so each compartment can be watched filling, top-loading arms swinging over the compartment being filled, trucks driving in and out as loads finish, and the queue lined up with plates and waiting times.
+- **Road unloading**: tankers draining through hoses into the manifold, the unloading pump, strainer and meter, and the destination tank with its live level.
+- **Jetty**: the tanker alongside with its particulars, the marine loading arm connected to the ship's manifold and product moving along the shore line.
+
+The side panels carry the live figures as text: rate, trucks done and to go, queue and average wait, completion time, and for the selected truck its plate, haulier, loading order or purchase order, destination (an SPBU for dispatches, the tank for receipts), compartments, preset, metered gross volume, volume at 15 °C, temperature, density, VCF, flow, meter and seals, plus supplier, certificate and receipt sample for road receipts. Drag to orbit, scroll to zoom, click a truck or a bay button; Esc closes. Without WebGL the panels still show every figure.
+
+Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are made up for the simulation. They come from each transfer's id, so every device shows the same truck at the same bay at the same moment.
 
 ## Mobile app
 

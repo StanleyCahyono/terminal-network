@@ -83,15 +83,15 @@
                         <sc-if value="{{ L.narrow }}" hint-placeholder-val="{{ false }}">
                           <span style="display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto">
                             <span title="{{ r.t1 }}" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;overflow-wrap:break-word;min-width:0;font-family:{{ r.f1 }};font-size:{{ r.fs1 }};letter-spacing:{{ r.ls1 }};line-height:1.25">{{ r.t1 }}</span>
-                            <span title="{{ r.t2 }}" style="display:flex;align-items:center;gap:5px;min-width:0;font-size:11.5px;font-weight:400;line-height:1.3;color:var(--ink3)"><span style="display:{{ r.swD }};width:8px;height:8px;flex:none;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.t2 }}</span></span>
+                            <span title="{{ r.t2 }}" style="display:flex;align-items:center;gap:5px;min-width:0;font-size:11.5px;font-weight:400;line-height:1.3;color:var(--ink3)"><span style="display:{{ r.swD }};width:8px;height:8px;flex:none;border-radius:50%;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.t2 }}</span></span>
                           </span>
                         </sc-if>
                       </span>
                       <sc-if value="{{ L.wide }}" hint-placeholder-val="{{ true }}">
                         <span style="min-width:0;font-family:var(--fid);font-size:12px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.tank }}</span>
-                        <span title="{{ r.prod }}" style="display:flex;align-items:center;gap:6px;min-width:0"><span style="width:9px;height:9px;flex:none;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.prod }}</span></span>
+                        <span title="{{ r.prod }}" style="display:flex;align-items:center;gap:6px;min-width:0"><span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ r.sw }};border:1px solid {{ r.swBd }}"></span><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.prod }}</span></span>
                       </sc-if>
-                      <sc-for list="{{ r.nums }}" as="c" hint-placeholder-count="7"><span style="display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;white-space:nowrap;font-family:var(--fnum);font-size:12px;font-weight:{{ c.fw }};color:{{ c.fg }}"><sc-if value="{{ c.hatch }}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;flex:none;background:{{ c.hatch }}"></span></sc-if>{{ c.v }}</span></sc-for>
+                      <sc-for list="{{ r.nums }}" as="c" hint-placeholder-count="7"><span style="display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;white-space:nowrap;font-family:var(--fnum);font-size:12px;font-weight:{{ c.fw }};color:{{ c.fg }}"><sc-if value="{{ c.hatch }}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ c.hatch }}"></span></sc-if>{{ c.v }}</span></sc-for>
                     </div>
                   </sc-for>
                 </sc-for>
