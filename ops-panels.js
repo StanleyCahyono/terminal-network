@@ -96,7 +96,7 @@ export function opsBand(h, D, t, o = {}) {
 export const OPS_CSS = `
 .op-band{--op-tank:color-mix(in srgb,var(--ink) 6%,transparent);--op-line:color-mix(in srgb,var(--ink) 22%,transparent);--op-cab:var(--surf3);--op-win:color-mix(in srgb,var(--ink) 55%,transparent);--op-wheel:var(--ink2);--op-arm:var(--ink2);--op-surf:var(--surf);
   display:flex;flex-direction:column;gap:14px;min-width:0}
-.op-grid{display:flex;flex-direction:column;gap:14px;min-width:0}
+.op-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px;min-width:0}
 .op-panel{background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .op-ph{display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;min-width:0}
 .op-ph h3{margin:0;font-size:16px;font-weight:500;letter-spacing:-.015em}
@@ -110,7 +110,7 @@ export const OPS_CSS = `
 .op-tile:active,.op-berth:active{transform:scale(.98)}
 .op-tile:focus-visible,.op-berth:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-berth:hover{background:transparent}
-.op-tile[data-st="fault"]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--crit) 55%,transparent)}
+
 .op-th{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px}.op-th b{font-weight:500}
 .op-prod{display:inline-flex;align-items:center;gap:4px;color:var(--ink3);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.op-prod i{width:7px;height:7px;border-radius:50%;flex:none}
 .op-dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--ink4);flex:none}

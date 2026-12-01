@@ -229,7 +229,7 @@ class BayView {
         for (let k = 0; k < 2; k++) { const zc = k ? depth / 2 - 3.6 : -depth / 2 + 3.6; this.box(0.16, 3.9, 0.16, steel, x - 0.4, 1.95, zc); this.box(0.16, 3.9, 0.16, steel, x + 0.4, 1.95, zc); } } }
     // canopy: columns, deep roof, edge band, light strips over each lane
     for (let i = 0; i <= n; i++) { const x = x0 - W / 2 + i * W; [-1, 1].forEach(s => this.box(0.45, 7.4, 0.45, steel, x, 3.7, s * (depth / 2 - 0.4))); }
-    const roofW = n * W + 2.4; this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0xc9cdd2, { m: 0.2, r: 0.4, t: 1 })];
+    const roofW = n * W + 2.4; this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
     this.box(roofW, 0.9, depth + 2, this.roofMats[0], 0, 7.85, 0); this.box(roofW + 0.2, 0.32, depth + 2.2, this.roofMats[1], 0, 8.45, 0);
     for (let i = 1; i <= n; i++) { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, depth - 4), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(this.bayX(i), 7.38, 0); sc.add(strip);
       const sp = new THREE.SpotLight(0xffffff, P.light ? 60 : 180, 22, Math.PI / 3.2, 0.6, 1.6); sp.position.set(this.bayX(i), 7.2, 0); sp.target.position.set(this.bayX(i), 0, 0); sc.add(sp); sc.add(sp.target); }
@@ -254,7 +254,7 @@ class BayView {
     const P = this.P, sc = this.scene, d = this.detail, n = Math.max(2, d.slots.length), W = 6.6, x0 = -(n - 1) / 2 * W, depth = 20; this.bayX = i => x0 + i * W; this.layout = { n, W, depth };
     const steel = this.mat(P.steel, { m: 0.75, r: 0.35 }), conc = this.mat(P.island, { r: 0.85, m: 0 }), pipeM = this.mat(0xb9bfc7, { m: 0.9, r: 0.25 });
     for (let i = 0; i <= n; i++) { const x = x0 - W / 2 + i * W; this.box(1.2, 0.25, depth - 2, conc, x, 0.12, 0); [-1, 1].forEach(s => this.box(0.4, 6.4, 0.4, steel, x, 3.2, s * (depth / 2 - 0.5))); }
-    this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0xc9cdd2, { m: 0.2, r: 0.4, t: 1 })];
+    this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
     this.box(n * W + 2, 0.7, depth + 2, this.roofMats[0], 0, 6.75, 0); this.box(n * W + 2.2, 0.28, depth + 2.2, this.roofMats[1], 0, 7.25, 0);
     for (let i = 0; i < n; i++) { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, depth - 4), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(this.bayX(i), 6.38, 0); sc.add(strip);
       const sp = new THREE.SpotLight(0xffffff, P.light ? 60 : 170, 20, Math.PI / 3.2, 0.6, 1.6); sp.position.set(this.bayX(i), 6.2, 0); sp.target.position.set(this.bayX(i), 0, 0); sc.add(sp); sc.add(sp.target); this.paint('U' + (d.slots[i] ? d.slots[i].bay : i + 1), 3.2, 1.6, this.bayX(i), depth / 2 + 3, 0, 0.6); }
@@ -298,7 +298,7 @@ class BayView {
     const conc = this.mat(P.concrete, { r: 0.85, m: 0 }), steel = this.mat(P.steel, { m: 0.75, r: 0.35 });
     // jetty head on piles, trestle to the shore, dolphins
     const deckY = 3.2; this.box(40, 1.2, 11, conc, 0, deckY, 6.5); for (let x = -18; x <= 18; x += 6) for (let z = 2; z <= 11; z += 9) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, deckY, 12), conc); p.position.set(x, deckY / 2, z); sc.add(p); }
-    this.box(7, 1.0, 120, conc, -8, deckY - 0.1, 78); [-40, 40].forEach(x => { this.box(6, 3.8, 6, conc, x, 1.9, 2); const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 14), this.mat(0x1a1b1d, { m: 0.6 })); bol.position.set(x, 4.2, 2); sc.add(bol); });
+    this.box(7, 1.0, 120, conc, -8, deckY - 0.1, 78); [-40, 40].forEach(x => { this.box(6, 3.8, 6, conc, x, 1.9, 9); const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 14), this.mat(0x1a1b1d, { m: 0.6 })); bol.position.set(x, 4.2, 9); sc.add(bol); });
     for (let x = -18; x <= 18; x += 12) { const f = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 18), this.mat(0x16171a, { r: 0.95 })); f.rotation.x = Math.PI / 2; f.position.set(x, 2.2, 0.6); sc.add(f); }
     // ship (alongside, parallel to the jetty face at z < 0)
     const L = sh.loa * 0.5, B = sh.beam * 0.55, fb = 5.2, sg = new THREE.Group(); sg.position.set(-L * 0.08, 0, -B / 2 - 1.4); sc.add(sg); this.ship = sg;
@@ -318,15 +318,15 @@ class BayView {
       const sd = new THREE.Mesh(new THREE.PlaneGeometry(d2 * 0.95, hh * 0.9), fm); sd.position.set(hx, y, w / 2 + 0.03); sg.add(sd); });
     const fun = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 4.2, 20), this.mat(0x23272d, { m: 0.4 })); fun.position.set(-L * 0.47, fb + 10.6, 0); sg.add(fun); const band = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.3, 0.7, 20), this.mat(0xc23a2e)); band.position.set(-L * 0.47, fb + 11.6, 0); sg.add(band);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8), white); mast.position.set(L * 0.44, fb + 4.5, 0); sg.add(mast);
-    const nameTex = textTexture(d.vessel || 'Vessel', { size: 96, color: '#ffffff', w: 1024, h: 160 }); const nm = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.position.set(L * 0.28, fb - 1.6, B / 2 + 0.02); sg.add(nm);
+    const nameTex = textTexture(d.vessel || 'Vessel', { size: 96, color: '#ffffff', w: 1024, h: 160 }); const nm = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.position.set(-L * 0.1, fb - 1.6, B / 2 + 0.02); sg.add(nm);
     // ship manifold midships on the jetty side
     const manLocal = new THREE.Vector3(L * 0.02, fb + 1.4, B / 2 - 1.2); this.box(1.2, 1.6, 1.2, this.mat(0xd04a3a, { m: 0.5 }), manLocal.x, fb + 0.8, manLocal.z, sg);
     this.box(2.6, 0.12, 2.0, this.mat(0x6b7077, { m: 0.7, r: 0.4 }), manLocal.x, fb + 0.07, manLocal.z, sg);
     sg.updateWorldMatrix(true, true); this.manifoldW = sg.localToWorld(manLocal.clone());
     // mooring lines: bow and stern lines to the dolphins, breast lines to the jetty, with a little sag
     const ropeM = this.mat(0xd8c9a3, { r: 0.9 });
-    [[L * 0.46, 40], [L * 0.3, 15], [-L * 0.3, -15], [-L * 0.46, -40]].forEach(([lx, bx]) => { const a0 = sg.localToWorld(new THREE.Vector3(lx, fb + 0.6, B / 2 - 0.3)), b0 = new THREE.Vector3(bx, Math.abs(bx) > 20 ? 4.2 : deckY + 0.7, Math.abs(bx) > 20 ? 2 : 1.4);
-      const mid = a0.clone().lerp(b0, 0.5); mid.y -= 1.2; sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a0, mid, b0), 24, 0.07, 6), ropeM)); });
+    [[L * 0.46, 40], [L * 0.3, 15], [-L * 0.3, -15], [-L * 0.46, -40]].forEach(([lx, bx]) => { const a0 = sg.localToWorld(new THREE.Vector3(lx, fb + 0.9, B / 2 + 0.15)), b0 = new THREE.Vector3(bx, Math.abs(bx) > 20 ? 4.2 : deckY + 0.7, Math.abs(bx) > 20 ? 9 : 2.2);
+      const mid = a0.clone().lerp(b0, 0.5); mid.y -= 0.5; sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a0, mid, b0), 24, 0.07, 6), ropeM)); });
     // marine loading arm: riser, inboard arm (with counterweight), apex, outboard arm, swivel joint and coupler
     const base = new THREE.Vector3(2, deckY + 0.6, 4.5); this.armBase = base; const steelArm = this.mat(0xe8e9eb, { m: 0.45, r: 0.4 }), yellow = this.mat(0xf2b233, { m: 0.35, r: 0.45 });
     const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 7.5, 20), steelArm); riser.position.set(base.x, base.y + 3.75, base.z); riser.castShadow = true; sc.add(riser);
@@ -521,7 +521,8 @@ class BayView {
       L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; const w = L.el.offsetWidth, hgt = L.el.offsetHeight;
       items.push({ L, z: v.z, pri: L.el.dataset.mine === 'true' ? 0 : L.el.classList.contains('b3d-tag') ? 2 : 1, box: [x - w / 2 - 3, y - hgt - 3, x + w / 2 + 3, y + 3] }); });
     items.sort((a, b) => a.pri - b.pri || a.z - b.z);
-    const placed = []; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
+    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.b3d-title, .b3d-live, .b3d-x, .b3d-left > *, .b3d-card, .b3d-bays')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
+    const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
