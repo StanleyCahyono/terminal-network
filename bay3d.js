@@ -45,7 +45,7 @@ function palette(theme) {
 // ── the road tanker ───────────────────────────────────────────────────────────
 // semi-trailer for 24/32 kL, rigid truck for smaller loads. Tank shell semi-transparent; one liquid body per compartment.
 const HAZ = fam => /^Gasoline/.test(fam || '') ? ['33', '1203'] : /Diesel/.test(fam || '') ? ['30', '1202'] : /Aviation/.test(fam || '') ? ['30', '1863'] : null;
-function adrTexture(h) { const c = document.createElement('canvas'); c.width = 256; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#f28a1a'; x.fillRect(0, 0, 256, 200); x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(6, 6, 244, 188);
+function adrTexture(h) { const c = document.createElement('canvas'); c.width = 512; c.height = 400; const x0 = c.getContext('2d'); x0.scale(2, 2); const x = x0; x.fillStyle = '#f28a1a'; x.fillRect(0, 0, 256, 200); x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(6, 6, 244, 188);
   if (h) { x.beginPath(); x.moveTo(6, 100); x.lineTo(250, 100); x.stroke(); x.fillStyle = '#111'; x.font = "700 70px 'Hanken Grotesk', Arial, sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(h[0], 128, 56); x.fillText(h[1], 128, 148); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 function makeTruck(P, size, nComp, prodColor, haz) {
@@ -116,8 +116,8 @@ function makeTruck(P, size, nComp, prodColor, haz) {
   // ADR orange plates: front bumper (plain), rear and both sides (hazard id over UN number)
   const adr = haz !== undefined ? haz : null; if (adr) { const pm = new THREE.MeshStandardMaterial({ map: adrTexture(adr), roughness: 0.5 }), plain = new THREE.MeshStandardMaterial({ map: adrTexture(null), roughness: 0.5 });
     const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), plain); fp.position.set(0, 0.78, zCab + cabLen / 2 + 0.21); g.add(fp);
-    const rp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.31), pm); rp.rotation.y = Math.PI; rp.position.set(0, 1.35, zTank0 - tankLen - 0.34); g.add(rp);
-    [-1, 1].forEach(sd => { const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.31), pm); sp.rotation.y = sd * Math.PI / 2; sp.position.set(sd * (a + 0.02), 1.25 + b + 0.12 - 0.15, zTankC); g.add(sp); }); }
+    const rp = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.4), pm); rp.rotation.y = Math.PI; rp.position.set(0, 1.35, zTank0 - tankLen - 0.34); g.add(rp);
+    [-1, 1].forEach(sd => { const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.4), pm); sp.rotation.y = sd * Math.PI / 2; sp.position.set(sd * (a + 0.02), 1.25 + b + 0.12 - 0.15, zTankC); g.add(sp); }); }
   g.traverse(o => { if (o.isMesh && o.material !== mat.shell) o.castShadow = true; });
   const api = {
     group: g, segs, barrel, a, b, total, valveLocal: valve.position.clone(),
@@ -234,7 +234,7 @@ class BayView {
     const steel = this.mat(P.steel, { m: 0.75, r: 0.35 }), dark = this.mat(P.steelDark, { m: 0.6, r: 0.5 }), conc = this.mat(P.island, { r: 0.85, m: 0 });
     // islands (between lanes) with raised platforms, stairs and handrails
     for (let i = 0; i <= n; i++) { const x = x0 - W / 2 + i * W; this.box(1.3, 0.28, depth - 2, conc, x, 0.14, 0);
-      if (i < n || i === n) { this.box(1.1, 0.1, depth - 6, this.mat(P.light ? 0x9aa0a7 : 0x3a3f46, { m: 0.6, r: 0.45 }), x, 3.95, 0); [-1, 1].forEach(s => { [4.5, 5.05].forEach(y => this.box(0.04, 0.04, depth - 6, steel, x + s * 0.52, y, 0, sc, false)); for (let zp = -(depth - 6) / 2; zp <= (depth - 6) / 2 + 0.01; zp += 2) this.box(0.045, 1.05, 0.045, steel, x + s * 0.52, 4.52, zp, sc, false); });
+      if (i < n || i === n) { this.box(1.1, 0.1, depth - 6, this.mat(P.light ? 0x9aa0a7 : 0x3a3f46, { m: 0.6, r: 0.45 }), x, 3.95, 0); [-1, 1].forEach(s => { [4.5, 5.05].forEach(y => this.box(0.04, 0.04, depth - 6, steel, x + s * 0.52, y, 0, sc, false)); for (let zp = -(depth - 6) / 2; zp <= (depth - 6) / 2 + 0.01; zp += 4) this.box(0.045, 1.05, 0.045, steel, x + s * 0.52, 4.52, zp, sc, false); });
         for (let k = 0; k < 2; k++) { const zc = k ? depth / 2 - 3.6 : -depth / 2 + 3.6; this.box(0.16, 3.9, 0.16, steel, x - 0.4, 1.95, zc); this.box(0.16, 3.9, 0.16, steel, x + 0.4, 1.95, zc); } } }
     // canopy: columns, deep roof, edge band, light strips over each lane
     for (let i = 0; i <= n; i++) { const x = x0 - W / 2 + i * W; [-1, 1].forEach(s => this.box(0.45, 7.4, 0.45, steel, x, 3.7, s * (depth / 2 - 0.4))); }
@@ -326,14 +326,26 @@ class BayView {
       const sd = new THREE.Mesh(new THREE.PlaneGeometry(d2 * 0.95, hh * 0.9), fm); sd.position.set(hx, y, w / 2 + 0.03); sg.add(sd); });
     const fun = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 4.2, 20), this.mat(0x23272d, { m: 0.4 })); fun.position.set(-L * 0.47, fb + 10.6, 0); sg.add(fun); const band = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.3, 0.7, 20), this.mat(0xc23a2e)); band.position.set(-L * 0.47, fb + 11.6, 0); sg.add(band);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8), white); mast.position.set(L * 0.44, fb + 4.5, 0); sg.add(mast);
-    const nameTex = textTexture(d.vessel || 'Vessel', { size: 96, color: '#ffffff', w: 1024, h: 160 }); const nm = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.position.set(-L * 0.1, fb - 1.6, B / 2 + 0.02); sg.add(nm);
+    const rm = this.mat(0xd9dbde, { m: 0.5, r: 0.4 }); [-1, 1].forEach(sd => { const r1 = new THREE.Mesh(new THREE.BoxGeometry(L * 0.1, 0.05, 0.05), rm); r1.position.set(-L * 0.43, fb + 9.15, sd * B * 0.56); sg.add(r1); });
+    const rmast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 3, 8), rm); rmast.position.set(-L * 0.43, fb + 10.1, 0); sg.add(rmast); const scan = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 2.6), rm); scan.position.set(-L * 0.43, fb + 11.5, 0); sg.add(scan);
+    const nameTex = textTexture(d.vessel || 'Vessel', { size: 96, color: '#ffffff', w: 1024, h: 160 }); const nmW = Math.min(12, L * 0.2), nm = new THREE.Mesh(new THREE.PlaneGeometry(nmW, nmW * 0.157), new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false })); nm.position.set(L * 0.36, fb - 1.6, B / 2 + 0.02); sg.add(nm);
     // ship manifold midships on the jetty side
-    const manLocal = new THREE.Vector3(L * 0.02, fb + 1.4, B / 2 - 1.2); this.box(1.2, 1.6, 1.2, this.mat(0xd04a3a, { m: 0.5 }), manLocal.x, fb + 0.8, manLocal.z, sg);
+    const manLocal = new THREE.Vector3(L * 0.02, fb + 1.45, B / 2 - 0.9); { const red = this.mat(0xc8402f, { m: 0.45, r: 0.45 }), stl = this.mat(0xc6ccd3, { m: 0.85, r: 0.3 }), wheel = this.mat(0xe0a12a, { m: 0.4, r: 0.4 });
+      const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 14), red); hdr.rotation.z = Math.PI / 2; hdr.position.set(manLocal.x, fb + 0.55, manLocal.z - 0.9); sg.add(hdr);
+      [-1.4, 0, 1.4].forEach((dx, i) => { const x = manLocal.x + dx;
+        const up = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 14), red); up.position.set(x, fb + 1.0, manLocal.z - 0.9); sg.add(up);
+        const el = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.1, 14), red); el.rotation.x = Math.PI / 2; el.position.set(x, fb + 1.45, manLocal.z - 0.35); sg.add(el);
+        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 18), stl); fl.rotation.x = Math.PI / 2; fl.position.set(x, fb + 1.45, manLocal.z + 0.22); sg.add(fl);
+        const vb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.32), red); vb.position.set(x, fb + 1.45, manLocal.z - 0.45); sg.add(vb);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), stl); st.position.set(x, fb + 1.85, manLocal.z - 0.45); sg.add(st);
+        const hw = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 18), wheel); hw.rotation.x = Math.PI / 2; hw.position.set(x, fb + 2.1, manLocal.z - 0.45); sg.add(hw);
+        if (i !== 1) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 18), stl); cap.rotation.x = Math.PI / 2; cap.position.set(x, fb + 1.45, manLocal.z + 0.3); sg.add(cap); } });
+      const rail = this.mat(0xd9dbde, { m: 0.6, r: 0.4 }); [-2.4, 2.4].forEach(dx => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.05), rail); p.position.set(manLocal.x + dx, fb + 0.55, manLocal.z + 0.4); sg.add(p); }); const tr2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.05, 0.05), rail); tr2.position.set(manLocal.x, fb + 1.1, manLocal.z + 0.4); sg.add(tr2); }
     this.box(2.6, 0.12, 2.0, this.mat(0x6b7077, { m: 0.7, r: 0.4 }), manLocal.x, fb + 0.07, manLocal.z, sg);
     sg.updateWorldMatrix(true, true); this.manifoldW = sg.localToWorld(manLocal.clone());
     // mooring lines: bow and stern lines to the dolphins, breast lines to the jetty, with a little sag
     const ropeM = this.mat(0xd8c9a3, { r: 0.9 });
-    [[L * 0.46, 40], [L * 0.3, 15], [-L * 0.3, -15], [-L * 0.46, -40]].forEach(([lx, bx]) => { const a0 = sg.localToWorld(new THREE.Vector3(lx, fb + 0.9, B / 2 + 0.15)), b0 = new THREE.Vector3(bx, Math.abs(bx) > 20 ? 4.2 : deckY + 0.7, Math.abs(bx) > 20 ? 9 : 2.2);
+    [[L * 0.46, 40], [L * 0.24, 13], [-L * 0.24, -13], [-L * 0.46, -40]].forEach(([lx, bx]) => { const a0 = sg.localToWorld(new THREE.Vector3(lx, fb + 0.9, B / 2 + 0.15)), b0 = new THREE.Vector3(bx, Math.abs(bx) > 20 ? 4.2 : deckY + 0.7, Math.abs(bx) > 20 ? 9 : 2.2);
       const mid = a0.clone().lerp(b0, 0.5); mid.y -= 0.5; sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a0, mid, b0), 24, 0.07, 6), ropeM)); });
     // marine loading arm: riser, inboard arm (with counterweight), apex, outboard arm, swivel joint and coupler
     const base = new THREE.Vector3(2, deckY + 0.6, 4.5); this.armBase = base; const steelArm = this.mat(0xe8e9eb, { m: 0.45, r: 0.4 }), yellow = this.mat(0xf2b233, { m: 0.35, r: 0.45 });
@@ -421,7 +433,7 @@ class BayView {
       <dl class="b3d-dl"><dt>${unload ? 'Purchase order' : 'Loading order'}</dt><dd>${esc(k.order)}</dd><dt>${unload ? 'Into' : 'Deliver to'}</dt><dd>${esc(k.dest)}</dd>${k.coa ? `<dt>Certificate</dt><dd>${esc(k.coa)}</dd>` : ''}
         <dt>Preset</dt><dd>${nf(b.preset, 2)} kL</dd><dt>Metered (GOV)</dt><dd>${nf(unload ? b.preset - b.gov : b.gov, 2)} kL</dd><dt>At 15 °C (GSV)</dt><dd>${nf(unload ? (b.preset - b.gov) * b.vcf : b.gsv, 2)} kL</dd>
         <dt>Temperature</dt><dd>${nf(b.temp, 1)} °C</dd><dt>Density @ 15 °C</dt><dd>${nf(b.dens, 1)} kg/m³</dd><dt>VCF</dt><dd>${nf(b.vcf, 4)}</dd><dt>Flow</dt><dd>${/Loading|Unloading/.test(b.phase) ? nf(b.rateLmin) + ' L/min' : '—'}</dd>
-        <dt>Meter</dt><dd>${esc(b.meter)}${b.bcu ? ' · ' + esc(b.bcu) : ''}</dd>${k.sample ? `<dt>Receipt sample</dt><dd>${nf(k.sample.dens, 1)} kg/m³ · ${esc(k.sample.visual)}</dd>` : ''}</dl>
+        <dt>Meter</dt><dd>${esc(b.meter)}${b.bcu ? ' · ' + esc(b.bcu) : ''}</dd><dt>ADR plate</dt><dd>${(() => { const z = HAZ((b.prod || d.prod).fam); return z ? `${z[0]} / UN ${z[1]}` : 'Not dangerous goods'; })()}</dd>${k.sample ? `<dt>Receipt sample</dt><dd>${nf(k.sample.dens, 1)} kg/m³ · ${esc(k.sample.visual)}</dd>` : ''}</dl>
       <div class="b3d-seals"><span class="b3d-l">Seals</span>${k.seals.map(s => `<code>${esc(s)}</code>`).join('')}</div>`}</div>`;
   }
   // scene state for the current data
@@ -521,7 +533,7 @@ class BayView {
     this.trucks.forEach(T => { T.api.segs.forEach(s => { s.v += (s.target - s.v) * Math.min(1, dt * 1.8); }); T.api.apply(); });
     if (this.arms) Object.values(this.arms).forEach(a => { const t = a.target; if (!t) return; a.cur = a.cur || { ...t }; ['dx', 'dz', 'drop'].forEach(k => { a.cur[k] += (t[k] - a.cur[k]) * Math.min(1, dt * 2.2); }); a.pose(a.cur.dx, a.cur.dz, a.cur.drop, t.on); });
     if (this.mlaTarget) this.poseMLA(this.mlaTarget.conn, this.mlaTarget.on);
-    if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0.12 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * Math.min(1, dt * 4); m.depthWrite = m.opacity > 0.95; }); }
+    if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0.06 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * Math.min(1, dt * 4); m.depthWrite = m.opacity > 0.95; }); }
     if (this.tankLiq && this.tankFill != null) { this.tankCur = this.tankCur == null ? this.tankFill : this.tankCur + (this.tankFill - this.tankCur) * Math.min(1, dt * 1.5); this.applyTank(this.tankCur); }
     this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
   }

@@ -1011,7 +1011,7 @@ function baySlot(tr, t, bay, idx, nb) {
   const unload = tr.type === 'Road receipt', size = tr.truck || (/FAME|HEFA/.test(tr.code) ? 32 : 24), comps = compsFor(size);
   const rate = Math.max(20, (tr.flow0 || tr.flow || 100) / nb); // kL/h through this bay
   const fill = size / rate * 60, conn = unload ? 9 : 6, disc = unload ? 7 : 5, cycle = conn + fill + disc;
-  const off = seeded(tr.id + ':off:' + bay)() * cycle, el = Math.max(0, tr.pumpMin || 0) + off;
+  const pm0 = Math.max(0, tr.pumpMin || 0), off = seeded(tr.id + ':off:' + bay)() * cycle * Math.min(1, pm0 / (cycle * 1.5)), el = pm0 + off; // bays drift apart as the run goes on, so a fresh run starts every bay from empty
   const seq = Math.floor(el / cycle), ph = el - seq * cycle;
   const r = seeded(`${tr.id}:truck:${bay}:${seq}`);
   const stopped = tr.state !== 'In progress', fault = !unload && EXCEPTIONS.find(e => e.term === t.id && e.status !== 'Resolved' && e.asset === 'Gantry bay ' + bay);

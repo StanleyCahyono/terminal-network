@@ -1,7 +1,7 @@
 // Terminal schematic — illustrative operational view, flat HMI style (grey field, colour reserved for state and product).
 // Every label is fitted with real text measurement (whatever font the browser ends up using), so labels never collide;
 // elements carry stable keys so selection, hover and live updates transition smoothly instead of being re-created.
-export const W = 1400, H = 800;
+export const W = 1540, H = 800;
 const RY = 392, DY = 416;
 const TX0 = 372, TX1 = 1150;
 const ROADX = 322; // road-tanker receipt inlet on the land side of marine terminals
@@ -98,10 +98,10 @@ export function layout(D, t) {
   const pumps = eqs.filter(e => e.type === 'Pump');
   const off = pumps.length < 4 ? 26 * (4 - pumps.length) : 0;
   const pys = pumps.map((p, i) => 326 + off + i * 52);
-  const outTop = t.truck ? { id: 'GTY', kind: 'gantry', x: 1296, y: 92, w: 88, h: 214 } : null;
+  const outTop = t.truck ? { id: 'GTY', kind: 'gantry', x: 1296, y: 82, w: 230, h: 236 } : null;
   const lowerKind = t.hydrant ? 'hydrant' : t.pipeOut ? 'pipeout' : t.shipOut ? 'ship' : null;
-  let outBot = lowerKind ? { id: lowerKind === 'hydrant' ? 'HYD' : lowerKind === 'pipeout' ? 'PL-OUT' : 'SHIP', kind: lowerKind, x: 1296, y: 560, w: 88, h: 132 } : null;
-  let top = outTop; if (!top && outBot) { top = { ...outBot, y: 92, h: 214 }; outBot = null; }
+  let outBot = lowerKind ? { id: lowerKind === 'hydrant' ? 'HYD' : lowerKind === 'pipeout' ? 'PL-OUT' : 'SHIP', kind: lowerKind, x: 1296, y: 560, w: 150, h: 132 } : null;
+  let top = outTop; if (!top && outBot) { top = { ...outBot, y: 82, h: 236 }; outBot = null; }
   const blend = !!t.blend;
   const pr = pumps.map((p, i) => {
     let out = top ? 'top' : 'none';
@@ -196,6 +196,9 @@ export function render(h, D, t, L, o) {
         h('circle', { cx: 131, cy: b.y, r: 7, fill: C.eq, style: { stroke: armSel ? C.sel : C.eqBd, strokeWidth: armSel ? 2.2 : 1.2, transition: tx(['stroke'], ['stroke-width']) } }),
         h('title', null, `${b.name} · loading arm ${b.arm}`)));
       K.push(T(kb + 'armt', 131, b.y + 22, b.arm, { textAnchor: 'middle', fontSize: 10, fontFamily: MONO, fill: C.faint }));
+      const bd = tr && tr.active && D.berthDetail ? D.berthDetail(tr) : null;
+      if (bd) { const lines = [[`${b.arm} · ${bd.ship.armConnected ? 'connected' : 'parked'}`, C.txt], [`${D.fmt(bd.flow)} kL/h · ${Math.round(bd.pct * 100)}%${bd.eta ? ' · ' + D.tm(bd.eta, t.tz, { tz: false }) : ''}`, C.mute], [`Draft ${D.fmt(bd.ship.draft, 1)} m · ${D.fmt(bd.ship.dwt)} t DWT`, C.faint]];
+        lines.forEach(([txt, col], li) => K.push(T(kb + 'bd' + li, 152, b.y + 30 + li * 15, clip(txt, 140, 11), { fontSize: 11, fill: col }))); }
     });
   } else {
     K.push(T('corridor', 14, 24, 'Pipeline corridor', { fill: C.faint }));
@@ -203,7 +206,7 @@ export function render(h, D, t, L, o) {
     late.push(h('g', { key: 'eq-PL-IN', style: { cursor: 'pointer', transition: tx(['transform', T_FAST]) }, onClick: ev => { ev.stopPropagation(); o.onEq('PL-IN'); }, onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onEq('PL-IN'); } }, role: 'button', tabIndex: 0, 'aria-pressed': sel, 'aria-label': name },
       h('rect', { x: 62, y: RY - 12, width: 58, height: 24, rx: 6, fill: C.eq, style: { stroke: sel ? C.sel : C.eqBd, strokeWidth: sel ? 2.2 : 1.2, transition: tx(['stroke'], ['stroke-width']) } }),
       h('text', { x: 91, y: RY + 4, textAnchor: 'middle', fontFamily: SANS, fontSize: 11, fill: C.txt }, clip('Receiver', 52, 11)), h('title', null, name)));
-    wrapW(name, 212, 11.5, 3).forEach((ln, i) => K.push(T('plw' + i, 20, RY + 34 + i * 15, ln, { fontSize: 11.5 })));
+    wrapW(name, 128, 11.5, 3).forEach((ln, i) => K.push(T('plw' + i, 20, RY + 34 + i * 15, ln, { fontSize: 11.5 })));
   }
 
   // bunds: the subtitle drops detail (then clips) to stay within its own bund
@@ -243,26 +246,49 @@ export function render(h, D, t, L, o) {
     P('l', d.pp, { stroke: d.paused ? C.pause : C.sel, strokeWidth: 3.6, strokeDasharray: d.paused ? '7 5' : undefined }),
     // flowing dashes: period 12 divides the 24-unit tnflow offset, so the loop is seamless
     ...(d.paused ? [] : [P('flow', d.pp, { stroke: '#ffffff', strokeWidth: 1.2, strokeDasharray: '3 9', opacity: 0.9, style: { animation: 'tnflow 1.2s linear infinite' } }), ...arrows('a', d.pp, C.sel, 1.15)]))));
+  // live tags on the pipe runs: each route's own longest segment (shared headers last), never on top of another tag
+  const tagBoxes = [L.top, L.bot].filter(Boolean).map(n => [n.x - 4, n.y - 22, n.x + n.w + 4, n.y + n.h + 4]), hit = bx => tagBoxes.some(q => bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1]);
+  if (L.pys.length) tagBoxes.push([1184, Math.min(...L.pys) - 46, 1262, Math.max(...L.pys) + 36]); if (L.blend) tagBoxes.push([1182, 590, 1280, 664]);
+  o.active.forEach(tr => { const pp = (route(L, tr)[0] || []); if (pp.length < 2) return;
+    const inBund = (x, y) => L.bunds.some(b => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 40 && y < b.y + b.h + 30);
+    const segs = []; for (let i = 0; i < pp.length - 1; i++) { const [ax, ay] = pp[i], [bx2, by2] = pp[i + 1], len = Math.hypot(bx2 - ax, by2 - ay); if (len < 40 || inBund((ax + bx2) / 2, (ay + by2) / 2)) continue; const shared = ay === by2 && (ay === RY || ay === DY); segs.push({ x: (ax + bx2) / 2, y: (ay + by2) / 2, len, shared, vert: ax === bx2 }); }
+    segs.sort((a2, b2) => (a2.shared - b2.shared) || (b2.len - a2.len));
+    const flow = tr.state === 'In progress' && (tr.flow ?? tr.lastFlow) ? `${D.fmt(tr.flow ?? tr.lastFlow)} kL/h` : tr.state;
+    const txt = `${tr.id.replace(/^(TRF|BLD)-[A-Z]+-/, '')} · ${flow}`, tw = textW(txt, 10.5, 500) + 22, th = 17;
+    for (const g of segs) { const bx3 = [g.x - tw / 2, g.y - th / 2, g.x + tw / 2, g.y + th / 2]; if (hit(bx3)) continue; tagBoxes.push(bx3);
+      const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color, can = o.on3d && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine);
+      K.push(h('g', { key: 'tag-' + tr.id, style: { cursor: can ? 'pointer' : 'default', ...FADE_IN }, onClick: can ? ev => { ev.stopPropagation(); o.on3d(tr.id); } : undefined },
+        h('rect', { x: bx3[0], y: bx3[1], width: tw, height: th, rx: th / 2, fill: C.eq, stroke: sel ? C.sel : tr.state === 'Paused' ? C.pause : C.eqBd, strokeWidth: sel ? 1.6 : 1 }),
+        h('circle', { cx: bx3[0] + 9, cy: g.y, r: 3.2, fill: col }),
+        h('text', { x: bx3[0] + 16, y: g.y + 3.7, fontFamily: SANS, fontSize: 10.5, fontWeight: 500, fill: tr.state === 'Paused' ? C.pause : C.txt }, txt),
+        h('title', null, `${tr.id} · ${tr.type} · ${flow}${can ? ' · open 3D view' : ''}`)));
+      break; } });
   K.push(...late);
 
-  // equipment
-  const meter = (id, x, y) => G(id, [h('rect', { key: 'b', x, y: y - 11, width: 34, height: 22, rx: 6, fill: C.eq, style: eqSt(id) }), h('text', { key: 'q', x: x + 17, y: y + 4, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 600, fill: C.txt }, 'FQ'), h('text', { key: 'i', x: x + 17, y: y - 17, textAnchor: 'middle', fontFamily: MONO, fontSize: 10, fill: C.mute }, id)], 'Flow meter ' + id);
-  if (L.marine) L.berths.forEach(b => b.meter && K.push(meter(b.meter, 240, b.y)));
-  else if (L.meters[0]) K.push(meter(L.meters[0].id, 250, RY));
-  if (L.marine) {
-    // road-tanker receipt inlet (land side, below the berth meters)
-    const ub = D.unloadBoard ? D.unloadBoard(t) : null, slots = ub ? ub.bays : [], nU = Math.max(2, slots.length), bx = 222, bw = 92, by0 = H - 58, rowH = 46 / nU;
-    K.push(h('rect', { key: 'road-b', x: bx, y: by0, width: bw, height: 50, rx: 10, fill: C.eq, stroke: C.eqBd, strokeWidth: 1.2 }));
-    K.push(T('road-t', bx, by0 - 7, 'Road unloading', { fontSize: 11, fill: C.mute }));
+  // road-tanker unloading bays: one row per bay with the tanker draining in the product colour
+  const ub = D.unloadBoard ? D.unloadBoard(t) : null;
+  const unloadBlock = (bx, by0, bw, link) => {
+    const slots = ub ? ub.bays : [], nU = Math.max(2, slots.length), rowH = 48 / nU;
+    K.push(h('rect', { key: 'road-b', x: bx, y: by0, width: bw, height: 52, rx: 10, fill: C.eq, stroke: C.eqBd, strokeWidth: 1.2 }));
+    K.push(T('road-t', bx, by0 - 7, ub ? `Road unloading · ${D.fmt(ub.kLh)} kL/h · ${ub.queue} waiting` : 'Road unloading', { fontSize: 11, fill: C.mute }));
     for (let i = 0; i < nU; i++) { const s0 = slots[i], cy = by0 + 2 + rowH * (i + 0.5), lab = s0 ? 'U' + s0.bay : 'U' + (i + 1);
       K.push(T('road-u' + i, bx + 7, cy + 3.5, lab, { fontSize: 10, fill: s0 ? C.mute : C.faint }));
-      if (s0 && s0.truck) { const tx0 = bx + 24, tl = 46, th2 = Math.min(10, rowH - 4), ty0 = cy - th2 / 2, comps = s0.truck.comps, cw = tl / comps.length, col = s0.prod ? s0.prod.color : C.mute;
+      if (s0 && s0.truck) { const tx0 = bx + 24, tl = bw - 60, th2 = Math.min(11, rowH - 4), ty0 = cy - th2 / 2, comps = s0.truck.comps, cw = tl / comps.length, col = s0.prod ? s0.prod.color : C.mute;
         K.push(h('rect', { key: 'rt' + i, x: tx0, y: ty0, width: tl, height: th2, rx: th2 / 2, fill: C.bund, stroke: C.shellBd, strokeWidth: 0.8 }));
         comps.forEach((c, j) => { const f = c.cap ? c.v / c.cap : 0, hh = th2 * f; if (hh > 0.2) K.push(h('rect', { key: 'rtc' + i + '-' + j, x: tx0 + j * cw + 0.6, y: ty0 + th2 - hh, width: cw - 1.2, height: hh, rx: 1.5, fill: col, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
         K.push(h('rect', { key: 'rcab' + i, x: tx0 + tl + 2, y: ty0 + 0.5, width: 8, height: th2 - 1, rx: 2.5, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 }));
         if (o.on3d) K.push(h('rect', { key: 'rhit' + i, x: bx + 2, y: cy - rowH / 2, width: bw - 4, height: rowH, rx: 6, fill: 'transparent', style: { cursor: 'pointer' }, onClick: ev => { ev.stopPropagation(); o.on3d(s0.tr, s0.bay); } }, h('title', null, `${lab} · ${s0.phase} · ${s0.truck.plate} · open 3D view`))); }
       else K.push(T('road-i' + i, bx + 24, cy + 3.5, 'Idle', { fontSize: 10, fill: C.faint })); }
-    K.push(h('line', { key: 'road-l', x1: bx + bw, x2: ROADX, y1: H - 26, y2: H - 26, stroke: C.pipe, strokeWidth: 2 }));
+    link();
+  };
+  // equipment
+  const meter = (id, x, y) => G(id, [h('rect', { key: 'b', x, y: y - 11, width: 34, height: 22, rx: 6, fill: C.eq, style: eqSt(id) }), h('text', { key: 'q', x: x + 17, y: y + 4, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 600, fill: C.txt }, 'FQ'), h('text', { key: 'i', x: x + 17, y: y - 17, textAnchor: 'middle', fontFamily: MONO, fontSize: 10, fill: C.mute }, id)], 'Flow meter ' + id);
+  if (L.marine) L.berths.forEach(b => b.meter && K.push(meter(b.meter, 240, b.y)));
+  else if (L.meters[0]) K.push(meter(L.meters[0].id, 250, RY));
+  if (!L.marine && (ub || t.tanks.some(k => /FAME|HEFA/.test(k.code)) || /Road/.test(t.pipeIn || ''))) unloadBlock(20, RY + 96, 196, () => K.push(h('polyline', { key: 'road-l', points: `160,${RY + 96} 160,${RY + 1}`, fill: 'none', stroke: C.pipe, strokeWidth: 2 })));
+  if (L.marine) {
+    // road-tanker receipt inlet (land side, below the berth meters)
+    unloadBlock(L.berths.length > 2 ? 222 : 182, H - 60, 316 - (L.berths.length > 2 ? 222 : 182), () => K.push(h('line', { key: 'road-l', x1: 316, x2: ROADX, y1: H - 26, y2: H - 26, stroke: C.pipe, strokeWidth: 2 })));
   }
   [['M-01', 336, 'Receipt manifold M-01'], ['M-02', 1160, 'Dispatch manifold M-02']].forEach(([id, x, lab]) => K.push(G(id, [h('rect', { key: 'b', x, y: 372, width: 16, height: 64, rx: 5, fill: C.eq, style: eqSt(id) }), h('path', { key: 'v', d: `M${x + 3} ${RY - 5}l10 10m0 -10l-10 10M${x + 3} ${DY - 5}l10 10m0 -10l-10 10`, stroke: C.eqBd, strokeWidth: 1 }), h('text', { key: 'i', x: x + 8, y: 364, textAnchor: 'middle', fontFamily: MONO, fontSize: 10, fill: C.mute }, id)], lab)));
   if (L.pys.length) {
@@ -276,27 +302,30 @@ export function render(h, D, t, L, o) {
   [L.top, L.bot].filter(Boolean).forEach(n => {
     if (n.kind === 'gantry') {
       const bays = t.truck, bh = (n.h - 12) / bays, board = D.gantryBoard ? D.gantryBoard(t) : null;
-      const kids = [h('text', { key: 'lab', x: n.x + n.w, y: n.y - 8, textAnchor: 'end', fontFamily: SANS, fontSize: 11.5, fill: C.mute }, `Gantry · ${bays} bays`)];
+      const kids = [h('text', { key: 'lab', x: n.x + n.w, y: n.y - 8, textAnchor: 'end', fontFamily: SANS, fontSize: 11.5, fill: C.mute }, board ? `Gantry · ${bays} bays · ${D.fmt(board.trucksH, 1)} trucks/h · ${board.queue} waiting` : `Gantry · ${bays} bays`)];
       for (let i = 0; i < bays; i++) {
         const y = n.y + 6 + i * bh, no = i + 1, b = board ? board.bays[i] : { idle: true }, cy = y + bh / 2;
         if (i) kids.push(h('line', { key: 'l' + i, x1: n.x + 6, x2: n.x + n.w - 6, y1: y, y2: y, stroke: C.bayLine }));
-        kids.push(h('text', { key: 't' + i, x: n.x + 8, y: cy + 4, fontFamily: SANS, fontSize: 10.5, fill: b.idle ? C.faint : C.mute }, String(no)));
+        kids.push(h('text', { key: 't' + i, x: n.x + 9, y: cy + 4, fontFamily: SANS, fontSize: 11, fill: b.idle ? C.faint : C.mute }, String(no)));
         const sc = b.idle ? null : b.phase === 'Isolated' ? C.crit : /Loading/.test(b.phase) ? '#34c274' : /Stopped/.test(b.phase || '') ? C.warn : C.sel;
         if (b.truck && b.phase !== 'Isolated') {
-          // top-down tanker: compartments fill bottom-up in the product colour, cab at the front (right)
-          const tx0 = n.x + 20, tl = 46, th2 = Math.min(11, bh - 7), ty0 = cy - th2 / 2, comps = b.truck.comps, cw = tl / comps.length, col = b.prod ? b.prod.color : C.mute;
+          // top-down tanker: compartments fill bottom-up in the product colour, cab at the front (right); the arm marker sits on the compartment being filled
+          const tx0 = n.x + 22, tl = 104, th2 = Math.min(13, bh - 9), ty0 = cy - th2 / 2, comps = b.truck.comps, cw = tl / comps.length, col = b.prod ? b.prod.color : C.mute, loading = /Loading/.test(b.phase) && !b.stopped;
           kids.push(h('rect', { key: 'tk' + i, x: tx0, y: ty0, width: tl, height: th2, rx: th2 / 2, fill: C.bund, stroke: C.shellBd, strokeWidth: 0.8 }));
-          comps.forEach((c, j) => { const f = c.cap ? c.v / c.cap : 0, hh = th2 * f; if (hh > 0.2) kids.push(h('rect', { key: 'tc' + i + '-' + j, x: tx0 + j * cw + 0.6, y: ty0 + th2 - hh, width: cw - 1.2, height: hh, rx: 1.5, fill: col, fillOpacity: 0.95, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
-          kids.push(h('rect', { key: 'cab' + i, x: tx0 + tl + 2, y: ty0 + 0.5, width: 9, height: th2 - 1, rx: 2.5, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 }));
-        } else if (b.phase === 'Isolated') kids.push(h('text', { key: 'iso' + i, x: n.x + 20, y: cy + 4, fontFamily: SANS, fontSize: 10.5, fill: C.crit }, 'Isolated'));
-        else kids.push(h('text', { key: 'idle' + i, x: n.x + 20, y: cy + 4, fontFamily: SANS, fontSize: 10.5, fill: C.faint }, 'Idle'));
+          comps.forEach((c, j) => { const f = c.cap ? c.v / c.cap : 0, hh = th2 * f; if (hh > 0.2) kids.push(h('rect', { key: 'tc' + i + '-' + j, x: tx0 + j * cw + 0.8, y: ty0 + th2 - hh, width: cw - 1.6, height: hh, rx: 2, fill: col, fillOpacity: 0.95, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); if (j) kids.push(h('line', { key: 'td' + i + '-' + j, x1: tx0 + j * cw, x2: tx0 + j * cw, y1: ty0 + 1, y2: ty0 + th2 - 1, stroke: C.shellBd, strokeWidth: 0.6 })); });
+          kids.push(h('rect', { key: 'cab' + i, x: tx0 + tl + 3, y: ty0 + 0.5, width: 13, height: th2 - 1, rx: 3, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 }));
+          if ((loading || /Earth/.test(b.phase)) && b.truck.active >= 0) { const ax = tx0 + (b.truck.active + 0.5) * cw; kids.push(h('circle', { key: 'arm' + i, cx: ax, cy, r: 3.2, fill: loading ? C.sel : 'none', stroke: C.sel, strokeWidth: 1.4 })); }
+          const lab = b.phase === 'Loading' ? Math.round(b.frac * 100) + '%' : /Pulling/.test(b.phase) ? 'In' : /Earth/.test(b.phase) ? 'Conn.' : /Arm up/.test(b.phase) ? 'Out' : 'Stop';
+          kids.push(h('text', { key: 'pc' + i, x: n.x + n.w - 16, y: cy + 4, textAnchor: 'end', fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: loading ? C.txt : C.mute }, lab));
+        } else if (b.phase === 'Isolated') kids.push(h('text', { key: 'iso' + i, x: n.x + 22, y: cy + 4, fontFamily: SANS, fontSize: 11, fill: C.crit }, 'Isolated · arm fault'));
+        else kids.push(h('text', { key: 'idle' + i, x: n.x + 22, y: cy + 4, fontFamily: SANS, fontSize: 11, fill: C.faint }, 'Idle'));
         if (sc) kids.push(h('circle', { key: 'sd' + i, cx: n.x + n.w - 8, cy, r: 3, fill: sc }));
         if (b.tr && o.on3d) kids.push(h('rect', { key: 'hit' + i, x: n.x + 2, y: y + 1, width: n.w - 4, height: bh - 2, rx: 6, fill: 'transparent', style: { cursor: 'pointer' }, onClick: ev => { ev.stopPropagation(); o.on3d(b.tr, no); } }, h('title', null, `Bay ${no} · ${b.phase}${b.truck ? ' · ' + b.truck.plate : ''} · open 3D view`)));
       }
       box(n, kids, `Truck loading gantry · ${bays} bays`);
     } else if (n.kind === 'hydrant') {
       const kids = [h('text', { key: 'lab', x: n.x + n.w, y: n.y - 8, textAnchor: 'end', fontFamily: SANS, fontSize: 11.5, fill: C.mute }, 'Hydrant network')];
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) kids.push(h('circle', { key: i + '-' + j, cx: n.x + 22 + j * 22, cy: n.y + 32 + i * 28, r: 4.5, fill: 'none', stroke: C.eqBd }));
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) kids.push(h('circle', { key: i + '-' + j, cx: n.x + 22 + j * 26, cy: n.y + 32 + i * 28, r: 4.5, fill: 'none', stroke: C.eqBd }));
       box(n, kids, 'Hydrant network supply');
     } else {
       const lab = n.kind === 'pipeout' ? (t.pipeOut || 'Pipeline dispatch') : 'Ship loading via berths';
