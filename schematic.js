@@ -5,7 +5,7 @@ export const W = 1400, H = 800;
 const RY = 392, DY = 416;
 const TX0 = 372, TX1 = 1150;
 const ROADX = 322; // road-tanker receipt inlet on the land side of marine terminals
-const MONO = "'Overpass Mono', monospace", SANS = "'Barlow', sans-serif";
+const MONO = "'Hanken Grotesk', sans-serif", SANS = "'Hanken Grotesk', sans-serif";
 const PAL = {
   light: { bg: '#dcdfe2', bund: '#d3d7da', bundBd: '#9ea4aa', water: '#c6d0d8', waterBd: '#9eabb6', quay: '#b9bec3', pipe: '#9aa0a6', head: '#878e95', act: '#2f353b', sel: '#1f63c4', selSoft: 'rgba(31,99,196,.14)', selSoft0: 'rgba(31,99,196,0)', pause: '#c27a00', txt: '#23272b', mute: '#5b636b', faint: '#7d858c', shell: '#f4f5f6', shellBd: '#4f565d', liquidA: 0.78, eq: '#f4f5f6', eqBd: '#5b636b', run: '#23272b', warn: '#e89412', crit: '#cf3b2e', hatch: 'rgba(0,0,0,.30)', hullFill: '#eef0f1', bayLine: '#c3c8cd', truck: '#4a5158' },
   dark: { bg: '#24282c', bund: '#2a2e33', bundBd: '#4b5259', water: '#1e2a33', waterBd: '#3a4b58', quay: '#3a4046', pipe: '#4f565d', head: '#5d656d', act: '#d9dde1', sel: '#7fb0ff', selSoft: 'rgba(127,176,255,.16)', selSoft0: 'rgba(127,176,255,0)', pause: '#f2a531', txt: '#e5e8eb', mute: '#a4abb2', faint: '#7f878f', shell: '#353a40', shellBd: '#a3aab1', liquidA: 0.85, eq: '#30353a', eqBd: '#a3aab1', run: '#e5e8eb', warn: '#f2a531', crit: '#e5544a', hatch: 'rgba(0,0,0,.38)', hullFill: '#2f353b', bayLine: '#3d434a', truck: '#9aa1a8' },

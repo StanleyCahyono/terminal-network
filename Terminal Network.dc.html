@@ -24,19 +24,25 @@
 <helmet>
 <title>Terminal Network Operations</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&family=Overpass+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap">
 <style>
-[data-theme="light"]{--bg:#e9ebee;--surf:#ffffff;--surf2:#f3f4f6;--surf3:#e2e5e9;--line:#d3d8de;--line2:#eceef1;--pBd:#dde1e6;--ink:#1e2226;--ink2:#444b53;--ink3:#69717b;--ink4:#a1a8b0;--bar:#2f343a;--barInk:#ffffff;--barInk2:#d9dde1;--barInk3:#a9b0b8;--barAcc:#9cc2ff;--rail:#2b3036;--acc:#2f6fc0;--accSoft:#e7effa;--accLine:#9dbbe6;--crit:#d23b2e;--critSoft:#fbeceb;--critInk:#b0291e;--warn:#ef9a1a;--warnSoft:#fdf3e2;--warnInk:#9a5c00;--ok:#4f9a3c;--okSoft:#ecf5e9;--info:#6b737c;--canvas:#1e2226;--canvas2:#262b30;--cLine:#353b42;--cInk:#dfe2e5;--cInk2:#9aa1a8;--holdA:rgba(40,46,54,.55);--holdB:rgba(40,46,54,.12);--shadow:0 2px 4px rgba(16,24,32,.10),0 10px 28px rgba(16,24,32,.14);--mapGrid:#e3e6ea;--mapLand:#d6dade;--mapNear:#eceef1;--mapEdge:#aab1b9;--fsans:'Barlow',sans-serif;--fnum:'Barlow',sans-serif;--fid:'Overpass Mono',monospace;color-scheme:light}
-[data-theme="dark"]{--bg:#16191c;--surf:#1f2327;--surf2:#262a2f;--surf3:#30353b;--line:#363c43;--line2:#2a2f34;--pBd:#2c3136;--ink:#e9ebed;--ink2:#bcc2c8;--ink3:#8d959e;--ink4:#5f666e;--bar:#2c3238;--barInk:#ffffff;--barInk2:#d2d7dc;--barInk3:#9aa2ab;--barAcc:#9cc2ff;--rail:#121417;--acc:#6ea6f0;--accSoft:#22324a;--accLine:#3e5f8c;--crit:#e5544a;--critSoft:#3a2321;--critInk:#ff8f86;--warn:#f2a531;--warnSoft:#3a2f1c;--warnInk:#ffc56b;--ok:#6cb85a;--okSoft:#22301f;--info:#848c95;--canvas:#121417;--canvas2:#181b1f;--cLine:#2a2f35;--cInk:#dfe2e5;--cInk2:#8e959c;--holdA:rgba(230,233,236,.42);--holdB:rgba(230,233,236,.08);--shadow:0 2px 4px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);--mapGrid:#22262b;--mapLand:#323840;--mapNear:#1f2327;--mapEdge:#4f565e;--fsans:'Barlow',sans-serif;--fnum:'Barlow',sans-serif;--fid:'Overpass Mono',monospace;color-scheme:dark}
+[data-theme="light"]{--bg:#f4f4f4;--surf:#ffffff;--surf2:#f4f4f5;--surf3:#e8e8ea;--line:#dcdcde;--line2:#efeff0;--pBd:#ebebec;--ink:#171a20;--ink2:#393c41;--ink3:#5c5e62;--ink4:#a2a3a5;--bar:#ffffff;--barInk:#171a20;--barInk2:#393c41;--barInk3:#5c5e62;--barAcc:#3e6ae1;--rail:#ffffff;--railInk:#5c5e62;--railHi:#171a20;--railOn:#f0f0f1;--railHov:#f4f4f5;--railLine:#ececed;--acc:#3e6ae1;--accSoft:#edf1fd;--accLine:#9fb5f0;--accInk:#ffffff;--crit:#d0312d;--critSoft:#fcebea;--critInk:#b0241f;--warn:#e38b00;--warnSoft:#fdf2e0;--warnInk:#8f5600;--ok:#1f8f4e;--okSoft:#e6f4ec;--info:#5c5e62;--canvas:#111316;--canvas2:#181a1e;--cLine:#2b2f35;--cInk:#e6e8ea;--cInk2:#9298a0;--holdA:rgba(23,26,32,.5);--holdB:rgba(23,26,32,.1);--shadow:0 2px 6px rgba(0,0,0,.05),0 16px 40px rgba(0,0,0,.10);--mapGrid:#ececed;--mapLand:#e1e1e3;--mapNear:#f4f4f5;--mapEdge:#b9babd;--fl-in:#3e6ae1;--fl-out:#171a20;--fl-track:rgba(23,26,32,.07);--fl-node:#f4f4f5;--fl-ring:#e3e3e5;--fl-core:#f6f6f7;--fl-hover:#f4f4f5;--fsans:'Hanken Grotesk',system-ui,sans-serif;--fnum:'Hanken Grotesk',system-ui,sans-serif;--fid:'Hanken Grotesk',system-ui,sans-serif;--r-c:8px;--r-p:16px;--r-m:16px;color-scheme:light}
+[data-theme="dark"]{--bg:#0a0b0d;--surf:#141619;--surf2:#1c1f23;--surf3:#262a2f;--line:#2c3036;--line2:#1f2226;--pBd:#1d2024;--ink:#f4f5f6;--ink2:#c3c7cd;--ink3:#8c929a;--ink4:#5b6169;--bar:#141619;--barInk:#f4f5f6;--barInk2:#c3c7cd;--barInk3:#8c929a;--barAcc:#7b9cf5;--rail:#000000;--railInk:#8c929a;--railHi:#f4f5f6;--railOn:#1c1f23;--railHov:#121417;--railLine:#16181b;--acc:#5f87f2;--accSoft:#18213a;--accLine:#34508f;--accInk:#ffffff;--crit:#f0473d;--critSoft:#2e1513;--critInk:#ff8a80;--warn:#f2a43a;--warnSoft:#2c2114;--warnInk:#ffc46e;--ok:#34c274;--okSoft:#12261a;--info:#8c929a;--canvas:#0d0f11;--canvas2:#14161a;--cLine:#262a30;--cInk:#e6e8ea;--cInk2:#8c929a;--holdA:rgba(230,233,236,.42);--holdB:rgba(230,233,236,.08);--shadow:0 2px 8px rgba(0,0,0,.5),0 20px 48px rgba(0,0,0,.6);--mapGrid:#121417;--mapLand:#22252a;--mapNear:#15171a;--mapEdge:#3a3f46;--fl-in:#5f87f2;--fl-out:#f4f5f6;--fl-track:rgba(255,255,255,.07);--fl-node:#1c1f23;--fl-ring:#2a2e34;--fl-core:#181a1e;--fl-hover:#1a1d21;--fsans:'Hanken Grotesk',system-ui,sans-serif;--fnum:'Hanken Grotesk',system-ui,sans-serif;--fid:'Hanken Grotesk',system-ui,sans-serif;--r-c:8px;--r-p:16px;--r-m:16px;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#e9ebee}
-body{font-family:'Barlow',system-ui,sans-serif;font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+html,body{margin:0;height:100%;background:#0a0b0d}
+body{font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:14px;line-height:1.45;letter-spacing:.003em;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:var(--acc);text-decoration:none}
 a:hover{text-decoration:underline}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:0;border:2px solid transparent;background-clip:padding-box}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r-c)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:3px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:var(--ink4)}
+*{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+::selection{background:color-mix(in srgb,var(--acc) 35%,transparent);color:var(--ink)}
+input,textarea{caret-color:var(--acc)}
+select{appearance:none;-webkit-appearance:none;padding-right:28px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink3) 50%),linear-gradient(135deg,var(--ink3) 50%,transparent 50%)!important;background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%!important;background-size:5px 5px,5px 5px!important;background-repeat:no-repeat!important}
+h1,h2,h3{font-weight:500;letter-spacing:-.02em}
+b,strong{font-weight:500}
 @keyframes tnflow{to{stroke-dashoffset:-24}}
 @keyframes tndash{to{background-position:24px 0}}
 @keyframes tnpulse{0%,100%{opacity:1}50%{opacity:.45}}
@@ -61,7 +67,7 @@ button:not(:disabled):active,[role="button"]:active{transform:translateY(1px)}
 .tn-drawer{animation:tndrawer var(--t-slow) var(--ease-out) both}
 .tn-glow{animation:tnglow .6s var(--ease-out) 1}
 .tn-lift{transition:transform var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out)}
-.tn-lift:hover{transform:translateY(-1px);box-shadow:0 2px 10px rgba(20,24,28,.10)}
+.tn-lift:hover{transform:translateY(-1px);box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .tn-bar{transition:width var(--t-slow) var(--ease-out),background-color var(--t-med) var(--ease-out)}
 /* Superhub workspace: pressable zones, tiles, rows and cells */
 .sh-zone{cursor:pointer;outline:none}
@@ -90,7 +96,8 @@ button:not(:disabled):active,[role="button"]:active{transform:translateY(1px)}
 /* Shell chrome (rail, top bar, menus, alarm centre, toasts). Shell-only classes are prefixed tn-sh- */
 .tn-root{height:100vh;height:100dvh;overflow:hidden;overflow:clip}
 .tn-sh-main{overflow:hidden;overflow:clip}
-html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body{background:#16191c}
+html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body{background:#0a0b0d}
+html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) body{background:#f4f4f4}
 /* Opaque entrances for surfaces that float over text: they never turn translucent, so page text cannot show through mid-animation.
    .tn-reveal = menus/popovers/dropdowns (top-down reveal + short drop), .tn-slide = overlay drawers (slide in from the right edge). */
 @keyframes tnreveal{from{clip-path:inset(-20px -32px 100% -32px);transform:translateY(-4px)}to{clip-path:inset(-20px -32px -48px -32px);transform:none}}
@@ -109,9 +116,9 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
 .tn-sh-drawerout{animation:tnslideout .17s var(--ease-io) both}
 .tn-sh-toast{animation:tntoastin .22s var(--ease-out) both}
 .tn-sh-toastout{animation:tntoastout .17s var(--ease-io) both}
-.tn-sh-tb:hover{border-color:var(--ink4)!important}
-.tn-sh-tb:active:not(:disabled){box-shadow:inset 0 1px 3px rgba(16,24,32,.2)}
-.tn-sh-tb[aria-expanded="true"]{border-color:var(--ink3)!important;background:var(--surf2)!important}
+.tn-sh-tb:hover{background:var(--surf3)!important}
+.tn-sh-tb:active:not(:disabled){transform:scale(.97)}
+.tn-sh-tb[aria-expanded="true"]{background:var(--surf3)!important;box-shadow:inset 0 0 0 1px var(--line)}
 .tn-sh-chev{display:block;transition:transform var(--t-med) var(--ease-out)}
 [aria-expanded="true"]>.tn-sh-chev{transform:rotate(180deg)}
 .tn-sh-search{transition:border-color var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out)}
@@ -131,67 +138,67 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
 </helmet>
 <div class="tn-root" data-theme="{{ theme }}" data-motion="{{ motion }}" style="display:flex;background:var(--bg);color:var(--ink);position:relative">
   <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
-    <nav aria-label="Primary" style="width:{{ railW }};flex:none;background:var(--rail);color:#c3c8ce;display:flex;flex-direction:column;overflow:hidden;transition:width var(--t-slow) var(--ease-io)">
-      <div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 21px;border-bottom:1px solid #3a4047;min-width:0">
-        <img src="assets/logo.png" alt="" style="width:30px;height:auto;flex:none;display:block">
+    <nav aria-label="Primary" style="width:{{ railW }};flex:none;background:var(--rail);color:var(--railInk);border-right:1px solid var(--railLine);display:flex;flex-direction:column;overflow:hidden;transition:width var(--t-slow) var(--ease-io)">
+      <div style="height:64px;flex:none;display:flex;align-items:center;gap:12px;padding:0 22px;min-width:0">
+        <img src="assets/logo.png" alt="" style="width:28px;height:auto;flex:none;display:block">
         <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ false }}">
           <div class="tn-sh-lbl" style="display:flex;flex-direction:column;line-height:1.1;min-width:0;overflow:hidden">
-            <span style="color:#efeee9;font-weight:600;font-size:12.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Terminal Network</span>
-            <span style="font-family:var(--fnum);font-size:10.5px;color:#80858c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Operations console</span>
+            <span style="color:var(--railHi);font-weight:500;font-size:13.5px;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Terminal Network</span>
+            <span style="font-family:var(--fnum);font-size:11.5px;color:var(--railInk);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Operations console</span>
           </div>
         </sc-if>
       </div>
       <div class="tn-sh-noscroll" style="display:flex;flex-direction:column;gap:6px;padding:12px 8px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden">
         <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="7">
-          <button onClick="{{ n.onClick }}" title="{{ n.label }}" aria-label="{{ n.label }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:{{ n.gap }};padding:{{ n.pad }};min-height:44px;min-width:0;border:0;border-radius:0;background:{{ n.bg }};color:{{ n.fg }};text-align:left;flex-direction:{{ n.dir }};justify-content:center;white-space:nowrap" style-hover="background:#353b42;color:#f1f0ec" style-active="background:#30353b">
-            <span style="position:absolute;left:-8px;top:8px;bottom:8px;width:2px;background:var(--acc);opacity:{{ n.barS }};transform:scaleY({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span>
+          <button onClick="{{ n.onClick }}" title="{{ n.label }}" aria-label="{{ n.label }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:{{ n.gap }};padding:{{ n.pad }};min-height:44px;min-width:0;border:0;border-radius:var(--r-c);background:{{ n.bg }};color:{{ n.fg }};text-align:left;flex-direction:{{ n.dir }};justify-content:center;white-space:nowrap" style-hover="background:var(--railHov);color:var(--railHi)" style-active="background:var(--railOn)">
+            <span style="position:absolute;left:-5px;top:50%;margin-top:-9px;height:18px;width:3px;border-radius:3px;background:var(--acc);opacity:{{ n.barS }};transform:scaleY({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span>
             <span style="display:block;flex:none">{{ n.icon }}</span>
             <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ false }}"><span class="tn-sh-lbl" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:500;letter-spacing:.01em">{{ n.label }}</span></sc-if>
-            <sc-if value="{{ railClosed }}" hint-placeholder-val="{{ true }}"><span class="tn-fade" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:500;letter-spacing:.01em">{{ n.short }}</span></sc-if>
+            <sc-if value="{{ railClosed }}" hint-placeholder-val="{{ true }}"><span class="tn-fade" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;letter-spacing:.01em">{{ n.short }}</span></sc-if>
           </button>
         </sc-for>
-        <div style="height:1px;flex:none;background:#3a4047;margin:10px 6px"></div>
+        <div style="height:1px;flex:none;background:var(--railLine);margin:12px 10px"></div>
         <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ false }}">
-          <div class="tn-sh-lbl" style="font-size:12px;color:#6c7178;padding:2px 12px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Support</div>
+          <div class="tn-sh-lbl" style="font-size:11.5px;color:var(--ink4);padding:2px 12px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Support</div>
         </sc-if>
         <sc-for list="{{ navSecondary }}" as="n" hint-placeholder-count="4">
-          <button onClick="{{ n.onClick }}" title="{{ n.label }}" aria-label="{{ n.label }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:10px;padding:{{ n.pad }};min-height:36px;min-width:0;border:0;border-radius:0;background:{{ n.bg }};color:{{ n.fg }};text-align:left;justify-content:center;white-space:nowrap" style-hover="background:#353b42;color:#f1f0ec" style-active="background:#30353b">
-            <span style="position:absolute;left:-8px;top:7px;bottom:7px;width:2px;background:var(--acc);opacity:{{ n.barS }};transform:scaleY({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span>
+          <button onClick="{{ n.onClick }}" title="{{ n.label }}" aria-label="{{ n.label }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:10px;padding:{{ n.pad }};min-height:36px;min-width:0;border:0;border-radius:var(--r-c);background:{{ n.bg }};color:{{ n.fg }};text-align:left;justify-content:center;white-space:nowrap" style-hover="background:var(--railHov);color:var(--railHi)" style-active="background:var(--railOn)">
+            <span style="position:absolute;left:-5px;top:50%;margin-top:-7px;height:14px;width:3px;border-radius:3px;background:var(--acc);opacity:{{ n.barS }};transform:scaleY({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span>
             <span style="display:block;flex:none;opacity:.85">{{ n.icon }}</span>
             <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ false }}"><span class="tn-sh-lbl" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px">{{ n.label }}</span></sc-if>
           </button>
         </sc-for>
       </div>
       <sc-if value="{{ showRailToggle }}" hint-placeholder-val="{{ true }}">
-        <button onClick="{{ toggleRail }}" title="{{ railToggleLabel }}" aria-label="{{ railToggleLabel }}" aria-expanded="{{ railExp }}" style="height:40px;flex:none;border:0;border-top:1px solid #3a4047;border-radius:0;background:transparent;color:#80858c;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap" style-hover="color:#f1f0ec;background:#30353b">{{ railToggleIcon }}</button>
+        <button onClick="{{ toggleRail }}" title="{{ railToggleLabel }}" aria-label="{{ railToggleLabel }}" aria-expanded="{{ railExp }}" style="height:40px;flex:none;border:0;border-top:1px solid var(--railLine);border-radius:var(--r-c);background:transparent;color:var(--railInk);display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap" style-hover="color:var(--railHi);background:var(--railHov)">{{ railToggleIcon }}</button>
       </sc-if>
     </nav>
   </sc-if>
 
   <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-    <header style="height:52px;flex:none;display:flex;align-items:center;gap:{{ hdrGap }};padding:0 {{ hdrPad }};background:var(--surf);border-bottom:1px solid var(--line);position:relative;z-index:30;min-width:0">
+    <header style="height:64px;flex:none;display:flex;align-items:center;gap:{{ hdrGap }};padding:0 {{ hdrPad }};background:var(--bg);border-bottom:1px solid transparent;position:relative;z-index:30;min-width:0">
       <sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
         <div style="position:relative;flex:0 1 auto;min-width:0;display:flex">
-          <button onClick="{{ toggleScope }}" aria-haspopup="listbox" aria-expanded="{{ scopeExp }}" title="{{ scopeTitle }}" class="tn-sh-tb" style="height:34px;min-width:0;max-width:{{ scopeMaxW }};display:flex;align-items:center;gap:8px;padding:0 8px 0 11px;border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap">
-            <sc-if value="{{ showKicker }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-size:10.5px;color:var(--ink3);letter-spacing:.07em">{{ scopeKicker }}</span></sc-if>
-            <span style="flex:0 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis">{{ scopeLabel }}</span>
-            <sc-if value="{{ showScopeTz }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-family:var(--fnum);font-size:11px;color:var(--ink3);border:1px solid var(--line);padding:0 4px;border-radius:0">{{ scopeTz }}</span></sc-if>
+          <button onClick="{{ toggleScope }}" aria-haspopup="listbox" aria-expanded="{{ scopeExp }}" title="{{ scopeTitle }}" class="tn-sh-tb" style="height:38px;min-width:0;max-width:{{ scopeMaxW }};display:flex;align-items:center;gap:8px;padding:0 8px 0 11px;border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap">
+            <sc-if value="{{ showKicker }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-size:11px;color:var(--ink3);letter-spacing:.07em">{{ scopeKicker }}</span></sc-if>
+            <span style="flex:0 1 auto;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis">{{ scopeLabel }}</span>
+            <sc-if value="{{ showScopeTz }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-family:var(--fnum);font-size:11px;color:var(--ink3);border:1px solid var(--line);padding:0 4px;border-radius:var(--r-c)">{{ scopeTz }}</span></sc-if>
             <span class="tn-sh-chev" style="flex:none;color:var(--ink3)">{{ I.chevD }}</span>
           </button>
           <sc-if value="{{ scopeOpen }}" hint-placeholder-val="{{ false }}">
-            <div role="listbox" aria-label="Choose scope" class="tn-reveal tn-sh-menu" style="position:absolute;top:40px;left:0;width:{{ scopeMenuW }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);box-shadow:var(--shadow);padding:6px">
-              <button onClick="{{ pickNetwork }}" role="option" aria-selected="{{ netSel }}" class="tn-sh-opt" style="width:100%;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:0;background:{{ netOptBg }};text-align:left">
+            <div role="listbox" aria-label="Choose scope" class="tn-reveal tn-sh-menu" style="position:absolute;top:46px;left:0;width:{{ scopeMenuW }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);box-shadow:var(--shadow);padding:6px">
+              <button onClick="{{ pickNetwork }}" role="option" aria-selected="{{ netSel }}" class="tn-sh-opt" style="width:100%;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:var(--r-c);background:{{ netOptBg }};text-align:left">
                 <span style="flex:none;color:var(--ink2)">{{ I.network }}</span>
-                <span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ netOptLabel }}</span>
+                <span style="flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ netOptLabel }}</span>
                 <span style="flex:none;font-size:11px;color:var(--ink3);white-space:nowrap">Network views</span>
               </button>
               <div style="height:1px;background:var(--line2);margin:6px 4px"></div>
               <sc-for list="{{ scopeOptions }}" as="o" hint-placeholder-count="14">
-                <button onClick="{{ o.onClick }}" role="option" aria-selected="{{ o.sel }}" title="{{ o.name }}" class="tn-sh-opt" style="width:100%;min-width:0;display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:0;background:{{ o.bg }};text-align:left">
+                <button onClick="{{ o.onClick }}" role="option" aria-selected="{{ o.sel }}" title="{{ o.name }}" class="tn-sh-opt" style="width:100%;min-width:0;display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:var(--r-c);background:{{ o.bg }};text-align:left">
                   <span>{{ o.icon }}</span>
                   <span style="min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:{{ o.fw }}">{{ o.name }}</span><span style="display:block;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.sub }}</span></span>
                   <span style="font-size:11px;color:var(--ink3);white-space:nowrap">{{ o.status }}</span>
-                  <span style="font-family:var(--fnum);font-size:10.5px;color:var(--ink3);border:1px solid var(--line);padding:0 4px;border-radius:0;white-space:nowrap">{{ o.tz }}</span>
+                  <span style="font-family:var(--fnum);font-size:11px;color:var(--ink3);border:1px solid var(--line);padding:0 4px;border-radius:var(--r-c);white-space:nowrap">{{ o.tz }}</span>
                 </button>
               </sc-for>
             </div>
@@ -200,13 +207,13 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
 
         <sc-if value="{{ showSearchBlock }}" hint-placeholder-val="{{ true }}">
           <div style="{{ searchWrapStyle }}">
-            <div class="tn-sh-search" style="height:34px;flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line);border-radius:0;background:var(--surf2)">
+            <div class="tn-sh-search" style="height:38px;flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 14px;border:1px solid transparent;border-radius:99px;background:var(--surf2)">
               <span style="flex:none;color:var(--ink3)">{{ I.search }}</span>
               <input ref="{{ searchRef }}" value="{{ q }}" onInput="{{ onSearch }}" onFocus="{{ onSearchFocus }}" onKeyDown="{{ onSearchKey }}" placeholder="{{ searchPh }}" aria-label="Global search" aria-expanded="{{ searchExp }}" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;border:0;outline:0;padding:0;background:transparent;font-size:{{ searchFs }}">
-              <sc-if value="{{ showSlash }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-family:var(--fnum);font-size:10.5px;color:var(--ink3);border:1px solid var(--line);border-radius:0;padding:0 5px">/</span></sc-if>
+              <sc-if value="{{ showSlash }}" hint-placeholder-val="{{ true }}"><span style="flex:none;font-family:var(--fnum);font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:var(--r-c);padding:0 5px">/</span></sc-if>
             </div>
             <sc-if value="{{ searchOverlay }}" hint-placeholder-val="{{ false }}">
-              <button onClick="{{ closeSearch }}" aria-label="Close search" title="Close search" class="tn-sh-tb" style="width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:0;background:var(--surf);color:var(--ink2)">{{ I.close }}</button>
+              <button onClick="{{ closeSearch }}" aria-label="Close search" title="Close search" class="tn-sh-tb" style="width:34px;height:38px;flex:none;display:grid;place-items:center;border:1px solid transparent;border-radius:99px;background:var(--surf2);color:var(--ink2)">{{ I.close }}</button>
             </sc-if>
             <sc-if value="{{ searchOpen }}" hint-placeholder-val="{{ false }}">
               <div role="listbox" aria-label="Search results" class="tn-reveal tn-sh-menu" style="{{ resStyle }}">
@@ -214,7 +221,7 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
                   <div style="padding:14px 10px;color:var(--ink3);overflow-wrap:anywhere">No terminals, tanks, vessels, transfers or batches match “{{ q }}”.</div>
                 </sc-if>
                 <sc-for list="{{ results }}" as="r" hint-placeholder-count="0">
-                  <button onClick="{{ r.onClick }}" onMouseEnter="{{ r.onHover }}" role="option" aria-selected="{{ r.sel }}" data-sh-hi="{{ r.sel }}" title="{{ r.title }}" style="width:100%;min-width:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:7px 10px;border:0;border-left:2px solid {{ r.edge }};border-radius:0;background:{{ r.bg }};text-align:left">
+                  <button onClick="{{ r.onClick }}" onMouseEnter="{{ r.onHover }}" role="option" aria-selected="{{ r.sel }}" data-sh-hi="{{ r.sel }}" title="{{ r.title }}" style="width:100%;min-width:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;padding:7px 10px;border:0;border-left:2px solid {{ r.edge }};border-radius:var(--r-c);background:{{ r.bg }};text-align:left">
                     <span style="font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.type }}</span>
                     <span style="min-width:0"><span style="display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.label }}</span><span style="display:block;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.sub }}</span></span>
                   </button>
@@ -224,30 +231,30 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
           </div>
         </sc-if>
         <sc-if value="{{ showSearchBtn }}" hint-placeholder-val="{{ false }}">
-          <button onClick="{{ openSearch }}" aria-label="Search" title="Search (/)" class="tn-sh-tb" style="width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:0;background:var(--surf);color:var(--ink2)">{{ I.search }}</button>
+          <button onClick="{{ openSearch }}" aria-label="Search" title="Search (/)" class="tn-sh-tb" style="width:34px;height:38px;flex:none;display:grid;place-items:center;border:1px solid transparent;border-radius:99px;background:var(--surf2);color:var(--ink2)">{{ I.search }}</button>
         </sc-if>
         <div style="flex:1 1 0;min-width:0"></div>
 
         <sc-if value="{{ showRange }}" hint-placeholder-val="{{ true }}">
           <div style="position:relative;flex:none;display:flex">
-            <button onClick="{{ toggleRange }}" aria-haspopup="dialog" aria-expanded="{{ rangeExp }}" title="{{ rangeTitle }}" class="tn-sh-tb" style="height:34px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap">
+            <button onClick="{{ toggleRange }}" aria-haspopup="dialog" aria-expanded="{{ rangeExp }}" title="{{ rangeTitle }}" class="tn-sh-tb" style="height:38px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap">
               <span style="flex:none;color:var(--ink3)">{{ I.clock }}</span>
               <span style="flex:none;font-weight:500">{{ rangeLabel }}</span>
               <sc-if value="{{ showRangeSub }}" hint-placeholder-val="{{ true }}"><span style="font-family:var(--fnum);font-size:11px;color:var(--ink3)">{{ rangeSub }}</span></sc-if>
               <span class="tn-sh-chev" style="flex:none;color:var(--ink3)">{{ I.chevD }}</span>
             </button>
             <sc-if value="{{ rangeOpen }}" hint-placeholder-val="{{ false }}">
-              <div role="dialog" aria-label="Time range" class="tn-reveal tn-sh-menu" style="position:absolute;top:40px;right:0;width:{{ menuW300 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:10px">
+              <div role="dialog" aria-label="Time range" class="tn-reveal tn-sh-menu" style="position:absolute;top:46px;right:0;width:{{ menuW300 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:10px">
                 <div style="font-size:12.5px;color:var(--ink3)">Time range</div>
                 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px">
                   <sc-for list="{{ rangeOptions }}" as="o" hint-placeholder-count="4">
-                    <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="min-width:0;padding:7px 8px;border:1px solid {{ o.bd }};border-radius:0;background:{{ o.bg }};color:{{ o.fg }};text-align:left;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.label }}</button>
+                    <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="min-width:0;padding:7px 8px;border:1px solid {{ o.bd }};border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};text-align:left;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.label }}</button>
                   </sc-for>
                 </div>
                 <div style="font-size:12.5px;color:var(--ink3)">Shift · terminal local time</div>
                 <div style="display:flex;flex-direction:column;gap:4px">
                   <sc-for list="{{ shiftOptions }}" as="o" hint-placeholder-count="3">
-                    <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border:1px solid {{ o.bd }};border-radius:0;background:{{ o.bg }};color:{{ o.fg }};text-align:left"><span style="flex:none;font-weight:500;white-space:nowrap">{{ o.label }}</span><span style="min-width:0;font-family:var(--fnum);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.sub }}</span></button>
+                    <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border:1px solid {{ o.bd }};border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};text-align:left"><span style="flex:none;font-weight:500;white-space:nowrap">{{ o.label }}</span><span style="min-width:0;font-family:var(--fnum);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.sub }}</span></button>
                   </sc-for>
                 </div>
               </div>
@@ -257,20 +264,20 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
 
         <sc-if value="{{ showProdFilter }}" hint-placeholder-val="{{ true }}">
           <div style="position:relative;flex:0 1 auto;min-width:0;display:flex">
-            <button onClick="{{ toggleProd }}" aria-haspopup="dialog" aria-expanded="{{ prodExp }}" title="{{ prodTitle }}" class="tn-sh-tb" style="height:34px;min-width:0;max-width:220px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:1px solid {{ prodBd }};border-radius:0;background:{{ prodBg }};white-space:nowrap">
+            <button onClick="{{ toggleProd }}" aria-haspopup="dialog" aria-expanded="{{ prodExp }}" title="{{ prodTitle }}" class="tn-sh-tb" style="height:38px;min-width:0;max-width:220px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:1px solid {{ prodBd }};border-radius:99px;background:{{ prodBg }};white-space:nowrap">
               <span style="flex:none;color:var(--ink3)">{{ I.filter }}</span>
               <span style="min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis">{{ prodLabel }}</span>
               <span class="tn-sh-chev" style="flex:none;color:var(--ink3)">{{ I.chevD }}</span>
             </button>
             <sc-if value="{{ prodOpen }}" hint-placeholder-val="{{ false }}">
-              <div role="dialog" aria-label="Product filter" class="tn-reveal tn-sh-menu" style="position:absolute;top:40px;right:0;width:{{ menuW280 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);box-shadow:var(--shadow);padding:8px">
+              <div role="dialog" aria-label="Product filter" class="tn-reveal tn-sh-menu" style="position:absolute;top:46px;right:0;width:{{ menuW280 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);box-shadow:var(--shadow);padding:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 6px 8px">
                   <span style="font-size:12.5px;color:var(--ink3)">Finished products</span>
-                  <button onClick="{{ clearProd }}" style="flex:none;border:0;border-radius:0;background:transparent;color:var(--acc);font-size:12px;padding:2px 4px;white-space:nowrap" style-hover="text-decoration:underline">Show all</button>
+                  <button onClick="{{ clearProd }}" style="flex:none;border:0;border-radius:var(--r-c);background:transparent;color:var(--acc);font-size:12px;padding:2px 4px;white-space:nowrap" style-hover="text-decoration:underline">Show all</button>
                 </div>
                 <sc-for list="{{ prodOptions }}" as="o" hint-placeholder-count="8">
-                  <button onClick="{{ o.onClick }}" role="checkbox" aria-checked="{{ o.on }}" title="{{ o.label }}" class="tn-sh-opt" style="width:100%;min-width:0;display:grid;grid-template-columns:16px 12px minmax(0,1fr) auto;gap:9px;align-items:center;padding:7px 6px;border:0;border-radius:0;background:transparent;text-align:left">
-                    <span style="width:14px;height:14px;border:1px solid {{ o.cbBd }};border-radius:0;background:{{ o.cbBg }};display:grid;place-items:center;color:var(--surf);transition:background-color var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out)">{{ o.check }}</span>
+                  <button onClick="{{ o.onClick }}" role="checkbox" aria-checked="{{ o.on }}" title="{{ o.label }}" class="tn-sh-opt" style="width:100%;min-width:0;display:grid;grid-template-columns:16px 12px minmax(0,1fr) auto;gap:9px;align-items:center;padding:7px 6px;border:0;border-radius:var(--r-c);background:transparent;text-align:left">
+                    <span style="width:14px;height:14px;border:1px solid {{ o.cbBd }};border-radius:var(--r-c);background:{{ o.cbBg }};display:grid;place-items:center;color:var(--surf);transition:background-color var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out)">{{ o.check }}</span>
                     <span style="width:10px;height:10px;background:{{ o.color }}"></span>
                     <span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.label }}</span>
                     <span style="font-family:var(--fnum);font-size:11px;color:var(--ink3);white-space:nowrap">{{ o.short }}</span>
@@ -281,52 +288,52 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
           </div>
         </sc-if>
 
-        <div title="{{ freshTitle }}" aria-label="{{ freshTitle }}" style="height:34px;flex:0 1 auto;min-width:{{ freshMinW }};display:flex;align-items:center;justify-content:center;gap:8px;padding:0 {{ freshPad }};border:1px solid {{ freshBd }};border-radius:0;background:{{ freshBg }};white-space:nowrap;transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out)">
+        <div title="{{ freshTitle }}" aria-label="{{ freshTitle }}" style="height:38px;flex:0 1 auto;min-width:{{ freshMinW }};display:flex;align-items:center;justify-content:center;gap:8px;padding:0 {{ freshPad }};border:1px solid {{ freshBd }};border-radius:99px;background:{{ freshBg }};white-space:nowrap;transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out)">
           <span style="flex:none;color:{{ freshFg }}">{{ freshIcon }}</span>
           <sc-if value="{{ freshL1 }}" hint-placeholder-val="{{ true }}">
             <span style="display:flex;flex-direction:column;line-height:1.15;min-width:0">
-              <span style="font-size:11.5px;font-weight:600;color:{{ freshFg }};overflow:hidden;text-overflow:ellipsis">{{ freshL1 }}</span>
-              <sc-if value="{{ freshL2 }}" hint-placeholder-val="{{ true }}"><span style="font-family:var(--fnum);font-size:10.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis">{{ freshL2 }}</span></sc-if>
+              <span style="font-size:11.5px;font-weight:500;color:{{ freshFg }};overflow:hidden;text-overflow:ellipsis">{{ freshL1 }}</span>
+              <sc-if value="{{ freshL2 }}" hint-placeholder-val="{{ true }}"><span style="font-family:var(--fnum);font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis">{{ freshL2 }}</span></sc-if>
             </span>
           </sc-if>
         </div>
 
-        <a href="app/" target="_blank" rel="noopener" aria-label="Phone view" title="Open the phone view (mobile app) in a new tab" class="tn-sh-tb" style="height:34px;flex:none;display:flex;align-items:center;gap:7px;padding:0 {{ phonePad }};border:1px solid var(--line);border-radius:0;background:var(--surf);color:var(--ink);font-size:12.5px;font-weight:500;text-decoration:none;white-space:nowrap">
+        <a href="app/" target="_blank" rel="noopener" aria-label="Phone view" title="Open the phone view (mobile app) in a new tab" class="tn-sh-tb" style="height:38px;flex:none;display:flex;align-items:center;gap:7px;padding:0 {{ phonePad }};border:1px solid transparent;border-radius:99px;background:var(--surf2);color:var(--ink);font-size:12.5px;font-weight:500;text-decoration:none;white-space:nowrap">
           <span style="flex:none;display:flex">{{ I.phone }}</span>
           <sc-if value="{{ showPhoneText }}" hint-placeholder-val="{{ true }}"><span>Phone view</span></sc-if>
         </a>
 
-        <button onClick="{{ toggleAlarms }}" aria-label="Alarm centre" aria-expanded="{{ alarmsExp }}" title="{{ alarmTitle }}" class="tn-sh-tb" style="height:34px;flex:none;display:flex;align-items:center;gap:{{ bellGap }};padding:0 {{ bellPad }};border:1px solid var(--line);border-radius:0;background:{{ alarmBtnBg }};white-space:nowrap">
+        <button onClick="{{ toggleAlarms }}" aria-label="Alarm centre" aria-expanded="{{ alarmsExp }}" title="{{ alarmTitle }}" class="tn-sh-tb" style="height:38px;flex:none;display:flex;align-items:center;gap:{{ bellGap }};padding:0 {{ bellPad }};border:1px solid transparent;border-radius:99px;background:{{ alarmBtnBg }};white-space:nowrap">
           <span style="flex:none">{{ I.bell }}</span>
-          <sc-if value="{{ hasCrit }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:600">{{ I.st.critical }}{{ critN }}</span></sc-if>
-          <span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:600">{{ I.st.attention }}{{ warnN }}</span>
+          <sc-if value="{{ hasCrit }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:500">{{ I.st.critical }}{{ critN }}</span></sc-if>
+          <span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:500">{{ I.st.attention }}{{ warnN }}</span>
         </button>
 
         <div style="position:relative;flex:none;display:flex">
-          <button onClick="{{ toggleUser }}" aria-haspopup="dialog" aria-expanded="{{ userExp }}" aria-label="{{ userAria }}" title="{{ userAria }}" class="tn-sh-tb" style="height:34px;display:flex;align-items:center;gap:8px;padding:{{ userPad }};border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap">
-            <span style="width:26px;height:26px;flex:none;border-radius:0;background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:11px;font-weight:600">{{ userInitials }}</span>
+          <button onClick="{{ toggleUser }}" aria-haspopup="dialog" aria-expanded="{{ userExp }}" aria-label="{{ userAria }}" title="{{ userAria }}" class="tn-sh-tb" style="height:38px;display:flex;align-items:center;gap:8px;padding:{{ userPad }};border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap">
+            <span style="width:26px;height:26px;flex:none;border-radius:var(--r-c);background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:11px;font-weight:500">{{ userInitials }}</span>
             <sc-if value="{{ showUserText }}" hint-placeholder-val="{{ true }}">
-              <span style="display:flex;flex-direction:column;line-height:1.1;text-align:left;min-width:0;max-width:150px"><span style="font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis">{{ userName }}</span><span style="font-size:10.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis">{{ roleLabel }}</span></span>
+              <span style="display:flex;flex-direction:column;line-height:1.1;text-align:left;min-width:0;max-width:150px"><span style="font-weight:500;font-size:12px;overflow:hidden;text-overflow:ellipsis">{{ userName }}</span><span style="font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis">{{ roleLabel }}</span></span>
             </sc-if>
             <sc-if value="{{ showUserChev }}" hint-placeholder-val="{{ true }}"><span class="tn-sh-chev" style="flex:none;color:var(--ink3)">{{ I.chevD }}</span></sc-if>
           </button>
           <sc-if value="{{ userOpen }}" hint-placeholder-val="{{ false }}">
-            <div role="dialog" aria-label="User settings" class="tn-reveal tn-sh-menu" style="position:absolute;top:40px;right:0;width:{{ menuW300 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:10px">
+            <div role="dialog" aria-label="User settings" class="tn-reveal tn-sh-menu" style="position:absolute;top:46px;right:0;width:{{ menuW300 }};max-height:{{ menuMaxH }};overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;align-items:center;gap:10px;padding:0 2px 10px;border-bottom:1px solid var(--line2);min-width:0">
-                <span style="width:32px;height:32px;flex:none;background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:12px;font-weight:600">{{ userInitials }}</span>
-                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ userName }}</span><span style="font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ roleLabel }}</span></span>
+                <span style="width:32px;height:32px;flex:none;background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:12px;font-weight:500">{{ userInitials }}</span>
+                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ userName }}</span><span style="font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ roleLabel }}</span></span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--ink3);line-height:1.35;min-width:0"><span>{{ roleSub }}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Signed in as <b style="font-weight:600;color:var(--ink2)">{{ userId }}</b></span></div>
+              <div style="display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--ink3);line-height:1.35;min-width:0"><span>{{ roleSub }}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Signed in as <b style="font-weight:500;color:var(--ink2)">{{ userId }}</b></span></div>
               <div style="font-size:12.5px;color:var(--ink3)">Display</div>
               <div role="group" aria-label="Theme" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px">
-                <button onClick="{{ setLight }}" aria-pressed="{{ lightOn }}" class="tn-sh-seg" style="height:32px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid {{ lightBd }};border-radius:0;background:{{ lightBg }};font-weight:500;white-space:nowrap">{{ I.sun }}<span>Light</span></button>
-                <button onClick="{{ setDark }}" aria-pressed="{{ darkOn }}" class="tn-sh-seg" style="height:32px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid {{ darkBd }};border-radius:0;background:{{ darkBg }};font-weight:500;white-space:nowrap">{{ I.moon }}<span>Dark</span></button>
+                <button onClick="{{ setLight }}" aria-pressed="{{ lightOn }}" class="tn-sh-seg" style="height:32px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid {{ lightBd }};border-radius:var(--r-c);background:{{ lightBg }};font-weight:500;white-space:nowrap">{{ I.sun }}<span>Light</span></button>
+                <button onClick="{{ setDark }}" aria-pressed="{{ darkOn }}" class="tn-sh-seg" style="height:32px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid {{ darkBd }};border-radius:var(--r-c);background:{{ darkBg }};font-weight:500;white-space:nowrap">{{ I.moon }}<span>Dark</span></button>
               </div>
-              <button onClick="{{ toggleMotion }}" role="switch" aria-checked="{{ motionOffAria }}" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:0;background:transparent;text-align:left" style-hover="background:var(--surf2)">
+              <button onClick="{{ toggleMotion }}" role="switch" aria-checked="{{ motionOffAria }}" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
                 <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Reduced motion</span><span style="font-size:11px;color:var(--ink3)">{{ motionLabel }}</span></span>
                 <span style="flex:none;position:relative;width:30px;height:16px;border:1px solid {{ swBd }};background:{{ swBg }};transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out)"><span style="position:absolute;top:2px;left:2px;width:10px;height:10px;background:{{ swKnob }};transform:translateX({{ swX }});transition:transform var(--t-med) var(--ease-out),background-color var(--t-med) var(--ease-out)"></span></span>
               </button>
-              <button onClick="{{ signOut }}" class="tn-sh-seg" style="height:34px;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:0;background:transparent;font-weight:600;white-space:nowrap" style-hover="background:var(--surf2)">Sign out</button>
+              <button onClick="{{ signOut }}" class="tn-sh-seg" style="height:38px;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Sign out</button>
             </div>
           </sc-if>
         </div>
@@ -336,14 +343,14 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
     <sc-if value="{{ banner }}" hint-placeholder-val="{{ false }}">
       <div role="status" class="tn-fade" style="flex:none;display:flex;align-items:flex-start;gap:10px;padding:8px {{ hdrPad }};background:{{ bannerBg }};border-bottom:1px solid {{ bannerBd }};color:{{ bannerFg }}">
         <span style="flex:none;margin-top:2px">{{ bannerIcon }}</span>
-        <span style="flex:1;min-width:0;text-wrap:pretty;overflow-wrap:anywhere"><span style="font-weight:600">{{ bannerTitle }}</span> <span style="color:var(--ink2)">{{ bannerText }}</span></span>
-        <button onClick="{{ clearDemo }}" style="flex:none;border:1px solid currentColor;background:transparent;border-radius:0;padding:3px 9px;font-size:12px;color:inherit;white-space:nowrap" style-hover="background:color-mix(in srgb,currentColor 10%,transparent)">Dismiss</button>
+        <span style="flex:1;min-width:0;text-wrap:pretty;overflow-wrap:anywhere"><span style="font-weight:500">{{ bannerTitle }}</span> <span style="color:var(--ink2)">{{ bannerText }}</span></span>
+        <button onClick="{{ clearDemo }}" style="flex:none;border:1px solid currentColor;background:transparent;border-radius:var(--r-c);padding:3px 9px;font-size:12px;color:inherit;white-space:nowrap" style-hover="background:color-mix(in srgb,currentColor 10%,transparent)">Dismiss</button>
       </div>
     </sc-if>
     <sc-if value="{{ showMobileNav }}" hint-placeholder-val="{{ false }}">
       <nav aria-label="Primary" ref="{{ mnavRef }}" class="tn-sh-noscroll" style="position:relative;flex:none;display:flex;gap:4px;overflow-x:auto;padding:6px 8px;background:var(--rail)">
         <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="7">
-          <button onClick="{{ n.onClick }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:0;background:{{ n.bg }};color:{{ n.fg }};white-space:nowrap" style-hover="background:#353b42;color:#f1f0ec" style-active="background:#30353b">{{ n.icon }}<span style="font-size:12px">{{ n.short }}</span><span style="position:absolute;left:10px;right:10px;bottom:0;height:2px;background:var(--acc);opacity:{{ n.barS }};transform:scaleX({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span></button>
+          <button onClick="{{ n.onClick }}" aria-current="{{ n.aria }}" style="position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:var(--r-c);background:{{ n.bg }};color:{{ n.fg }};white-space:nowrap" style-hover="background:var(--railHov);color:var(--railHi)" style-active="background:var(--railOn)">{{ n.icon }}<span style="font-size:12px">{{ n.short }}</span><span style="position:absolute;left:10px;right:10px;bottom:0;height:2px;background:var(--acc);opacity:{{ n.barS }};transform:scaleX({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span></button>
         </sc-for>
       </nav>
     </sc-if>
@@ -352,11 +359,11 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
       <sc-if value="{{ showSkeleton }}" hint-placeholder-val="{{ true }}">
         <div aria-busy="true" class="tn-fade" style="position:absolute;inset:0;padding:20px 24px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
           <div style="display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:12px;visibility:{{ skelTextVis }}"><span style="animation:tnpulse 1.2s infinite">{{ I.signal }}</span>{{ loadingText }}</div>
-          <div style="height:28px;width:320px;max-width:100%;border-radius:0;background:linear-gradient(90deg,var(--surf2) 0,var(--surf3) 40%,var(--surf2) 80%);background-size:800px 100%;animation:tnshimmer 1.4s linear infinite"></div>
+          <div style="height:28px;width:320px;max-width:100%;border-radius:var(--r-c);background:linear-gradient(90deg,var(--surf2) 0,var(--surf3) 40%,var(--surf2) 80%);background-size:800px 100%;animation:tnshimmer 1.4s linear infinite"></div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)">
             <div style="height:78px;background:var(--surf)"></div><div style="height:78px;background:var(--surf)"></div><div style="height:78px;background:var(--surf)"></div><div style="height:78px;background:var(--surf)"></div>
           </div>
-          <div style="flex:1;border-radius:0;background:linear-gradient(90deg,var(--surf2) 0,var(--surf3) 40%,var(--surf2) 80%);background-size:800px 100%;animation:tnshimmer 1.4s linear infinite"></div>
+          <div style="flex:1;border-radius:var(--r-c);background:linear-gradient(90deg,var(--surf2) 0,var(--surf3) 40%,var(--surf2) 80%);background-size:800px 100%;animation:tnshimmer 1.4s linear infinite"></div>
         </div>
       </sc-if>
       <sc-if value="{{ showPage }}" hint-placeholder-val="{{ false }}">
@@ -376,7 +383,7 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
                 <span style="color:var(--ink3)">{{ phIcon }}</span>
                 <div style="font-size:30px;font-weight:500;letter-spacing:-.015em;line-height:1.15;text-wrap:balance;overflow-wrap:anywhere">{{ phTitle }}</div>
                 <div style="color:var(--ink2);text-wrap:pretty">{{ phText }}</div>
-                <button onClick="{{ goNetwork }}" style="margin-top:6px;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Back to Network</button>
+                <button onClick="{{ goNetwork }}" style="margin-top:6px;height:38px;padding:0 14px;border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Back to Network</button>
               </div>
             </div>
           </sc-if>
@@ -390,20 +397,20 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
   </sc-if>
 
   <sc-if value="{{ alarmsOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeAlarms }}" class="{{ backdropCls }}" style="position:fixed;inset:0;background:rgba(15,16,18,.22);z-index:40"></div>
+    <div onClick="{{ closeAlarms }}" class="{{ backdropCls }}" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);z-index:40"></div>
     <aside aria-label="Alarm centre" role="dialog" class="{{ drawerCls }}" style="position:fixed;top:0;right:0;bottom:0;width:{{ drawerW }};max-width:100vw;background:var(--surf);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:41;display:flex;flex-direction:column">
       <div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);min-width:0">
         <span style="flex:none">{{ I.bell }}</span>
-        <span style="font-weight:600;font-size:14px;white-space:nowrap">Alarm centre</span>
+        <span style="font-weight:500;font-size:14px;white-space:nowrap">Alarm centre</span>
         <div style="flex:1"></div>
-        <button onClick="{{ closeAlarms }}" aria-label="Close alarm centre" title="Close" style="width:34px;height:34px;flex:none;border:0;border-radius:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:var(--surf2);color:var(--ink)">{{ I.close }}</button>
+        <button onClick="{{ closeAlarms }}" aria-label="Close alarm centre" title="Close" style="width:34px;height:38px;flex:none;border:0;border-radius:var(--r-c);background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:var(--surf2);color:var(--ink)">{{ I.close }}</button>
       </div>
       <div style="flex:none;display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap">
         <sc-for list="{{ alarmTabs }}" as="o" hint-placeholder-count="3">
-          <button onClick="{{ o.onClick }}" role="tab" aria-selected="{{ o.on }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="height:28px;padding:0 10px;border:1px solid {{ o.bd }};border-radius:0;background:{{ o.bg }};color:{{ o.fg }};font-size:12px;font-weight:500;white-space:nowrap">{{ o.label }}</button>
+          <button onClick="{{ o.onClick }}" role="tab" aria-selected="{{ o.on }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="height:28px;padding:0 10px;border:1px solid {{ o.bd }};border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;font-weight:500;white-space:nowrap">{{ o.label }}</button>
         </sc-for>
         <div style="flex:1"></div>
-        <button onClick="{{ toggleAlarmScope }}" title="Switch between all terminals and the current terminal" style="height:28px;padding:0 10px;border:1px solid var(--line);border-radius:0;background:transparent;font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ alarmScopeLabel }}</button>
+        <button onClick="{{ toggleAlarmScope }}" title="Switch between all terminals and the current terminal" style="height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ alarmScopeLabel }}</button>
       </div>
       <div style="flex:none;padding:8px 16px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line2)">Acknowledging records that someone is responding. Resolving records that the condition is cleared. They are separate actions.</div>
       <div key="{{ alarmListKey }}" class="tn-fade" style="flex:1;min-height:0;overflow:auto;overscroll-behavior:contain">
@@ -414,12 +421,12 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
           <div style="padding:14px 16px;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;gap:9px;background:{{ e.bg }};transition:background-color var(--t-med) var(--ease-out)">
             <div style="display:flex;align-items:center;gap:8px;min-width:0">
               <span style="flex:none">{{ e.icon }}</span>
-              <span style="font-weight:600;color:{{ e.sevFg }};white-space:nowrap">{{ e.sevLabel }}</span>
+              <span style="font-weight:500;color:{{ e.sevFg }};white-space:nowrap">{{ e.sevLabel }}</span>
               <span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;min-width:0">{{ e.id }}</span>
               <div style="flex:1"></div>
-              <span style="flex:none;font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:0;color:var(--ink2);white-space:nowrap">{{ e.status }}</span>
+              <span style="flex:none;font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:var(--r-c);color:var(--ink2);white-space:nowrap">{{ e.status }}</span>
             </div>
-            <div style="font-weight:600;font-size:13.5px;text-wrap:pretty;overflow-wrap:anywhere">{{ e.what }}</div>
+            <div style="font-weight:500;font-size:13.5px;text-wrap:pretty;overflow-wrap:anywhere">{{ e.what }}</div>
             <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:3px 10px;font-size:12px">
               <span style="color:var(--ink3)">Where</span><span style="overflow-wrap:anywhere">{{ e.where }}</span>
               <span style="color:var(--ink3)">Since</span><span style="font-family:var(--fnum);font-size:11.5px">{{ e.since }}</span>
@@ -430,25 +437,25 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
             </div>
             <sc-if value="{{ e.resolving }}" hint-placeholder-val="{{ false }}">
               <div class="tn-drop" style="display:flex;flex-direction:column;gap:6px">
-                <textarea value="{{ resNote }}" onInput="{{ onResNote }}" rows="2" placeholder="Resolution note (required)" aria-label="Resolution note" style="border:1px solid var(--line);border-radius:0;padding:7px 8px;background:var(--surf);resize:vertical;font-size:{{ inputFs }};min-height:56px"></textarea>
+                <textarea value="{{ resNote }}" onInput="{{ onResNote }}" rows="2" placeholder="Resolution note (required)" aria-label="Resolution note" style="border:1px solid var(--line);border-radius:var(--r-c);padding:7px 8px;background:var(--surf);resize:vertical;font-size:{{ inputFs }};min-height:56px"></textarea>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button onClick="{{ e.confirmResolve }}" disabled="{{ resDisabled }}" style="height:30px;padding:0 12px;border:0;border-radius:0;background:var(--ink);color:var(--surf);font-weight:500;opacity:{{ resOpacity }};cursor:{{ resCursor }};white-space:nowrap">Confirm resolution</button>
-                  <button onClick="{{ cancelResolve }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:transparent;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Cancel</button>
+                  <button onClick="{{ e.confirmResolve }}" disabled="{{ resDisabled }}" style="height:30px;padding:0 12px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;opacity:{{ resOpacity }};cursor:{{ resCursor }};white-space:nowrap">Confirm resolution</button>
+                  <button onClick="{{ cancelResolve }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Cancel</button>
                 </div>
               </div>
             </sc-if>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <sc-if value="{{ e.canAck }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ e.onAck }}" style="height:30px;padding:0 12px;border:1px solid var(--ink);border-radius:0;background:var(--surf);font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Acknowledge</button>
+                <button onClick="{{ e.onAck }}" style="height:30px;padding:0 12px;border:1px solid var(--ink);border-radius:var(--r-c);background:var(--surf);font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Acknowledge</button>
               </sc-if>
               <sc-if value="{{ e.canResolve }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ e.onResolve }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:var(--surf);white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Resolve…</button>
+                <button onClick="{{ e.onResolve }}" style="height:30px;padding:0 12px;border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Resolve…</button>
               </sc-if>
               <sc-if value="{{ e.locked }}" hint-placeholder-val="{{ false }}">
                 <span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--ink3)">{{ I.lock }}<span style="min-width:0">{{ e.lockText }}</span></span>
               </sc-if>
               <div style="flex:1"></div>
-              <button onClick="{{ e.onOpen }}" style="height:30px;padding:0 10px;border:0;border-radius:0;background:transparent;color:var(--acc);display:flex;align-items:center;gap:5px;white-space:nowrap" style-hover="background:var(--accSoft)">Open {{ e.termShort }} {{ I.arrowR }}</button>
+              <button onClick="{{ e.onOpen }}" style="height:30px;padding:0 10px;border:0;border-radius:var(--r-c);background:transparent;color:var(--acc);display:flex;align-items:center;gap:5px;white-space:nowrap" style-hover="background:var(--accSoft)">Open {{ e.termShort }} {{ I.arrowR }}</button>
             </div>
           </div>
         </sc-for>
@@ -458,13 +465,13 @@ html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body
 
   <sc-if value="{{ toastOn }}" hint-placeholder-val="{{ false }}">
     <div style="{{ toastWrapStyle }}">
-      <div role="status" aria-live="polite" class="{{ toastCls }}" onMouseEnter="{{ holdToast }}" onMouseLeave="{{ releaseToast }}" style="pointer-events:auto;width:max-content;max-width:min(460px, 100%);min-width:0;display:flex;align-items:flex-start;gap:10px;padding:9px 6px 9px 12px;background:var(--ink);color:var(--surf);border-radius:0;box-shadow:var(--shadow)">
+      <div role="status" aria-live="polite" class="{{ toastCls }}" onMouseEnter="{{ holdToast }}" onMouseLeave="{{ releaseToast }}" style="pointer-events:auto;width:max-content;max-width:min(460px, 100%);min-width:0;display:flex;align-items:flex-start;gap:10px;padding:9px 6px 9px 12px;background:var(--ink);color:var(--surf);border-radius:var(--r-c);box-shadow:var(--shadow)">
         <span style="flex:none;margin-top:2px;opacity:.85">{{ toastIcon }}</span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:1px">
           <span key="{{ toastKey }}" title="{{ toastTitle }}" class="tn-fade tn-sh-clamp {{ toastClamp }}" style="font-size:13px;line-height:1.35">{{ toastText }}</span>
           <sc-if value="{{ toastMore }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;line-height:1.3;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ toastMore }}</span></sc-if>
         </span>
-        <button onClick="{{ dismissToast }}" aria-label="Dismiss notification" title="Dismiss" style="flex:none;width:24px;height:24px;margin:-2px 0;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:inherit;opacity:.7" style-hover="opacity:1;background:color-mix(in srgb,var(--surf) 16%,transparent)">{{ I.close }}</button>
+        <button onClick="{{ dismissToast }}" aria-label="Dismiss notification" title="Dismiss" style="flex:none;width:24px;height:24px;margin:-2px 0;display:grid;place-items:center;border:0;border-radius:var(--r-c);background:transparent;color:inherit;opacity:.7" style-hover="opacity:1;background:color-mix(in srgb,var(--surf) 16%,transparent)">{{ I.close }}</button>
       </div>
     </div>
   </sc-if>
@@ -479,7 +486,7 @@ class Component extends DCLogic {
     this.state = {
       ready: false, screen: s.screen || 'network', terminalId: s.terminalId || 'PLM', scope: s.scope || 'network',
       products: s.products || [], range: s.range || 'Today', shift: s.shift || null, role: s.role || p.role || 'supervisor',
-      theme: s.theme === 'dark' ? 'dark' : 'light', motion: s.motion || 'on', demo: p.demoState || 'normal', railOpen: s.railOpen ?? false,
+      theme: (s.v >= 3 && s.theme === 'light') ? 'light' : 'dark', motion: s.motion || 'on', demo: p.demoState || 'normal', railOpen: s.railOpen ?? false,
       scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, alarmsOpen: false, alarmsLeaving: false, searchOpen: false, searchExpanded: false, q: '', hi: 0,
       alarmTab: 'active', alarmScope: 'network', resolving: null, resNote: '', focus: null, toast: null, toastOut: false, rev: 0, vw: window.innerWidth, switching: false, settling: false, tick: 0,
     };
@@ -533,7 +540,7 @@ class Component extends DCLogic {
   reduced() { return this.state.motion === 'off' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   persist(patch) {
     const s = { ...this.state, ...patch };
-    try { localStorage.setItem('tnops:shell', JSON.stringify({ v: 2, screen: s.screen, terminalId: s.terminalId, scope: s.scope, products: s.products, range: s.range, shift: s.shift, role: s.role, theme: s.theme, motion: s.motion, railOpen: s.railOpen })); } catch (e) {}
+    try { localStorage.setItem('tnops:shell', JSON.stringify({ v: 3, screen: s.screen, terminalId: s.terminalId, scope: s.scope, products: s.products, range: s.range, shift: s.shift, role: s.role, theme: s.theme, motion: s.motion, railOpen: s.railOpen })); } catch (e) {}
   }
   set(patch) { this.persist(patch); this.setState(patch); }
   closeMenus = () => this.setState({ scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, searchOpen: false, searchExpanded: false });
@@ -615,10 +622,10 @@ class Component extends DCLogic {
     const prim = [['network', 'Network', 'Network', I.network], ['terminal', 'Terminals & Tanks', 'Terminals', I.tank], ['transfers', 'Transfers', 'Transfers', I.transfer], ['blending', 'Blending', 'Blending', I.blend], ['quality', 'Quality', 'Quality', I.quality], ['schedule', 'Scheduling', 'Schedule', I.schedule], ['inventory', 'Inventory & Reconciliation', 'Inventory', I.inventory]];
     const navItems = prim.map(([id, label, short, icon]) => {
       const on = s.screen === id;
-      return { label, short, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? '#3a4048' : 'transparent', fg: on ? '#f4f3ef' : '#c3c8ce', barS: on ? 1 : 0, gap: railOpen ? '10px' : '4px', pad: railOpen ? '0 10px' : '8px 2px 7px', dir: railOpen ? 'row' : 'column' };
+      return { label, short, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? 'var(--railOn)' : 'transparent', fg: on ? 'var(--railHi)' : 'var(--railInk)', barS: on ? 1 : 0, gap: railOpen ? '10px' : '4px', pad: railOpen ? '0 10px' : '8px 2px 7px', dir: railOpen ? 'row' : 'column' };
     });
     const sec = [['maint', 'Maintenance', I.maint], ['docs', 'Documents', I.docs], ['admin', 'Administration', I.admin], ['config', 'Configuration', I.config]];
-    const navSecondary = sec.map(([id, label, icon]) => { const on = s.screen === id; return { label, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? '#3a4048' : 'transparent', fg: on ? '#f4f3ef' : '#8d9198', barS: on ? 1 : 0, pad: railOpen ? '0 10px' : '0' }; });
+    const navSecondary = sec.map(([id, label, icon]) => { const on = s.screen === id; return { label, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? 'var(--railOn)' : 'transparent', fg: on ? 'var(--railHi)' : 'var(--railInk)', barS: on ? 1 : 0, pad: railOpen ? '0 10px' : '0' }; });
 
     const net = s.scope === 'network';
     const nTerm = D.TERMINALS.length;
@@ -635,8 +642,8 @@ class Component extends DCLogic {
     const searchWrapStyle = searchOverlay
       ? `position:absolute;inset:0;z-index:5;display:flex;align-items:center;gap:8px;padding:0 ${pad}px;background:var(--surf);animation:tnwipe .16s var(--ease-out) both`
       : 'position:relative;flex:1 1 240px;min-width:150px;max-width:440px;display:flex;align-items:center';
-    const resBox = 'max-height:min(440px, calc(100vh - 70px));overflow:auto;background:var(--surf);border:1px solid var(--pBd);box-shadow:var(--shadow);padding:6px';
-    const resStyle = searchOverlay ? `position:absolute;top:47px;left:${pad}px;right:${pad}px;${resBox}` : `position:absolute;top:40px;left:0;width:max(100%, min(400px, calc(100vw - 32px)));${resBox}`;
+    const resBox = 'max-height:min(440px, calc(100vh - 70px));overflow:auto;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);box-shadow:var(--shadow);padding:6px';
+    const resStyle = searchOverlay ? `position:absolute;top:47px;left:${pad}px;right:${pad}px;${resBox}` : `position:absolute;top:46px;left:0;width:max(100%, min(400px, calc(100vw - 32px)));${resBox}`;
 
     const ranges = { 'Current shift': 'Shift ' + shift, Today: '00:00 → now', 'Last 24 h': '24 h → now', 'Last 7 days': '7 d → now' };
     const shifts = [['A', '06:00 – 14:00'], ['B', '14:00 – 22:00'], ['C', '22:00 – 06:00']].map(([id, sub]) => [id, id === D.shiftNow() ? sub + ' · current' : sub]);
@@ -648,7 +655,7 @@ class Component extends DCLogic {
     // freshness
     const tz = net ? 'WIB' : t.tz;
     const localNow = D.tm(D.NOW, tz);
-    let fresh = { full: ['Live', `Last update ${D.tm(D.NOW, tz)}`], short: ['Live', D.tm(D.NOW, tz)], fg: 'var(--ink)', bg: 'var(--surf)', bd: 'var(--line)', icon: I.st.ok };
+    let fresh = { full: ['Live', `Last update ${D.tm(D.NOW, tz)}`], short: ['Live', D.tm(D.NOW, tz)], fg: 'var(--ink)', bg: 'var(--surf2)', bd: 'transparent', icon: I.st.ok };
     if (stale) { const m = s.demo === 'stale' ? 22 : t.upd; fresh = { full: ['Online · sync delayed', `Last sync ${D.tm(D.NOW - m, tz)} · ${Math.round(m)} min ago`], short: ['Delayed', `${Math.round(m)} min ago`], fg: 'var(--warnInk)', bg: 'var(--warnSoft)', bd: 'var(--warn)', icon: I.st.attention }; }
     if (disc) fresh = { full: ['Disconnected', `Last received ${D.tm(D.NOW - 22, tz)}`], short: ['Offline', `since ${D.tm(D.NOW - 22, tz, { tz: false })}`], fg: 'var(--critInk)', bg: 'var(--critSoft)', bd: 'var(--crit)', icon: I.unplug };
     const freshLines = tier >= 3 ? fresh.full : tier >= 1 ? fresh.short : [null, null];
@@ -723,7 +730,7 @@ class Component extends DCLogic {
       shiftOptions: shifts.map(([id, sub]) => ({ label: 'Shift ' + id, sub, onClick: () => this.set({ shift: id, range: 'Current shift' }), ...sel(shift === id) })),
       showProdFilter: !tablet, prodOpen: s.prodOpen, prodExp: s.prodOpen ? 'true' : 'false', toggleProd: () => this.setState({ prodOpen: !s.prodOpen, scopeOpen: false, rangeOpen: false, userOpen: false, searchExpanded: false }), prodOptions, prodLabel, prodTitle: s.products.length ? 'Product filter: ' + s.products.map(c => D.prod(c).label).join(', ') : 'Product filter: all products', clearProd: () => this.set({ products: [] }), prodBd: s.products.length ? 'var(--ink)' : 'var(--line)', prodBg: s.products.length ? 'var(--surf2)' : 'var(--surf)',
       freshL1: freshLines[0], freshL2: freshLines[1], freshFg: fresh.fg, freshBg: fresh.bg, freshBd: fresh.bd, freshIcon: fresh.icon, freshPad: mobile ? '0' : '10px', freshMinW: mobile ? '34px' : '0', freshTitle: `${fresh.full[0]} · ${fresh.full[1]} · terminal local time ${localNow}`,
-      critN, warnN, hasCrit: critN > 0, alarmBtnBg: critN ? 'var(--critSoft)' : 'var(--surf)', bellGap: mobile ? '5px' : '7px', bellPad: mobile ? '8px' : '10px', alarmTitle: `Alarm centre · ${critN} critical, ${warnN} attention`,
+      critN, warnN, hasCrit: critN > 0, alarmBtnBg: critN ? 'var(--critSoft)' : 'var(--surf2)', bellGap: mobile ? '5px' : '7px', bellPad: mobile ? '8px' : '10px', alarmTitle: `Alarm centre · ${critN} critical, ${warnN} attention`,
       toggleAlarms: () => { if (s.alarmsOpen && !s.alarmsLeaving) this.closeAlarms(); else { clearTimeout(this.at); this.setState({ alarmsOpen: true, alarmsLeaving: false, resolving: null }); } }, closeAlarms: this.closeAlarms,
       alarmsOpen: s.alarmsOpen, alarmsExp: s.alarmsOpen ? 'true' : 'false', drawerW: mobile ? '100%' : '460px', drawerCls: s.alarmsLeaving ? 'tn-sh-drawerout' : 'tn-slide', backdropCls: s.alarmsLeaving ? 'tn-sh-fadeout' : 'tn-fade',
       alarmTabs: tabs, alarmList, alarmEmpty: !alarmList.length, alarmListKey: s.alarmTab + '|' + s.alarmScope, toggleAlarmScope: () => this.setState({ alarmScope: s.alarmScope === 'network' ? 'terminal' : 'network', resolving: null }), alarmScopeLabel: s.alarmScope === 'network' ? 'All terminals' : 'Only ' + t.id,
