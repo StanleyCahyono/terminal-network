@@ -1,0 +1,69 @@
+# Design
+
+<!-- impeccable:design-schema 1 -->
+
+Tesla-app aesthetic for an operations product: one living subject in the
+centre, state in large quiet numerals, everything a tap away. Dark by
+default; a light theme mirrors it. Applies to the desktop console (shell
++ every page), the phone app (`app/`), and both sign-in pages.
+
+## Themes & tokens
+
+Two themes, dark default. Tokens are CSS custom properties, defined per
+`[data-theme]`: in the console shell's `<style>` (`Terminal Network.dc.html`),
+in `app/app.css`, and inline in `login.html`. Every page renders inside the
+shell, so its theme block reaches all `*.dc.html` pages.
+
+- **Dark** — ground `#0a0b0d` (app `#000`), cards `#141619` / lifted `#1c1f23`,
+  hairlines `#2a2e34`, ink `#f4f5f6`, secondary `#c3c7cd` / `#8c929a`.
+- **Light** — ground `#f4f4f4`, cards `#ffffff`, hairlines `#e1e1e3`,
+  ink `#171a20`.
+- **Accent** — one electric blue, `#3e6ae1` (dark `#5f87f2`), for action,
+  selection and the inbound flow. No second brand hue.
+- **Status** — `--crit` red, `--warn` amber, `--ok` green; used only where
+  they carry meaning (alarms, holds, states). Red stays reserved for critical.
+
+## Type
+
+**Hanken Grotesk** (300/400/500/600), self-described everywhere via `--fsans`
+`--fnum` `--fid` (one family for text, numbers and ids). Tabular numerals
+throughout. Headline figures are large and **light (300)** with tight
+tracking (`-0.03em`), the Tesla range-readout voice; labels are 500; body 400.
+Headings 500, `letter-spacing: -0.02em`.
+
+## Shape & chrome
+
+- Radius scale: cards `--r-p: 16px`, controls `--r-c: 8px`, flow core 24px,
+  pills/inputs 99px. (Was square, `border-radius: 0`.)
+- Console rail: solid black, borderless, a 3px blue marker on the active item.
+- Top bar: no border, controls are filled pill buttons; menus are rounded
+  with soft offset shadows.
+- Browser surfaces themed from the palette: selection, caret, scrollbars,
+  custom select chevrons.
+
+## Signature: the live flow stage
+
+`data.js` → `networkFlow()` (model) + `flowStage()` (renderer) + `FLOW_CSS`,
+shared by the console Network page and the app Overview. The Powerwall
+energy-flow move: inbound lanes (sea / pipeline / road) curve into a central
+storage readout (big numeral + battery fill bar + blending rate), outbound
+lanes (road / aviation / pipeline) curve out. Pipe width follows each lane's
+share of the largest flow; travelling pulses run at a speed set by the live
+rate (blue inbound, ink outbound). Tapping a lane or the core opens its
+records. Horizontal on the console, vertical on the phone. Honours the
+reduced-motion toggle.
+
+## Components
+
+- Console KPI tiles and page cards: `--surf` on a hairline, `--r-p`, large
+  thin figure, blue hover border, 2px top accent bar when active.
+- Phone: `.stat`, `.card`, `.grp` rows, round quick-control row (`.qrow`/`.q`),
+  status line (`.statusline`); buttons are pills.
+- Sign-in: filled inputs, blue pill submit, split layout with an animated
+  flow-line motif on the brand side (no live data before sign-in).
+
+## Preserved
+
+Red flame logo (`assets/logo.png`, app icons). All layouts, functions,
+figures, formal site names (IT/FT/AFT) and internal ids. The live simulation
+and its data shapes. Reduced-motion and theme toggles.

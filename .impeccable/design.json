@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "world": "Tesla-app operations: dark-led, central living subject, large light numerals, one blue accent",
+  "themes": ["dark", "light"],
+  "default": "dark",
+  "font": { "family": "Hanken Grotesk", "weights": [300, 400, 500, 600], "numerals": "tabular", "display": "light" },
+  "color": {
+    "dark": { "bg": "#0a0b0d", "surf": "#141619", "surf2": "#1c1f23", "line": "#2a2e34", "ink": "#f4f5f6", "ink2": "#c3c7cd", "ink3": "#8c929a", "acc": "#5f87f2" },
+    "light": { "bg": "#f4f4f4", "surf": "#ffffff", "line": "#e1e1e3", "ink": "#171a20", "ink3": "#5c5e62", "acc": "#3e6ae1" },
+    "status": { "crit": "red", "warn": "amber", "ok": "green" }
+  },
+  "radius": { "control": "8px", "card": "16px", "core": "24px", "pill": "99px" },
+  "signature": "live flow stage (networkFlow/flowStage in data.js): inbound and outbound lanes curve into a central storage readout, pulse speed follows live flow rate",
+  "surfaces": ["Terminal Network.dc.html", "app/", "login.html"],
+  "preserved": ["red flame logo", "layouts", "functions", "site names", "internal ids", "live simulation"]
+}
