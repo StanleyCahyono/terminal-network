@@ -493,8 +493,14 @@ class BayView {
     this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
   }
   placeLabels() {
-    const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3();
-    this.labels.forEach(L => { v.copy(L.pos).project(this.cam); const vis = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15; L.el.style.display = vis ? '' : 'none'; if (vis) { L.el.style.transform = `translate(${((v.x + 1) / 2 * r.width).toFixed(1)}px, ${((1 - v.y) / 2 * r.height).toFixed(1)}px) translate(-50%, -100%)`; } });
+    // project every label, then keep the important ones (this transfer's bays first, then nearest) and fade any label that would overlap one already placed
+    const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
+    this.labels.forEach(L => { v.copy(L.pos).project(this.cam); const vis = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15;
+      if (!vis) { L.el.style.display = 'none'; return; } L.el.style.display = ''; const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+      L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; const w = L.el.offsetWidth, hgt = L.el.offsetHeight;
+      items.push({ L, z: v.z, pri: L.el.dataset.mine === 'true' ? 0 : L.el.classList.contains('b3d-tag') ? 2 : 1, box: [x - w / 2 - 3, y - hgt - 3, x + w / 2 + 3, y + 3] }); });
+    items.sort((a, b) => a.pri - b.pri || a.z - b.z);
+    const placed = []; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
@@ -511,7 +517,7 @@ const CSS = `
 .b3d-light{background:#e9eaec;color:#171a20;--panel:rgba(255,255,255,.84);--line:rgba(23,26,32,.08);--ink2:#393c41;--ink3:#5c5e62;--acc:#3e6ae1;--run:#1f8f4e;--warn:#c27a00;--crit:#cf3b2e}
 .b3d-stage{position:absolute;inset:0}.b3d-stage canvas{display:block;width:100%;height:100%;outline:none}
 .b3d-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.b3d-lab{position:absolute;left:0;top:0;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 9px;border-radius:9px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 0 1px var(--line);font-size:11.5px;line-height:1.2;will-change:transform}
+.b3d-lab{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .25s;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 9px;border-radius:9px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 0 1px var(--line);font-size:11.5px;line-height:1.2;will-change:transform}
 .b3d-lab b{font-weight:500;font-size:12.5px}.b3d-lab span{color:var(--ink3)}
 .b3d-lab[data-mine="true"]{box-shadow:0 0 0 1.5px var(--acc)}
 .b3d-lab[data-st="run"] span{color:var(--run)}.b3d-lab[data-st="fault"] span{color:var(--crit)}.b3d-lab[data-st="idle"]{opacity:.6}
