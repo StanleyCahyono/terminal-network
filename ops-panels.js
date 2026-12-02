@@ -39,12 +39,14 @@ function bayTile(h, D, b, onOpen, unload) {
 
 function gantryPanel(h, D, t, onOpen) {
   const g = D.gantryBoard && D.gantryBoard(t); if (!g) return null;
+  // an isolated bay has no truck of its own: its tile opens the 3D gantry on that bay through any live loading run
+  const anyTr = (g.bays.find(x => x.tr) || {}).tr || (D.TRANSFERS.find(x => x.term === t.id && x.node === 'gantry' && x.active) || {}).id;
   return h('section', { key: 'gantry', className: 'op-panel op-wide', 'aria-label': 'Truck loading gantry' },
     h('header', { className: 'op-ph' }, h('h3', null, 'Truck gantry'), h('div', { className: 'op-stats' },
       h('span', null, h('b', null, g.loading), ` of ${t.truck} loading`), h('span', null, h('b', null, D.fmt(g.trucksH, 1)), ' trucks/h'), h('span', null, h('b', null, D.fmt(g.kLh)), ' kL/h'), h('span', null, h('b', null, D.fmt(g.today)), ' today'), h('span', { 'data-warn': g.queue > t.truck * 4 ? 'true' : 'false' }, h('b', null, g.queue), ' waiting at the gantry'))),
     // a long shed lists the bays in use, then the idle ones on one line
-    t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b, onOpen, false)), h('div', { key: 'idle', className: 'op-tile', style: { opacity: 1, cursor: 'default', justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${g.bays.filter(b => b.idle).length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(g.bays.filter(b => b.idle).map(b => b.bay)))))
-      : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b, onOpen, false))));
+    t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b.tr ? b : { ...b, tr: anyTr }, onOpen, false)), h('div', { key: 'idle', className: 'op-tile', style: { opacity: 1, cursor: 'default', justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${g.bays.filter(b => b.idle).length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(g.bays.filter(b => b.idle).map(b => b.bay)))))
+      : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b.tr || b.idle ? b : { ...b, tr: anyTr }, onOpen, false))));
 }
 // truck journey: gate → weighbridge in → queue → bay → weighbridge out → exit, live counts and average minutes per stage,
 // the turnaround split as one bar and trucks out per hour. A stage opens the list of the trucks in it.

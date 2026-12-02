@@ -1,5 +1,5 @@
 // Tank drawings: the process view's cylinder in elevation and the site plan's top-down tank.
-import { SANS, T_FAST, T_SLOW, tx, FADE_IN, clip, pick, SHORT } from './sch-base.js?v=1';
+import { SANS, T_FAST, T_SLOW, tx, FADE_IN, clip, pick, pickFit, textW, SHORT } from './sch-base.js?v=1';
 
 // ── tank: an upright cylinder in elevation with its roof type, radar gauge, level, alarm marks and live tag ──
 export function tank(h, D, a, o, C, liveCol) {
@@ -11,7 +11,8 @@ export function tank(h, D, a, o, C, liveCol) {
   const efr = roof.includes('External'), ifr = roof.includes('Internal'), dome = roof.includes('Dome');
   const fill = Math.min(1, st.fill), ly = base - th * fill, hhF = Math.min(0.985, k.hla / k.nominal + 0.035), ullage = Math.max(0, k.nominal * hhF - k.vol), landed = (efr || ifr) && fill < 0.07 && !oos;
   const on = sel || hov || rel;
-  E.push(h('rect', { key: 'frame', x: a.s0 + 2, y: top - 40, rx: 12, width: a.slot - 4, height: a.frameB - (top - 40), strokeWidth: sel ? 1.6 : 1, strokeDasharray: sel ? undefined : '4 3', style: { fill: sel ? C.selSoft : C.selSoft0, stroke: sel || rel ? C.sel : C.mute, opacity: on ? (sel ? 1 : 0.8) : 0, transition: tx(['opacity'], ['fill'], ['stroke']) } }));
+  const fT = a.frameT ?? top - 40;
+  E.push(h('rect', { key: 'frame', x: a.s0 + 2, y: fT, rx: 12, width: a.slot - 4, height: a.frameB - fT, strokeWidth: sel ? 1.6 : 1, strokeDasharray: sel ? undefined : '4 3', style: { fill: sel ? C.selSoft : C.selSoft0, stroke: sel || rel ? C.sel : C.mute, opacity: on ? (sel ? 1 : 0.8) : 0, transition: tx(['opacity'], ['fill'], ['stroke']) } }));
   // ground shadow, shell body with a curved base, shading across the cylinder
   E.push(h('ellipse', { key: 'shadow', cx, cy: base + 2, rx: tw / 2 + 5, ry: ry + 2, fill: '#000', opacity: 0.18 }));
   const body = `M${x0} ${top}L${x0} ${base}A${tw / 2} ${ry} 0 0 0 ${x1} ${base}L${x1} ${top}Z`;
@@ -43,14 +44,16 @@ export function tank(h, D, a, o, C, liveCol) {
   const hy = base - th * (k.hla / k.nominal), hhy = base - th * hhF;
   E.push(h('path', { key: 'hla', d: `M${x1 + 2} ${hy}l6 -3.5v7z`, fill: C.mute }));
   E.push(h('line', { key: 'lshh', x1: x1 + 2, x2: x1 + 9, y1: hhy, y2: hhy, stroke: fill >= k.hla / k.nominal ? C.crit : C.faint, strokeWidth: 1.3 }));
-  if (landed) E.push(h('text', { key: 'landed', x: cx, y: base - 10, textAnchor: 'middle', fontFamily: SANS, fontSize: 9.5, fill: C.warn }, 'Roof landed'));
+  const landT = landed && pickFit(['Roof landed', 'Landed'], tw - 2, [9.5]);
+  if (landT) E.push(h('text', { key: 'landed', x: cx, y: base - 10, textAnchor: 'middle', fontFamily: SANS, fontSize: 9.5, fill: C.warn }, landT.s));
   // side-entry mixer while blending
   if (k.status === 'Blending') E.push(h('g', { key: 'mixer' }, h('line', { x1: x0 - 7, x2: x0, y1: base - 12, y2: base - 12, stroke: C.shellBd, strokeWidth: 1.4 }), h('g', { className: 'sc-imp' }, h('path', { d: `M${x0 - 10} ${base - 16}v8M${x0 - 14} ${base - 12}h8`, stroke: liveCol || C.mute, strokeWidth: 1.4, strokeLinecap: 'round' }))));
   // id + alarm + hold
-  E.push(h('text', { key: 'id', x: cx, y: top - (efr ? 15 : 22), textAnchor: 'middle', fontFamily: SANS, fontSize: 12, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
+  const idDy = a.idDy === 16 ? (efr ? 14 : 16) : (efr ? 15 : 22);
+  E.push(h('text', { key: 'id', x: cx, y: top - idDy, textAnchor: 'middle', fontFamily: SANS, fontSize: 12, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
   const sev = null; // alarms are not shown in this product
   if (sev) { const ax = cx + 27, ay = top - (efr ? 30 : 36); E.push(sev === 'critical' ? h('rect', { key: 'alarm', className: 'sc-blink', x: ax - 5, y: ay - 1, width: 10, height: 10, transform: `rotate(45 ${ax} ${ay + 4})`, fill: C.crit }) : h('path', { key: 'alarm', d: `M${ax} ${ay - 1}l6.5 11h-13z`, fill: C.warn })); }
-  if (k.q === 'On hold') { const ax = cx - 36, ay = top - (efr ? 26 : 32); E.push(h('rect', { key: 'hold-i', x: ax, y: ay, width: 11, height: 11, rx: 2, fill: 'none', stroke: C.txt, strokeWidth: 1.2 }), h('path', { key: 'hold-b', d: `M${ax + 3.8} ${ay + 3}v5M${ax + 7.2} ${ay + 3}v5`, stroke: C.txt, strokeWidth: 1.4 })); }
+  if (k.q === 'On hold' && !a.compact) { const ax = cx - 36, ay = top - (efr ? 26 : 32); E.push(h('rect', { key: 'hold-i', x: ax, y: ay, width: 11, height: 11, rx: 2, fill: 'none', stroke: C.txt, strokeWidth: 1.2 }), h('path', { key: 'hold-b', d: `M${ax + 3.8} ${ay + 3}v5M${ax + 7.2} ${ay + 3}v5`, stroke: C.txt, strokeWidth: 1.4 })); }
   // tag: product, headline value, second line, status, each fitted into the slot
   const tx0 = a.s0 + 8, tw2 = a.tagW, ty = a.tagY, dy = a.tagDy, wide = a.wide;
   const temp = k.tempSrc === 'unavailable' ? 'Temp n/a' : D.fmt(k.temp, 1) + ' °C';
@@ -58,19 +61,45 @@ export function tank(h, D, a, o, C, liveCol) {
   const bigAlt = o.mode === 'temp' && k.tempSrc !== 'unavailable' ? [D.fmt(k.temp, 1) + '°C'] : (SHORT[big] || []);
   const l2 = o.mode === 'temp' ? `${D.fmt(st.level)} mm` : o.mode === 'status' ? (k.activity ? k.activity.ref.replace(/^(TRF|BLD)-[A-Z]+-/, '') : '—') : `${D.fmt(k.vol)} kL`;
   const l3 = k.status, l3c = sev === 'critical' ? C.crit : /Receiving|Dispatching|Blending/.test(l3) ? C.txt : C.mute;
-  const f1 = pick([p.short], tw2 - 14, wide ? [12.5, 12] : [12, 11.5], 500);
-  const f2 = pick([big, ...bigAlt], tw2, wide ? [22, 20, 18, 16] : [20, 18, 16, 15], 300);
-  const f3 = pick([l2], tw2, wide ? [12.5, 12, 11.5] : [12, 11.5, 11]);
-  const f4 = pick([l3, ...(SHORT[l3] || [])], tw2, wide ? [12, 11.5, 11] : [11.5, 11]);
-  E.push(h('rect', { key: 'sw', x: tx0, y: ty - 9, width: 9, height: 9, rx: 4.5, fill: p.kind === 'component' ? 'none' : p.color, stroke: p.kind === 'component' ? p.color : 'none', strokeWidth: 1.6 }));
-  if (o.deep) { const gsv = k.vol * D.vcf(k.code, k.temp || 30), ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);
-    E.push(h('text', { key: 'l2', x: tx0, y: ty + dy[3] + 10, fontFamily: SANS, fontSize: 6.8, fill: C.mute, style: FADE_IN }, clip(`GSV ${D.fmt(gsv)} kL · ${D.fmt(k.temp, 1)} °C · ${D.fmt(k.dens15, 1)} kg/m³ · room to HH ${D.fmt(ull)} kL`, tw2 + 10, 6.8))); }
-  E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN },
-    h('text', { key: 'p', x: tx0 + 14, y: ty, fontFamily: SANS, fontSize: f1.fs, fontWeight: 500, fill: C.mute }, f1.s),
-    h('text', { key: 'v', x: tx0 - 1, y: ty + dy[1], fontFamily: SANS, fontSize: f2.fs, fontWeight: 300, fill: C.txt, letterSpacing: '-0.03em' }, f2.s),
-    h('text', { key: 'l2', x: tx0, y: ty + dy[2], fontFamily: SANS, fontSize: f3.fs, fill: C.txt2 }, f3.s),
-    h('text', { key: 'l3', x: tx0, y: ty + dy[3], fontFamily: SANS, fontSize: f4.fs, fill: l3c }, f4.s)));
+  if (a.compact) tagCompact(h, D, a, o, C, E, { k, p, big, bigAlt, l2, l3, l3c });
+  else {
+    const f1 = pick([p.short], tw2 - 14, wide ? [12.5, 12] : [12, 11.5], 500);
+    const f2 = pick([big, ...bigAlt], tw2, wide ? [22, 20, 18, 16] : [20, 18, 16, 15], 300);
+    const f3 = pick([l2], tw2, wide ? [12.5, 12, 11.5] : [12, 11.5, 11]);
+    const f4 = pick([l3, ...(SHORT[l3] || [])], tw2, wide ? [12, 11.5, 11] : [11.5, 11]);
+    E.push(h('rect', { key: 'sw', x: tx0, y: ty - 9, width: 9, height: 9, rx: 4.5, fill: p.kind === 'component' ? 'none' : p.color, stroke: p.kind === 'component' ? p.color : 'none', strokeWidth: 1.6 }));
+    if (o.deep) { const gsv = k.vol * D.vcf(k.code, k.temp || 30), ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);
+      E.push(h('text', { key: 'l2', x: tx0, y: ty + dy[3] + 10, fontFamily: SANS, fontSize: 6.8, fill: C.mute, style: FADE_IN }, clip(`GSV ${D.fmt(gsv)} kL · ${D.fmt(k.temp, 1)} °C · ${D.fmt(k.dens15, 1)} kg/m³ · room to HH ${D.fmt(ull)} kL`, tw2 + 10, 6.8))); }
+    E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN },
+      h('text', { key: 'p', x: tx0 + 14, y: ty, fontFamily: SANS, fontSize: f1.fs, fontWeight: 500, fill: C.mute }, f1.s),
+      h('text', { key: 'v', x: tx0 - 1, y: ty + dy[1], fontFamily: SANS, fontSize: f2.fs, fontWeight: 300, fill: C.txt, letterSpacing: '-0.03em' }, f2.s),
+      h('text', { key: 'l2', x: tx0, y: ty + dy[2], fontFamily: SANS, fontSize: f3.fs, fill: C.txt2 }, f3.s),
+      h('text', { key: 'l3', x: tx0, y: ty + dy[3], fontFamily: SANS, fontSize: f4.fs, fill: l3c }, f4.s)));
+  }
   return h('g', { key: 'tank-' + k.term + '-' + k.id, style: { cursor: 'pointer', opacity: faded ? 0.35 : 1, transition: tx(['opacity'], ['transform', T_FAST]) }, onClick: ev => { ev.stopPropagation(); o.onTank(k.id); }, onMouseEnter: () => o.onHover(k.id), onMouseLeave: () => o.onHover(null), onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onTank(k.id); } }, role: 'button', tabIndex: 0, 'aria-pressed': sel, 'aria-label': `${k.id} ${p.label}, ${Math.round(st.fill * 100)}% full, ${D.fmt(k.vol)} kL, ${k.status}, ${k.q}` }, ...E, h('title', { key: 'title' }, `${k.id} · ${p.label} · ${D.fmt(k.vol)} kL (${Math.round(st.fill * 100)}%) · ${k.status} · ${k.q}\n${roof}${landed ? ' · roof landed on its legs' : ''}\nUllage to the high-high switch (LSHH): ${D.fmt(ullage)} kL${k.water ? ` · water bottom ${k.water} mm` : ''}`));
+}
+
+// compact tag for narrow slots: centred under the tank, id above it; the % and product always show, and volume and
+// status only where they fit whole (never cut with an ellipsis). The far-and-near ranked farm has room for three lines.
+function tagCompact(h, D, a, o, C, E, { k, p, big, bigAlt, l2, l3, l3c }) {
+  const { cx, tagY: ty, tagDy: dy, labW: lw } = a, kids = [];
+  const f2 = pickFit([big, ...bigAlt], lw, a.ranked ? [16, 15, 14, 13, 12] : [18, 17, 16, 15, 14, 13, 12], 300) || pick([big, ...bigAlt], lw, [12], 300);
+  kids.push(h('text', { key: 'v', x: cx, y: ty, textAnchor: 'middle', fontFamily: SANS, fontSize: f2.fs, fontWeight: 300, fill: C.txt, letterSpacing: '-0.03em' }, f2.s));
+  if (k.q === 'On hold') { const ax = Math.max(a.s0 + 1, cx - textW(f2.s, f2.fs, 300) / 2 - 15), ay = ty - 10;
+    kids.push(h('rect', { key: 'hold-i', x: ax, y: ay, width: 11, height: 11, rx: 2, fill: 'none', stroke: C.txt, strokeWidth: 1.2 }), h('path', { key: 'hold-b', d: `M${ax + 3.8} ${ay + 3}v5M${ax + 7.2} ${ay + 3}v5`, stroke: C.txt, strokeWidth: 1.4 })); }
+  const sizes = [12, 11.5, 11], comp = p.kind === 'component';
+  let f1 = pickFit([p.short], lw - 13, sizes, 500), sw = !!f1; if (!f1) f1 = pickFit([p.short], lw, sizes, 500);
+  if (f1) { const w1 = textW(f1.s, f1.fs, 500) + (sw ? 13 : 0), x1 = cx - w1 / 2;
+    if (sw) kids.push(h('rect', { key: 'sw', x: x1, y: ty + dy[1] - 8.5, width: 9, height: 9, rx: 4.5, fill: comp ? 'none' : p.color, stroke: comp ? p.color : 'none', strokeWidth: 1.6 }));
+    kids.push(h('text', { key: 'p', x: x1 + (sw ? 13 : 0), y: ty + dy[1], fontFamily: SANS, fontSize: f1.fs, fontWeight: 500, fill: C.mute }, f1.s)); }
+  const f3 = pickFit([l2], lw, [11.5, 11]);
+  if (f3) kids.push(h('text', { key: 'l2', x: cx, y: ty + dy[2], textAnchor: 'middle', fontFamily: SANS, fontSize: f3.fs, fill: C.txt2 }, f3.s));
+  const f4 = dy.length > 3 ? pickFit([l3, ...(SHORT[l3] || [])], lw, [11.5, 11]) : null;
+  if (f4) kids.push(h('text', { key: 'l3', x: cx, y: ty + dy[3], textAnchor: 'middle', fontFamily: SANS, fontSize: f4.fs, fill: l3c }, f4.s));
+  if (o.deep) { const gsv = k.vol * D.vcf(k.code, k.temp || 30), ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);
+    const fd = pickFit([`GSV ${D.fmt(gsv)} kL · ${D.fmt(k.temp, 1)} °C · room ${D.fmt(ull)}`, `GSV ${D.fmt(gsv)} kL · ${D.fmt(k.temp, 1)} °C`, `GSV ${D.fmt(gsv)} kL`, `${D.fmt(k.temp, 1)} °C`], lw + 6, [6.8]);
+    if (fd) E.push(h('text', { key: 'l2', x: cx, y: ty + dy[dy.length - 1] + 9, textAnchor: 'middle', fontFamily: SANS, fontSize: 6.8, fill: C.mute, style: FADE_IN }, fd.s)); }
+  E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN }, ...kids));
 }
 
 // ── site-plan tank: seen from above, to its real diameter. Roof by type (floating deck and pontoon with the rolling ladder,

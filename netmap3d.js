@@ -73,7 +73,12 @@ const CSS = `
 .nm3d{position:absolute;inset:0;overflow:hidden;touch-action:none}
 .nm3d canvas{display:block;width:100%!important;height:100%!important;outline:none}
 .nm3d-labs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.nm3d-lab{position:absolute;left:0;top:0;display:flex;align-items:baseline;gap:6px;padding:3px 8px 3px 7px;border-radius:7px;background:var(--nm-chip);color:var(--ink);font-size:11.5px;line-height:1.25;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 1px var(--nm-chipLine);transition:opacity .25s ease;will-change:transform}
+.nm3d-lead{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.nm3d-lead path{fill:none;stroke:var(--nm-lead);stroke-width:1;vector-effect:non-scaling-stroke}
+.nm3d-lead path[data-on="true"]{stroke:var(--acc);stroke-width:1.5}
+.nm3d-lab{position:absolute;left:0;top:0;display:flex;align-items:baseline;gap:6px;margin:0;border:0;font:inherit;font-size:11.5px;text-align:left;padding:3px 8px 3px 7px;border-radius:7px;background:var(--nm-chip);color:var(--ink);line-height:1.25;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 1px var(--nm-chipLine);transition:opacity .25s ease;will-change:transform}
+.nm3d-lab:focus-visible{outline:2px solid var(--acc);outline-offset:2px;z-index:3}
+.nm3d-lab.nm3d-s{gap:4px;padding:2px 6px;font-size:11px;border-radius:6px}
 .nm3d-lab b{font-weight:500}
 .nm3d-lab span{color:var(--ink3);font-variant-numeric:tabular-nums}
 .nm3d-lab[data-on="true"]{box-shadow:0 0 0 1.5px var(--acc);z-index:2}
@@ -82,10 +87,12 @@ const CSS = `
 .nm3d-lab[data-on="true"] i{display:inline}
 .nm3d-lab[data-hide="true"]{opacity:0;pointer-events:none}
 .nm3d-big .nm3d-lab{font-size:13px;padding:4px 10px 4px 9px;border-radius:9px}
+.nm3d-big .nm3d-lab.nm3d-s{font-size:12px;padding:3px 8px}
 .nm3d-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:13px;text-align:center;padding:20px}
-.nm3d[data-theme="dark"]{--nm-chip:rgba(14,16,19,.78);--nm-chipLine:rgba(255,255,255,.08)}
-.nm3d[data-theme="light"]{--nm-chip:rgba(255,255,255,.88);--nm-chipLine:rgba(23,26,32,.10)}
-[data-gfx="light"] .nm3d-lab{transition:none}
+.nm3d[data-theme="dark"]{--nm-chip:rgba(14,16,19,.8);--nm-chipLine:rgba(255,255,255,.09);--nm-lead:rgba(200,206,214,.55)}
+.nm3d[data-theme="light"]{--nm-chip:rgba(255,255,255,.9);--nm-chipLine:rgba(23,26,32,.12);--nm-lead:rgba(23,26,32,.45)}
+[data-gfx="light"] .nm3d-lab,[data-motion="off"] .nm3d-lab{transition:none}
+@media (prefers-reduced-motion:reduce){.nm3d-lab{transition:none}}
 `;
 
 export function createNetMap(host, opts) { return new NetMap(host, opts); }
@@ -93,11 +100,14 @@ export function createNetMap(host, opts) { return new NetMap(host, opts); }
 class NetMap {
   constructor(host, o) {
     this.host = host; this.D = o.D; this.theme = o.theme || 'dark'; this.onSelect = o.onSelect || (() => {});
+    // the page's info card: the fitted camera keeps land and terminals out from under it, and says which corner it should take
+    this.avoidEl = o.avoid || null; this.onCard = o.onCard || (() => {}); this.cardSide = o.cardSide || 'right';
     this.lite = (o.gfx || document.documentElement.dataset.gfx) === 'light';
     this.sel = o.selected || null; this.present = false; this.dirty = true; this.anims = []; this.disposables = [];
     if (!document.getElementById('nm3d-css')) { const st = document.createElement('style'); st.id = 'nm3d-css'; st.textContent = CSS; document.head.appendChild(st); }
     const root = this.root = document.createElement('div'); root.className = 'nm3d'; root.dataset.theme = this.theme;
-    root.innerHTML = '<div class="nm3d-stage" style="position:absolute;inset:0"></div><div class="nm3d-labs" aria-hidden="true"></div>';
+    // labels are buttons, in DOM order west to east, so Tab walks the archipelago; the leader lines sit beneath them
+    root.innerHTML = '<div class="nm3d-stage" style="position:absolute;inset:0"></div><div class="nm3d-labs" role="group" aria-label="Terminals on the map, west to east. Arrow keys move between them, Enter selects."><svg class="nm3d-lead" aria-hidden="true"></svg></div>';
     host.appendChild(root);
     this.ready = loadGeo().then(G => { if (this.closed) return; this.G = G; this.build(); }).catch(e => { console.warn('network map unavailable', e); this.fail(); });
   }
@@ -193,12 +203,18 @@ class NetMap {
       // where a pad is moved off its site (see layout), a dot marks the true place and a fine line leads to the pad
       const dot = new THREE.Mesh(disc, this.mat.dot); dot.scale.set(0.045, 0.01, 0.045); dot.position.set(m.ax, LAND_H + 0.006, m.az); dot.visible = false; this.scene.add(dot);
       const leader = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(m.ax, LAND_H + 0.008, m.az), new THREE.Vector3(m.x, LAND_H + 0.008, m.z)]), this.mat.leader); leader.visible = false; this.scene.add(leader);
-      const el = document.createElement('div'); el.className = 'nm3d-lab'; el.dataset.id = m.t.id; el.innerHTML = `<b>${esc(m.t.short || m.t.name)}</b><span></span><i></i>`; labs.appendChild(el);
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'nm3d-lab'; el.dataset.id = m.t.id; el.innerHTML = `<b>${esc(m.t.short || m.t.name)}</b><span></span><i></i>`;
       el.addEventListener('click', e => { e.stopPropagation(); this.pick(m.t.id); });
       el.addEventListener('mouseenter', () => { clearTimeout(this.hT); this.hT = setTimeout(() => this.pick(m.t.id), 110); });
       el.addEventListener('mouseleave', () => clearTimeout(this.hT));
-      this.markers.set(m.t.id, { ...m, g, tanks, ring, warn, hit, el, dot, leader, sc: 1, top: h + 0.06, pos: new THREE.Vector3(m.x, LAND_H, m.z) });
+      el.addEventListener('focus', () => { this.focusLab = m.t.id; if (el.dataset.hide === 'true' && !this.present) this.flyTo(m.t.id); this.dirty = true; });
+      el.addEventListener('blur', () => { if (this.focusLab === m.t.id) this.focusLab = null; this.dirty = true; });
+      el.addEventListener('keydown', e => this.labKey(e, m.t.id));
+      const ld = document.createElementNS('http://www.w3.org/2000/svg', 'path'); labs.firstChild.appendChild(ld);
+      this.markers.set(m.t.id, { ...m, g, tanks, ring, warn, hit, el, ld, dot, leader, sc: 1, top: h + 0.06, pos: new THREE.Vector3(m.x, LAND_H, m.z) });
     }
+    this.order = [...this.markers.values()].sort((a, b) => a.t.lon - b.t.lon).map(m => m.t.id);
+    this.order.forEach(id => labs.appendChild(this.markers.get(id).el));
     this.hits = [...this.markers.values()].map(m => m.hit);
     this.layout(1);
   }
@@ -306,6 +322,7 @@ class NetMap {
     if ('present' in o && o.present !== this.present) { this.present = o.present; this.root.classList.toggle('nm3d-big', !!o.present); }
     if (!this.ok) return;
     this.reduced = this.reducedMotion();
+    if (this.avoidEl && !this.present && !this.userMoved && !this.fly && !this.focusId) { const f = this.fitView(); if (f.r !== this.fitR || !f.target.equals(this.ctl.target)) { this.fitR = f.r; this.applyView(f); } }
     const D = this.D, prods = o.prods || [];
     for (const [id, m] of this.markers) {
       const t = D.term(id), sm = D.tsum(t, []), pct = sm.cap ? Math.round(sm.inv / sm.cap * 100) : 0;
@@ -313,7 +330,8 @@ class NetMap {
         k.lower.scale.set(k.r, hl, k.r); k.lower.position.y = 0.022 + hl / 2; k.upper.scale.set(k.r, hu, k.r); k.upper.position.y = 0.022 + hl + hu / 2; k.roof.scale.set(k.r * 1.02, 0.012, k.r * 1.02); k.roof.position.y = 0.022 + k.h + 0.006; });
       m.ring.visible = id === this.sel; m.el.dataset.on = String(id === this.sel);
       m.el.querySelector('span').textContent = pct + '%'; m.el.querySelector('i').textContent = nf(sm.inv) + ' kL';
-      m.el.title = `${t.name}: ${nf(sm.inv)} kL stored, ${pct}% of operating capacity`;
+      m.el.title = `${t.name}: ${nf(sm.inv)} kL stored, ${pct}% of operating capacity`; m.el.setAttribute('aria-label', `${t.name}, ${pct}% full`); m.el.setAttribute('aria-pressed', String(id === this.sel));
+      m.ld.dataset.on = String(id === this.sel);
       m.dim = prods.length > 0 && !sm.products.some(c => prods.includes(c)); m.el.style.opacity = m.dim ? '0.45' : '';
     }
     // ships
@@ -348,7 +366,51 @@ class NetMap {
 
   // ── camera ──
   sph(target, pos) { const s = new THREE.Spherical().setFromVector3(pos.clone().sub(target)); return s; }
-  fitView() { // the distance at which the archipelago's box fits the panel, at a gentle tilt
+  // The fitted view: the archipelago's box at a gentle tilt, then, where the page shows its info card over the map, the
+  // smallest pan (and, only if it must, a slight zoom out) that keeps every terminal and all Indonesian land clear of the
+  // card, trying the card in either bottom corner. Cached per panel and card size.
+  fitView() {
+    const base = this.fitBase(), av = this.avoidSize(); if (!av) return base;
+    const key = [this.w, this.h, av.w, av.h].join('|'); if (this._fit && this._fit.key === key) return this._fit.v;
+    const res = this.solveFit(base, av); this._fit = { key, v: res.v };
+    if (res.side !== this.cardSide) { this.cardSide = res.side; try { this.onCard(res.side); } catch (e) {} }
+    return res.v;
+  }
+  avoidSize() {
+    if (this.present || !this.avoidEl || (this.w || 0) < 760) return null;
+    let el = null; try { el = this.avoidEl(); } catch (e) {} if (!el || !el.offsetWidth) return null;
+    this._avH = Math.max(this._avH || 0, el.offsetHeight, 180); // only ever grows, so a longer caption never jolts the camera back
+    return { w: el.offsetWidth, h: this._avH };
+  }
+  interest() { // sample points of Indonesian land (every few coastline vertices of each sizeable island) and every terminal
+    if (this._ip) return this._ip; const a = [];
+    for (const c of this.G.countries) if (c.main) for (const poly of c.polys) { const r = poly[0]; if (r.length < 12) continue; for (let i = 0; i < r.length; i += 5) a.push(px(r[i][0]), LAND_H, pz(r[i][1])); }
+    for (const t of this.D.TERMINALS) a.push(px(t.lon), LAND_H, pz(t.lat));
+    return (this._ip = a);
+  }
+  solveFit(base, av) {
+    const pts = this.interest(), cam = this.cam.clone(), M = new THREE.Matrix4(), e = M.elements, W = this.w, H = this.h, mg = 12, off = new THREE.Vector3();
+    const rect = side => side === 'right' ? [W - 16 - av.w - mg, H - 16 - av.h - mg, W, H] : [0, H - 16 - av.h - mg, 16 + av.w + mg, H];
+    const ok = (v, R) => {
+      cam.position.copy(v.target).add(off.setFromSphericalCoords(v.r, v.phi, v.theta)); cam.lookAt(v.target); cam.updateMatrixWorld(); M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      for (let i = 0; i < pts.length; i += 3) {
+        const x = pts[i], y = pts[i + 1], z = pts[i + 2], w = e[3] * x + e[7] * y + e[11] * z + e[15], nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w;
+        if (nx < -0.985 || nx > 0.985 || ny < -0.95 || ny > 0.92) return false;
+        const sx = (nx + 1) / 2 * W, sy = (1 - ny) / 2 * H; if (sx > R[0] && sx < R[2] && sy > R[1] && sy < R[3]) return false;
+      }
+      return true;
+    };
+    const steps = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6], offs = [];
+    steps.forEach(i => steps.forEach(j => offs.push([i * 0.6, j * 0.4, Math.abs(i) + Math.abs(j) * 0.8])));
+    offs.sort((a, b) => a[2] - b[2]);
+    const sides = this.cardSide === 'left' ? ['left', 'right'] : ['right', 'left'];
+    for (const zf of [1, 1.03, 1.06, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45]) for (const [dx, dz] of offs) for (const side of sides) {
+      const v = { ...base, target: base.target.clone().add(new THREE.Vector3(dx, 0, dz)), r: base.r * zf };
+      if (ok(v, rect(side))) return { v, side };
+    }
+    return { v: base, side: this.cardSide };
+  }
+  fitBase() { // the distance at which the archipelago's box fits the panel, at a gentle tilt
     const target = V((FIT.lon0 + FIT.lon1) / 2, (FIT.lat0 + FIT.lat1) / 2 - 0.4, 0), phi = 0.72, theta = 0, cam = this.cam.clone();
     const corners = [[FIT.lon0, FIT.lat0], [FIT.lon1, FIT.lat0], [FIT.lon0, FIT.lat1], [FIT.lon1, FIT.lat1]].map(([a, b]) => V(a, b, 0));
     let lo = 5, hi = 200;
@@ -393,6 +455,14 @@ class NetMap {
   }
   hitTest() { this.ray.setFromCamera(this.ptr, this.cam); const h = this.ray.intersectObjects(this.hits, false)[0]; return h ? h.object.userData.id : null; }
   pick(id) { clearTimeout(this.hT); if (!id) return; this.sel = id; this.update({}); this.onSelect(id); }
+  // arrow keys walk the terminals west to east (Home and End jump to the ends); Enter and Space select, as a click does.
+  // In the presentation the page owns the arrow keys and Space (they drive the tour), so they pass through.
+  labKey(e, id) {
+    if (this.present) return;
+    const i = this.order.indexOf(id), n = this.order.length;
+    const j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j < 0) return; e.preventDefault(); this.markers.get(this.order[j]).el.focus();
+  }
 
   // ── frame loop: ~30 fps in light graphics; when nothing animates (reduced motion) a frame is drawn only on change ──
   start() { if (!this.ok || this.raf || this.closed || document.hidden) return; this.last = 0; this.raf = requestAnimationFrame(this.loop); }
@@ -416,21 +486,73 @@ class NetMap {
     this.rend.render(this.scene, this.cam);
     this.placeLabels();
   }
-  placeLabels() { // above the pad if there is room, else below, right or left; a label that fits nowhere waits (the selected one always shows)
-    const w = this.w, h = this.h, placed = [], v = new THREE.Vector3(), b = new THREE.Vector3();
-    const list = [...this.markers.values()].sort((a, c) => (c.t.id === this.sel) - (a.t.id === this.sel) || c.S - a.S);
-    for (const m of list) {
-      v.copy(m.pos).setY(LAND_H + m.top * m.sc + 0.05).project(this.cam); b.copy(m.pos).setZ(m.pos.z + m.R * 1.2 * m.sc).project(this.cam);
-      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, yb = (1 - b.y) / 2 * h, el = m.el;
-      if (v.z > 1 || x < -40 || x > w + 40 || y < -20 || y > h + 20) { el.dataset.hide = 'true'; continue; }
-      const bw = el.offsetWidth || 90, bh = el.offsetHeight || 20, rad = Math.max(10, Math.abs(yb - y) * 0.6);
-      const cands = [[x - bw / 2, y - bh - 6], [x - bw / 2, yb + 6], [x + rad + 6, (y + yb) / 2 - bh / 2], [x - rad - 6 - bw, (y + yb) / 2 - bh / 2]];
-      const on = m.t.id === this.sel, fits = r => !placed.some(q => r[0] < q[2] + 3 && r[2] > q[0] - 3 && r[1] < q[3] + 2 && r[3] > q[1] - 2);
-      let r = null; for (const [cx, cy] of cands) { const t = [cx, cy, cx + bw, cy + bh]; if (fits(t)) { r = t; break; } }
-      if (!r && on) r = [cands[0][0], cands[0][1], cands[0][0] + bw, cands[0][1] + bh];
-      el.dataset.hide = String(!r); if (!r) continue;
-      placed.push(r); el.style.transform = `translate(${Math.round(r[0])}px,${Math.round(r[1])}px)`;
+  // Labels. Each terminal's chip sits beside its pad (above, below, right or left) where that is free. Where pads crowd
+  // (Jakarta Bay, east Java at the overview zoom) the chip moves out along a fine leader line into the nearest free
+  // space, fanned away from its neighbours, and crowded chips take the small variant. Nothing lands on another chip,
+  // a pad, a leader or the info card; if a chip finds no such place, a second pass lets it sit over a pad or cross a
+  // leader rather than vanish. The chip's last place is tried early, so chips hold still while the camera moves.
+  placeLabels() {
+    const w = this.w, h = this.h, v = new THREE.Vector3(), cam = this.cam, P = [];
+    for (const m of this.markers.values()) {
+      v.copy(m.pos).setY(LAND_H + m.top * m.sc + 0.05).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, behind = v.z > 1;
+      v.copy(m.pos).project(cam); const gx = (v.x + 1) / 2 * w, gy = (1 - v.y) / 2 * h;
+      v.copy(m.pos).setX(m.pos.x + m.R * 1.15 * m.sc).project(cam); const rp = Math.max(7, Math.abs((v.x + 1) / 2 * w - gx));
+      P.push({ m, x, y, gx, gy, rp, out: behind || x < -40 || x > w + 40 || y < -20 || y > h + 20, box: [gx - rp, Math.min(y, gy - rp * 0.75), gx + rp, gy + rp * 0.75] });
     }
+    const vis = P.filter(a => !a.out);
+    // crowding: the push away from near neighbours sets each chip's preferred direction
+    for (const a of vis) {
+      let cx = 0, cy = 0, n = 0;
+      for (const b of vis) { if (a === b) continue; const dx = a.gx - b.gx, dy = a.gy - b.gy, d = Math.hypot(dx, dy); if (d < 140) { const f = (1 - d / 140) / Math.max(d, 1); cx += dx * f; cy += dy * f; } if (d < a.rp + b.rp + 24) n++; }
+      a.pref = Math.hypot(cx, cy) > 0.003 ? Math.atan2(cy, cx) : -Math.PI / 2; a.crowd = n;
+    }
+    let card = null;
+    if (this.avoidEl && !this.present) try { const el = this.avoidEl(); if (el && el.offsetWidth) { const r = el.getBoundingClientRect(), hr = this.host.getBoundingClientRect(); card = [r.left - hr.left - 6, r.top - hr.top - 6, r.right - hr.left + 6, r.bottom - hr.top + 6]; } } catch (e) {}
+    const isOn = a => a.m.t.id === this.sel || a.m.t.id === this.focusLab;
+    P.forEach(a => a.m.el.classList.toggle('nm3d-s', a.crowd >= 2 && !isOn(a)));
+    P.forEach(a => { a.bw = a.m.el.offsetWidth || 90; a.bh = a.m.el.offsetHeight || 20; });
+    const hitR = (r, q, g = 3) => r[0] < q[2] + g && r[2] > q[0] - g && r[1] < q[3] + g && r[3] > q[1] - g;
+    const segR = (s, q) => { // segment against rectangle (Liang–Barsky)
+      let t0 = 0, t1 = 1; const dx = s[2] - s[0], dy = s[3] - s[1], pp = [-dx, dx, -dy, dy], qq = [s[0] - q[0], q[2] - s[0], s[1] - q[1], q[3] - s[1]];
+      for (let i = 0; i < 4; i++) { if (pp[i] === 0) { if (qq[i] < 0) return false; } else { const t = qq[i] / pp[i]; if (pp[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } }
+      return true;
+    };
+    const ccw = (ax, ay, bx, by, cx, cy) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+    const segS = (s, t) => ccw(s[0], s[1], s[2], s[3], t[0], t[1]) * ccw(s[0], s[1], s[2], s[3], t[2], t[3]) < 0 && ccw(t[0], t[1], t[2], t[3], s[0], s[1]) * ccw(t[0], t[1], t[2], t[3], s[2], s[3]) < 0;
+    const L = [], S = [];
+    const free = (a, c, lv) => { // lv 3: clear of everything; 2: may cross a leader; 1: may touch a leader; 0: may sit over a pad
+      const r = [c[1], c[2], c[1] + a.bw, c[2] + a.bh], ld = c[3];
+      if (r[0] < 4 || r[1] < 4 || r[2] > w - 4 || r[3] > h - 4 || (card && hitR(r, card, 0))) return false;
+      for (const q of L) if (hitR(r, q)) return false;
+      if (ld) { if (card && segR(ld, card)) return false; for (const q of L) if (segR(ld, q)) return false; }
+      if (lv > 0) for (const b of vis) if (b !== a && hitR(r, b.box, 1)) return false;
+      if (lv > 1) for (const t of S) if (segR(t, r)) return false;
+      if (lv > 2 && ld) for (const t of S) if (segS(ld, t)) return false;
+      return true;
+    };
+    const cands = a => {
+      const { x, y, gx, gy, rp, bw, bh } = a, low = gy + rp * 0.75, mid = (y + low) / 2 - bh / 2, out = [['n0', x - bw / 2, y - bh - 5], ['n1', x - bw / 2, low + 4], ['n2', gx + rp + 5, mid], ['n3', gx - rp - 5 - bw, mid]];
+      for (const dr of [0, 24, 50, 80, 115, 155, 200]) for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9]) {
+        const an = a.pref + k * 0.35, c = Math.cos(an), s = Math.sin(an), R = rp + 18 + dr, ex = gx + c * R, ey = gy + s * R * 0.9, side = Math.abs(c) > 0.55;
+        out.push(['l' + dr + ':' + k, side ? (c > 0 ? ex : ex - bw) : ex - bw / 2, side ? ey - bh / 2 : (s > 0 ? ey : ey - bh), [gx + c * rp, gy + s * rp * 0.75, ex, ey]]);
+      }
+      return out;
+    };
+    const order = vis.slice().sort((a, c) => isOn(c) - isOn(a) || c.crowd - a.crowd || c.m.S - a.m.S), late = [];
+    const place = (a, pick) => {
+      const m = a.m, ld = pick[3]; m.lastC = pick[0]; L.push([pick[1], pick[2], pick[1] + a.bw, pick[2] + a.bh]); m.el.dataset.hide = 'false'; m.el.style.transform = `translate(${Math.round(pick[1])}px,${Math.round(pick[2])}px)`;
+      // the leader, with a small ring where it meets the pad
+      if (ld) { S.push(ld); const f = n => n.toFixed(1); m.ld.setAttribute('d', `M${f(ld[0])} ${f(ld[1])}L${f(ld[2])} ${f(ld[3])}M${f(ld[0] - 1.6)} ${f(ld[1])}a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0`); } else m.ld.setAttribute('d', '');
+    };
+    for (const a of order) {
+      const cs = a.cs = cands(a), ok = c => free(a, c, 3);
+      let pick = cs.slice(0, 4).find(ok);
+      if (!pick && a.m.lastC) { const c = cs.find(q => q[0] === a.m.lastC); if (c && ok(c)) pick = c; }
+      if (!pick) pick = cs.find(ok);
+      if (pick) place(a, pick); else late.push(a);
+    }
+    for (const a of late) { let pick = null; for (let lv = 2; lv >= 0 && !pick; lv--) pick = a.cs.find(c => free(a, c, lv)); if (!pick && isOn(a)) pick = a.cs[0]; if (pick) place(a, pick); else { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); } }
+    for (const a of P) if (a.out) { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); }
   }
   dispose() {
     this.closed = true; this.stop(); clearTimeout(this.hT);
