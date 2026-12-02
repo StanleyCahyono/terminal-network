@@ -1,7 +1,7 @@
 // Offline cache: the app shell and the live data module are kept so the app opens without a connection.
 // Code is fetched from the network first (fresh when online) and falls back to the cache; fonts and icons are cache-first.
-const CACHE = 'tn-app-v23';
-const SHELL = ['./', 'index.html', 'app.css', 'main.js', 'kit.js', 'shell.js', 'screens.js', 'hub.js', 'login.js', '../auth.js', '../accounts.js', 'manifest.webmanifest', 'vendor/react.production.min.js', 'vendor/react-dom.production.min.js',
+const CACHE = 'tn-app-v24';
+const SHELL = ['./', 'index.html', 'app.css', 'main.js', 'kit.js', 'shell.js', 'screens.js', 'hub.js', 'netmap.js', 'ops.js', 'whatif.js', 'login.js', '../geo/indonesia.json', '../auth.js', '../accounts.js', 'manifest.webmanifest', 'vendor/react.production.min.js', 'vendor/react-dom.production.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png', '../data.js', '../gfx.js', '../sync.js', '../sync-config.js', '../sim/actions.js?v=2', '../sim/scenario.js?v=2', '../sim/clock.js?v=2', '../sim/catalog.js?v=2', '../sim/state.js?v=2', '../sim/records.js?v=2', '../sim/summary.js?v=2', '../sim/engine.js?v=2', '../sim/ui.js?v=2', '../sim/bays.js?v=2', '../sim/forecast.js?v=2', '../sim/airports.js?v=2', '../sim/history.js?v=2', '../insights.js', '../schematic.js', '../sch-base.js', '../sch-layout.js', '../sch-tanks.js', '../sites.js', '../site-fit.js', '../reports.js', '../superhub.js', '../superhub-ui.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
