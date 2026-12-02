@@ -130,3 +130,39 @@ test('what if: a ready-made scenario and an added event change the 72-hour pictu
   await expect(page.locator('.wf-tbl tbody tr')).not.toHaveCount(0);
   expect(errs).toEqual([]);
 });
+// shared actions: one change appears in another tab at once, and on another device through the hosted table
+const tzSelect = page => page.locator('select[title$="time zone: WIB"]').first();
+test('an action is shared with another tab and listed in the activity log', async ({ context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'config', terminalId: 'PLM', scope: 'terminal' });
+  const a = await context.newPage(), b = await context.newPage(); const errs = H.errors(a);
+  await H.signIn(a, 't.prasetyo'); await H.signIn(b, 't.prasetyo');
+  await H.openConsole(a); await H.openConsole(b);
+  await a.waitForSelector('select[title$="time zone: WIB"]'); await tzSelect(a).selectOption('WITA');
+  // the other tab hears about it and logs it
+  await b.locator('button[aria-haspopup="dialog"][aria-expanded]').last().click();
+  await b.getByRole('button', { name: /^Activity log/ }).click();
+  await expect(b.getByRole('dialog', { name: 'Activity log' }).getByText(/time zone set to WITA/)).toBeVisible({ timeout: 8000 });
+  expect(errs).toEqual([]);
+});
+test('with a hosted table configured, actions reach another device', async ({ browser }) => {
+  const rows = []; // a stand-in for the Supabase REST table
+  const wire = async ctx => {
+    await H.vendorReact(ctx);
+    await ctx.route(/sync-config\.js/, r => r.fulfill({ contentType: 'text/javascript', body: "export const SYNC = { url: 'https://sync.test', key: 'anon', table: 'actions', poll: 800 };" }));
+    await ctx.route('https://sync.test/**', async r => { const req = r.request(), u = new URL(req.url());
+      if (req.method() === 'POST') { JSON.parse(req.postData() || '[]').forEach(x => { if (!rows.some(y => y.id === x.id)) rows.push(x); }); return r.fulfill({ status: 201, body: '' }); }
+      const run = (u.searchParams.get('run') || '').replace(/^eq\./, ''), gt = +(u.searchParams.get('ts') || 'gt.0').replace(/^gt\./, '');
+      return r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows.filter(x => String(x.run) === run && x.ts > gt)) }); });
+    await H.shell(ctx, { theme: 'dark', screen: 'config', terminalId: 'PLM', scope: 'terminal' });
+  };
+  const c1 = await browser.newContext(), c2 = await browser.newContext(); await wire(c1); await wire(c2);
+  const a = await c1.newPage(), b = await c2.newPage(); await H.signIn(a, 't.prasetyo'); await H.signIn(b, 't.prasetyo');
+  await H.openConsole(a); await H.openConsole(b);
+  await a.waitForSelector('select[title$="time zone: WIB"]'); await tzSelect(a).selectOption('WIT');
+  await expect.poll(() => rows.length, { timeout: 8000 }).toBeGreaterThan(0);
+  await b.locator('button[aria-haspopup="dialog"][aria-expanded]').last().click();
+  await expect(b.getByRole('button', { name: /^Activity log/ })).toContainText('Shared across devices');
+  await b.getByRole('button', { name: /^Activity log/ }).click();
+  await expect(b.getByRole('dialog', { name: 'Activity log' }).getByText(/time zone set to WIT/)).toBeVisible({ timeout: 8000 });
+  await c1.close(); await c2.close();
+});

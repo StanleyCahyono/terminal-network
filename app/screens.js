@@ -284,7 +284,7 @@ function Alarm({ p, app }) {
   const T = D.term(e.term), tz = T.tz, crit = e.sev === 'critical', perm = app.perm, who = app.role.name;
   const k = T.tanks.find(x => x.id === String(e.asset).split(' ')[0]), trId = (String(e.op).match(/TRF-[A-Z]+-\d+-\d+/) || [])[0];
   const hubSel = e.hub ? hubRoute(D, e.asset) : null;
-  const ack = () => { D.ackEx(e.id, who, D.NOW); haptic(12); app.toast(`${e.id} acknowledged`); };
+  const ack = () => { D.act('ex.ack', { id: e.id }, who, { term: e.term }); haptic(12); app.toast(`${e.id} acknowledged`); };
   const resolve = () => app.sheet({ title: 'Resolve alarm', body: () => h(ResolveSheet, { app, e }) });
   const canAck = perm.ack && !e.ack && !e.res, canRes = perm.resolve && !e.res;
   const foot = e.res || app.monitor ? null : h('div', null, canAck || canRes ? h('div', { className: 'btns' }, canAck ? h(Btn, { kind: 'primary', icon: 'check', onPress: ack }, 'Acknowledge') : null, canRes ? h(Btn, { kind: canAck ? 'secondary' : 'primary', onPress: resolve }, 'Resolve') : null)
@@ -307,7 +307,7 @@ function ResolveSheet({ app, e }) {
   return h('div', { className: 'sheet-pad', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
     h('div', { style: { fontSize: 15, color: 'var(--ink2)' } }, e.what),
     h('textarea', { className: 'note', placeholder: 'What was done? (optional)', value: note, onChange: x => setNote(x.target.value), rows: 4, 'aria-label': 'Resolution note' }),
-    h(Btn, { kind: 'primary', icon: 'check', onPress: () => { app.D.resolveEx(e.id, app.role.name, app.D.NOW, note.trim() || 'Resolved from the mobile app.'); haptic(14); app.closeSheet(); app.toast(`${e.id} resolved`); } }, 'Mark as resolved'));
+    h(Btn, { kind: 'primary', icon: 'check', onPress: () => { app.D.act('ex.resolve', { id: e.id, note: note.trim() || 'Resolved from the mobile app.' }, app.role.name, { term: e.term }); haptic(14); app.closeSheet(); app.toast(`${e.id} resolved`); } }, 'Mark as resolved'));
 }
 
 // ── Quality ──
@@ -333,9 +333,8 @@ function Sample({ p, app }) {
   if (!x) return h(Screen, { title: 'Sample' }, h(Empty, { icon: 'shield', title: 'Sample no longer listed' }));
   const T = D.term(x.term), tz = T.tz, P = prod(x.code), perm = app.perm, pending = x.decision === 'Pending';
   const k = x.link && x.link.type === 'tank' ? T.tanks.find(t => t.id === x.link.id) : null;
-  const decide = (decision, msg) => { x.decision = decision; x.by = { who: `${app.role.name} · ${app.role.label}`, at: D.NOW }; haptic(14); app.toast(msg); };
-  const release = () => { if (k && k.batch === x.batch) k.q = 'Released'; const b = D.BLENDS.find(y => y.id === x.batch); if (b) b.state = 'Released'; decide('Released', `${x.batch} released`); };
-  const hold = () => { const kk = T.tanks.find(y => y.batch === x.batch); if (kk) kk.q = 'On hold'; const b = D.BLENDS.find(y => y.id === x.batch); if (b) b.state = 'On hold'; decide('On hold', `${x.batch} placed on hold`); };
+  const release = () => { D.act('sample.decide', { sample: x.id, decision: 'Released' }, `${app.role.name} · ${app.role.label}`, { term: x.term }); haptic(14); app.toast(`${x.batch} released`); };
+  const hold = () => { D.act('sample.decide', { sample: x.id, decision: 'On hold' }, `${app.role.name} · ${app.role.label}`, { term: x.term }); haptic(14); app.toast(`${x.batch} placed on hold`); };
   const canRel = perm.release && pending && x.status === 'Passed', canHold = perm.release && pending && x.status !== 'Pending';
   const foot = pending && !app.monitor ? h('div', null, canRel || canHold ? h('div', { className: 'btns' }, canHold ? h(Btn, { kind: canRel ? 'secondary' : 'danger', icon: 'hold', onPress: hold }, 'Hold') : null, canRel ? h(Btn, { kind: 'ok', icon: 'check', onPress: release }, 'Release') : null)
     : h('div', { className: 'lock' }, ic('lock', 16, { w: 2 }), perm.release ? 'Results are still coming in' : 'Releasing needs the quality officer role')) : null;

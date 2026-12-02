@@ -13,3 +13,4 @@ export { RELEASE_LAG, coverProducts, demandDay, sellable, projection, stockCover
 export { AIRPORTS, hydrantDetail } from './sim/airports.js?v=1';
 export { dailyHistory, networkHistory } from './sim/history.js?v=1';
 export { SCENARIO_TYPES, scenarioPresets, describeEvent, runScenario } from './sim/scenario.js?v=1';
+export { JOURNAL, onAction, act, receive as receiveAction, runId, describeAction, ACTION_TYPES } from './sim/actions.js?v=1';

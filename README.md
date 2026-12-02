@@ -59,7 +59,12 @@ The console runs on the real date and time (WIB, WITA and WIT per terminal). The
 - Vessel pump trips occasionally pause a discharge, and loading arm faults take a gantry bay out of service for a while. These show as events and in each movement's state; the product has no alarm screens.
 - Shifts, "Today", the scheduling horizon and chart time axes follow the real calendar.
 
-What one person does (releasing or holding a batch, operating a transfer) changes only their own browser: there is no server to share it, so other devices do not see it, and it is cleared at the next run. Sharing actions between devices needs a small backend, such as a hosted database.
+What people do (releasing or holding a batch, planning or starting a blend, logging a transfer note, changing configuration) is recorded as an action in a journal (`sim/actions.js`), with who did it and when. `sync.js` shares the journal:
+- **In this browser:** with every other tab and window at once.
+- **Across reloads:** the journal is kept for the 12-hour run and cleared when a new run starts.
+- **Across devices:** only when a hosted table is configured (see "Shared actions" below). Without one, each browser keeps its own journal.
+
+The **Activity log** (console: user menu; app: More → Activity) lists every action of the run and says whether actions are shared.
 
 Every run is its own day:
 - **Fresh state:** tank levels, temperatures, water and densities are drawn fresh for each run.
@@ -195,6 +200,23 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 - **More**: quality samples with results and release or hold, blending batches with their recipe, the superhub (areas, ships, tanks, blenders, lines, trucks, trains and ISO tanks), settings (light, dark or match the phone; motion; high contrast) and your role. Each terminal also has its site plan, the same top-down map as the console, with zoom and tap-a-tank.
 
 It behaves like a native app: each tab keeps its own history, screens slide in and out, the phone's back button and an edge swipe go back, sheets drag down to close, and lists refresh with a pull. Add it to the home screen (Share → Add to Home Screen on iPhone, Install on Android) and it opens full screen and works offline.
+
+## Shared actions
+
+To share actions between every device, use a free Supabase project (or any PostgREST endpoint with the same API):
+1. In the project's SQL editor, create the table and let the public key read and add rows, but never change or delete them:
+
+   ```sql
+   create table actions (id text primary key, run bigint not null, type text not null, payload jsonb, who text, at double precision, ts bigint not null, term text, label text);
+   create index on actions (run, ts);
+   alter table actions enable row level security;
+   create policy "read actions" on actions for select using (true);
+   create policy "add actions" on actions for insert with check (true);
+   ```
+2. In `sync-config.js`, set `SYNC = { url: 'https://YOUR-PROJECT.supabase.co', key: 'YOUR-ANON-KEY', table: 'actions' }`. The anon key is meant to be public; the policies above limit it to reading and adding actions.
+3. Push. Every console and app on any device then sends its actions at once, queuing them while offline, and fetches the others' every 5 seconds. The activity log reads "Shared across devices".
+
+The sign-in still runs in the browser, so this shares work between trusted people; it is not access control.
 
 ## Graphics
 
