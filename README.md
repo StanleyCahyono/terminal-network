@@ -29,7 +29,8 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `Scheduling.dc.html` | Ship schedule (berth timeline, laytime, demurrage, berth conflicts), scheduling board with the Maintenance lane, and conflicts |
 | `Configuration.dc.html` | Terminal capabilities and tank register |
 | `Superhub.dc.html` | Workspace of the lubricant superhub (site plan, plant tabs, detail drawer) |
-| `superhub-ui.js` | Views of the superhub workspace |
+| `superhub-ui.js` | Views of the superhub workspace, including the zone drill-down schematics |
+| `hub3d.js` | 3D views of the superhub (blend hall, filling line, high-bay warehouse, jetty with its ship), loaded on demand |
 | `superhub.js` | Lubricant superhub: product catalogue, plant layout and live simulation |
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
 | `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
@@ -316,7 +317,20 @@ The site has:
 
 Weather, grid outages and equipment faults show in the events list. The run is deterministic: the plant is in the same state however often the page refreshes.
 
-**Workspace.** The tabs are Site plan, Marine, Tank farms, Blending, Filling, Warehouse & gate, ISO & rail, Quality lab, Products and Events. Press any box on the site plan to open its details: a tank, blender, kettle, hopper, filling line, stacker crane, truck bay, ISO crane, ISO tank or yard slot, wash bay, rail track or crane, jetty or ship. Press a zone for a summary of that area, or any tile, row or equipment chip in the tabs. These include tank level history, batch steps and recipe, line OEE and work orders, lab results, truck and ISO-tank status, and product stock and cover.
+**Workspace.** The tabs are Site plan, Marine, Tank farms, Blending, Filling, Warehouse & gate, ISO & rail, Quality lab, Products and Events. Press any box on the site plan to open its details: a tank, blender, kettle, hopper, filling line, stacker crane, truck bay, ISO crane, ISO tank or yard slot, wash bay, rail track or crane, jetty or ship. Press a zone to zoom into it (see below); press any tile, row or equipment chip in the tabs. These include tank level history, batch steps and recipe, line OEE and work orders, lab results, truck and ISO-tank status, and product stock and cover.
+
+**Zone drill-down.** Pressing a zone on the site plan flies the view into it (about 600 ms, instant with reduced motion) and a detailed schematic of that area, drawn from the live simulation, takes the overview's place. A breadcrumb (Site plan / zone) and Back, or Esc, return to the whole plan; Zone details opens the area's summary, and the zone drawer (from the phone's zone cards or a free jetty tile) has Zoom into zone. Every item in a detail opens its drawer.
+
+- **Blend halls**: each blender as a vessel with its agitator, the base-oil and additive feeds with valves, meters and the dosing skid, the batch in progress with each recipe component's share charged, the outlet valve and the product header; the tanks feeding the halls and the tanks receiving blends.
+- **Filling halls**: each line as its stations (depalletiser, filler heads, capper, labeller, checkweigher, case packer, palletiser) with packs moving at the live speed, OEE, units against the order, the SKU, and the station where a stop sits.
+- **Tank farms** (base oil, additives, finished products): every tank side-on with level, temperature, product and quality, its nozzle and valve into the header of the stream it is on (marine, ISO and road, to or from the blend halls and filling), pumps on the outgoing headers; stock and cover by material.
+- **Warehouse and docks**: the ten aisles with their stacker cranes moving, rack fill, the drum and IBC store, the gate and truck park, and every dispatch dock with its truck loading.
+- **Marine**: each jetty head with its loading arms or hoses, the ship alongside with its cargo tanks filled with what is aboard, the trestle line and the quay pipe rack, flow when pumping.
+- **ISO and rail**: the 18 crane positions with their ISO tanks and hoses, the yard's 250 slots, wash bays, the three tracks with their trains and the rail gantries, and the container yard.
+
+**3D.** The blend halls, the filling halls, the warehouse and marine have View in 3D (`hub3d.js`, loaded the first time it is used): a blend hall with its vessels through the operators' platform, agitators turning and levels live; a filling line with packs running at the line's speed and stack lights showing a stop; the high-bay store with every stacker crane running jobs; a jetty with the ship loading or discharging, its draft following what is aboard. A pill bar switches hall, line or jetty; Esc or the close button leaves. Light graphics drop antialiasing and shadows, cap the resolution at 1x and the frame rate near 30; reduced motion stills the animation.
+
+**Safety data sheets.** Tank, product grade, batch, grease hopper and ISO-tank drawers show Safety data sheet when the shell provides `ctx.openSds`; it is called with the product or component code.
 
 Recipes, additive treat rates and test results are assumptions made for the simulation. They are not product disclosures or plant data.
 
