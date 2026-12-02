@@ -465,7 +465,9 @@ export function tsum(t, prods) {
   const dxN = sch.filter(i => i.type === 'Dispatch').length;
   const ex = EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved').sort((a, b) => SEV[a.sev].rank - SEV[b.sev].rank || a.since - b.since);
   const products = [...new Set(t.tanks.filter(k => k.kind === 'product').map(k => k.code))];
-  return { inv, cap, held, rx, rsv, avail, holds, comp, byProd, trs, active: trs.length, rxN, dxN, ex, top: ex[0] || null, products, tankN: t.tanks.length };
+  // the product shows no alarms: exceptions still drive the simulation (closures, delays, waiting reasons) but are not surfaced
+  const live = trs.filter(x => x.state === 'In progress'), ship = live.find(x => x.marine), now = ship ? `${ship.vessel} discharging at ${ship.berth}` : live.length ? `${live.length} movement${live.length > 1 ? 's' : ''} running` : 'Quiet';
+  return { inv, cap, held, rx, rsv, avail, holds, comp, byProd, trs, active: trs.length, rxN, dxN, ex: [], top: null, now, products, tankN: t.tanks.length };
 }
 export function invTrend(t, prods, hours = 24, step = 60) {
   const has = c => !prods || !prods.length || prods.includes(c);
@@ -672,13 +674,13 @@ function trip(tr, s, r, ev) { // vessel cargo pump trip pauses the discharge for
   const id = 'EX-' + seq('EX', EXCEPTIONS, /^EX-(\d+)$/);
   tr.state = 'Paused'; tr.flow = 0; tr.pauses.push([s, null, 'Vessel cargo pump trip (vessel side)']); tr.resumeAt = s + between(r, 20, 60, 5); tr.trip = id;
   EXCEPTIONS.unshift({ id, sev: 'attention', term: tr.term, asset: tr.vessel, what: 'Vessel cargo pump trip — transfer paused', since: s, op: tr.id, owner: `Loading master · ${tr.berth}`, status: 'Open', ack: null, res: null, gen: true });
-  mark(tr); ev.push(`${id} · ${tr.vessel} cargo pump trip, ${tr.id} paused.`);
+  mark(tr); ev.push(`${tr.vessel} cargo pump tripped · ${tr.id} paused.`);
 }
 function bayFault(t, s, r, ev) { // a loading arm fault isolates one gantry bay for a while
   const out = new Set(EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved' && /Gantry bay/.test(e.asset)).map(e => e.asset));
   const bay = 1 + Math.floor(r() * t.truck); if (out.has('Gantry bay ' + bay)) return;
   const e = { id: 'EX-' + seq('EX', EXCEPTIONS, /^EX-(\d+)$/), sev: 'attention', term: t.id, asset: 'Gantry bay ' + bay, what: 'Loading arm fault — bay isolated', since: s, op: 'Truck loading continues on the remaining bays', owner: 'Maintenance technician on call', status: 'Open', ack: null, res: null, gen: true };
-  EXCEPTIONS.unshift(e); ev.push(`${e.id} · ${t.name} gantry bay ${bay} isolated, loading arm fault.`);
+  EXCEPTIONS.unshift(e); ev.push(`${t.name} gantry bay ${bay} out of service · loading arm repair.`);
   QUEUE.push({ at: s + between(r, 30, 120, 5), run: at => { if (e.status === 'Resolved') return; e.status = 'Resolved'; e.ack = e.ack || { by: 'Maintenance technician', at: s + 5 }; e.res = { by: 'Maintenance technician', at, note: 'Loading arm repaired; bay returned to service.' }; } });
 }
 // story alarms that clear on their own: swell at Biak eases, the Sambu meter comes back
@@ -691,7 +693,7 @@ const prune = (a, old) => { for (let i = a.length - 1; i >= 0; i--) if (old(a[i]
 // slot boundary: follow-ups, quality, alarms and new activity
 function generate(s, ev) {
   QUEUE.sort((a, b) => a.at - b.at); while (QUEUE.length && QUEUE[0].at <= s) QUEUE.shift().run(s);
-  CLEARS.forEach(([id, at, by, note, fix]) => { const e = EXCEPTIONS.find(x => x.id === id); if (e && e.status !== 'Resolved' && s >= at) { e.status = 'Resolved'; e.ack = e.ack || { by, at }; e.res = { by, at: s, note }; if (fix) fix(); ev.push(`${id} resolved · ${note}`); } });
+  CLEARS.forEach(([id, at, by, note, fix]) => { const e = EXCEPTIONS.find(x => x.id === id); if (e && e.status !== 'Resolved' && s >= at) { e.status = 'Resolved'; e.ack = e.ack || { by, at }; e.res = { by, at: s, note }; if (fix) fix(); } });
   TRANSFERS.forEach(tr => {
     if (tr.ext) return; // superhub records are run by the superhub
     if (tr.state === 'Delayed') { // waits while its cause is open, then berths

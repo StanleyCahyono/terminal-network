@@ -31,9 +31,6 @@
       <select value="{{ f.status }}" onChange="{{ onStatus }}" aria-label="Operating status" style="height:32px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);padding:0 8px;flex:{{ L.selFlex }};max-width:100%" style-hover="border-color:var(--ink3)">
         <sc-for list="{{ statusOptions }}" as="o" hint-placeholder-count="3"><option value="{{ o }}">{{ o }}</option></sc-for>
       </select>
-      <select value="{{ f.sev }}" onChange="{{ onSev }}" aria-label="Exception severity" style="height:32px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);padding:0 8px;flex:{{ L.selFlex }};max-width:100%" style-hover="border-color:var(--ink3)">
-        <sc-for list="{{ sevOptions }}" as="o" hint-placeholder-count="4"><option value="{{ o }}">{{ o }}</option></sc-for>
-      </select>
     </div>
   </div>
 
@@ -95,15 +92,15 @@
         <sc-for list="{{ trTypes }}" as="x" hint-placeholder-count="4"><span style="display:flex;justify-content:space-between;gap:8px;min-width:0"><span style="min-width:0">{{ x.type }}</span><span style="font-family:var(--fnum);flex:none">{{ x.n }}</span></span></sc-for>
       </div>
     </div>
-    <div class="tn-lift" onClick="{{ K.ex }}" style="position:relative;cursor:pointer;padding:{{ L.tilePad }};display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)" style-hover="border-color:var(--accLine)" style-active="transform:none;box-shadow:none;background:var(--surf2)">
+    <div class="tn-lift" onClick="{{ K.ex }}" style="position:relative;cursor:pointer;padding:{{ L.tilePad }};display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)" style-hover="border-color:var(--accLine)">
       <div style="display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap;min-width:0">
-        <span style="flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--ink3)">Exceptions requiring attention</span>
-        <button style="margin-left:auto;border:0;background:transparent;color:var(--acc);font-size:12px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap">Alarm centre {{ I.arrowR }}</button>
+        <span style="flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--ink3)">Ships</span>
+        <button style="margin-left:auto;border:0;background:transparent;color:var(--acc);font-size:12px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap">Transfers {{ I.arrowR }}</button>
       </div>
-      <div style="font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08">{{ sum.exN }}</div>
+      <div style="font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.08">{{ sum.shipsAlong }}</div>
       <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;min-width:0">
-        <span style="display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:7px;align-items:center"><span style="display:flex">{{ I.st.critical }}</span><span style="white-space:nowrap"><b style="font-weight:500">{{ sum.crit }}</b> Critical</span><span style="color:var(--ink3);min-width:0">· {{ sum.critUnack }} not acknowledged</span></span>
-        <span style="display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:7px;align-items:center"><span style="display:flex">{{ I.st.attention }}</span><span style="white-space:nowrap"><b style="font-weight:500">{{ sum.warn }}</b> Attention</span><span style="color:var(--ink3);min-width:0">· {{ sum.warnUnack }} not acknowledged</span></span>
+        <span><b style="font-weight:500">{{ sum.shipsDis }}</b> discharging now</span>
+        <span><b style="font-weight:500">{{ sum.shipsWait }}</b> waiting at anchor</span>
       </div>
     </div>
   </section>
@@ -233,7 +230,7 @@
       <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
         <div class="tn-fade" style="padding:28px 20px 30px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0">
           <span style="font-weight:500">No terminals match these filters.</span>
-          <span style="color:var(--ink3)">Filters combine: capability, operating status, exception severity, text and the global product filter.</span>
+          <span style="color:var(--ink3)">Filters combine: capability, operating status, text and the global product filter.</span>
           <button onClick="{{ clearFilters }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);white-space:nowrap" style-hover="background:var(--surf2);border-color:var(--ink3)">Clear table filters</button>
         </div>
       </sc-if>
@@ -282,7 +279,7 @@ class Component extends DCLogic {
   constructor(p) {
     super(p);
     const D = p.d;
-    this.state = D ? D.ui.load('net', { text: '', cap: 'All capabilities', status: 'All statuses', sev: 'All severities', sort: 'name', dir: 1, trList: false, hover: null }) : {};
+    this.state = D ? D.ui.load('net', { text: '', cap: 'All capabilities', status: 'All statuses', sort: 'name', dir: 1, trList: false, hover: null }) : {};
     this.mapRef = React.createRef();
   }
   componentDidMount() {
@@ -319,9 +316,6 @@ class Component extends DCLogic {
       if (s.text && !(t.name + ' ' + t.area).toLowerCase().includes(s.text.toLowerCase())) return false;
       if (s.cap !== 'All capabilities' && !D.caps(t).includes(s.cap)) return false;
       if (s.status !== 'All statuses' && t.status !== s.status) return false;
-      if (s.sev === 'Critical' && !(sm.top && sm.top.sev === 'critical')) return false;
-      if (s.sev === 'Attention' && !(sm.top && sm.top.sev === 'attention')) return false;
-      if (s.sev === 'No open exception' && sm.top && sm.top.sev !== 'info') return false;
       return true;
     });
     const keyf = { name: x => x.t.name, status: x => x.t.status, inv: x => x.sm.inv, trend: x => { const v = this.props.d.invTrend(x.t, this.props.ctx.products, 24, 60); return v[v.length - 1].v - v[0].v; }, rx: x => x.sm.rx, active: x => x.sm.active, sched: x => x.sm.rxN + x.sm.dxN, holds: x => x.sm.held, ex: x => x.sm.top ? 3 - D.SEV[x.sm.top.sev].rank : 0, upd: x => -x.t.upd };
@@ -339,7 +333,7 @@ class Component extends DCLogic {
         wAvail: ((sm.inv - sm.held) / maxCap * 100).toFixed(2) + '%', wHeld: (sm.held / maxCap * 100).toFixed(2) + '%', barTitle: `${D.fmt(sm.inv)} kL stored · ${D.fmt(sm.held)} kL on hold · max operating capacity ${D.fmt(sm.cap)} kL`,
         spark: this.netBars(tr), chg: (() => { const d = tr[tr.length - 1] - tr[0]; return Math.abs(d) < 1 ? 'No change' : (d > 0 ? '▲ ' : '▼ ') + D.fmt(Math.abs(d)) + ' kL'; })(), chgFg: 'var(--ink)', rx: D.fmt(sm.rx), active: sm.active, activeFg: sm.active ? 'var(--ink)' : 'var(--ink4)',
         sched: `${sm.rxN} / ${sm.dxN}`, holds: sm.holds || '—', heldKl: sm.held ? `${sm.holds} tanks · ${D.fmt(sm.held)} kL on hold` : 'No quality holds',
-        exIcon: sm.top ? I.st[sm.top.sev] : null, ex: sm.top ? sm.top.what : '—', exFg: sm.top ? 'var(--ink)' : 'var(--ink4)', exMore, exTitle: sm.top ? sm.top.what + (exMore ? ` (${exMore} more)` : '') : 'No open exception', exCard: sm.top ? sm.top.what : 'No open exception',
+        exIcon: null, ex: sm.now, exFg: sm.active ? 'var(--ink)' : 'var(--ink4)', exMore: '', exTitle: sm.now, exCard: sm.now,
         upd: stale ? 'Stale · ' + Math.round(t.upd) + ' min' : D.tm(D.NOW - t.upd, t.tz), updFg: stale ? 'var(--warnInk)' : 'var(--ink2)', updCard: stale ? 'Stale · ' + Math.round(t.upd) + ' min' : 'Updated ' + D.tm(D.NOW - t.upd, t.tz),
         bg: t.id === previewId ? 'var(--accSoft)' : 'transparent', sh: t.id === previewId ? 'inset 2px 0 0 var(--acc)' : 'none',
         onClick: () => this.props.go('terminal', { terminalId: t.id, scope: 'terminal' }),
@@ -347,7 +341,7 @@ class Component extends DCLogic {
         onHover: () => this.hoverTo(t.id), onLeave: () => clearTimeout(this.hT), onFocus: () => this.hoverTo(t.id, true),
       };
     });
-    const heads = [['name', 'Terminal', 'flex-start'], ['status', 'Status', 'flex-start'], ['inv', 'Stored inventory kL', 'flex-end'], ['rx', 'Receiving kL', 'flex-end'], ['active', 'Active', 'flex-end'], ['sched', 'Sched. R/D', 'flex-end'], ['holds', 'Holds', 'flex-end'], ['ex', 'Highest-priority exception', 'flex-start'], ['upd', 'Updated', 'flex-end']].map(([k, label, jc]) => ({ label, jc, onClick: () => this.upd({ sort: k, dir: s.sort === k ? -s.dir : (k === 'name' || k === 'status' ? 1 : -1) }), icon: I.chevU, rot: s.sort === k && s.dir < 0 ? 'rotate(180deg)' : 'none', op: s.sort === k ? 1 : 0, on: s.sort === k, chipIc: s.sort === k ? 'flex' : 'none', chipBd: s.sort === k ? 'var(--ink3)' : 'var(--line)', chipBg: s.sort === k ? 'var(--surf2)' : 'var(--surf)', fg: 'var(--ink)', aria: s.sort === k ? (s.dir > 0 ? 'ascending' : 'descending') : 'none' }));
+    const heads = [['name', 'Terminal', 'flex-start'], ['status', 'Status', 'flex-start'], ['inv', 'Stored inventory kL', 'flex-end'], ['rx', 'Receiving kL', 'flex-end'], ['active', 'Active', 'flex-end'], ['sched', 'Sched. R/D', 'flex-end'], ['holds', 'Holds', 'flex-end'], ['ex', 'Now', 'flex-start'], ['upd', 'Updated', 'flex-end']].map(([k, label, jc]) => ({ label, jc, onClick: () => this.upd({ sort: k, dir: s.sort === k ? -s.dir : (k === 'name' || k === 'status' ? 1 : -1) }), icon: I.chevU, rot: s.sort === k && s.dir < 0 ? 'rotate(180deg)' : 'none', op: s.sort === k ? 1 : 0, on: s.sort === k, chipIc: s.sort === k ? 'flex' : 'none', chipBd: s.sort === k ? 'var(--ink3)' : 'var(--line)', chipBg: s.sort === k ? 'var(--surf2)' : 'var(--surf)', fg: 'var(--ink)', aria: s.sort === k ? (s.dir > 0 ? 'ascending' : 'descending') : 'none' }));
     // network summary (always whole network, product filter respected)
     let inv = 0, cap = 0, held = 0, rx = 0, comp = 0, tanks = 0; const byProd = {};
     all.forEach(({ t, sm }) => { inv += sm.inv; cap += sm.cap; held += sm.held; rx += sm.rx; comp += sm.comp; Object.entries(sm.byProd).forEach(([c, v]) => byProd[c] = (byProd[c] || 0) + v); tanks += t.tanks.filter(k => k.kind === 'product' && (!prods.length || prods.includes(k.code))).length; });
@@ -356,8 +350,8 @@ class Component extends DCLogic {
     if (lubeV > 0) prodBar.push({ color: 'oklch(0.66 0.14 55)', short: 'Lubes', w: (lubeV / inv * 100).toFixed(2) + '%', label: 'Finished lubricants · 169 grades', v: D.fmt(lubeV), pct: Math.round(lubeV / inv * 100) + '%', title: `Finished lubricants: ${D.fmt(lubeV)} kL` });
     const act = D.TRANSFERS.filter(tr => tr.active && (!prods.length || prods.includes(tr.code)));
     const types = {}; act.forEach(tr => types[tr.type] = (types[tr.type] || 0) + 1);
-    const open = D.EXCEPTIONS.filter(e => e.status !== 'Resolved' && e.sev !== 'info');
-    const sum = { inv: D.fmt(inv), tanks, held: D.fmt(held), comp: D.fmt(comp), rx: D.fmt(rx), usedW: (inv / cap * 100).toFixed(1) + '%', capUsed: Math.round(inv / cap * 100) + '%', active: act.length, exN: open.length, crit: open.filter(e => e.sev === 'critical').length, warn: open.filter(e => e.sev === 'attention').length, critUnack: open.filter(e => e.sev === 'critical' && !e.ack).length, warnUnack: open.filter(e => e.sev === 'attention' && !e.ack).length };
+    const open = [], mar = D.TRANSFERS.filter(x => x.marine && ['In progress', 'Paused', 'Scheduled', 'Delayed'].includes(x.state)), along = mar.filter(x => x.state === 'In progress' || x.state === 'Paused'), waitN = mar.filter(x => (x.state === 'Scheduled' || x.state === 'Delayed') && x.arrive != null && x.arrive <= D.NOW).length;
+    const sum = { shipsAlong: along.length, shipsDis: along.filter(x => x.state === 'In progress').length, shipsWait: waitN, inv: D.fmt(inv), tanks, held: D.fmt(held), comp: D.fmt(comp), rx: D.fmt(rx), usedW: (inv / cap * 100).toFixed(1) + '%', capUsed: Math.round(inv / cap * 100) + '%', active: act.length, exN: open.length, crit: open.filter(e => e.sev === 'critical').length, warn: open.filter(e => e.sev === 'attention').length, critUnack: open.filter(e => e.sev === 'critical' && !e.ack).length, warnUnack: open.filter(e => e.sev === 'attention' && !e.ack).length };
     const trRows = act.map(tr => { const t = D.term(tr.term), p = D.prod(tr.code); return { id: tr.id, type: tr.type, term: t.name, prod: p.label, color: p.color, route: `${tr.vessel ? tr.berth : tr.src} → ${tr.dst}`, pct: Math.round(tr.recv / tr.planned * 100) + '%', state: tr.state, icon: I.st[D.statKind(tr.state)], onClick: () => this.props.go(tr.marine ? 'transfers' : tr.type.includes('blend') ? 'blending' : 'terminal', { terminalId: tr.term, scope: 'terminal', focus: { type: tr.type.includes('blend') ? 'blend' : 'transfer', id: tr.id } }) }; });
     const tot = { holds0: 0, inv: D.fmt(list.reduce((a, x) => a + x.sm.inv, 0)), rx: D.fmt(list.reduce((a, x) => a + x.sm.rx, 0)), active: list.reduce((a, x) => a + x.sm.active, 0), sched: `${list.reduce((a, x) => a + x.sm.rxN, 0)} / ${list.reduce((a, x) => a + x.sm.dxN, 0)}`, holds: list.reduce((a, x) => a + x.sm.holds, 0) };
     // preview
@@ -366,19 +360,19 @@ class Component extends DCLogic {
     const pv = { name: pt.name, area: pt.area, kind: pt.kind, local: D.tm(D.NOW, pt.tz), caps: D.caps(pt), tanks: `${pt.tanks.length} tanks`, prods: pt.superhub ? this.lubeFamilies(D, ps.byProd) : D.PRODUCTS.filter(p => ps.byProd[p.code]).map(p => ({ label: p.label, color: p.color, v: D.fmt(ps.byProd[p.code]), w: (ps.byProd[p.code] / pmax * 100).toFixed(1) + '%' })), open: () => this.props.go('terminal', { terminalId: pt.id, scope: 'terminal' }) };
     const mapJson = JSON.stringify(all.map(({ t, sm }) => ({ id: t.id, name: t.name, short: (mapShort[t.id] || [t.name, 8, -7])[0], lx: (mapShort[t.id] || [t.name, 8, -7])[1], ly: (mapShort[t.id] || [t.name, 8, -7])[2], label: true, lat: t.lat, lon: t.lon, sev: sm.top && sm.top.sev !== 'info' ? sm.top.sev : null, dim: !list.find(x => x.t.id === t.id) })));
     const wide = ctx.vw >= 1500; const mapH = ctx.vw < 1700 ? '360px' : '420px';
-    const filtered = !!(s.text || s.cap !== 'All capabilities' || s.status !== 'All statuses' || s.sev !== 'All severities');
+    const filtered = !!(s.text || s.cap !== 'All capabilities' || s.status !== 'All statuses');
     // responsive layout, KPI tile actions/states and the records list form (phones get stacked cards)
     const mob = !!ctx.mobile, tab = !!ctx.tablet, rxSel = s.sort === 'rx' && s.dir < 0;
     const F = D.networkFlow({ prods, inv, cap });
     const flow = D.flowStage(React.createElement, F, { vertical: !!ctx.mobile, onPick: k => k === 'core' ? this.props.go('inventory', { scope: 'network' }) : this.props.go('transfers', { scope: 'network' }) });
     const L = { flowPad: ctx.mobile ? '20px 14px 18px' : '26px 28px 34px', flowGap: ctx.mobile ? '14px' : '22px', pad: mob ? '20px 16px 40px' : tab ? '28px 24px 48px' : '32px 40px 56px', gap: mob ? '24px' : tab ? '32px' : '40px', h1: mob ? '26px' : '30px', filtFlex: mob ? '1 1 100%' : '0 1 auto', searchW: mob ? '100%' : '200px', selFlex: mob ? '1 1 auto' : '0 0 auto', clearOrder: mob ? 9 : -1, clearVis: filtered ? 'visible' : 'hidden', clearOp: filtered ? 1 : 0, sumCols: mob ? 'minmax(0,1fr)' : tab ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr)', tileGap: mob ? '10px' : '12px', tilePad: mob ? '14px 16px' : '14px 18px', mainGap: tab ? '28px' : '40px' };
-    const K = { inv: this.tileAct(() => this.props.go('inventory', { scope: 'network' })), rx: this.tileAct(() => this.upd({ sort: 'rx', dir: -1 })), tr: this.tileAct(() => this.upd({ trList: !this.state.trList })), ex: this.tileAct(() => this.props.openAlarms && this.props.openAlarms('network')), rxOn: rxSel ? 1 : 0, rxBd: rxSel ? 'var(--accLine)' : 'var(--pBd)', rxPressed: rxSel, trOn: s.trList ? 1 : 0, trBd: s.trList ? 'var(--accLine)' : 'var(--pBd)', trOpen: !!s.trList, trChev: s.trList ? 'rotate(180deg)' : 'none' };
+    const K = { inv: this.tileAct(() => this.props.go('inventory', { scope: 'network' })), rx: this.tileAct(() => this.upd({ sort: 'rx', dir: -1 })), tr: this.tileAct(() => this.upd({ trList: !this.state.trList })), ex: this.tileAct(() => this.props.go('transfers', { scope: 'network' })), rxOn: rxSel ? 1 : 0, rxBd: rxSel ? 'var(--accLine)' : 'var(--pBd)', rxPressed: rxSel, trOn: s.trList ? 1 : 0, trBd: s.trList ? 'var(--accLine)' : 'var(--pBd)', trOpen: !!s.trList, trChev: s.trList ? 'rotate(180deg)' : 'none' };
     const T = { table: !mob, cards: mob, empty: !trRows.length, emptyMsg: prods.length ? 'No active transfers for the current product filter.' : 'No active transfers right now.', minW: '900px', cols: '116px 124px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(110px,.8fr) 112px' };
     return {
       ready: true, I, f: s, subtitle: `${D.TERMINALS.length} terminals · ${D.SNAPSHOT}`,
       onText: e => this.upd({ text: e.target.value }), onCap: e => this.upd({ cap: e.target.value }), onStatus: e => this.upd({ status: e.target.value }), onSev: e => this.upd({ sev: e.target.value }),
       capOptions: ['All capabilities', 'Marine', 'Blending', 'Truck loading', 'Hydrant', 'Pipeline', 'Filling & packaging', 'Rail'], statusOptions: ['All statuses', 'Operating', 'Restricted'], sevOptions: ['All severities', 'Critical', 'Attention', 'No open exception'],
-      filtered, clearFilters: () => this.upd({ text: '', cap: 'All capabilities', status: 'All statuses', sev: 'All severities' }),
+      filtered, clearFilters: () => this.upd({ text: '', cap: 'All capabilities', status: 'All statuses' }),
       hasProdFilter: prods.length > 0, prodChips: prods.map(c => D.prod(c)),
       flow, flowSub: `Every terminal · kL per hour now · ${prods.length ? prods.length + ' product' + (prods.length === 1 ? '' : 's') : 'all products'}`, sum, prodBar, trTypes: Object.entries(types).map(([type, n]) => ({ type, n })),
       trListOpen: s.trList, trListLabel: s.trList ? 'Hide records' : 'Show records', trRows,

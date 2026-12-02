@@ -303,11 +303,7 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
           <sc-if value="{{ showPhoneText }}" hint-placeholder-val="{{ true }}"><span>Phone view</span></sc-if>
         </a>
 
-        <button onClick="{{ toggleAlarms }}" aria-label="Alarm centre" aria-expanded="{{ alarmsExp }}" title="{{ alarmTitle }}" class="tn-sh-tb" style="height:38px;flex:none;display:flex;align-items:center;gap:{{ bellGap }};padding:0 {{ bellPad }};border:1px solid transparent;border-radius:99px;background:{{ alarmBtnBg }};white-space:nowrap">
-          <span style="flex:none">{{ I.bell }}</span>
-          <sc-if value="{{ hasCrit }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:500">{{ I.st.critical }}{{ critN }}</span></sc-if>
-          <span style="display:flex;align-items:center;gap:4px;font-family:var(--fnum);font-size:11.5px;font-weight:500">{{ I.st.attention }}{{ warnN }}</span>
-        </button>
+
 
         <div style="position:relative;flex:none;display:flex">
           <button onClick="{{ toggleUser }}" aria-haspopup="dialog" aria-expanded="{{ userExp }}" aria-label="{{ userAria }}" title="{{ userAria }}" class="tn-sh-tb" style="height:38px;display:flex;align-items:center;gap:8px;padding:{{ userPad }};border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap">
@@ -397,72 +393,7 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
     <div onClick="{{ closeMenus }}" style="position:fixed;inset:52px 0 0 0;z-index:20"></div>
   </sc-if>
 
-  <sc-if value="{{ alarmsOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeAlarms }}" class="{{ backdropCls }}" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);z-index:40"></div>
-    <aside aria-label="Alarm centre" role="dialog" class="{{ drawerCls }}" style="position:fixed;top:0;right:0;bottom:0;width:{{ drawerW }};max-width:100vw;background:var(--surf);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:41;display:flex;flex-direction:column">
-      <div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);min-width:0">
-        <span style="flex:none">{{ I.bell }}</span>
-        <span style="font-weight:500;font-size:14px;white-space:nowrap">Alarm centre</span>
-        <div style="flex:1"></div>
-        <button onClick="{{ closeAlarms }}" aria-label="Close alarm centre" title="Close" style="width:34px;height:38px;flex:none;border:0;border-radius:var(--r-c);background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:var(--surf2);color:var(--ink)">{{ I.close }}</button>
-      </div>
-      <div style="flex:none;display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap">
-        <sc-for list="{{ alarmTabs }}" as="o" hint-placeholder-count="3">
-          <button onClick="{{ o.onClick }}" role="tab" aria-selected="{{ o.on }}" aria-pressed="{{ o.on }}" class="tn-sh-seg" style="height:28px;padding:0 10px;border:1px solid {{ o.bd }};border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;font-weight:500;white-space:nowrap">{{ o.label }}</button>
-        </sc-for>
-        <div style="flex:1"></div>
-        <button onClick="{{ toggleAlarmScope }}" title="Switch between all terminals and the current terminal" style="height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;font-size:12px;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">{{ alarmScopeLabel }}</button>
-      </div>
-      <div style="flex:none;padding:8px 16px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line2)">Acknowledging records that someone is responding. Resolving records that the condition is cleared. They are separate actions.</div>
-      <div key="{{ alarmListKey }}" class="tn-fade" style="flex:1;min-height:0;overflow:auto;overscroll-behavior:contain">
-        <sc-if value="{{ alarmEmpty }}" hint-placeholder-val="{{ false }}">
-          <div style="padding:28px 16px;color:var(--ink3)">No exceptions in this view.</div>
-        </sc-if>
-        <sc-for list="{{ alarmList }}" as="e" hint-placeholder-count="4">
-          <div style="padding:14px 16px;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;gap:9px;background:{{ e.bg }};transition:background-color var(--t-med) var(--ease-out)">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span style="flex:none">{{ e.icon }}</span>
-              <span style="font-weight:500;color:{{ e.sevFg }};white-space:nowrap">{{ e.sevLabel }}</span>
-              <span style="font-family:var(--fid);white-space:nowrap;letter-spacing:-.02em;font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;min-width:0">{{ e.id }}</span>
-              <div style="flex:1"></div>
-              <span style="flex:none;font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:var(--r-c);color:var(--ink2);white-space:nowrap">{{ e.status }}</span>
-            </div>
-            <div style="font-weight:500;font-size:13.5px;text-wrap:pretty;overflow-wrap:anywhere">{{ e.what }}</div>
-            <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:3px 10px;font-size:12px">
-              <span style="color:var(--ink3)">Where</span><span style="overflow-wrap:anywhere">{{ e.where }}</span>
-              <span style="color:var(--ink3)">Since</span><span style="font-family:var(--fnum);font-size:11.5px">{{ e.since }}</span>
-              <span style="color:var(--ink3)">Affects</span><span style="overflow-wrap:anywhere">{{ e.op }}</span>
-              <span style="color:var(--ink3)">Responsible</span><span style="overflow-wrap:anywhere">{{ e.owner }}</span>
-              <span style="color:var(--ink3)">Acknowledged</span><span style="color:{{ e.ackFg }};overflow-wrap:anywhere">{{ e.ackText }}</span>
-              <span style="color:var(--ink3)">Resolution</span><span style="color:{{ e.resFg }};overflow-wrap:anywhere">{{ e.resText }}</span>
-            </div>
-            <sc-if value="{{ e.resolving }}" hint-placeholder-val="{{ false }}">
-              <div class="tn-drop" style="display:flex;flex-direction:column;gap:6px">
-                <textarea value="{{ resNote }}" onInput="{{ onResNote }}" rows="2" placeholder="Resolution note (required)" aria-label="Resolution note" style="border:1px solid var(--line);border-radius:var(--r-c);padding:7px 8px;background:var(--surf);resize:vertical;font-size:{{ inputFs }};min-height:56px"></textarea>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button onClick="{{ e.confirmResolve }}" disabled="{{ resDisabled }}" style="height:30px;padding:0 12px;border:0;border-radius:var(--r-c);background:var(--ink);color:var(--surf);font-weight:500;opacity:{{ resOpacity }};cursor:{{ resCursor }};white-space:nowrap">Confirm resolution</button>
-                  <button onClick="{{ cancelResolve }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Cancel</button>
-                </div>
-              </div>
-            </sc-if>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <sc-if value="{{ e.canAck }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ e.onAck }}" style="height:30px;padding:0 12px;border:1px solid var(--ink);border-radius:var(--r-c);background:var(--surf);font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Acknowledge</button>
-              </sc-if>
-              <sc-if value="{{ e.canResolve }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ e.onResolve }}" style="height:30px;padding:0 12px;border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap" style-hover="border-color:var(--ink4);background:var(--surf2)">Resolve…</button>
-              </sc-if>
-              <sc-if value="{{ e.locked }}" hint-placeholder-val="{{ false }}">
-                <span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--ink3)">{{ I.lock }}<span style="min-width:0">{{ e.lockText }}</span></span>
-              </sc-if>
-              <div style="flex:1"></div>
-              <button onClick="{{ e.onOpen }}" style="height:30px;padding:0 10px;border:0;border-radius:var(--r-c);background:transparent;color:var(--acc);display:flex;align-items:center;gap:5px;white-space:nowrap" style-hover="background:var(--accSoft)">Open {{ e.termShort }} {{ I.arrowR }}</button>
-            </div>
-          </div>
-        </sc-for>
-      </div>
-    </aside>
-  </sc-if>
+
 
   <sc-if value="{{ toastOn }}" hint-placeholder-val="{{ false }}">
     <div style="{{ toastWrapStyle }}">
@@ -495,7 +426,7 @@ class Component extends DCLogic {
     this.mnavRef = React.createRef();
   }
   componentDidMount() {
-    Promise.all([import(new URL('./data.js?v=13', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
+    Promise.all([import(new URL('./data.js?v=14', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
     });

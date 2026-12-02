@@ -1,0 +1,38 @@
+// Simulation tests: run the live model in Node (no browser) and check the invariants the screens rely on.
+const { test, expect } = require('@playwright/test');
+const { pathToFileURL } = require('url'), path = require('path');
+const DATA = pathToFileURL(path.resolve(__dirname, '..', 'data.js')).href;
+const stub = () => { globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} }; };
+async function load(offsetMs = 0, tag = '') { stub(); const real = Date.now; Date.now = () => real() + offsetMs; try { const D = await import(DATA + '?run=' + offsetMs + tag); D.tick(); return D; } finally { Date.now = real; } }
+
+test('no tank starts or runs above its capacity', async () => {
+  const D = await load(0, 'cap');
+  for (const t of D.TERMINALS) { if (t.superhub) continue; for (const k of t.tanks) expect(k.vol, `${t.id} ${k.id}`).toBeLessThanOrEqual(k.moc + 1); }
+});
+// each run is checked in its own Node process, so the module is evaluated afresh with that run's clock
+const { execFileSync } = require('child_process');
+const runSig = offsetMs => execFileSync(process.execPath, ['--input-type=module', '-e', `
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
+  const real = Date.now; Date.now = () => real() + ${offsetMs};
+  const D = await import(${JSON.stringify(DATA)}); D.tick(D.NOW + 120);
+  console.log(D.TRANSFERS.filter(x => x.term === 'PLM' && x.vessel).map(x => x.id + x.vessel + x.planned).join('|') + D.term('BOY').tanks.map(k => Math.round(k.vol)).join(','));`]).toString().trim();
+test('every run is its own day; the same run is identical everywhere', async () => {
+  const a = runSig(0), b = runSig(0), c = runSig(12 * 3600e3);
+  expect(a).toBe(b);
+  expect(a).not.toBe(c);
+});
+test('insights figures are well formed', async () => {
+  const D = await load(0, 'ins');
+  for (const t of D.TERMINALS.filter(t => !t.superhub)) for (const c of D.stockCover(t)) { expect(c.demand).toBeGreaterThan(0); expect(Number.isFinite(c.days)).toBe(true); }
+  for (const d of D.demurrage()) { expect(d.accrued).toBeGreaterThanOrEqual(0); expect(d.allowed).toBeGreaterThan(0); }
+  for (const t of D.TERMINALS) { const p = D.truckPerformance(t); if (p) expect(p.trucksH).toBeLessThanOrEqual(t.truck * 60 / 23 + 0.01); }
+});
+test('airports carry their real aprons and the hydrant serves only hydrant aprons', async () => {
+  const D = await load(0, 'air');
+  for (const id of ['CGK', 'JUA', 'DPS', 'KNO']) { const h = D.hydrantDetail(D.term(id)); expect(h.aprons.length).toBeGreaterThan(1); for (const s of h.stands) if (s.fuel) expect(s.hyd).toBe(true); expect(h.dispUsed).toBeLessThanOrEqual(h.airport.dispensers); }
+  expect(D.hydrantDetail(D.term('JUA')).aprons.find(a => /Apron A/.test(a.name)).stands.length).toBe(14);
+});
+test('the product surfaces no alarms', async () => {
+  const D = await load(0, 'al');
+  for (const t of D.TERMINALS) expect(D.tsum(t, []).ex.length).toBe(0);
+});

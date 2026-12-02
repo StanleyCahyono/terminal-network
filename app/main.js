@@ -1,7 +1,7 @@
 // Entry: load the live data module, mount the app, register the offline cache.
 import { h, bindData, useState } from './kit.js';
 const msg = t => { const el = document.getElementById('launch-msg'); if (el) el.textContent = t; };
-import('../data.js?v=13').then(async D => {
+import('../data.js?v=14').then(async D => {
   bindData(D);
   const [{ App }, A, { Login }] = await Promise.all([import('./shell.js'), import('../auth.js').then(a => a.ready.then(() => a)), import('./login.js')]);
   // the sign-in screen until there is a session, then the app as that person (role and name come from the account)

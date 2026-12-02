@@ -18,7 +18,7 @@ const trTone = tr => tr.state === 'In progress' ? 'run' : tr.state === 'Complete
 const trFrac = tr => tr.planned ? Math.max(0, Math.min(1, (tr.qty || 0) / tr.planned)) : 0;
 const sevTone = s => s === 'critical' ? 'crit' : s === 'attention' ? 'warn' : 'idle';
 const SEV = { critical: 'Critical', attention: 'Attention', info: 'Advisory' };
-const openAlarms = D => D.EXCEPTIONS.filter(e => e.status !== 'Resolved');
+const openAlarms = D => []; // alarms are not shown in this product
 const tankState = k => /receiving/i.test(k.status) ? 'in' : /dispatching/i.test(k.status) ? 'out' : null;
 function routeOf(D, tr) {
   const t = D.term(tr.term), isTank = id => !!(t && t.tanks.some(k => k.id === id));
@@ -70,10 +70,10 @@ function Overview({ app }) {
   const S = D.HUB.state, K = S && S.kpi;
   const tz = 'WIB', shift = D.shiftNow(tz), date = today();
   const install = (app.install || (app.ios && !app.standalone)) && !app.prefs.installSeen;
-  const busyT = sums.map(({ t, s }) => ({ t, s, n: live.filter(x => x.term === t.id).length, a: open.filter(e => e.term === t.id).length })).sort((a, b) => (b.a * 3 + b.n) - (a.a * 3 + a.n));
+  const busyT = sums.map(({ t, s }) => ({ t, s, n: live.filter(x => x.term === t.id).length, a: D.SAMPLES.filter(x => x.term === t.id && x.decision === 'Pending').length })).sort((a, b) => (b.a * 3 + b.n) - (a.a * 3 + a.n));
   const status = crit.length ? { t: 'crit', icon: 'crit', title: `${plural(crit.length, 'critical alarm')} need${crit.length === 1 ? 's' : ''} action`, text: crit.slice(0, 2).map(e => `${short(D.term(e.term))}: ${e.what}`).join(' · ') }
     : fresh.length ? { t: 'warn', icon: 'warn', title: `${plural(fresh.length, 'new alarm')} to acknowledge`, text: fresh.slice(0, 2).map(e => `${short(D.term(e.term))}: ${e.what}`).join(' · ') }
-    : { t: 'ok', icon: 'check', title: 'Every terminal is running normally', text: `${plural(open.length, 'alarm')} open, all acknowledged.` };
+    : { t: 'ok', icon: 'check', title: 'Every terminal is running normally', text: `${plural(live.length, 'movement')} live across the network.` };
   return h(Screen, { title: 'Overview', large: true, kicker: h('span', { className: 'live' }, h('i'), `Live · ${hm(now)} WIB`), sub: `${date} · Shift ${shift}`, right: searchBtn(app), onRefresh: () => { app.refresh(); app.toast(`Up to date · ${hm(D.NOW)} WIB`); } },
     install ? h(Section, null, h('div', { className: 'card', style: { display: 'flex', gap: 14, alignItems: 'center' } },
       h('img', { src: 'icons/icon-192.png', alt: '', width: 48, height: 48, style: { borderRadius: 12, flex: 'none' } }),
@@ -82,14 +82,14 @@ function Overview({ app }) {
     h('div', { className: 'statusline', role: 'status' }, h('i', { style: { background: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warn'})` } }), h('span', { className: 'ell' }, status.title)),
     h(Section, { title: 'Live flow' }, h('div', { className: 'flowcard' }, D.flowStage(h, D.networkFlow({ terms: fuel.map(t => t.id), inv, cap }), { vertical: true, coreLabel: 'Fuels in storage', onPick: k => k === 'core' ? app.switchTab('terminals') : app.switchTab('transfers') }))),
     h(Section, null, h('div', { className: 'qrow' },
-      ...[['transfer', 'Transfers', () => app.switchTab('transfers'), live.length ? null : null, true], ['bell', 'Alarms', () => app.switchTab('alarms'), fresh.length || null, crit.length > 0], ['tank', 'Terminals', () => app.switchTab('terminals'), null, false], [K ? 'factory' : 'flask', K ? 'Superhub' : 'Blending', () => K ? app.push('hub') : app.push('blending'), null, false]].map(([icn, l, fn, badge, on]) =>
+      ...[['transfer', 'Transfers', () => app.switchTab('transfers'), live.length ? null : null, true], ['chart', 'Insights', () => app.push('insights'), null, false], ['tank', 'Terminals', () => app.switchTab('terminals'), null, false], [K ? 'factory' : 'flask', K ? 'Superhub' : 'Blending', () => K ? app.push('hub') : app.push('blending'), null, false]].map(([icn, l, fn, badge, on]) =>
         h(Press, { key: l, className: 'q', onPress: fn, label: badge ? `${l}, ${badge} new` : l }, h('span', { className: cx('q-ic', on && 'on') }, ic(icn, 24, { w: 1.7 }), badge ? h('b', { className: 'num' }, badge) : null), h('span', null, l))))),
     status.t === 'ok' ? null : h(Section, null, h(Press, { className: 'card press callout', style: { margin: '0 var(--gut)', background: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warn'}Soft)`, color: 'var(--ink)' }, onPress: () => app.switchTab('alarms') },
       h('span', { style: { color: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warnInk'})`, marginTop: 1 } }, ic(status.icon, 22, { w: 2.2 })),
       h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, status.title), h('div', { className: 'row-s two', style: { color: 'var(--ink2)', marginTop: 2, fontSize: 14 } }, status.text)), h('span', { className: 'chev', style: { alignSelf: 'center' } }, ic('chevR', 18, { w: 2.2 })))),
     h(Section, null, h('div', { className: 'grid2' },
       h(Stat, { label: 'Live transfers', icon: 'transfer', value: fmt(live.length), sub: `${pumping.length} ships · ${trucking.length} truck lines`, t: 'run', onPress: () => app.switchTab('transfers') }),
-      h(Stat, { label: 'Open alarms', icon: 'bell', value: fmt(open.length), sub: crit.length ? `${crit.length} critical · ${fresh.length} new` : `${fresh.length} new`, t: crit.length ? 'crit' : fresh.length ? 'warn' : 'ok', onPress: () => app.switchTab('alarms') }),
+      h(Stat, { label: 'Quality holds', icon: 'shield', value: fmt(D.SAMPLES.filter(x => x.decision === 'Pending').length), sub: 'samples awaiting a decision', onPress: () => app.push('quality') }),
       h(Stat, { label: 'Ships alongside', icon: 'ship', value: fmt(pumping.length), sub: waiting ? `${waiting} waiting to berth` : 'none waiting', onPress: () => { app.switchTab('transfers'); } }),
       h(Stat, { label: 'Truck loading', icon: 'truck', value: fmt(trucking.reduce((a, x) => a + (x.trucksH || 0), 0), 0), unit: '/h', sub: `${fmt(trucking.reduce((a, x) => a + (x.trucksDone || 0), 0))} trucks so far`, onPress: () => app.switchTab('transfers') }))),
     h(InsightsCard, { app }),
@@ -104,7 +104,7 @@ function Overview({ app }) {
       h(Bar, { v: s.inv / s.cap }),
       h('div', { className: 'hc-row' }, h('span', null, 'Stock'), h('b', { className: 'num' }, `${pct(s.inv / s.cap)} · ${big(s.inv)} kL`)),
       h('div', { className: 'hc-row' }, h('span', null, 'Live transfers'), h('b', { className: 'num' }, n)),
-      h('div', { className: 'hc-row' }, h('span', null, 'Open alarms'), h('b', { className: 'num', style: { color: a ? 'var(--warnInk)' : undefined } }, a)))))),
+      h('div', { className: 'hc-row' }, h('span', null, 'Quality holds'), h('b', { className: 'num', style: { color: a ? 'var(--warnInk)' : undefined } }, a)))))),
     K ? h(Section, { title: 'Maiza Lubrika' }, h(Press, { className: 'card press', onPress: () => app.push('hub'), label: 'Maiza Lubrika lubricant superhub' },
       h('div', { className: 'split' }, h(Ring, { v: K.out.pct || 0, size: 84, w: 8, color: (K.out.pct || 0) >= .92 ? 'var(--ok)' : 'var(--warn)', label: `Output ${pct(K.out.pct)} of plan` }, h('b', { className: 'num', style: { fontSize: 18 } }, pct(K.out.pct)), h('span', { style: { fontSize: 11, color: 'var(--ink3)' } }, 'of plan')),
         h('div', { style: { minWidth: 0 } }, h('div', { className: 'row-t strong ell' }, 'Lubricant superhub'), h('div', { className: 'row-s ell', style: { marginBottom: 10 } }, 'Kendal · 2.0 Mt/y'),
