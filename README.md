@@ -19,7 +19,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `Network.dc.html` | Network overview and terminal registry |
 | `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export and print |
 | `sites.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary) used by the site plan |
-| `schematic.js` | The terminal schematic: site plan and process views, Present mode |
+| `schematic.js` | The terminal schematic's renderer (site plan and process views); `sch-layout.js` places tanks, bunds, pumps and outlets and routes movements, `sch-tanks.js` draws tanks, `sch-base.js` holds the palette, text fitting and canvas geometry |
 | `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
 | `Terminal Workspace.dc.html` | Terminal schematic, tank table and inspector |
 | `Transfers.dc.html` | Ship-to-shore and other transfers |

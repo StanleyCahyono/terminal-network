@@ -36,14 +36,17 @@ test('the product surfaces no alarms', async () => {
   const D = await load(0, 'al');
   for (const t of D.TERMINALS) expect(D.tsum(t, []).ex.length).toBe(0);
 });
+// the schematic's modules import each other with version queries, which Node's own loader understands: run it in a child process
 test('true site layouts place every modelled tank on the plan without overlaps', async () => {
-  const D = await load(0, 'site');
-  const S = await import(pathToFileURL(path.resolve(__dirname, '..', 'schematic.js')).href), { SITES } = await import(pathToFileURL(path.resolve(__dirname, '..', 'sites.js')).href);
-  for (const id of Object.keys(SITES)) {
-    const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
-    expect(L.real, id).toBeTruthy();
-    expect(A.length, id).toBe(t.tanks.length);
-    for (const a of A) { expect(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0, `${id} ${a.k.id}`).toBe(true); expect(a.cy + a.r <= 404 || a.cy - a.r >= 474, `${id} ${a.k.id} clear of the rack`).toBe(true); }
-    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) expect(Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy), `${id} ${A[i].k.id}/${A[j].k.id}`).toBeGreaterThan(A[i].r + A[j].r);
-  }
+  const SCH = pathToFileURL(path.resolve(__dirname, '..', 'schematic.js')).href, SIT = pathToFileURL(path.resolve(__dirname, '..', 'sites.js')).href;
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', `
+    globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
+    const D = await import(${JSON.stringify(DATA)}), S = await import(${JSON.stringify(SCH)}), { SITES } = await import(${JSON.stringify(SIT)});
+    const bad = [];
+    for (const id of Object.keys(SITES)) { const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
+      if (!L.real) bad.push(id + ' not real'); if (A.length !== t.tanks.length) bad.push(id + ' count');
+      for (const a of A) { if (!(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0)) bad.push(id + a.k.id + ' nan'); if (!(a.cy + a.r <= 404 || a.cy - a.r >= 474)) bad.push(id + a.k.id + ' on rack'); }
+      for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy) <= A[i].r + A[j].r) bad.push(id + A[i].k.id + '/' + A[j].k.id + ' overlap'); }
+    console.log(JSON.stringify(bad));`]).toString().trim();
+  expect(JSON.parse(out.split('\n').pop())).toEqual([]);
 });
