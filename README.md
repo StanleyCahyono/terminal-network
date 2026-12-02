@@ -124,7 +124,7 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 **True site layouts.** At IT Jakarta (Plumpang), IT Surabaya, IT Makassar, FT Biak, FT Boyolali and FT Pulau Sambu the site plan uses the real terminal, mapped from OpenStreetMap:
 - **Tanks:** every tank on the map is modelled, standing where the real tank stands, at its real diameter, with true north on the arrow. The terminal's original tanks (and their story) take a compact group of the larger real tanks. Each remaining real tank joins the nearest bund on its side of the rack and stores what its nearest neighbour stores. That gives Plumpang 25 tanks, Surabaya 24, Makassar 28, Pulau Sambu 36 and Biak 11.
 - **Cut and fold:** the farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut. A long strip such as Pulau Sambu is folded in two.
-- **Bund walls** follow their tanks, and the real site boundary is drawn where the cut allows.
+- **No drawn groupings:** tanks stand as they are on the map, without bund outlines (bunds still exist in the data). The area buttons read Upper and Lower tank farm, and the real site boundary is drawn where the cut allows.
 - **Where the map is incomplete** (Plumpang has 11 mapped tanks, Boyolali only its boundary), the remaining tanks are placed on a fire-spaced grid beside the mapped ones.
 - **Legibility:** tanks too small to read at the site's scale are drawn larger, and their neighbours eased apart.
 - **What the plan states:** a note on the plan says which of these apply.

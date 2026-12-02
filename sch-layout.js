@@ -67,7 +67,7 @@ export function layout(D, t, opt = {}) {
   const ar = [];
   if (marine) L.berths.forEach((b, i) => ar.push({ id: 'berth' + i, label: b.name, box: [0, b.y - b.len / 2 - 30, 340, b.y + b.len / 2 + 40] }));
   else ar.push({ id: 'inlet', label: /Road/.test(t.pipeIn || '') ? 'Road receipt' : 'Pipeline inlet', box: [0, RY - 160, 344, RY + 190] });
-  rowsB.forEach((row, ri) => { if (row.length) ar.push({ id: 'farm' + ri, label: `Bunds ${row[0].id}${row.length > 1 ? '–' + row[row.length - 1].id : ''}`, box: ri === 0 ? [TX0 - 20, 30, TX1 + 20, RY + 20] : [TX0 - 20, DY - 20, TX1 + 20, UY - 8] }); });
+  rowsB.forEach((row, ri) => { if (row.length) ar.push({ id: 'farm' + ri, label: L.real ? (ri === 0 ? 'Upper tank farm' : 'Lower tank farm') : `Bunds ${row[0].id}${row.length > 1 ? '–' + row[row.length - 1].id : ''}`, box: ri === 0 ? [TX0 - 20, 30, TX1 + 20, RY + 20] : [TX0 - 20, DY - 20, TX1 + 20, UY - 8] }); });
   if (pys.length) ar.push({ id: 'pumps', label: blend ? 'Pumps and blending' : 'Pump house', box: [M2X - 20, Math.min(...pys) - 60, 1296, L.blendBox ? L.blendBox.y + L.blendBox.h + 24 : Math.max(...pys) + 60] });
   if (top) ar.push({ id: top.kind, label: top.kind === 'gantry' ? 'Gantry' : top.kind === 'hydrant' ? 'Filtration and hydrant' : top.kind === 'pipeout' ? 'Pipeline out' : 'Ship loading', box: [OX - 20, top.y - 30, W - 4, top.kind === 'gantry' ? top.y + top.h + 92 : top.y + top.h + 24] });
   if (outBot) ar.push({ id: outBot.kind, label: outBot.kind === 'hydrant' ? 'Hydrant' : outBot.kind === 'pipeout' ? 'Pipeline out' : 'Ship loading', box: [OX - 28, outBot.y - 30, W - 4, outBot.y + outBot.h + 20] });
