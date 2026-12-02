@@ -38,7 +38,7 @@ class Component extends DCLogic {
   constructor(p) {
     super(p);
     const D = p.d;
-    this.state = { ...(D ? D.ui.load('hub', { tabBy: {}, tv: 'bot', fam: 'all', bf: 'live', tf: 'all', iv: 'IF', lf: 'open', pf: 'all', ps: 'cover', ev: 'events', ar: 'all', pv: 'cards', q: '' }) : {}), sel: null, zone: null, hv: {}, err: null };
+    this.state = { ...(D ? D.ui.load('hub', { tabBy: {}, tv: 'bot', fam: 'all', bf: 'live', tf: 'all', iv: 'IF', lf: 'open', pf: 'all', ps: 'cover', ar: 'all', pv: 'cards', q: '' }) : {}), sel: null, zone: null, hv: {}, err: null };
     this.scrollRef = React.createRef();
     const act = {
       tab: (id, extra) => { const scr = this.screen(); this.upd({ tabBy: { ...(this.state.tabBy || {}), [scr]: id }, ...(extra || {}) }); const el = this.scrollRef.current; if (el) el.scrollTop = 0; },
@@ -48,13 +48,12 @@ class Component extends DCLogic {
       hover: (key, v) => this.setState(s => ({ hv: { ...s.hv, [key]: v } })),
       close: () => this.setState({ sel: null, zone: null }),
       back: () => this.setState({ sel: null }),
-      alarms: () => this.props.openAlarms && this.props.openAlarms('terminal'),
       go: (screen, patch) => this.props.go && this.props.go(screen, patch),
     };
     this.act = act;
   }
   componentDidMount() {
-    import(new URL('./superhub-ui.js', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
+    import(new URL('./superhub-ui.js?v=2', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
     this.onKey = e => { if (e.key === 'Escape' && (this.state.sel || this.state.zone)) { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return; this.setState({ sel: null, zone: null }); } };
     window.addEventListener('keydown', this.onKey);
   }

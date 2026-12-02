@@ -728,8 +728,8 @@ export function createSuperhub(api) {
     const id = 'EX-' + seq('EX', EXCEPTIONS, /^EX-(\d+)$/);
     const e = { id, sev, term: 'MLB', asset, what, since: s, op, owner, status: 'Open', ack: null, res: null, gen: true, hub: true, area };
     EXCEPTIONS.unshift(e); S.alarms.unshift(e); if (S.alarms.length > 120) S.alarms.length = 120;
-    log(s, sev, area, asset, `${id} · ${what}`);
-    if (sev === 'critical') say(s, `${id} · ${T.name}: ${what}.`, true);
+    log(s, sev, area, asset, what); // events read as plain state text; the record id stays on the exception
+    if (sev === 'critical') say(s, `${T.name}: ${what}.`, true);
     return e;
   }
   function clear(e, s, by, note) { if (!e || e.status === 'Resolved') return; e.status = 'Resolved'; e.ack = e.ack || { by, at: Math.min(s, e.since + 10) }; e.res = { by, at: s, note }; }

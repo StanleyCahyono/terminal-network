@@ -30,7 +30,6 @@ export function tone(s) {
 const TC = { run: 'var(--acc)', ok: 'var(--ok)', warn: 'var(--warn)', crit: 'var(--crit)', off: 'var(--ink4)', idle: 'var(--ink4)' };
 const TSOFT = { run: 'var(--accSoft)', ok: 'var(--okSoft)', warn: 'var(--warnSoft)', crit: 'var(--critSoft)', off: 'var(--surf2)', idle: 'var(--surf2)' };
 const TINK = { run: 'var(--ink)', ok: 'var(--ink)', warn: 'var(--warnInk)', crit: 'var(--critInk)', off: 'var(--ink3)', idle: 'var(--ink3)' };
-const STK = { run: 'active', ok: 'ok', warn: 'attention', crit: 'critical', off: 'off', idle: 'idle' };
 
 // ── small building blocks ──
 const k = () => undefined; // children are passed positionally, so React matches them by position; explicit keys only where identity matters
@@ -40,19 +39,19 @@ const ell = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSp
 // a chip naming one piece of equipment: pressing it opens that equipment's details
 function chipBtn(label, t, onClick, on, title) {
   const tn = t || tone(label);
-  return h('button', { onClick, title: title || label, 'aria-pressed': on ? 'true' : 'false', className: 'sh-chip sh-press', style: { display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 7px', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--line)'), boxShadow: on ? 'inset 0 0 0 1px var(--acc)' : 'none', background: TSOFT[tn], color: TINK[tn], font: 'inherit', fontSize: 12, whiteSpace: 'nowrap', maxWidth: '100%', minWidth: 0, cursor: 'pointer' } },
-    I.st[STK[tn]], span({ ...ell }, label));
+  return h('button', { onClick, title: title || label, 'aria-pressed': on ? 'true' : 'false', className: 'sh-chip sh-press', style: { display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 9px', border: 0, borderRadius: 999, boxShadow: on ? 'inset 0 0 0 1.5px var(--acc)' : 'none', background: TSOFT[tn], color: TINK[tn], font: 'inherit', fontSize: 12, whiteSpace: 'nowrap', maxWidth: '100%', minWidth: 0, cursor: 'pointer' } },
+    dot(tn, 6), span({ ...ell }, label));
 }
 function chip(label, t, title) {
   const tn = t || tone(label);
-  return h('span', { title: title || label, className: 'sh-chip', style: { display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 7px', border: '1px solid var(--line)', background: TSOFT[tn], color: TINK[tn], fontSize: 12, whiteSpace: 'nowrap', maxWidth: '100%', minWidth: 0 } },
-    I.st[STK[tn]], span({ ...ell }, label));
+  return h('span', { title: title || label, className: 'sh-chip', style: { display: 'inline-flex', alignItems: 'center', gap: 6, height: 22, padding: '0 9px', borderRadius: 999, background: TSOFT[tn], color: TINK[tn], fontSize: 12, whiteSpace: 'nowrap', maxWidth: '100%', minWidth: 0 } },
+    dot(tn, 6), span({ ...ell }, label));
 }
-function dot(t, size = 8) { return span({ width: size, height: size, flex: 'none', background: TC[t] || t, display: 'inline-block' }); }
+function dot(t, size = 8) { return span({ width: size, height: size, flex: 'none', background: TC[t] || t, display: 'inline-block', borderRadius: '50%' }); }
 function sw(color, comp) { return span({ width: 9, height: 9, flex: 'none', display: 'inline-block', background: comp ? `repeating-linear-gradient(135deg, ${color} 0 2px, transparent 2px 4px)` : color, border: comp ? `1px solid ${color}` : 'none' }); }
 function bar(frac, color, height = 6, bg) {
   const f = Math.max(0, Math.min(1, frac || 0));
-  return div({ height, background: bg || 'var(--surf3)', position: 'relative', overflow: 'hidden', flex: 'none' },
+  return div({ height, background: bg || 'var(--surf3)', position: 'relative', overflow: 'hidden', flex: 'none', borderRadius: height / 2 },
     h('div', { className: 'tn-bar', style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (f * 100).toFixed(1) + '%', background: color || 'var(--acc)' } }));
 }
 function kv(label, value, o = {}) {
@@ -60,21 +59,31 @@ function kv(label, value, o = {}) {
     span({ color: 'var(--ink3)', fontSize: 12.5, flex: 'none', minWidth: o.w || 128 }, label),
     span({ ...ell, flex: 1, textAlign: 'right', fontFamily: o.f === 'sans' ? 'var(--fsans)' : 'var(--fnum)', fontSize: 13, color: o.color || 'var(--ink)' , whiteSpace: o.wrap ? 'normal' : 'nowrap' }, value));
 }
-function kpi(label, value, sub, t, onClick) {
-  const tn = t || 'idle', body = [
-    span({ fontSize: 12, color: 'var(--ink3)', ...ell }, label),
-    span({ fontFamily: 'var(--fnum)', fontSize: 17, fontWeight: 500, color: t && t !== 'idle' && t !== 'run' && t !== 'ok' ? TINK[tn] : 'var(--ink)', ...ell }, value),
+// a value with its unit set smaller and quieter: '2,192 t' → 2,192 t
+function num(value, fs, color) {
+  const v = String(value), i = v.lastIndexOf(NB), unit = i > 0 && v.length - i <= 4 && !/\d/.test(v.slice(i + 1)) ? v.slice(i + 1) : null;
+  return span({ display: 'inline-flex', alignItems: 'baseline', gap: Math.round(fs * 0.12), fontFamily: 'var(--fnum)', fontSize: fs, fontWeight: 300, letterSpacing: '-.025em', lineHeight: 1.08, color: color || 'var(--ink)', minWidth: 0, whiteSpace: 'nowrap' },
+    unit ? v.slice(0, i) : v, unit ? span({ fontSize: Math.max(12, Math.round(fs * 0.48)), fontWeight: 400, letterSpacing: 0, color: 'var(--ink3)' }, unit) : null);
+}
+// a headline figure: the number large and light, its name and context quiet below; no box
+function figure(label, value, sub, t, onClick, o = {}) {
+  const fs = o.fs || (ctx.mobile ? 24 : 30), warn = t === 'warn' || t === 'crit', body = [
+    num(value, fs, warn ? TINK[t] : null),
+    span({ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ink2)', marginTop: 3, ...ell, overflow: 'visible' }, warn ? dot(t, 6) : null, span({ ...ell }, label)),
     sub != null ? span({ fontSize: 11.5, color: 'var(--ink3)', minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.35 }, sub) : null,
   ];
-  const style = { display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 11px', minWidth: 0, background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', overflow: 'hidden', boxShadow: t && t !== 'idle' ? `inset 0 0 0 1px color-mix(in srgb, ${TC[tn]} 55%, transparent)` : undefined, textAlign: 'left', color: 'var(--ink)' };
-  return onClick ? h('button', { key: k(), onClick, className: 'sh-press', style: { ...style, cursor: 'pointer', font: 'inherit' } }, ...body) : h('div', { key: k(), style }, ...body);
+  const style = { display: 'flex', flexDirection: 'column', gap: 1, padding: o.pad || '4px 2px', minWidth: 0, textAlign: 'left', color: 'var(--ink)', background: 'transparent', border: 0, borderRadius: 'var(--r-c)' };
+  return onClick ? h('button', { key: o.key || k(), onClick, className: 'sh-fig', title: o.title, style: { ...style, cursor: 'pointer', font: 'inherit' } }, ...body) : h('div', { key: o.key || k(), style }, ...body);
 }
+function kpi(label, value, sub, t, onClick) { return figure(label, value, sub, t, onClick, { fs: ctx.mobile ? 22 : 26 }); }
+// the workspace's own small stylesheet: hover and focus for figures and cards
+const CSS = '.sh-fig{transition:background-color var(--t-med) var(--ease-out)}.sh-fig:hover{background:var(--surf2)!important}.sh-fig:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.sh-card{transition:background-color var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out)}.sh-card:hover{background:var(--surf3)!important}';
 function section(title, right, kids, o = {}) {
-  return h('section', { key: o.key || 's-' + title, 'aria-label': o.aria || title, className: o.cls || 'tn-rise', style: { background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', minWidth: 0, display: 'flex', flexDirection: 'column', ...(o.style || {}) } },
-    div({ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid var(--line)', minWidth: 0, flexWrap: 'wrap' },
-      h('h2', { style: { margin: 0, fontSize: 14, fontWeight: 500, letterSpacing: '.01em', ...ell, flex: '1 1 auto' } }, title),
+  return h('section', { key: o.key || 's-' + title, 'aria-label': o.aria || title, className: o.cls || 'tn-rise', style: { background: 'var(--surf)', borderRadius: 'var(--r-p)', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(o.style || {}) } },
+    div({ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px 8px', minWidth: 0, flexWrap: 'wrap' },
+      h('h2', { style: { margin: 0, fontSize: 15, fontWeight: 500, letterSpacing: '-.005em', ...ell, flex: '1 1 auto' } }, title),
       right ? div({ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0, justifyContent: 'flex-end' }, ...(Array.isArray(right) ? right : [right])) : null),
-    div({ padding: o.pad != null ? o.pad : '10px 12px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: o.gap != null ? o.gap : 8, ...(o.body || {}) }, ...(Array.isArray(kids) ? kids : [kids])));
+    div({ padding: o.pad != null ? (o.pad === 0 ? '0 0 6px' : o.pad) : '4px 16px 16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: o.gap != null ? o.gap : 8, ...(o.body || {}) }, ...(Array.isArray(kids) ? kids : [kids])));
 }
 function grid(min, kids, gap = 10) { return div({ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap, minWidth: 0 }, ...kids); }
 // stock cover in days: a hub turning its tanks every few days is short below 3.5 days and critical below 2
@@ -86,13 +95,13 @@ function seg(list, cur, onPick, aria) {
 // a list table: columns [{ label, w (css grid track), f: row → text|element, align, mono }]
 function table(cols, rows, o = {}) {
   const tpl = cols.map(c => c.w || 'minmax(0,1fr)').join(' ');
-  const head = div({ display: 'grid', gridTemplateColumns: tpl, gap: 10, padding: '6px 10px', borderBottom: '1px solid var(--line)', fontSize: 11.5, color: 'var(--ink3)', position: o.sticky ? 'sticky' : 'static', top: 0, background: 'var(--surf)', zIndex: 1 },
+  const head = div({ display: 'grid', gridTemplateColumns: tpl, gap: 10, padding: '6px 16px', borderBottom: '1px solid var(--line2)', fontSize: 11.5, color: 'var(--ink3)', position: o.sticky ? 'sticky' : 'static', top: 0, background: 'var(--surf)', zIndex: 1 },
     ...cols.map(c => span({ ...ell, textAlign: c.align || 'left' }, c.label)));
   const body = rows.length ? rows.map((r, i) => {
     const cells = cols.map(c => { const v = c.f(r); return span({ ...ell, textAlign: c.align || 'left', fontFamily: c.mono ? 'var(--fnum)' : 'var(--fsans)', fontSize: 12.5, color: c.color ? c.color(r) : 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6, justifyContent: c.align === 'right' ? 'flex-end' : 'flex-start' }, ...(Array.isArray(v) ? v : [typeof v === 'string' || typeof v === 'number' ? span({ ...ell, display: 'block' }, v) : v])); });
-    const on = o.selected && o.selected(r), style = { display: 'grid', gridTemplateColumns: tpl, gap: 10, padding: '7px 10px', borderBottom: '1px solid var(--line2)', alignItems: 'center', minWidth: 0, background: on ? 'var(--accSoft)' : 'transparent', boxShadow: on ? 'inset 3px 0 0 var(--acc)' : 'none', textAlign: 'left', width: '100%', font: 'inherit', color: 'var(--ink)' };
+    const on = o.selected && o.selected(r), style = { display: 'grid', gridTemplateColumns: tpl, gap: 10, padding: '8px 16px', borderBottom: '1px solid var(--line2)', alignItems: 'center', minWidth: 0, background: on ? 'var(--accSoft)' : 'transparent', boxShadow: on ? 'inset 3px 0 0 var(--acc)' : 'none', textAlign: 'left', width: '100%', font: 'inherit', color: 'var(--ink)' };
     return o.onRow ? h('button', { key: o.key ? o.key(r) : i, onClick: () => o.onRow(r), 'aria-pressed': on ? 'true' : 'false', className: 'sh-row', style: { ...style, border: 0, borderBottom: '1px solid var(--line2)', cursor: 'pointer' } }, ...cells) : h('div', { key: o.key ? o.key(r) : i, style }, ...cells);
-  }) : [div({ padding: '14px 10px', fontSize: 12.5, color: 'var(--ink3)' }, o.empty || 'Nothing to show.')];
+  }) : [div({ padding: '14px 16px', fontSize: 12.5, color: 'var(--ink3)' }, o.empty || 'Nothing to show.')];
   return div({ minWidth: 0, overflowX: o.scroll ? 'auto' : 'visible', maxHeight: o.max || 'none', overflowY: o.max ? 'auto' : 'visible' }, div({ minWidth: o.minW || 0 }, head, ...body));
 }
 function empty(text) { return div({ padding: '12px 2px', fontSize: 12.5, color: 'var(--ink3)' }, text); }
@@ -102,241 +111,509 @@ function btn(label, onClick, o = {}) {
 // tile: a pressable card for an asset (tank, blender, line, crane …)
 function tile(o) {
   const tn = o.tone || 'idle', on = !!o.on;
-  return h('button', { key: o.key, onClick: o.onClick, 'aria-pressed': on ? 'true' : 'false', title: o.title || (o.state ? `${o.id} · ${o.state}` : o.id), className: 'sh-tile tn-lift', style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '9px 10px 10px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: on ? 'var(--accSoft)' : 'var(--surf)', border: '1px solid ' + (on ? 'var(--acc)' : 'var(--line)'), borderTop: `3px solid ${TC[tn]}`, cursor: 'pointer', position: 'relative' } },
-    div({ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }, o.sw || null, span({ fontFamily: o.sans ? 'var(--fsans)' : 'var(--fid)', fontSize: o.sans ? 13 : 12.5, fontWeight: 500, flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.id), span({ ...ell, flex: 1, fontSize: 11.5, color: TINK[tn], textAlign: 'right' }, o.state || '')),
-    o.line1 != null ? span({ ...ell, fontSize: 12.5 }, o.line1) : null,
+  return h('button', { key: o.key, onClick: o.onClick, 'aria-pressed': on ? 'true' : 'false', title: o.title || (o.state ? `${o.id} · ${o.state}` : o.id), className: 'sh-tile sh-card', style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px 11px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: on ? 'var(--accSoft)' : 'var(--surf2)', border: 0, borderRadius: 'var(--r-c)', boxShadow: on ? 'inset 0 0 0 1px var(--acc)' : 'none', cursor: 'pointer', position: 'relative' } },
+    div({ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }, o.sw || null, span({ fontFamily: o.sans ? 'var(--fsans)' : 'var(--fid)', fontSize: 13, fontWeight: 500, flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.id), o.state ? span({ ...ell, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11.5, color: tn === 'idle' || tn === 'off' ? 'var(--ink3)' : TINK[tn] }, tn === 'idle' ? null : dot(tn, 6), span({ ...ell }, o.state)) : span({ flex: 1 })),
+    o.line1 != null ? span({ ...ell, fontSize: 12.5, color: 'var(--ink2)' }, o.line1) : null,
     o.line2 != null ? span({ ...ell, fontSize: 11.5, color: 'var(--ink3)' }, o.line2) : null,
-    o.frac != null ? bar(o.frac, o.barColor || TC[tn], 5) : null);
+    o.frac != null ? bar(o.frac, o.barColor || TC[tn], 3) : null);
 }
 
-// ── site plan (viewBox 1200 × 760): sea and jetties in the north, product flows north → south, ISO and rail on the east ──
+// ── site plan (viewBox 1200 × 800): a top-down plan of the superhub ──────────────────────────────────────────
+// Sea and jetties in the north; the north pipe rack runs along the quay and turns south down the spine rack between the
+// tank farms (west) and the process buildings (middle); the middle rack crosses east to the ISO station. Tanks are drawn
+// to one scale from their real diameters; buildings are footprints with their live equipment inside. Every live movement
+// in or out of a tank is drawn in its product colour along the racks, with a soft glow and moving pulses.
+const SANS = "'Hanken Grotesk', system-ui, sans-serif";
 const PAL = {
-  light: { sea: '#c9d5de', seaBd: '#9fb1be', land: '#e1e4e7', zone: '#f4f5f6', zoneBd: '#a3a9af', txt: '#23272b', mute: '#545c64', faint: '#7d858c', tank: '#ffffff', tankBd: '#6a7279', pier: '#8d949a', hull: '#39414a', rail: '#6b7279', road: '#c3c8cd', pipe: '#9aa0a6', sel: '#1f63c4', selSoft: 'rgba(31,99,196,.10)', hatch: 'rgba(0,0,0,.30)', idle: '#c9cdd1', free: '#ffffff' },
-  dark: { sea: '#1b2731', seaBd: '#36495a', land: '#22262b', zone: '#2a2f34', zoneBd: '#4d555c', txt: '#e5e8eb', mute: '#a8afb6', faint: '#7f878f', tank: '#30353b', tankBd: '#a3aab1', pier: '#5f676f', hull: '#cfd4d9', rail: '#8a9198', road: '#363c42', pipe: '#4f565d', sel: '#7fb0ff', selSoft: 'rgba(127,176,255,.13)', hatch: 'rgba(0,0,0,.45)', idle: '#4a5158', free: '#30353b' },
+  light: { bg: '#e9ebed', land: '#f3f4f5', fence: '#b7bcc2', road: '#e3e5e8', roadLine: '#c3c7cc', bund: '#eceef0', bundBd: '#c9ccd1', wall: '#b3b8be', water: '#dfe7ec', wave: '#c9d6de', waterBd: '#b9c6cf', quay: '#d9dbde', pipe: '#c5c9ce', rack: '#e6e8eb', bld: '#e6e8eb', roof: '#d9dce0', bldBd: '#c2c6cb', txt: '#171a20', txt2: '#3a3d42', mute: '#5c5e62', faint: '#7c8187', shellA: '#e3e5e8', shellB: '#ffffff', shellBd: '#7d838a', track: '#dcdfe2', hull: '#f8f8f9', hullBd: '#6b7077', sel: '#3e6ae1', selSoft: 'rgba(62,106,225,.10)', run: '#3e6ae1', ok: '#1f9d55', warn: '#c27a00', crit: '#cf3b2e', idle: '#cdd1d5', empty: '#ffffff', hatch: 'rgba(23,26,32,.28)', rail: '#9aa0a7', sleeper: '#d7dadd', pulse: '#ffffff', glow: 0.13, box: '#c2c7cd' },
+  dark: { bg: '#0b0d0f', land: '#111316', fence: '#2c3238', road: '#181b1f', roadLine: '#2b3036', bund: '#15181b', bundBd: '#272c32', wall: '#3a4148', water: '#0c1419', wave: '#15212a', waterBd: '#22323d', quay: '#1d2125', pipe: '#2a3036', rack: '#15181b', bld: '#191c20', roof: '#1f2328', bldBd: '#2c3137', txt: '#f4f5f6', txt2: '#c3c7cd', mute: '#8c929a', faint: '#666d75', shellA: '#14171a', shellB: '#2a2e33', shellBd: '#6d747c', track: '#23272c', hull: '#1c1f23', hullBd: '#7d848c', sel: '#5f87f2', selSoft: 'rgba(95,135,242,.13)', run: '#5f87f2', ok: '#34c274', warn: '#f2a43a', crit: '#f0473d', idle: '#353b42', empty: '#111316', hatch: 'rgba(0,0,0,.5)', rail: '#4d555d', sleeper: '#22262b', pulse: '#ffffff', glow: 0.2, box: '#3d444c' },
 };
-let P = PAL.light;
-const sty = o => ({ style: o });
-const txt = (x, y, s, o = {}) => h('text', { key: o.key || k(), x, y, textAnchor: o.a || 'start', style: { fontSize: o.fs || 12, fontWeight: o.fw || 400, fill: o.c || P.txt, fontFamily: o.mono ? 'var(--fnum)' : 'var(--fsans)', pointerEvents: 'none' } }, s);
-const rect = (x, y, w, hh, st, o = {}) => h('rect', { key: o.key || k(), x, y, width: Math.max(0, w), height: Math.max(0, hh), className: o.cls, style: st }, o.title ? h('title', null, o.title) : null);
-const stc = t => ({ run: 'var(--acc)', ok: 'var(--ok)', warn: 'var(--warn)', crit: 'var(--crit)', off: P.idle, idle: P.idle })[t] || t;
-function zoneG(id, r, title, right, kids, label) {
-  const [x, y, w, hh] = r, on = ST.zone === id;
-  const pick = () => A.zone(id);
-  return h('g', { key: 'z-' + id, className: 'sh-zone' + (on ? ' on' : ''), role: 'button', tabIndex: 0, 'aria-label': (label || title) + ' — show details', 'aria-pressed': on ? 'true' : 'false', onClick: pick, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } },
-    h('rect', { x, y, width: w, height: hh, className: 'sh-zbg', style: { fill: on ? P.selSoft : P.zone, stroke: on ? P.sel : P.zoneBd, strokeWidth: on ? 2 : 1 } }),
-    txt(x + 9, y + 18, title, { fs: 14, fw: 600 }),
-    right ? txt(x + w - 9, y + 18, right, { fs: 12, c: P.mute, a: 'end', mono: true }) : null,
+let P = PAL.dark;
+const txt = (x, y, s, o = {}) => h('text', { key: o.key, x, y, textAnchor: o.a || 'start', fontFamily: SANS, fontSize: o.fs || 12, fontWeight: o.fw || 400, fill: o.c || P.txt, letterSpacing: o.ls, transform: o.rot ? `rotate(${o.rot} ${x} ${y})` : undefined, dominantBaseline: o.mid ? 'middle' : undefined, paintOrder: o.halo ? 'stroke' : undefined, stroke: o.halo || undefined, strokeWidth: o.halo ? 3 : undefined, strokeLinejoin: o.halo ? 'round' : undefined, style: { pointerEvents: 'none' } }, s);
+const rect = (x, y, w, hh, st, o = {}) => h('rect', { key: o.key, x, y, width: Math.max(0, w), height: Math.max(0, hh), rx: o.rx, className: o.cls, style: st }, o.title ? h('title', null, o.title) : null);
+const stc = t => ({ run: P.run, ok: P.ok, warn: P.warn, crit: P.crit, off: P.idle, idle: P.idle })[t] || t;
+// text measurement, so plan labels are fitted and never collide
+const MEAS = new Map(); let CTX;
+function textW(s, fs, wt = 400) {
+  const key = wt + '|' + fs + '|' + s; let w = MEAS.get(key);
+  if (w === undefined) {
+    if (CTX === undefined) { CTX = null; try { CTX = document.createElement('canvas').getContext('2d'); if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => MEAS.clear()); } catch (e) { CTX = null; } }
+    if (CTX) { CTX.font = `${wt} ${fs}px ${SANS}`; w = CTX.measureText(s).width; } else w = s.length * fs * 0.56;
+    if (MEAS.size > 4000) MEAS.clear(); MEAS.set(key, w);
+  }
+  return w;
+}
+function clip(s, max, fs, wt = 400) {
+  s = String(s); if (textW(s, fs, wt) <= max - 1.5) return s;
+  let lo = 0, hi = s.length; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (textW(s.slice(0, m).trimEnd() + '…', fs, wt) <= max - 1.5) lo = m; else hi = m - 1; }
+  return lo > 0 ? s.slice(0, lo).trimEnd() + '…' : '';
+}
+// polyline with rounded elbows
+function rpath(pp, r = 6) {
+  if (pp.length < 2) return '';
+  let d = `M${pp[0][0].toFixed(1)} ${pp[0][1].toFixed(1)}`;
+  for (let i = 1; i < pp.length - 1; i++) {
+    const [ax, ay] = pp[i - 1], [bx, by] = pp[i], [cx, cy] = pp[i + 1], l1 = Math.hypot(bx - ax, by - ay), l2 = Math.hypot(cx - bx, cy - by);
+    if (l1 < 0.5 || l2 < 0.5) continue;
+    const rr = Math.min(r, l1 / 2, l2 / 2), p1 = [bx - (bx - ax) / l1 * rr, by - (by - ay) / l1 * rr], p2 = [bx + (cx - bx) / l2 * rr, by + (cy - by) / l2 * rr];
+    d += `L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Q${bx.toFixed(1)} ${by.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const z = pp[pp.length - 1]; return d + `L${z[0].toFixed(1)} ${z[1].toFixed(1)}`;
+}
+// a plan zone: a quiet name and one headline figure; the whole area opens the zone's details
+function zoneG(id, r, title, fig, kids, label, o = {}) {
+  const [x, y, w, hh] = r, on = ST.zone === id, pick = () => A.zone(id);
+  zoneLabel(id, r, title, fig, o);
+  return h('g', { key: 'z-' + id, className: 'sh-zone shp-in', role: 'button', tabIndex: 0, 'aria-label': (label || title) + ' — show details', 'aria-pressed': on ? 'true' : 'false', onClick: pick, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }, style: { animationDelay: (o.i || 0) * 35 + 'ms' } },
+    h('rect', { key: 'zbg', x, y, width: w, height: hh, rx: 10, className: 'sh-zbg', fill: on ? P.selSoft : 'transparent', stroke: on ? P.sel : 'transparent', strokeWidth: on ? 1.6 : 1 }),
     ...kids);
 }
+let TOP = []; // zone names and figures, drawn above the flows
+function zoneLabel(id, r, title, fig, o = {}) {
+  const [x, y, w] = r, on = ST.zone === id, halo = id === 'marine' ? P.water : P.land;
+  if (title) TOP.push(txt(x + 10, y + 16, title, { key: 'zt' + id, fs: 12.5, fw: 500, c: on ? P.sel : P.txt2, halo }));
+  if (fig) TOP.push(txt(o.inline ? x + 10 + textW(title, 12.5, 500) + 8 : x + w - 10, y + 17, fig, { key: 'zf' + id, fs: o.figFs || 17, fw: 300, c: o.figC || P.txt, a: o.inline ? 'start' : 'end', ls: '-0.02em', halo }));
+}
 // a plan item that opens its own details; the press stops here instead of opening the zone underneath.
-// box = [x, y, w, h]; the transparent hit box on top widens tiny targets by pad and shows hover and selection
+// box = [x, y, w, h], or { c: [cx, cy, r] } for a round item; the transparent hit area widens tiny targets by pad
 function hit(kind, id, box, kids, o = {}) {
-  const [x, y, w, hh] = box, on = isSel(kind, id), [px, py] = Array.isArray(o.pad) ? o.pad : [o.pad ?? 1.5, o.pad ?? 1.5];
-  return h('g', { key: o.key || 'h-' + kind + id, className: 'sh-hit' + (on ? ' on' : ''), onClick: e => { e.stopPropagation(); A.sel(kind, id); } }, ...kids,
-    h('rect', { key: 'hb', x: x - px, y: y - py, width: w + 2 * px, height: hh + 2 * py, className: 'sh-hitbox', style: on ? { fill: 'transparent', stroke: P.sel, strokeWidth: 2 } : { fill: 'transparent' } }, o.title ? h('title', null, o.title) : null));
+  const on = isSel(kind, id), sel = on ? { fill: 'transparent', stroke: P.sel, strokeWidth: 2 } : { fill: 'transparent' };
+  let hb;
+  if (box.c) { const [cx, cy, r] = box.c; hb = h('circle', { key: 'hb', cx, cy, r: r + (o.pad ?? 2), className: 'sh-hitbox', style: sel }, o.title ? h('title', null, o.title) : null); }
+  else { const [x, y, w, hh] = box, [px, py] = Array.isArray(o.pad) ? o.pad : [o.pad ?? 1.5, o.pad ?? 1.5]; hb = h('rect', { key: 'hb', x: x - px, y: y - py, width: w + 2 * px, height: hh + 2 * py, rx: o.rx ?? 2, className: 'sh-hitbox', style: sel }, o.title ? h('title', null, o.title) : null); }
+  return h('g', { key: o.key || 'h-' + kind + id, className: 'sh-hit' + (on ? ' on' : ''), onClick: e => { e.stopPropagation(); A.sel(kind, id); } }, ...kids, hb);
 }
-// a tank square with a level fill and its state marks
-function tankSq(x, y, s, kk, color, pad = 1.5) {
-  const f = Math.max(0, Math.min(1, (kk.vol - 0) / kk.nominal)), free = kk.free || kk.state === 'Free', st = kk.state;
-  const kids = [rect(x, y, s, s, { fill: free ? P.free : P.tank, stroke: st === 'Blending' ? 'var(--acc)' : st === 'Adjusting' || kk.q === 'On hold' ? 'var(--warn)' : P.tankBd, strokeWidth: st === 'Blending' ? 1.6 : 1, strokeDasharray: free ? '2 2' : 'none' })];
-  if (!free) kids.push(rect(x + 1, y + s - 1 - (s - 2) * f, s - 2, (s - 2) * f, { fill: color, opacity: .9 }));
-  if (st === 'QC hold' || st === 'Adjusting' || kk.q === 'On hold') kids.push(rect(x + 1, y + 1, s - 2, s - 2, { fill: 'url(#shHatch)' }));
-  if (st === 'Cleaning') kids.push(h('path', { key: k(), d: `M${x + 3} ${y + s - 3}L${x + s - 3} ${y + 3}`, style: { stroke: P.mute, strokeWidth: 1.2 } }));
-  if (kk.pIn > 0 || kk.state === 'Receiving') kids.push(h('circle', { key: k(), cx: x + s - 3, cy: y + 3, r: 2.4, className: 'sh-blink', style: { fill: 'var(--acc)' } }));
-  return hit('tank', kk.id, [x, y, s, s], kids, { key: 't' + kk.id, pad, title: `${kk.id} · ${free ? 'Free, clean' : shortOf(kk.code)} · ${Math.round(f * 100)} % · ${kk.status}` });
-}
-function stateSq(x, y, w, hh, t, frac, title, o = {}) {
-  const kids = [rect(x, y, w, hh, { fill: t === 'idle' || t === 'off' ? P.tank : stc(t), opacity: t === 'idle' || t === 'off' ? 1 : .22, stroke: t === 'idle' || t === 'off' ? P.tankBd : stc(t), strokeWidth: 1 }, o.hit ? {} : { title })];
-  if (frac != null && t !== 'idle' && t !== 'off') kids.push(rect(x, y + hh - Math.max(1.5, hh * .22), w * Math.max(0, Math.min(1, frac)), Math.max(1.5, hh * .22), { fill: stc(t) }));
-  if (t === 'warn' || t === 'crit') kids.push(rect(x + 1, y + 1, w - 2, hh - 2, { fill: 'none', stroke: stc(t), strokeWidth: 1.4 }));
-  if (o.dot) kids.push(h('circle', { key: k(), cx: x + w / 2, cy: y + hh / 2, r: Math.min(w, hh) * .18, style: { fill: stc(t) } }));
-  if (o.hit) return hit(o.hit[0], o.hit[1], [x, y, w, hh], kids, { key: o.key, pad: o.pad, title });
-  return h('g', { key: o.key || k() }, ...kids);
-}
-const BUND_LABEL = { 'BOT-A': 'A · SN150/500', 'BOT-B': 'B · SN500', 'BOT-C': 'C · BS150', 'BOT-D': 'D · 150N/600N', 'BOT-E': 'E · Group III', 'BOT-F': 'F · specialty' };
+// a building footprint with a faint roof texture
+const building = (key, x, y, w, hh, o = {}) => h('g', { key },
+  rect(x + 2, y + 3, w, hh, { fill: '#000', opacity: ctx.theme === 'dark' ? 0.35 : 0.06 }, { rx: 4 }),
+  rect(x, y, w, hh, { fill: o.fill || P.bld, stroke: o.stroke || P.bldBd, strokeWidth: 1 }, { rx: 4 }),
+  o.flat ? null : rect(x + 1, y + 1, w - 2, hh - 2, { fill: 'url(#shpRoof)' }, { rx: 3 }));
+const BUND_LABEL = { 'BOT-A': 'A · SN150/500', 'BOT-B': 'B · SN500', 'BOT-C': 'C · BS150', 'BOT-D': 'D · 150N/600N', 'BOT-E': 'E · Group III', 'BOT-F': 'F · specialty', AUX: 'Slop & service' };
 const VW = { IMP: 70, CST: 56, ADD: 54, FBC: 48, SPOB: 34, FDR: 84, BXP: 60, BXB: 38 };
 const VC = { IMP: 'oklch(0.55 0.10 230)', CST: 'oklch(0.62 0.09 75)', ADD: 'oklch(0.58 0.11 310)', FBC: 'oklch(0.60 0.10 150)', SPOB: 'oklch(0.62 0.08 190)', FDR: 'oklch(0.55 0.04 260)', BXP: 'oklch(0.52 0.12 25)', BXB: 'oklch(0.60 0.11 350)' };
-function plan() {
-  P = PAL[ctx.theme === 'dark' ? 'dark' : 'light'];
-  const K = S.kpi, kids = [];
-  kids.push(h('defs', { key: 'defs' }, h('pattern', { id: 'shHatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, h('line', { x1: 0, y1: 0, x2: 0, y2: 5, style: { stroke: P.hatch, strokeWidth: 2 } }))));
-  kids.push(rect(0, 0, 1200, 760, { fill: P.land }));
-  // ── sea, jetties, vessels and anchorage ──
-  const seaKids = [rect(0, 0, 1200, 92, { fill: P.sea }), h('line', { key: 'coast', x1: 0, x2: 1200, y1: 92, y2: 92, style: { stroke: P.seaBd, strokeWidth: 1.5 } }), txt(680, 52, 'Java Sea', { fs: 13, c: P.faint })];
-  const JX = { J1: 50, J2: 130, J3: 260, J4: 340, J5: 430, J6: 530, J7: 600, J8: 820, J9: 920 };
-  seaKids.push(rect(770, 62, 200, 30, { fill: P.pier, opacity: .55 }));
-  ['J8', 'J9'].forEach((id, i) => seaKids.push(hit('jetty', id, [770 + i * 100, 62, 100, 30], [], { key: 'q' + id, pad: 0, title: `${id} · container feeder quay` })));
-  S.jetties.forEach(j => {
-    const cx = JX[j.id], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
-    if (j.id !== 'J8' && j.id !== 'J9') seaKids.push(hit('jetty', j.id, [cx - 4, 30, 8, 62], [rect(cx - 4, 30, 8, 62, { fill: P.pier })], { key: 'p' + j.id, pad: [7, 0], title: `${j.id} · ${j.role}` }));
-    seaKids.push(txt(cx + (j.id === 'J8' || j.id === 'J9' ? -30 : 7), 86, j.id, { fs: 12, c: P.mute, fw: 600, mono: true }));
-    if (v) {
-      const w = VW[v.cls] || 50, x = cx - w / 2, y = 10, done = v.parcels.length ? v.parcels.reduce((a, p) => a + p.done, 0) / Math.max(1, v.parcels.reduce((a, p) => a + p.t, 0)) : v.moves ? v.moves.done / Math.max(1, v.moves.planned) : 0;
-      const tn = v.pause ? 'warn' : /Discharging|Loading|Exchange/.test(v.state) ? 'run' : 'idle';
-      seaKids.push(hit('vessel', v.id, [x, y, w, 22.5], [h('path', { key: 'hull', d: `M${x} ${y}h${w - 8}l8 8l-8 8h${-(w - 8)}z`, style: { fill: VC[v.cls], stroke: P.hull, strokeWidth: 1 } }),
-        txt(x + (w - 8) / 2, y + 12, v.cls, { fs: 10.5, c: '#fff', fw: 600, a: 'middle' }), rect(x, y + 19, w, 3.5, { fill: P.tank }), rect(x, y + 19, w * Math.min(1, done), 3.5, { fill: stc(tn) })], { key: 'v' + v.id, pad: 1, title: `${v.name} · ${v.label} · ${v.step}` }));
+const HEAT = 'oklch(0.66 0.09 55)'; // steam heating points in the ISO yard
+const ISO_COL = { EC: 'oklch(0.80 0.03 230)', ED: 'oklch(0.70 0.07 60)', FO: 'oklch(0.58 0.12 150)', IF: 'oklch(0.58 0.12 280)', ER: 'oklch(0.72 0.02 260)', RP: 'oklch(0.60 0.15 25)' };
+
+// ── static geometry (computed once) ──
+const SCALE = 1.55;                                  // px per metre in the tank farms
+const SPX = i => 431 + 4 * i;                        // spine rack lanes
+const RNY = [143, 148];                              // north rack: marine in, marine out
+const RMY = [403, 407, 411, 415, 419];               // middle rack: ISO in, to blending, blend to tanks, to filling, to ISO/bulk
+const BHY = [307, 311, 315, 319, 323];               // base-oil header: marine in, marine out, ISO/road in, to blending, out
+const FHY = [542, 546, 550, 554];                    // finished-product header: marine out, blend in, to filling, out
+const AHY = 270;                                     // additive header, straight down into the blend halls
+const JX = { J1: 60, J2: 160, J3: 262, J4: 352, J5: 446, J6: 540, J7: 622, J8: 846, J9: 962 };
+const JHEAD = 74;                                    // jetty head (manifold) y
+let GEO = null;
+// the fill ring sits outside the shell of a large tank and on the rim of a small one
+const ringR = r => r >= 12 ? r + 2.6 : Math.max(2.2, r - 1.1);
+const ringW = r => r >= 12 ? 3 : r >= 6 ? 2.2 : 1.6;
+const ringOuter = r => Math.max(r, ringR(r) + ringW(r) / 2);
+function geometry() {
+  if (GEO) return GEO;
+  const T = S._all, G = { tanks: {}, bunds: [], blenders: {}, gunits: {}, hoppers: {}, lines: {}, cranes: {}, bays: {} };
+  const byBund = {}; Object.values(T).forEach(t => { (byBund[t.bund] = byBund[t.bund] || []).push(t); });
+  Object.values(byBund).forEach(l => l.sort((a, b) => a.id < b.id ? -1 : 1));
+  // a row of bunds along a header: 'up' bunds sit above it (bottom on yEdge), 'down' bunds below it (top on yEdge)
+  const row = (ids, x0, yEdge, side, kf, hy, o = {}) => {
+    let x = x0;
+    ids.forEach(id => {
+      const ks = byBund[id] || [], n = ks.length, cols = (o.cols && o.cols[id]) || (n <= 2 ? n : Math.ceil(n / 2)), rows = Math.ceil(n / cols), dm = Math.max(...ks.map(t => t.diam));
+      const rm = dm / 2 * SCALE, cell = Math.max(10, dm * kf * SCALE, 2 * ringOuter(rm) + 3), m = 6, w = cols * cell + 2 * m, hh = rows * cell + 2 * m, y = side === 'up' ? yEdge - hh : yEdge;
+      G.bunds.push({ id, x, y, w, h: hh, side, zone: ks[0] && ks[0].zone, n });
+      ks.forEach((t, i) => {
+        const rr = Math.floor(i / cols), ci = i % cols, rowI = side === 'up' ? rows - 1 - rr : rr;
+        const cx = x + m + cell * (ci + 0.5), cy = y + m + cell * (rowI + 0.5), r = Math.max(3.6, t.diam / 2 * SCALE);
+        G.tanks[t.id] = { cx, cy, r, far: rr > 0, gx: cx + cell / 2, dir: side === 'up' ? 1 : -1, hy, cell };
+      });
+      x += w + (o.gap || 12);
+    });
+  };
+  row(['BOT-A', 'BOT-B', 'BOT-C'], 22, 302, 'up', 1.32, BHY);
+  row(['BOT-D', 'BOT-E', 'BOT-F', 'AUX'], 22, 328, 'down', 1.32, BHY, { cols: { AUX: 4 } });
+  row(['ADD'], 474, 262, 'up', 1.32, null, { cols: { ADD: 5 } });
+  row(['FPT-1', 'FPT-2', 'FPT-3'], 22, 538, 'up', 1.25, FHY);
+  row(['FPT-4', 'FPT-5', 'FPT-6', 'FPT-7', 'FPT-8'], 22, 558, 'down', 1.25, FHY, { cols: { 'FPT-6': 4, 'FPT-7': 4, 'FPT-8': 4 }, gap: 10 });
+  // blend halls: three buildings side by side above the middle rack
+  const halls = [['North', ['ILB-1', 'ILB-2', 'ABB-01', 'ABB-02', 'ABB-03', 'ABB-04'], 2], ['South', ['ILB-3', 'ABB-05', 'ABB-06', 'ABB-07', 'ABB-08', 'ABB-09', 'ABB-10'], 3], ['Kettle', ['SBB-01', 'SBB-02', 'SBB-03', 'SBB-04', 'SBB-05', 'SBB-06', 'SBB-07', 'SBB-08', 'SBB-09', 'SBB-10'], 4]];
+  G.halls = []; let hx = 474;
+  halls.forEach(([name, ids, cols]) => {
+    const w = cols * 24 + 12; G.halls.push({ name, x: hx, y: 306, w, h: 90 });
+    ids.forEach((id, i) => { const ci = i % cols, ri = Math.floor(i / cols), cx = hx + 6 + 24 * (ci + 0.5), cy = 306 + 26 + 22 * ri; G.blenders[id] = { cx, cy, r: 8, gx: cx + 12, ilb: id.startsWith('ILB') }; });
+    hx += w + 8;
+  });
+  // grease plant: contactors, open kettles and finishing kettles, then the four hoppers
+  G.grease = { x: 744, y: 306, w: 62, h: 90 };
+  ['CT-1', 'CT-2', 'CT-3', 'OK-1', 'OK-2', 'FK-1', 'FK-2', 'FK-3', 'FK-4', 'FK-5', 'FK-6'].forEach((id, i) => { const ci = i % 3, ri = Math.floor(i / 3), cx = 744 + 11 + 20 * ci, cy = 306 + 12 + 19 * ri; G.gunits[id] = { cx, cy, r: 7 }; });
+  ['GH-1', 'GH-2', 'GH-3', 'GH-4'].forEach((id, i) => { G.hoppers[id] = { x: 750 + i * 13, y: 375, w: 10, h: 14 }; });
+  // filling halls below the middle rack
+  const fh = [['P', 'Hall P · packaging'], ['D', 'Hall D · drums & IBC'], ['G', 'Hall G · grease']]; G.fill = []; let fx = 474;
+  fh.forEach(([hall, name]) => {
+    const ids = S.lines.filter(l => l.hall === hall).map(l => l.id), w = ids.length * 8.4 + 12;
+    G.fill.push({ hall, name, x: fx, y: 452, w, h: 92 });
+    ids.forEach((id, i) => { G.lines[id] = { x: fx + 6 + 8.4 * (i + 0.5), top: 458, h: 62 }; });
+    fx += w + 8;
+  });
+  // ISO station: 18 positions in four bays below the middle rack
+  let cx0 = 834; ['A', 'B', 'C', 'D'].forEach(bay => { S.isoCranes.filter(c => c.bay === bay).forEach(c => { G.cranes[c.id] = { x: cx0, top: 438, bay }; cx0 += 9; }); cx0 += 5; });
+  // bulk tanker loading and discharge bays, materials receiving docks
+  S.bays.forEach(b => {
+    if (b.cls === 'BLK' || b.cls === 'UNL') { const i = +b.id.slice(3) - 1, x0 = b.cls === 'BLK' ? 34 : 230; G.bays[b.id] = { x: x0 + i * 14 + Math.floor(i / 4) * 4, top: 636, w: 10, h: 30 }; }
+    else if (b.cls === 'MAT') { const i = +b.id.slice(3) - 1; G.bays[b.id] = { x: 34 + i * 14.6, top: 700, w: 10, h: 16 }; }
+    else if (b.cls === 'PKG') { const i = +b.id.slice(2) - 1; G.bays[b.id] = { x: 476 + i * 5.2, top: 654, w: 3.6, h: 14 }; }
+    else if (b.cls === 'STF') { const i = +b.id.slice(3) - 1, ri = Math.floor(i / 14), ci = i % 14; G.bays[b.id] = { x: 836 + ci * 12.6, top: 640 + ri * 40, w: 9, h: 28 }; }
+  });
+  return (GEO = G);
+}
+
+// ── live flows: every tank moving product in or out, routed tank → header → spine → rack → equipment ──
+// endpoint of a flow at a piece of equipment (or a jetty), as the leg from its rack lane to the equipment
+function endpoint(who, G) {
+  if (!who) return null;
+  const j = S.jetties.find(x => { const v = x.vessel && S.vessels.find(y => y.id === x.vessel); return v && (v.name === who || v.id === who); });
+  if (j) return { rack: 'N', leg: y => [[JX[j.id], y], [JX[j.id], JHEAD]], x: JX[j.id], area: j.id };
+  const b = G.blenders[who]; if (b) return { rack: 'M', leg: y => [[b.gx, y], [b.gx, b.cy], [b.cx + b.r + 1, b.cy]], x: b.gx, area: who };
+  const g = G.gunits[who]; if (g) return { rack: 'M', leg: y => [[775, y], [775, G.grease.y + G.grease.h]], x: 775, area: 'grease' };
+  const l = G.lines[who]; if (l) return { rack: 'M', leg: y => [[l.x, y], [l.x, l.top]], x: l.x, area: who };
+  let c = G.cranes[who]; if (!c) { const ic = S.isoCranes.find(x => x.iso && x.iso.id === who); if (ic) c = G.cranes[ic.id]; }
+  if (c) return { rack: 'M', leg: y => [[c.x, y], [c.x, c.top]], x: c.x, area: 'iso' };
+  let bay = G.bays[who]; if (!bay) { const tk = S.trucks.find(x => x.id === who || x.plate === who); if (tk && tk.bay) bay = G.bays[tk.bay]; }
+  if (bay && bay.top >= 600 && bay.x < 420) return { rack: 'S', leg: y => [[bay.x + bay.w / 2, y], [bay.x + bay.w / 2, bay.top + bay.h]], x: bay.x, area: 'bulk' };
+  return null;
+}
+function flows(G) {
+  const out = [], TT = S._all;
+  const tankLeg = (a, hy) => a.far ? [[a.cx + a.r, a.cy], [a.gx, a.cy], [a.gx, hy]] : [[a.cx, a.cy + a.dir * a.r], [a.cx, hy]];
+  // stream → lane indices on each rack it uses
+  const L = { mIn: { sp: 0, n: 0, b: 0 }, mOut: { sp: 1, n: 1, b: 1, f: 0 }, xIn: { sp: 2, m: 0, b: 2, s: 674 }, toB: { sp: 3, m: 1, b: 3, f: 3 }, bIn: { sp: 4, m: 2, f: 1 }, toF: { sp: 5, m: 3, f: 2 }, xOut: { sp: 6, m: 4, b: 4, f: 3, s: 678 } };
+  const route = (t, a, e, dir) => {
+    if (t.zone === 'ADD') { // additives drop straight from their header into the blend halls
+      if (e.rack !== 'M') return null;
+      const pp = [...tankLeg(a, AHY), [e.x, AHY], ...e.leg(AHY).slice(1)];
+      return dir > 0 ? pp.reverse() : pp;
+    }
+    const fin = t.zone === 'FPT';
+    const st = dir > 0 ? (e.rack === 'N' ? 'mIn' : e.area === 'iso' || e.area === 'bulk' ? 'xIn' : 'bIn') : (e.rack === 'N' ? 'mOut' : e.area === 'iso' || e.area === 'bulk' ? 'xOut' : fin ? 'toF' : 'toB');
+    const ln = L[st], hy = fin ? FHY[ln.f ?? 0] : BHY[ln.b ?? 0], sx = SPX(ln.sp);
+    const yr = e.rack === 'N' ? RNY[ln.n ?? 0] : e.rack === 'M' ? RMY[ln.m ?? 0] : (ln.s || 676);
+    const pp = [...tankLeg(a, hy), [sx, hy], [sx, yr], ...e.leg(yr)];
+    return dir > 0 ? pp.reverse() : pp;
+  };
+  Object.values(TT).forEach(t => {
+    const a = G.tanks[t.id]; if (!a) return;
+    const col = (prodOf(t.code) || {}).color || P.mute;
+    if (t.pIn > 0.01) {
+      let src = t.recv || null;
+      if (!src) { const bt = (t.batch || t.inBatch) && S.batches.find(b => b.id === (t.inBatch || t.batch)); src = bt ? bt.blender : t.duty; }
+      const e = endpoint(src, G);
+      if (e) { const pp = route(t, a, e, 1); if (pp) out.push({ id: t.id + '<' + e.area, pp, col, rate: t.pIn * 12, tank: t, dir: 'in', who: src }); }
+    }
+    if (t.pOut > 0.01 && t.duty) {
+      const e = endpoint(t.duty, G);
+      if (e) { const pp = route(t, a, e, -1); if (pp) out.push({ id: t.id + '>' + e.area, pp, col, rate: t.pOut * 12, tank: t, dir: 'out', who: t.duty }); }
     }
   });
-  const anch = S.vessels.filter(v => v.state === 'At anchorage'), exp = S.vessels.filter(v => v.state === 'Expected' && v.eta - D.NOW < 1440);
-  seaKids.push(txt(1188, 18, `Anchorage · ${anch.length}`, { fs: 12, c: P.mute, a: 'end' }), txt(1188, 84, `Next 24 h · ${exp.length} arriving`, { fs: 12, c: P.mute, a: 'end' }));
-  anch.slice(0, 5).forEach((v, i) => seaKids.push(hit('vessel', v.id, [1180 - i * 34 - 26, 34, 24, 12], [h('path', { key: 'a', d: `M${1180 - i * 34 - 26} 34h18l6 6l-6 6h-18z`, style: { fill: VC[v.cls], opacity: .85 } })], { key: 'a' + v.id, pad: 3, title: `${v.name} · at anchorage since ${TM(v.anchorSince)}` })));
-  kids.push(zoneG('marine', [0, 0, 1200, 92], '', null, seaKids, 'Marine · 9 jetties'));
-  // pipe rack
-  kids.push(h('line', { key: 'rack', x1: 20, x2: 742, y1: 104, y2: 104, className: S.vessels.some(v => v.state === 'Discharging') ? 'sh-flow' : '', style: { stroke: P.pipe, strokeWidth: 3, strokeDasharray: '7 5' } }));
-  // ── base-oil tank farm ──
-  const BOT = S._tanks.BOT, bunds = ['BOT-A', 'BOT-B', 'BOT-C', 'BOT-D', 'BOT-E', 'BOT-F'], botK = [];
-  bunds.forEach((b, i) => {
-    const bx = 22 + (i % 3) * 102, by = 144 + Math.floor(i / 3) * 86, ts = BOT.filter(t => t.bund === b);
-    botK.push(rect(bx, by, 96, 80, { fill: 'none', stroke: P.zoneBd, strokeDasharray: '3 2' }), txt(bx + 5, by + 13, BUND_LABEL[b], { fs: 11, c: P.mute }));
-    ts.forEach((t, j) => botK.push(tankSq(bx + 6 + (j % 3) * 30, by + 20 + Math.floor(j / 3) * 29, 24, t, famColor(t.code), 2)));
-  });
-  const boCov = Math.min(...K.base.filter(b => ['G1-SN150', 'G1-SN500', 'G1-BS150', 'G2-150N', 'G2-600N'].includes(b.code)).map(b => b.days));
-  kids.push(zoneG('bot', [12, 116, 320, 206], 'Base-oil tank farm', `${BOT.length} tanks · ≥ ${DAYS(boCov)}`, botK));
-  // ── additive store ──
-  const ADD = S._tanks.ADD, addK = ADD.map((t, j) => tankSq(354 + (j % 5) * 23, 141 + Math.floor(j / 5) * 20, 17, t, famColor(t.code)));
-  addK.push(txt(354, 232, `≥ ${DAYS(Math.min(...K.add.filter(a => a.days < 90).map(a => a.days)))} cover`, { fs: 11, c: P.mute }));
-  kids.push(zoneG('add', [344, 116, 132, 122], 'Additives', null, addK));
-  // ── QC lab and utilities ──
-  const L = K.lab, U_ = S.utilities;
-  kids.push(zoneG('lab', [484, 116, 120, 122], 'QC lab', null, [txt(494, 154, `Queue ${L.queue}`, { mono: true }), txt(494, 171, `In test ${L.inTest}/${S.lab.cap}`, { mono: true }), txt(494, 188, `TAT ${HRS(L.tatAvg)}`, { mono: true }), txt(494, 205, `RFT ${PCT(K.blend.rft)}`, { mono: true }), txt(494, 226, `${L.done || 0} done today`, { fs: 11, c: P.mute })]));
-  kids.push(zoneG('util', [612, 116, 130, 122], 'Utilities', null, [txt(622, 154, `Steam ${U_.steam.demand.toFixed(1)}/${U_.steam.cap} t/h`, { mono: true }), txt(622, 171, `Power ${U_.power.mw.toFixed(1)} MW`, { mono: true }), txt(622, 188, S.gridDown ? 'Gensets on line' : 'PLN grid', { c: S.gridDown ? 'var(--critInk)' : P.txt }), txt(622, 205, `N₂ ${U_.n2.nm3h} Nm³/h`, { mono: true }), txt(622, 226, S.weather.state === 'Clear' ? `${S.weather.tempC} °C clear` : S.weather.state, { fs: 11, c: S.weather.state === 'Thunderstorm' ? 'var(--warnInk)' : P.mute })]));
-  // ── blend halls ──
-  const B = S.blenders, rowsB = [['North', B.filter(b => b.hall === 'North hall')], ['South', B.filter(b => b.hall === 'South hall')], ['Kettle', B.filter(b => b.hall === 'Kettle hall')]], bK = [];
-  rowsB.forEach(([lab, list], ri) => {
-    const y = 278 + ri * 38; bK.push(txt(354, y + 13, lab, { fs: 11.5, c: P.mute }));
-    let x = 404; list.forEach(b => { const w = b.type === 'ILB' ? 30 : 17, bt = b.batch, fr = bt ? (bt.t ? bt.done / bt.t : 0) : null; bK.push(stateSq(x, y, w, 18, blenderTone(b), fr, `${b.id} · ${b.state}${bt ? ' · ' + shortOf(bt.code) + ' · ' + b.step : ''}`, { key: 'b' + b.id, hit: ['blender', b.id] })); x += w + 3; });
-  });
-  kids.push(zoneG('blend', [344, 246, 270, 154], 'Blend halls', `${K.blend.inProcess}/23 busy`, bK));
-  // ── grease plant ──
-  const GU = S.grease.units, gK = [];
-  [['CT', GU.filter(u => u.kind === 'Contactor')], ['OK', GU.filter(u => u.kind === 'Open kettle')], ['FK', GU.filter(u => u.kind === 'Finishing kettle')]].forEach(([lab, list], ri) => {
-    const y = 276 + ri * 26; gK.push(txt(632, y + 12, lab, { fs: 11, c: P.mute, mono: true }));
-    list.forEach((u, j) => gK.push(stateSq(656 + j * 13, y, 11, 16, unitTone(u), null, `${u.id} · ${u.state}${u.batch ? ' · ' + shortOf(u.batch.code) : ''}`, { key: 'g' + u.id, hit: ['gunit', u.id], pad: 1 })));
-  });
-  S.grease.hoppers.forEach((hp, j) => { const x = 632 + j * 27, f = hp.t / hp.size, hk = [rect(x, 362, 22, 26, { fill: P.tank, stroke: P.tankBd }), rect(x + 1, 388 - 1 - 24 * Math.min(1, f), 20, 24 * Math.min(1, f), { fill: hp.code ? famColor(hp.code) : 'none' })]; if (hp.q === 'Awaiting test results' || hp.q === 'On hold') hk.push(rect(x + 1, 363, 20, 24, { fill: 'url(#shHatch)' })); gK.push(hit('hopper', hp.id, [x, 362, 22, 26], hk, { key: 'hp' + hp.id, title: `${hp.id} · ${hp.code ? shortOf(hp.code) + ' · ' + hp.t.toFixed(1) + ' t · ' + hp.q : 'empty'}` })); });
-  gK.push(txt(632, 356, 'Hoppers', { fs: 11, c: P.mute }));
-  kids.push(zoneG('grease', [622, 246, 120, 154], 'Grease plant', null, gK));
-  // ── finished-product tanks ──
-  const FPT = S._tanks.FPT, fK = [];
-  for (let b = 0; b < 8; b++) {
-    const bx = 20 + (b % 2) * 156, by = 355 + Math.floor(b / 2) * 60, ts = FPT.slice(b * 12, b * 12 + 12);
-    fK.push(rect(bx, by, 150, 55, { fill: 'none', stroke: P.zoneBd, strokeDasharray: '3 2' }), txt(bx + 5, by + 12, `FPT-${b + 1}`, { fs: 10.5, c: P.mute, mono: true }));
-    ts.forEach((t, j) => fK.push(tankSq(bx + 6 + (j % 6) * 23.5, by + 16 + Math.floor(j / 6) * 19.5, 17, t, famColor(t.code), 1)));
+  return out.sort((a, b) => b.rate - a.rate).slice(0, 48);
+}
+
+// ── glyphs ──
+// a tank seen from above, to its real diameter: fixed cone roof, its fill as a ring in the product colour, the fill at the centre
+function planTank(t, a, live) {
+  const { cx, cy, r } = a, free = t.free || t.state === 'Free', fill = Math.max(0, Math.min(1, t.vol / t.nominal)), col = free ? P.mute : (prodOf(t.code) || {}).color || P.mute;
+  const hold = t.state === 'QC hold' || t.q !== 'Released', R2 = ringR(r), sw = ringW(r), E = [];
+  E.push(h('circle', { key: 'sh', cx: cx + 1.6, cy: cy + 2.2, r, fill: '#000', opacity: ctx.theme === 'dark' ? 0.4 : 0.1 }));
+  E.push(h('circle', { key: 'shell', cx, cy, r, fill: free ? P.empty : 'url(#shpRoof2)', stroke: P.shellBd, strokeWidth: r >= 8 ? 1 : 0.8, strokeDasharray: free ? '2 2' : undefined }));
+  if (!free) E.push(h('circle', { key: 'tint', cx, cy, r: r - 0.6, fill: col, opacity: ctx.theme === 'dark' ? 0.2 : 0.16 }));
+  if (r >= 9 && !free) { const n = r >= 15 ? 12 : 8; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; E.push(h('line', { key: 'sp' + i, x1: cx + Math.cos(an) * r * 0.22, y1: cy + Math.sin(an) * r * 0.22, x2: cx + Math.cos(an) * (r - 1.2), y2: cy + Math.sin(an) * (r - 1.2), stroke: P.shellBd, strokeWidth: 0.5, opacity: 0.4 })); } }
+  if (r >= 9) E.push(h('circle', { key: 'vent', cx, cy, r: Math.max(1.6, r * 0.09), fill: P.shellB, stroke: P.shellBd, strokeWidth: 0.7 }));
+  // fill ring: track, then the arc from twelve o'clock; dashed while awaiting release
+  E.push(h('circle', { key: 'trk', cx, cy, r: R2, fill: 'none', stroke: P.track, strokeWidth: sw }));
+  if (!free && fill > 0.004) {
+    const f = Math.min(0.9999, fill), an = -Math.PI / 2 + f * Math.PI * 2;
+    E.push(h('path', { key: 'ring', d: `M${cx} ${(cy - R2).toFixed(2)}A${R2} ${R2} 0 ${f > 0.5 ? 1 : 0} 1 ${(cx + Math.cos(an) * R2).toFixed(2)} ${(cy + Math.sin(an) * R2).toFixed(2)}`, fill: 'none', stroke: col, strokeWidth: sw, strokeDasharray: hold ? (r >= 8 ? '3 2' : '2 1.5') : undefined, strokeLinecap: hold ? 'butt' : 'round' }));
   }
-  kids.push(zoneG('fpt', [12, 330, 320, 268], 'Finished-product tanks', `96 · ${DAYS(K.fin.days)} rel.`, fK));
+  if (t.state === 'Cleaning') E.push(h('path', { key: 'cl', d: `M${cx - r * 0.5} ${cy + r * 0.5}L${cx + r * 0.5} ${cy - r * 0.5}`, stroke: P.mute, strokeWidth: 1.2 }));
+  if (live && r >= 6) E.push(h('circle', { key: 'live', cx, cy, r: R2 + sw / 2 + 1.6, fill: 'none', stroke: live, strokeWidth: 1, opacity: 0.55, className: 'shp-breathe' }));
+  if (r >= 13 && !free) E.push(txt(cx, cy + 4, Math.round(fill * 100) + '', { key: 'v', a: 'middle', fs: r >= 17 ? 13 : 11.5, fw: 300, c: P.txt, ls: '-0.02em' }));
+  const title = `${t.id} · ${free ? 'Free, clean swing tank' : shortOf(t.code)} · ${Math.round(fill * 100)} % · ${D.fmt(t.vol)} of ${D.fmt(t.nominal)} kL · ${t.state === 'QC hold' ? 'Quality hold' : t.status}${t.duty && !/Fill planned/.test(t.duty) ? ' · ' + t.duty : ''}\nØ ${t.diam} m × ${t.height} m`;
+  return hit('tank', t.id, { c: [cx, cy, R2 + 1] }, E, { key: 'tk' + t.id, pad: Math.max(1, 6 - r), title });
+}
+// a vessel from above, bow east, cargo tanks along the deck showing what is left aboard (or loaded), deckhouse aft
+function vesselGlyph(v, cx, y, w) {
+  const hh = v.cls === 'FDR' ? 18 : v.cls === 'SPOB' || v.cls === 'BXB' ? 12 : 15, x0 = cx - w / 2, x1 = cx + w / 2, y0 = y - hh / 2, y1 = y + hh / 2, bow = Math.min(16, w * 0.22);
+  const inb = !!(HUB.info.VCLS[v.cls] && HUB.info.VCLS[v.cls].dir === 'in');
+  const tot = v.parcels.reduce((a, p) => a + p.t, 0), done = v.parcels.reduce((a, p) => a + p.done, 0), prog = v.moves ? v.moves.done / Math.max(1, v.moves.planned) : tot ? done / tot : 0;
+  const live = /Discharging|Loading|Exchange/.test(v.state) && !v.pause, tn = v.pause ? 'warn' : live ? 'run' : 'idle';
+  const cur = v.parcels[v.pi] || v.parcels.find(p => p.state === 'Pumping') || v.parcels[0], col = cur ? (prodOf(cur.code) || HUB.info.COMP[cur.code] || {}).color || VC[v.cls] : VC[v.cls];
+  const E = [h('path', { key: 'hull', d: `M${x0 + 3} ${y0}H${x1 - bow}Q${x1} ${y0 + 1} ${x1 + 2} ${y}Q${x1} ${y1 - 1} ${x1 - bow} ${y1}H${x0 + 3}Q${x0} ${y1} ${x0} ${y1 - 3}V${y0 + 3}Q${x0} ${y0} ${x0 + 3} ${y0}Z`, fill: P.hull, stroke: v.pause ? P.warn : P.hullBd, strokeWidth: v.pause ? 1.4 : 1 })];
+  E.push(rect(x0 + 3, y0 + 3, 9, hh - 6, { fill: P.shellB, stroke: P.hullBd, strokeWidth: 0.6 }, { key: 'house', rx: 1.5 }));
+  if (v.cls === 'FDR') { const n = Math.floor((w - bow - 18) / 7); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const on = (i * 2 + j) / (n * 2) < (v.moves ? 1 - prog * 0.6 : 0.6); E.push(rect(x0 + 15 + i * 7, y0 + 3 + j * (hh - 6) / 2, 6, (hh - 6) / 2 - 1, { fill: on ? P.box : 'none', stroke: P.hullBd, strokeWidth: 0.4 }, { key: 'c' + i + j })); } }
+  else {
+    const n = Math.max(3, Math.min(8, Math.round((w - bow - 16) / 8))), cw = (w - bow - 16) / n, left = inb ? 1 - prog : prog;
+    for (let i = 0; i < n; i++) { const on = (n - i) / n <= left + 1e-6; E.push(rect(x0 + 14 + i * cw, y0 + 3, cw - 1.6, hh - 6, { fill: on ? col : 'none', fillOpacity: 0.8, stroke: P.hullBd, strokeWidth: 0.4 }, { key: 'ct' + i, rx: 1 })); }
+  }
+  return { E, tn, live, col };
+}
+
+function plan() {
+  P = PAL[ctx.theme === 'dark' ? 'dark' : 'light'];
+  const K = S.kpi, G = geometry(), kids = [], FL = flows(G), liveT = new Map(); TOP = [];
+  FL.forEach(f => { if (!liveT.has(f.tank.id)) liveT.set(f.tank.id, f.col); });
+  kids.push(h('defs', { key: 'defs' },
+    h('pattern', { id: 'shpHatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, h('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: P.hatch, strokeWidth: 2 })),
+    h('pattern', { id: 'shpRoof', width: 6, height: 6, patternUnits: 'userSpaceOnUse' }, h('line', { x1: 0, y1: 0.5, x2: 6, y2: 0.5, stroke: P.roof, strokeWidth: 1 })),
+    h('pattern', { id: 'shpWaves', width: 46, height: 16, patternUnits: 'userSpaceOnUse' }, h('path', { d: 'M0 8q5.75 -3.5 11.5 0t11.5 0t11.5 0t11.5 0', fill: 'none', stroke: P.wave, strokeWidth: 0.9 })),
+    h('pattern', { id: 'shpTies', width: 6, height: 6, patternUnits: 'userSpaceOnUse' }, h('line', { x1: 0, y1: 3, x2: 6, y2: 3, stroke: P.sleeper, strokeWidth: 1.2 })),
+    h('radialGradient', { id: 'shpRoof2', cx: 0.38, cy: 0.34, r: 0.75 }, h('stop', { offset: 0, stopColor: P.shellB }), h('stop', { offset: 1, stopColor: P.shellA })),
+    h('filter', { id: 'shpBloom', x: '-20%', y: '-20%', width: '140%', height: '140%' }, h('feGaussianBlur', { stdDeviation: 3 })),
+    h('style', null, '@keyframes shpFlow{to{stroke-dashoffset:-24}}.shp-pulse{animation:shpFlow 1.1s linear infinite}@keyframes shpDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}.shp-draw{stroke-dasharray:1;animation:shpDraw .9s cubic-bezier(.2,.7,.2,1) both}@keyframes shpIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}.shp-in{animation:shpIn .42s cubic-bezier(.2,.7,.2,1) both}@keyframes shpBreathe{50%{opacity:.12}}.shp-breathe{animation:shpBreathe 2.4s ease-in-out infinite}@keyframes shpSpin{to{transform:rotate(360deg)}}.shp-spin{transform-box:fill-box;transform-origin:center;animation:shpSpin 2.4s linear infinite}.sh-zone .sh-zbg{transition:fill .2s,stroke .2s}.sh-zone:hover .sh-zbg{fill:' + P.selSoft + '}')));
+  // ── ground: sea, quay, land, fence, roads ──
+  kids.push(rect(-20, -20, 1240, 840, { fill: P.bg }, { key: 'bg' }));
+  kids.push(rect(0, 0, 1200, 124, { fill: P.water }, { key: 'sea' }), rect(0, 0, 1200, 120, { fill: 'url(#shpWaves)' }, { key: 'waves' }));
+  kids.push(rect(0, 120, 1200, 680, { fill: P.land }, { key: 'land' }), h('line', { key: 'coast', x1: 0, x2: 1200, y1: 120.5, y2: 120.5, stroke: P.waterBd, strokeWidth: 1.2 }));
+  kids.push(rect(6, 126, 1188, 670, { fill: 'none', stroke: P.fence, strokeWidth: 1, strokeDasharray: '6 4' }, { key: 'fence', rx: 14 }));
+  const road = (key, x, y, w, hh, line) => { kids.push(rect(x, y, w, hh, { fill: P.road }, { key, rx: Math.min(w, hh) / 2 })); if (line) kids.push(h('line', { key: key + 'l', x1: w > hh ? x + 8 : x + w / 2, x2: w > hh ? x + w - 8 : x + w / 2, y1: w > hh ? y + hh / 2 : y + 8, y2: w > hh ? y + hh / 2 : y + hh - 8, stroke: P.roadLine, strokeWidth: 0.8, strokeDasharray: '8 7' })); };
+  road('r-quay', 12, 128, 1176, 9, true); road('r-ew1', 12, 436, 412, 8); road('r-ew2', 12, 598, 412, 8);
+  road('r-ns1', 810, 140, 9, 610, true); road('r-ns2', 1012, 140, 9, 610, true); road('r-south', 12, 744, 1176, 9, true);
+  // pipe racks: north along the quay, the spine between the tank farms and the plant, the middle rack east to the ISO station
+  const rackBand = (key, x, y, w, hh) => kids.push(rect(x, y, w, hh, { fill: P.rack, stroke: P.bundBd, strokeWidth: 0.6 }, { key, rx: 2 }));
+  rackBand('rk-n', 40, 140, 790, 11); rackBand('rk-s', 428, 140, 30, 544); rackBand('rk-m', 428, 400, 590, 22);
+  const pipe = (key, pp, w = 1) => kids.push(h('path', { key, d: rpath(pp, 5), fill: 'none', stroke: P.pipe, strokeWidth: w, strokeLinecap: 'round' }));
+  RNY.forEach((y, i) => pipe('pn' + i, [[46, y], [SPX(i), y], [SPX(i), 680]]));
+  [2, 3, 4, 5, 6].forEach(i => pipe('ps' + i, [[SPX(i), 150], [SPX(i), 680]]));
+  [674, 678].forEach((y, i) => pipe('pbb' + i, [[40, y], [SPX(i ? 6 : 2), y]]));
+  RMY.forEach((y, i) => pipe('pm' + i, [[SPX(0), y], [1010, y]]));
+  BHY.forEach((y, i) => pipe('pb' + i, [[24, y], [SPX(6), y]]));
+  FHY.forEach((y, i) => pipe('pf' + i, [[24, y], [SPX(6), y]]));
+  pipe('pa', [[478, AHY], [722, AHY]]);
+  ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7'].forEach(j => { pipe('pj' + j, [[JX[j], JHEAD], [JX[j], RNY[1]]], 1.2); });
+
+  // ── marine: jetties with their berthed ships, the container quay, the anchorage ──
+  const mK = [];
+  mK.push(txt(728, 30, 'Java Sea', { key: 'sea-t', fs: 12, c: P.faint, a: 'middle', ls: '.04em' }));
+  S.jetties.forEach(j => {
+    const x = JX[j.id], v = j.vessel ? S.vessels.find(y => y.id === j.vessel) : null, quay = j.id === 'J8' || j.id === 'J9';
+    if (quay) mK.push(hit('jetty', j.id, [x - 58, 96, 116, 24], [rect(x - 58, 96, 116, 24, { fill: P.quay, stroke: P.bundBd, strokeWidth: 0.8 }, { rx: 2 })], { key: 'q' + j.id, pad: 0, title: `${j.id} · ${j.role}` }));
+    else mK.push(hit('jetty', j.id, [x - 3, JHEAD - 6, 6, 120 - JHEAD + 6], [rect(x - 2.5, JHEAD, 5, 120 - JHEAD, { fill: P.quay, stroke: P.bundBd, strokeWidth: 0.6 }), rect(x - 14, JHEAD - 7, 28, 10, { fill: P.quay, stroke: P.bundBd, strokeWidth: 0.8 }, { rx: 2 }), h('circle', { key: 'd1', cx: x - 22, cy: JHEAD - 2, r: 2.6, fill: P.quay, stroke: P.bundBd, strokeWidth: 0.6 }), h('circle', { key: 'd2', cx: x + 22, cy: JHEAD - 2, r: 2.6, fill: P.quay, stroke: P.bundBd, strokeWidth: 0.6 })], { key: 'p' + j.id, pad: [6, 0], title: `${j.id} · ${j.name} · ${j.role}` }));
+    mK.push(txt(quay ? x - 52 : x + 6, 114, j.id, { key: 'jl' + j.id, fs: 11, fw: 500, c: P.mute }));
+    if (v) {
+      const w = Math.round((VW[v.cls] || 50) * 1.2), vy = quay ? 84 : JHEAD - 7 - (v.cls === 'SPOB' || v.cls === 'BXB' ? 7 : 8.5), g = vesselGlyph(v, x, vy, w);
+      mK.push(hit('vessel', v.id, [x - w / 2, vy - 9, w + 2, 18], g.E, { key: 'v' + v.id, pad: 1, title: `${v.name} · ${v.label} · ${v.pause ? 'Paused · ' + v.pause.reason : v.state} · ${v.step}` }));
+      const name = clip(v.name, Math.max(w + 16, 70), 11, 500), st = v.pause ? 'paused' : String(v.state).toLowerCase();
+      mK.push(txt(x, vy - 24, name, { key: 'vn' + j.id, fs: 11, fw: 500, c: P.txt2, a: 'middle' }), txt(x, vy - 12, clip(st, w + 30, 11), { key: 'vs' + j.id, fs: 11, c: v.pause ? P.warn : g.live ? P.mute : P.faint, a: 'middle' }));
+    } else if (!quay) mK.push(txt(x, JHEAD - 14, j.closed ? 'closed' : 'free', { key: 'vf' + j.id, fs: 11, c: P.faint, a: 'middle' }));
+  });
+  const anch = S.vessels.filter(v => v.state === 'At anchorage'), exp = S.vessels.filter(v => v.state === 'Expected' && v.eta - D.NOW < 1440);
+  mK.push(h('circle', { key: 'anc', cx: 1068, cy: 58, r: 36, fill: 'none', stroke: P.waterBd, strokeWidth: 1, strokeDasharray: '3 4' }));
+  mK.push(txt(1068, 16, 'Anchorage', { key: 'anct', fs: 11, c: P.mute, a: 'middle' }));
+  anch.slice(0, 5).forEach((v, i) => { const an = -0.5 + i * 1.25, ax = 1068 + Math.cos(an) * 16, ay = 60 + Math.sin(an) * 13, w = Math.round((VW[v.cls] || 50) * 0.55); mK.push(hit('vessel', v.id, [ax - w / 2, ay - 4, w, 8], [h('path', { key: 'a', d: `M${ax - w / 2} ${ay - 3.5}h${w - 6}l6 3.5l-6 3.5h${-(w - 6)}z`, fill: P.hull, stroke: P.hullBd, strokeWidth: 0.8, transform: `rotate(${-20 + i * 14} ${ax} ${ay})` })], { key: 'a' + v.id, pad: 3, title: `${v.name} · at anchorage since ${TM(v.anchorSince)} · ${v.step}` })); });
+  if (!anch.length) mK.push(txt(1068, 62, 'none waiting', { key: 'anc0', fs: 11, c: P.faint, a: 'middle' }));
+  mK.push(txt(1068, 112, `${exp.length} due in 24 h`, { key: 'exp', fs: 11, c: P.mute, a: 'middle' }));
+  kids.push(zoneG('marine', [0, 0, 1200, 122], 'Marine', `${K.berths.busy}/9`, mK, 'Marine · 9 jetties', { i: 0, inline: true }));
+  // north arrow and scale bar (the tank farms are drawn to this scale)
+  kids.push(h('g', { key: 'north', style: { pointerEvents: 'none' } },
+    h('circle', { cx: 1176, cy: 30, r: 11, fill: P.water, stroke: P.waterBd, strokeWidth: 0.8 }),
+    h('path', { d: 'M1176 21l4.5 12l-4.5 -3l-4.5 3z', fill: P.txt2 }), txt(1176, 54, 'N', { fs: 11, fw: 600, c: P.mute, a: 'middle' })));
+  const sb = 50 * SCALE;
+  kids.push(h('g', { key: 'scale', style: { pointerEvents: 'none' } },
+    rect(1186 - sb, 88, sb / 2, 3, { fill: P.txt2 }), rect(1186 - sb / 2, 88, sb / 2, 3, { fill: 'none', stroke: P.txt2, strokeWidth: 0.8 }),
+    txt(1186 - sb, 104, '0', { fs: 11, c: P.mute, a: 'middle' }), txt(1186, 104, '50 m', { fs: 11, c: P.mute, a: 'end' })));
+
+  // ── base-oil tank farm ──
+  const BOT = S._tanks.BOT, botK = [], bundG = (b, label, lx, ly) => {
+    const K2 = [rect(b.x, b.y, b.w, b.h, { fill: P.bund, stroke: P.wall, strokeWidth: 1.6 }, { key: 'w', rx: 3 }), rect(b.x + 2.5, b.y + 2.5, b.w - 5, b.h - 5, { fill: 'none', stroke: P.bundBd, strokeWidth: 0.6 }, { key: 'wi', rx: 2 })];
+    if (label) K2.push(txt(lx ?? b.x + 1, ly ?? (b.side === 'up' ? b.y - 5 : b.y + b.h + 13), clip(label, Math.max(b.w + 8, 60), 11), { key: 'l', fs: 11, c: P.mute }));
+    return h('g', { key: 'bund' + b.id }, ...K2, h('title', null, `Bund ${b.id} · ${b.n} tanks`));
+  };
+  G.bunds.filter(b => b.zone === 'BOT' || b.zone === 'AUX').forEach(b => botK.push(bundG(b, BUND_LABEL[b.id])));
+  const boCov = Math.min(...K.base.filter(b => ['G1-SN150', 'G1-SN500', 'G1-BS150', 'G2-150N', 'G2-600N'].includes(b.code)).map(b => b.days));
+  kids.push(zoneG('bot', [12, 156, 412, 298], 'Base-oil tank farm', `≥ ${DAYS(boCov)}`, botK, 'Base-oil tank farm', { i: 1 }));
+  // ── finished-product tanks ──
+  const fK = [];
+  G.bunds.filter(b => b.zone === 'FPT').forEach(b => fK.push(bundG(b, null)));
+  kids.push(zoneG('fpt', [12, 458, 412, 146], 'Finished-product tanks', `${DAYS(K.fin.days)}`, fK, 'Finished-product tanks', { i: 2 }));
+  // ── additive store ──
+  const aK = []; G.bunds.filter(b => b.zone === 'ADD').forEach(b => aK.push(bundG(b, null)));
+  kids.push(zoneG('add', [464, 156, 120, 124], 'Additives', null, aK, 'Additive store', { i: 3 }));
+  // ── QC lab ──
+  const L_ = K.lab, labK = [building('b', 600, 190, 92, 50)];
+  for (let i = 0; i < 6; i++) labK.push(rect(608 + i * 13.5, 198, 8, 34, { fill: P.roof, stroke: P.bldBd, strokeWidth: 0.5 }, { key: 'bench' + i, rx: 1 }));
+  labK.push(txt(600, 263, `${L_.queue} queued · ${L_.inTest} in test`, { key: 'l1', fs: 11, c: P.txt2 }), txt(600, 276, `TAT ${HRS(L_.tatAvg)}`, { key: 'l2', fs: 11, c: P.mute }));
+  kids.push(zoneG('lab', [592, 156, 108, 124], 'QC lab', String(L_.queue + L_.inTest), labK, 'QC laboratory', { i: 4 }));
+  // ── utilities: boilers, substation, nitrogen ──
+  const U_ = S.utilities, uK = [building('b', 716, 190, 50, 36)];
+  U_.steam.boilers.forEach((b, i) => { const on = b.state === 'Running', tr = b.state === 'Trip'; uK.push(h('circle', { key: 'blr' + i, cx: 727 + i * 14, cy: 208, r: 5, fill: on ? 'none' : P.bld, stroke: tr ? P.crit : on ? P.run : P.shellBd, strokeWidth: on || tr ? 1.6 : 1 }, h('title', null, `${b.id} · ${b.state}${b.load ? ' · ' + b.load + ' t/h' : ''}`))); });
+  uK.push(rect(772, 190, 26, 26, { fill: 'url(#shpHatch)', stroke: S.gridDown ? P.warn : P.bldBd, strokeWidth: 1 }, { key: 'sub', rx: 2, title: S.gridDown ? 'Substation · on gensets' : 'Substation · PLN grid' }));
+  uK.push(h('circle', { key: 'n2', cx: 731, cy: 236, r: 6, fill: 'url(#shpRoof2)', stroke: P.shellBd, strokeWidth: 0.8 }, h('title', null, `Liquid nitrogen · ${U_.n2.nm3h} Nm³/h`)));
+  uK.push(txt(716, 250, `Steam ${U_.steam.demand.toFixed(1)} t/h`, { key: 'u0', fs: 11, c: P.txt2 }));
+  uK.push(txt(716, 263, `${U_.power.mw.toFixed(1)} MW · ${S.gridDown ? 'gensets' : 'PLN grid'}`, { key: 'u1', fs: 11, c: S.gridDown ? P.warn : P.txt2 }), txt(716, 276, S.weather.state === 'Clear' ? `${S.weather.tempC} °C · clear` : clip(S.weather.text, 88, 11), { key: 'u2', fs: 11, c: S.weather.state === 'Thunderstorm' ? P.warn : P.mute }));
+  kids.push(zoneG('util', [708, 156, 100, 124], 'Utilities', null, uK, 'Utilities', { i: 5 }));
+  // ── blend halls ──
+  const bK = [];
+  G.halls.forEach((hl, i) => { bK.push(building('hall' + i, hl.x, hl.y, hl.w, hl.h), txt(hl.x + 6, hl.y + 13, hl.name, { key: 'hn' + i, fs: 11, c: P.mute })); });
+  S.blenders.forEach(b => {
+    const g = G.blenders[b.id]; if (!g) return;
+    const tn = blenderTone(b), bt = b.batch, col = bt ? famColor(bt.code) : P.idle, fr = bt ? batchProg(bt) || 0 : 0, E = [];
+    if (g.ilb) {
+      E.push(rect(g.cx - 9, g.cy - 6, 18, 12, { fill: P.bld, stroke: tn === 'idle' || tn === 'off' ? P.shellBd : stc(tn), strokeWidth: 1.2, strokeDasharray: tn === 'off' ? '2 2' : undefined }, { key: 'sk', rx: 2 }));
+      if (bt) E.push(rect(g.cx - 7, g.cy - 3.5, 14 * fr, 7, { fill: col }, { key: 'pr', rx: 1 }));
+    } else {
+      E.push(h('circle', { key: 'v', cx: g.cx, cy: g.cy, r: g.r, fill: 'url(#shpRoof2)', stroke: tn === 'warn' || tn === 'crit' ? stc(tn) : P.shellBd, strokeWidth: tn === 'warn' || tn === 'crit' ? 1.6 : 0.9, strokeDasharray: tn === 'off' ? '2 2' : undefined }));
+      E.push(h('circle', { key: 'trk', cx: g.cx, cy: g.cy, r: g.r - 2.6, fill: 'none', stroke: P.track, strokeWidth: 2.2 }));
+      if (bt && fr > 0.004) { const f = Math.min(0.9999, fr), an = -Math.PI / 2 + f * Math.PI * 2, R = g.r - 2.6; E.push(h('path', { key: 'ring', d: `M${g.cx} ${g.cy - R}A${R} ${R} 0 ${f > 0.5 ? 1 : 0} 1 ${(g.cx + Math.cos(an) * R).toFixed(2)} ${(g.cy + Math.sin(an) * R).toFixed(2)}`, fill: 'none', stroke: col, strokeWidth: 2.2 })); }
+      if (bt && b.state === 'Running') E.push(h('path', { key: 'mx', className: 'shp-spin', d: `M${g.cx - 2.4} ${g.cy}h4.8M${g.cx} ${g.cy - 2.4}v4.8`, stroke: col, strokeWidth: 1.2, strokeLinecap: 'round' }));
+    }
+    bK.push(hit('blender', b.id, g.ilb ? [g.cx - 9, g.cy - 6, 18, 12] : { c: [g.cx, g.cy, g.r] }, E, { key: 'b' + b.id, pad: g.ilb ? 2.5 : 2, title: `${b.id} · ${blenderState(b)}${bt ? ' · ' + shortOf(bt.code) + ' ' + T0(bt.t, 1) + ' → ' + bt.dst : ''}` }));
+  });
+  kids.push(zoneG('blend', [464, 286, 270, 112], 'Blend halls', `${K.blend.inProcess}/23`, bK, 'Blend halls', { i: 6 }));
+  // ── grease plant ──
+  const gK = [building('gb', G.grease.x, G.grease.y, G.grease.w, G.grease.h)];
+  S.grease.units.forEach(u => {
+    const g = G.gunits[u.id]; if (!g) return; const tn = unitTone(u), col = u.batch ? famColor(u.batch.code) : P.idle;
+    gK.push(hit('gunit', u.id, { c: [g.cx, g.cy, g.r] }, [h('circle', { key: 'u', cx: g.cx, cy: g.cy, r: g.r, fill: 'url(#shpRoof2)', stroke: tn === 'warn' || tn === 'crit' ? stc(tn) : P.shellBd, strokeWidth: tn === 'warn' || tn === 'crit' ? 1.6 : 0.9, strokeDasharray: tn === 'off' ? '2 2' : undefined }), u.batch ? h('circle', { key: 'f', cx: g.cx, cy: g.cy, r: g.r - 2.4, fill: 'none', stroke: col, strokeWidth: 2 }) : null], { key: 'g' + u.id, pad: 1.5, title: `${u.id} · ${u.kind} · ${unitState(u)}${u.batch ? ' · ' + shortOf(u.batch.code) : ''}` }));
+  });
+  S.grease.hoppers.forEach(hp => { const g = G.hoppers[hp.id], f = Math.min(1, hp.t / hp.size), E = [rect(g.x, g.y, g.w, g.h, { fill: P.empty, stroke: P.shellBd, strokeWidth: 0.8 }, { key: 'hp', rx: 1.5 })]; if (hp.code && f > 0) E.push(rect(g.x + 1, g.y + g.h - 1 - (g.h - 2) * f, g.w - 2, (g.h - 2) * f, { fill: famColor(hp.code) }, { key: 'f' })); if (hp.code && hp.q !== 'Released') E.push(rect(g.x + 1, g.y + 1, g.w - 2, g.h - 2, { fill: 'url(#shpHatch)' }, { key: 'q' })); gK.push(hit('hopper', hp.id, [g.x, g.y, g.w, g.h], E, { key: 'hp' + hp.id, pad: 1.2, title: `${hp.id} · ${hp.code ? shortOf(hp.code) + ' · ' + hp.t.toFixed(1) + ' t · ' + hp.q : 'empty'}` })); });
+  kids.push(zoneG('grease', [738, 286, 70, 112], 'Grease', null, gK, 'Grease plant', { i: 7 }));
   // ── filling halls ──
-  const Lns = S.lines, fillK = [], rowsL = [['Packaging', Lns.filter(l => l.hall === 'P')], ['Drums & IBC', Lns.filter(l => l.hall === 'D')], ['Grease', Lns.filter(l => l.hall === 'G')]];
-  rowsL.forEach(([lab, list], ri) => {
-    const y = 436 + ri * 36; fillK.push(txt(354, y + 15, lab, { fs: 11.5, c: P.mute }));
-    list.forEach((l, j) => fillK.push(stateSq(432 + j * 20, y, 16, 22, lineTone(l), l.wo ? l.wo.done / Math.max(1, l.wo.units) : null, `${l.id} · ${l.state}${l.wo ? ' · ' + shortOf(l.wo.code) + ' ' + l.wo.pack : ''}`, { key: 'l' + l.id, hit: ['line', l.id], pad: 2 })));
+  const fillK = [];
+  G.fill.forEach((hl, i) => { fillK.push(building('fh' + i, hl.x, hl.y, hl.w, hl.h), txt(hl.x + hl.w - 5, hl.y + hl.h - 7, hl.hall === 'G' ? 'G' : 'Hall ' + hl.hall, { key: 'fn' + i, fs: 11, c: P.mute, a: 'end' })); });
+  S.lines.forEach(l => {
+    const g = G.lines[l.id]; if (!g) return; const tn = lineTone(l), wo = l.wo, col = wo ? famColor(wo.code) : P.idle, fr = wo ? Math.min(1, wo.done / Math.max(1, wo.units)) : 0, run = tn === 'run';
+    const E = [rect(g.x - 2.6, g.top, 5.2, g.h, { fill: P.empty, stroke: tn === 'warn' || tn === 'crit' ? stc(tn) : P.shellBd, strokeWidth: tn === 'warn' || tn === 'crit' ? 1.3 : 0.6, strokeDasharray: tn === 'off' ? '2 1.5' : undefined }, { key: 'cv', rx: 1.5 })];
+    if (wo) E.push(rect(g.x - 1.6, g.top + g.h - 1 - (g.h - 2) * fr, 3.2, (g.h - 2) * fr, { fill: col, opacity: run ? 0.95 : 0.5 }, { key: 'pr', rx: 1 }));
+    if (run) E.push(h('line', { key: 'mv', x1: g.x, x2: g.x, y1: g.top + 2, y2: g.top + g.h - 2, stroke: P.pulse, strokeWidth: 1, strokeDasharray: '1 7', opacity: 0.55, className: 'shp-pulse' }));
+    fillK.push(hit('line', l.id, [g.x - 2.6, g.top, 5.2, g.h], E, { key: 'l' + l.id, pad: [1.5, 2], title: `${l.id} · ${l.state}${wo ? ' · ' + shortOf(wo.code) + ' ' + wo.packLabel + ' · ' + D.fmt(wo.done) + '/' + D.fmt(wo.units) : ''}` }));
   });
-  S.blow.forEach((m, j) => fillK.push(stateSq(560 + j * 15, 508, 11, 11, m.fault ? 'crit' : m.state === 'Running' ? 'run' : 'idle', null, `${m.id} · blow moulder · ${m.state}`, { key: 'bm' + m.id, hit: ['blow', m.id], pad: 2 })));
-  fillK.push(txt(684, 517, 'Blow', { fs: 11, c: P.mute }));
-  kids.push(zoneG('fill', [344, 408, 398, 152], 'Filling halls', `${K.lines.running}/34 running`, fillK));
-  // ── warehouse and docks ──
-  const W = S.warehouse, whK = [];
-  [['High-bay', K.wh.hbw, 596], ['Drum/IBC', K.wh.drm, 622]].forEach(([lab, f, y]) => { whK.push(txt(354, y + 10, lab, { fs: 11.5, c: P.mute }), rect(420, y, 270, 12, { fill: P.tank, stroke: P.tankBd }), rect(420, y, 270 * Math.min(1, f), 12, { fill: f > .88 ? 'var(--warn)' : 'var(--ink3)' }), txt(732, y + 10, PCT(f), { fs: 11.5, a: 'end', mono: true })); });
-  W.cranes.forEach((c, j) => whK.push(stateSq(420 + j * 14, 645, 10, 10, c.fault ? 'crit' : 'run', null, `${c.id} · stacker crane · ${c.state}`, { key: 'sc' + c.id, hit: ['sc', c.id], pad: 2 })));
-  whK.push(txt(354, 654, 'Cranes', { fs: 11, c: P.mute }));
-  kids.push(zoneG('wh', [344, 568, 398, 96], 'Warehouse', `${D.fmt(W.hbw.occ + W.drm.occ)} pallets`, whK));
-  const dK = [], bays = S.bays;
-  bays.filter(b => b.cls === 'PKG').forEach((b, j) => dK.push(hit('bay', b.id, [400 + j * 4.6, 684, 3.6, 12], [rect(400 + j * 4.6, 684, 3.6, 12, { fill: b.state === 'Free' ? P.tank : b.fault ? 'var(--crit)' : 'var(--acc)', stroke: P.tankBd, strokeWidth: .5 })], { key: 'd' + b.id, pad: [.5, 3], title: `${b.id} · ${b.state}` })));
-  dK.push(txt(352, 694, 'Docks', { fs: 11, c: P.mute }), txt(732, 694, `${K.docks.PKG || 0}/64`, { fs: 11, a: 'end', mono: true }));
-  kids.push(zoneG('docks', [344, 670, 398, 32], '', null, dK, 'Packaged dispatch docks'));
-  // ── bulk loading, discharge and receiving bays ──
+  S.blow.forEach((m, j) => { const x = 482 + j * 8.4, y = 526, t2 = m.fault ? 'crit' : m.state === 'Running' ? 'run' : 'idle'; fillK.push(hit('blow', m.id, [x - 3, y, 6, 6], [rect(x - 3, y, 6, 6, { fill: t2 === 'run' ? stc('run') : P.empty, fillOpacity: t2 === 'run' ? 0.55 : 1, stroke: t2 === 'crit' ? P.crit : P.shellBd, strokeWidth: t2 === 'crit' ? 1.4 : 0.6 }, { rx: 1 })], { key: 'bm' + m.id, pad: 1.5, title: `${m.id} · blow moulder · ${m.fault ? 'Fault' : m.state}` })); });
+  kids.push(zoneG('fill', [464, 426, 344, 124], 'Filling halls', `${K.lines.running}/34`, fillK, 'Filling halls', { i: 8 }));
+  // ── warehouse: high-bay store with one stacker crane per aisle, drum and IBC store ──
+  const W = S.warehouse, whK = [building('hb', 474, 578, 212, 70, { flat: true }), building('dr', 692, 578, 112, 70, { flat: true })];
+  const fillRows = (key, x, y, w, n, f, c) => { for (let i = 0; i < n; i++) { const fy = y + i * 6; whK.push(rect(x, fy, w, 3, { fill: P.roof }, { key: key + i }), rect(x, fy, w * Math.min(1, f), 3, { fill: c, opacity: 0.55 }, { key: key + 'f' + i })); } };
+  W.cranes.forEach((c, i) => { const ax = 480 + i * 20.4; whK.push(rect(ax, 583, 12, 60, { fill: 'none' }, { key: 'ai' + i })); fillRows('r' + i + 'a', ax, 584, 5, 10, K.wh.hbw, P.mute); fillRows('r' + i + 'b', ax + 7, 584, 5, 10, K.wh.hbw, P.mute); whK.push(hit('sc', c.id, [ax + 4.6, 586 + (i * 17) % 48, 2.8, 8], [rect(ax + 4.6, 586 + (i * 17) % 48, 2.8, 8, { fill: c.fault ? P.crit : P.run }, { rx: 1 })], { key: 'sc' + c.id, pad: [3, 1.5], title: `${c.id} · stacker crane · ${c.fault ? 'Fault' : c.state}` })); });
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) { const on = (i * 5 + j) / 45 < K.wh.drm; whK.push(rect(698 + i * 11.5, 584 + j * 12, 9, 9, { fill: on ? P.mute : 'none', opacity: on ? 0.5 : 1, stroke: P.bldBd, strokeWidth: 0.5 }, { key: 'dd' + i + j, rx: 1 })); }
+  kids.push(zoneG('wh', [464, 556, 344, 94], 'Warehouse', `${PCT(K.wh.hbw)} · ${PCT(K.wh.drm)}`, whK, 'Warehouse', { i: 9, figFs: 13, figC: Math.max(K.wh.hbw, K.wh.drm) >= .88 ? P.warn : P.txt }));
+  // ── packaged dispatch docks along the warehouse's south wall ──
+  const dK = [];
+  S.bays.filter(b => b.cls === 'PKG').forEach(b => { const g = G.bays[b.id], busy = b.state !== 'Free'; dK.push(hit('bay', b.id, [g.x, g.top, g.w, g.h], [rect(g.x, g.top - 3, g.w, 2, { fill: P.bldBd }, { key: 'door' }), busy ? rect(g.x, g.top, g.w, g.h, { fill: b.fault ? P.crit : /Loading/.test(b.state) ? P.run : P.mute, opacity: b.fault ? 0.9 : /Loading/.test(b.state) ? 0.6 : 0.45 }, { key: 'tr', rx: 1 }) : null], { key: 'd' + b.id, pad: [0.8, 3], title: `${b.id} · ${b.state}` })); });
+  zoneLabel('docks', [464, 674, 344], 'Dispatch docks', `${K.docks.PKG || 0}/64`); dK.push(txt(474, 706, `${S.gate.queue} waiting at the gate`, { key: 'dq', fs: 11, c: S.gate.queue >= 20 ? P.warn : P.mute }));
+  kids.push(zoneG('docks', [464, 650, 344, 90], '', null, dK, 'Packaged dispatch docks', { i: 10 }));
+  // ── bulk tanker loading, tanker and ISO discharge, materials receiving ──
   const bulkK = [];
-  [['BT', 'BLK', 12, 14, 18, 632], ['UL', 'UNL', 12, 14, 18, 654], ['RC', 'MAT', 24, 9, 11, 678]].forEach(([lab, cls, n, sz, step, y]) => {
-    bulkK.push(txt(22, y + 11, lab, { fs: 11, c: P.mute, mono: true }));
-    bays.filter(b => b.cls === cls).forEach((b, j) => { const x = 48 + j * step + (cls === 'BLK' ? Math.floor(j / 4) * 8 : 0); bulkK.push(hit('bay', b.id, [x, y, sz, sz], [rect(x, y, sz, sz, { fill: b.state === 'Free' ? P.tank : b.fault ? 'var(--crit)' : 'var(--acc)', stroke: P.tankBd, strokeWidth: .7 })], { key: 'b' + b.id, pad: (step - sz) / 2, title: `${b.id} · ${b.state}` })); });
+  const canopy = (key, x, y, w, hh) => bulkK.push(rect(x, y, w, hh, { fill: 'none', stroke: P.bldBd, strokeWidth: 1, strokeDasharray: '3 2' }, { key, rx: 3 }));
+  canopy('cb', 28, 632, 182, 38); canopy('cu', 224, 632, 182, 38); canopy('cm', 28, 696, 356, 24);
+  S.bays.filter(b => b.cls === 'BLK' || b.cls === 'UNL' || b.cls === 'MAT').forEach(b => {
+    const g = G.bays[b.id], busy = b.state !== 'Free', tr = busy && b.truck ? S.trucks.find(x => x.id === b.truck) : null, col = tr && tr.code ? famColor(tr.code) : P.mute;
+    const E = [rect(g.x, g.top, g.w, g.h, { fill: P.road }, { key: 'lane', rx: 1.5 })];
+    if (busy) E.push(rect(g.x + 1, g.top + 2, g.w - 2, g.h - 4, { fill: b.fault ? P.crit : b.cls === 'MAT' ? P.mute : col, opacity: b.fault ? 0.9 : 0.75 }, { key: 'tk', rx: b.cls === 'MAT' ? 1 : 3 }));
+    bulkK.push(hit('bay', b.id, [g.x, g.top, g.w, g.h], E, { key: 'b' + b.id, pad: [2, 1], title: `${b.id} · ${b.state}${tr ? ' · ' + tr.plate : ''}` }));
   });
-  kids.push(zoneG('bulk', [12, 606, 320, 96], 'Bulk & receiving bays', `${(K.docks.BLK || 0) + (K.docks.UNL || 0) + (K.docks.MAT || 0)} busy`, bulkK));
-  // ── ISO station and yard ──
-  const isoK = [];
-  S.isoCranes.forEach((c, j) => isoK.push(stateSq(764 + (j % 9) * 20, 142 + Math.floor(j / 9) * 22, 16, 16, c.fault ? 'crit' : c.iso ? 'run' : 'idle', null, `${c.id} · bay ${c.bay} · ${c.fault ? 'Fault' : c.step || 'Free'}${c.iso ? ' · ' + c.iso.id : ''}`, { key: 'ic' + c.id, hit: ['crane', c.id], pad: 2 })));
-  const CAT = { EC: 'oklch(0.80 0.03 230)', ED: 'oklch(0.70 0.07 60)', FO: 'oklch(0.58 0.12 150)', IF: 'oklch(0.58 0.12 280)', ER: 'oklch(0.72 0.02 260)', RP: 'oklch(0.60 0.15 25)' };
-  const bySlot = {}; S.isos.forEach(x => { if (x.slot >= 0) bySlot[x.slot] = x; });
+  bulkK.push(txt(28, 692, 'Bulk loading', { key: 't1', fs: 11, c: P.mute }), txt(224, 692, 'Tanker & ISO discharge', { key: 't2', fs: 11, c: P.mute }), txt(28, 734, 'Materials receiving', { key: 't3', fs: 11, c: P.mute }));
+  kids.push(zoneG('bulk', [12, 608, 412, 134], 'Bulk & receiving bays', `${(K.docks.BLK || 0) + (K.docks.UNL || 0) + (K.docks.MAT || 0)}/48`, bulkK, 'Bulk & receiving bays', { i: 11 }));
+  // ── ISO yard and station ──
+  const isoK = [], bySlot = {}; S.isos.forEach(x => { if (x.slot >= 0) bySlot[x.slot] = x; });
   ['Y-A', 'Y-B', 'Y-C', 'Y-D', 'Y-E'].forEach((bl, bi) => {
-    const bx = 764 + bi * 37; isoK.push(txt(bx + 15, 200, bl, { fs: 10.5, c: P.mute, a: 'middle', mono: true }));
-    for (let i = 0; i < 50; i++) { const slot = bi * 50 + i, x = bySlot[slot], row = i >> 1, tier = i % 2, sx = bx + tier * 15, sy = 206 + row * 10.6; isoK.push(hit(x ? 'iso' : 'slot', x ? x.id : String(slot), [sx, sy, 14, 9.6], [rect(sx, sy, 14, 9.6, { fill: x ? CAT[x.cat] : P.tank, stroke: slot >= 150 && slot < 180 ? 'var(--warn)' : P.tankBd, strokeWidth: slot >= 150 && slot < 180 ? .9 : .4 })], { key: 'y' + slot, pad: [.5, .5], title: x ? `${x.id} · ${x.type || 'T11'} · ${x.cat} · ${x.loc}${x.code ? ' · ' + shortOf(x.code) : ''}` : `${bl} slot ${row + 1}/${tier + 1} · free` })); }
+    const bx = 832 + bi * 36; isoK.push(txt(bx + 15, 190, bl, { key: 'yb' + bi, fs: 11, c: P.mute, a: 'middle' }));
+    isoK.push(rect(bx - 2, 196, 34, 25 * 8.1 + 3, { fill: P.road }, { key: 'yp' + bi, rx: 2 }));
+    for (let i = 0; i < 50; i++) { const slot = bi * 50 + i, x = bySlot[slot], ri = i >> 1, tier = i % 2, sx = bx + tier * 15, sy = 198 + ri * 8.1, heat = slot >= 150 && slot < 180; isoK.push(hit(x ? 'iso' : 'slot', x ? x.id : String(slot), [sx, sy, 14, 7], [rect(sx, sy, 14, 7, { fill: x ? ISO_COL[x.cat] : 'none', stroke: heat ? HEAT : P.bldBd, strokeWidth: heat ? 0.8 : 0.4, opacity: x ? 0.9 : 1 }, { rx: 1 })], { key: 'y' + slot, pad: [0.5, 0.5], title: x ? `${x.id} · ${x.type || 'T11'} · ${ISO_CAT[x.cat] ? ISO_CAT[x.cat][0] : x.cat} · ${x.loc}${x.code ? ' · ' + shortOf(x.code) : ''}` : `${bl} slot ${ri + 1}/${tier + 1} · free` })); }
   });
-  const bc = S.iso.byCat; [['EC', 'Clean empty'], ['ED', 'Dirty empty'], ['FO', 'Full out'], ['IF', 'Inbound full'], ['ER', 'To return'], ['RP', 'Repair']].forEach(([c, lab], i) => { const x = 764 + (i % 3) * 62, y = 486 + Math.floor(i / 3) * 18; isoK.push(rect(x, y, 9, 9, { fill: CAT[c] }), txt(x + 13, y + 9, `${c} ${bc[c] || 0}`, { fs: 11, mono: true })); });
-  S.iso.wash.forEach((w, i) => isoK.push(stateSq(764 + i * 24, 528, 20, 14, w.iso ? 'run' : 'idle', null, `${w.id} · ${w.iso ? 'washing ' + w.iso.id : 'free'}`, { key: 'tw' + i, hit: ['wash', w.id], pad: 2 })));
-  isoK.push(txt(764, 556, `Wash ${S.iso.wash.filter(w => w.iso).length}/${S.iso.wash.length}`, { fs: 11, c: P.mute }));
-  isoK.push(txt(870, 539, `Heating ${S.iso.heatUsed}/30`, { fs: 11, c: P.mute }), txt(870, 556, `Orders ${S.iso.orders.length}`, { fs: 11, c: P.mute }));
-  kids.push(zoneG('iso', [754, 116, 200, 490], 'ISO station & yard', `${S.iso.occ}/250`, isoK));
+  isoK.push(building('st', 826, 432, 184, 62, { flat: true }));
+  S.isoCranes.forEach(c => { const g = G.cranes[c.id], tn = craneTone(c), x = c.iso, col = x && x.code ? famColor(x.code) : P.mute; isoK.push(hit('crane', c.id, [g.x - 3.2, g.top, 6.4, 50], [rect(g.x - 3.2, g.top, 6.4, 50, { fill: P.road }, { key: 'pos', rx: 1 }), x ? rect(g.x - 3, g.top + 8, 6, 34, { fill: col, opacity: tn === 'run' ? 0.85 : 0.5 }, { key: 'tk', rx: 3 }) : null, tn === 'crit' || tn === 'warn' ? rect(g.x - 3.5, g.top - 4, 7, 2.4, { fill: stc(tn) }, { key: 'st' }) : null], { key: 'ic' + c.id, pad: [1.5, 1], title: `${c.id} · bay ${c.bay} · ${c.fault ? 'Fault' : c.step || 'Free'}${x ? ' · ' + x.id : ''}` })); });
+  ['A', 'B', 'C', 'D'].forEach(bay => { const xs = Object.values(G.cranes).filter(g => g.bay === bay).map(g => g.x); isoK.push(rect(Math.min(...xs) - 5, 452, Math.max(...xs) - Math.min(...xs) + 10, 3, { fill: P.shellBd, opacity: 0.7 }, { key: 'gb' + bay, rx: 1 }), txt((Math.min(...xs) + Math.max(...xs)) / 2, 504, bay, { key: 'ib' + bay, fs: 11, c: P.mute, a: 'middle' })); });
+  S.iso.wash.forEach((w, i) => { const x = 832 + i * 22; isoK.push(hit('wash', w.id, [x, 518, 18, 14], [rect(x, 518, 18, 14, { fill: w.iso ? stc('run') : P.empty, fillOpacity: w.iso ? 0.35 : 1, stroke: w.iso ? P.run : P.shellBd, strokeWidth: 0.8 }, { rx: 2 })], { key: 'tw' + i, pad: 1.5, title: `${w.id} · ${w.iso ? 'washing ' + w.iso.id : 'free'}` })); });
+  isoK.push(txt(924, 529, `Wash ${S.iso.wash.filter(w => w.iso).length}/${S.iso.wash.length}`, { key: 'iw', fs: 11, c: P.mute }));
+  const bc = S.iso.byCat; [['EC', 'Clean'], ['ED', 'Dirty'], ['FO', 'Full out'], ['IF', 'Full in'], ['ER', 'Return'], ['RP', 'Repair']].forEach(([c, lab], i) => { const x = 832 + (i % 2) * 88, y = 551 + Math.floor(i / 2) * 15; isoK.push(rect(x, y - 8, 8, 8, { fill: ISO_COL[c] }, { key: 'lg' + c, rx: 1.5 }), txt(x + 12, y, `${lab} ${bc[c] || 0}`, { key: 'lt' + c, fs: 11, c: P.mute })); });
+  kids.push(zoneG('iso', [818, 156, 194, 434], 'ISO station & yard', `${S.iso.occ}/250`, isoK, 'ISO station & yard', { i: 12 }));
   // ── container stuffing ──
-  const sK = []; bays.filter(b => b.cls === 'STF').forEach((b, j) => sK.push(stateSq(764 + (j % 14) * 13, 640 + Math.floor(j / 14) * 14, 10, 10, b.box ? 'run' : 'idle', b.box ? b.pct : null, `${b.id} · ${b.box ? b.box.size + ' for ' + b.box.dest + ' · ' + Math.round(b.pct * 100) + ' %' : 'free'}`, { key: 's' + b.id, hit: ['bay', b.id], pad: [1.5, 2] })));
-  const icy = S.rail.icy; sK.push(txt(764, 694, `Staged JKT ${icy.full.JKT} · SUB ${icy.full.SUB} · FDR ${icy.full.FDR}`, { fs: 11, c: P.mute, mono: true }));
-  kids.push(zoneG('stuff', [754, 614, 200, 88], 'Container stuffing', `${K.stuffing.inWork}/28`, sK));
+  const sK = [];
+  S.bays.filter(b => b.cls === 'STF').forEach(b => { const g = G.bays[b.id], E = [rect(g.x, g.top, g.w, g.h, { fill: P.road }, { key: 'bay', rx: 1 })]; if (b.box) { E.push(rect(g.x + 0.5, g.top + 2, g.w - 1, g.h - 4, { fill: 'none', stroke: P.box, strokeWidth: 0.8 }, { key: 'bx', rx: 1 }), rect(g.x + 1.5, g.top + g.h - 3 - (g.h - 6) * b.pct, g.w - 3, (g.h - 6) * b.pct, { fill: P.run, opacity: 0.7 }, { key: 'f' })); } sK.push(hit('bay', b.id, [g.x, g.top, g.w, g.h], E, { key: 's' + b.id, pad: [1.5, 1.5], title: `${b.id} · ${b.box ? b.box.size + ' for ' + b.box.dest + ' · ' + Math.round(b.pct * 100) + ' %' : 'free'}` })); });
+  const icy = S.rail.icy; sK.push(txt(830, 728, `Staged JKT ${icy.full.JKT} · SUB ${icy.full.SUB} · FDR ${icy.full.FDR}`, { key: 'stg', fs: 11, c: P.mute }));
+  kids.push(zoneG('stuff', [818, 600, 194, 140], 'Container stuffing', `${K.stuffing.inWork}/28`, sK, 'Container stuffing', { i: 13 }));
   // ── rail terminal and container yard ──
-  const rK = [], TX = { 'RT-1': 984, 'RT-2': 1004, 'RT-3': 1024 };
-  Object.entries(TX).forEach(([id, x]) => rK.push(txt(x, 153, id.slice(3), { fs: 10.5, c: P.mute, a: 'middle', mono: true })));
-  S.rail.tracks.forEach((tk, ti) => {
-    const tr = tk.train ? S.trains.find(x => x.id === tk.train) : null, x = TX[tk.id], col = [h('line', { key: 'rl', x1: x, x2: x, y1: 158, y2: 696, style: { stroke: P.rail, strokeWidth: 2 } })];
-    if (tr) { const n = Math.min(24, tr.wagons || 18); for (let i = 0; i < n; i++) col.push(rect(x - 5, 162 + i * 22, 10, 18, { fill: tr.state === 'Working' ? 'var(--acc)' : P.idle, opacity: tr.state === 'Working' ? .55 : 1, stroke: P.tankBd, strokeWidth: .6 }, { key: 'w' + i })); }
-    rK.push(hit(tr ? 'train' : 'track', tr ? tr.id : tk.id, [x - 5, 158, 10, 538], col, { key: 'trk' + tk.id, pad: [4, 0], title: tr ? `${tr.id} · ${tr.name} · ${tr.step}` : `${tk.id} · ${tk.role} · free` }));
-    const y = 160 + ti * 52; rK.push(txt(1046, y, `${tk.id}${tr ? ' · ' + tr.id : ' · free'}`, { fs: 11.5, fw: 600, mono: true }), txt(1046, y + 16, tr ? `${tr.service} · ${tr.state === 'Working' ? Math.round(tr.done) + '/' + tr.moves + ' moves' : tr.state}` : '—', { fs: 11, c: P.mute }));
+  const rK = [], TX = { 'RT-1': 1036, 'RT-2': 1056, 'RT-3': 1076 };
+  S.rail.tracks.forEach(tk => {
+    const tr = tk.train ? S.trains.find(x => x.id === tk.train) : null, x = TX[tk.id], col = [rect(x - 4, 190, 8, 548, { fill: 'url(#shpTies)' }, { key: 'ties' }), h('line', { key: 'r1', x1: x - 2.2, x2: x - 2.2, y1: 190, y2: 738, stroke: P.rail, strokeWidth: 0.9 }), h('line', { key: 'r2', x1: x + 2.2, x2: x + 2.2, y1: 190, y2: 738, stroke: P.rail, strokeWidth: 0.9 })];
+    if (tr) { const n = Math.min(24, tr.wagons || 18), work = tr.state === 'Working'; for (let i = 0; i < n; i++) col.push(rect(x - 5, 196 + i * 22.5, 10, 19, { fill: work ? P.run : P.shellB, opacity: work ? 0.6 : 1, stroke: P.shellBd, strokeWidth: 0.6 }, { key: 'w' + i, rx: 1.5 })); }
+    rK.push(hit(tr ? 'train' : 'track', tr ? tr.id : tk.id, [x - 5, 190, 10, 548], col, { key: 'trk' + tk.id, pad: [4, 0], title: tr ? `${tr.id} · ${tr.name} · ${tr.step}` : `${tk.id} · ${tk.role} · free` }));
+    rK.push(txt(x, 186, tk.id.slice(3), { key: 'tl' + tk.id, fs: 11, c: P.mute, a: 'middle' }));
   });
-  S.rail.cranes.forEach((c, i) => { const y = 340 + i * 54; rK.push(hit('rmg', c.id, [976, y, 206, 6], [rect(976, y, 206, 6, { fill: c.fault ? 'var(--crit)' : c.state === 'Working' ? 'var(--acc)' : P.idle, opacity: .9 })], { key: 'rmg' + i, pad: [0, 4], title: `${c.id} · rail-mounted gantry · ${c.state}` }), txt(1046, y + 22, `${c.id} · ${c.fault ? 'Fault' : c.state}`, { fs: 11, mono: true, c: c.fault ? 'var(--critInk)' : P.txt })); });
-  const nextT = S.trains.filter(t => t.state === 'Expected').sort((a, b) => a.eta - b.eta)[0];
-  rK.push(txt(1046, 588, `Dry empties ${icy.dryEmpty}`, { fs: 11, mono: true }), txt(1046, 605, `Staged ISO ${S.isos.filter(x => /^ICY/.test(x.loc)).length}`, { fs: 11, mono: true }), txt(1046, 622, `Yard ${icy.teu}/900 TEU`, { fs: 11, mono: true }), txt(1046, 646, 'Next train', { fs: 11, c: P.mute }), txt(1046, 662, nextT ? `${nextT.service} ${D.tm(nextT.eta, tz, { tz: false })}` : '—', { fs: 11.5, mono: true }));
-  kids.push(zoneG('rail', [966, 116, 222, 586], 'Rail & container yard', null, rK));
+  // container yard: stacks fill with the yard's TEU
+  const teuF = Math.min(1, icy.teu / icy.cap); for (let i = 0; i < 24; i++) for (let j = 0; j < 5; j++) { const on = (i * 5 + j) / 120 < teuF; rK.push(rect(1096 + j * 18, 286 + i * 18.6, 15, 6, { fill: on ? P.box : 'none', stroke: P.bldBd, strokeWidth: 0.5 }, { key: 'cy' + i + '-' + j, rx: 1 })); }
+  S.rail.cranes.forEach((c, i) => { const y = 300 + i * 112, tn = c.fault ? 'crit' : c.state === 'Working' ? 'run' : 'idle'; rK.push(hit('rmg', c.id, [1026, y - 3, 164, 6], [rect(1026, y - 3, 164, 6, { fill: tn === 'idle' ? P.shellB : stc(tn), opacity: tn === 'idle' ? 1 : 0.85, stroke: P.shellBd, strokeWidth: 0.6 }, { rx: 1.5 })], { key: 'rmg' + i, pad: [0, 3], title: `${c.id} · rail-mounted gantry · ${c.fault ? 'Fault' : c.state}` })); });
+  const working = S.trains.filter(t => t.state === 'Working' || (t.state !== 'Expected' && t.state !== 'Departed' && t.state !== 'Cancelled')), nextT = S.trains.filter(t => t.state === 'Expected').sort((a, b) => a.eta - b.eta)[0];
+  working.slice(0, 3).forEach((tr, i) => { rK.push(txt(1096, 198 + i * 28, clip(`${tr.track ? tr.track.slice(3) + ' · ' : ''}${tr.id}`, 92, 11, 500), { key: 'tn' + i, fs: 11, fw: 500, c: P.txt2 }), txt(1096, 211 + i * 28, clip(tr.state === 'Working' ? `${Math.round(tr.done)}/${tr.moves} moves` : String(tr.state).toLowerCase(), 92, 11), { key: 'ts' + i, fs: 11, c: P.mute })); });
+  rK.push(txt(1096, 736, nextT ? clip(`Next ${nextT.service} ${D.tm(nextT.eta, tz, { tz: false })}`, 92, 11) : 'No train due', { key: 'nx', fs: 11, c: P.mute }));
+  kids.push(zoneG('rail', [1022, 156, 172, 586], 'Rail & yard', null, rK, 'Rail & container yard', { i: 14 }));
+
+  // ── live flows: the glow, the line, moving pulses, drawn in on arrival ──
+  const fl = [];
+  FL.forEach(f => { const d = rpath(f.pp, 6); fl.push(h('g', { key: 'f-' + f.id, style: { pointerEvents: 'none' } },
+    h('path', { key: 'g', d, fill: 'none', stroke: f.col, strokeWidth: 8, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: P.glow, filter: 'url(#shpBloom)' }),
+    h('path', { key: 'l', d, pathLength: 1, className: 'shp-draw', fill: 'none', stroke: f.col, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+    h('path', { key: 'p', d, className: 'shp-pulse', fill: 'none', stroke: P.pulse, strokeWidth: 1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.75 }),
+    h('title', { key: 't' }, `${f.tank.id} ${f.dir === 'in' ? '← ' : '→ '}${f.who} · ${shortOf(f.tank.code)} · ${D.fmt(f.rate)} kL/h`))); });
+  // tanks sit above the flows, so the flows run into them; each tank stops the press, so it opens the tank, not its zone
+  const tK = [];
+  G.bunds.forEach(b => { (S._tanks[b.zone] || []).filter(t => t.bund === b.id).forEach(t => tK.push(planTank(t, G.tanks[t.id], liveT.get(t.id)))); });
   // ── gate and truck park ──
-  const G_ = S.gate, gtK = [rect(0, 756, 1200, 4, { fill: P.road })];
-  const items = [`Queue ${G_.queue}`, `On site ${G_.onSite}`, `Park ${G_.park.occ}/220`, `Packaged turnaround ${K.ta.PKG ? HRS(K.ta.PKG.avg) : '—'}`, `Trucks today ${S.today.trucksIn}`];
-  items.forEach((s, i) => gtK.push(txt(210 + i * 196, 739, s, { fs: 12, mono: true, c: i === 0 && G_.queue >= 20 ? 'var(--warnInk)' : P.txt })));
-  kids.push(zoneG('gate', [12, 710, 1176, 44], 'Gate & park', null, gtK));
-  return h('svg', { key: 'plan', viewBox: '0 0 1200 760', width: '100%', role: 'group', 'aria-label': 'Site plan of the superhub. Press a zone for details.', style: { display: 'block', maxWidth: 1500, margin: '0 auto', userSelect: 'none' } }, ...kids);
+  const G_ = S.gate, gtK = [];
+  const stalls = 110; for (let i = 0; i < stalls; i++) for (let j = 0; j < 2; j++) { const n = i * 2 + j, on = n < G_.park.occ; gtK.push(rect(20 + i * 3.6, 760 + j * 14, 2.8, 11, { fill: on ? P.mute : 'none', opacity: on ? 0.55 : 1, stroke: P.bldBd, strokeWidth: 0.35 }, { key: 'pk' + n })); }
+  gtK.push(building('gh', 560, 758, 60, 30, { flat: true }));
+  for (let i = 0; i < 6; i++) gtK.push(rect(566 + i * 8.4, 764, 2, 18, { fill: G_.inLanes[i] && G_.inLanes[i].state === 'Open' ? P.mute : P.warn, opacity: 0.6 }, { key: 'gl' + i, rx: 1 }));
+  for (let i = 0; i < Math.min(14, G_.queue); i++) gtK.push(rect(540 - i * 9, 790, 7, 4, { fill: G_.queue >= 20 ? P.warn : P.mute, opacity: 0.8 }, { key: 'q' + i, rx: 1 }));
+  let gx = 648; [`Queue ${G_.queue}`, `On site ${G_.onSite}`, `Park ${G_.park.occ}/220`, `Turnaround ${K.ta.PKG ? HRS(K.ta.PKG.avg) : '—'}`, `Trucks today ${S.today.trucksIn}`].forEach((s, i) => { gtK.push(txt(gx, 779, s, { key: 'gs' + i, fs: 12, c: i === 0 && G_.queue >= 20 ? P.warn : P.txt2 })); gx += textW(s, 12) + 26; });
+  kids.push(zoneG('gate', [12, 754, 1176, 42], '', null, gtK, 'Gate & truck park', { i: 15 }));
+  return h('svg', { key: 'plan', viewBox: '0 0 1200 800', width: '100%', role: 'group', 'aria-label': 'Site plan of the superhub. Press a zone for details.', style: { display: 'block', userSelect: 'none', fontVariantNumeric: 'tabular-nums', borderRadius: 'var(--r-p)', background: P.bg } }, ...kids, h('g', { key: 'flows' }, ...fl), h('g', { key: 'tanks' }, ...tK), h('g', { key: 'top', style: { pointerEvents: 'none' } }, ...TOP));
 }
 
 // ── header and tabs ──
 function header() {
   const K = S.kpi, W = S.weather, mob = ctx.mobile, t = D.term('MLB');
-  const outPct = K.out.pct, outT = outPct == null ? 'idle' : outPct < .85 ? 'crit' : outPct < .92 ? 'warn' : 'ok';
-  const wxT = W.state === 'Thunderstorm' ? 'warn' : 'idle';
+  const outPct = K.out.pct, outT = outPct == null ? null : outPct < .92 ? 'warn' : null;
   const kp = [
-    kpi('Output today', T0(K.out.today), outPct != null ? `${PCT(outPct)} of plan to now` : `plan ${D.fmt(HUB.info.PLAN)} t/d`, outT, () => A.tab('fill')),
-    kpi('Dispatched', T0(K.disp.road + K.disp.rail + K.disp.sea), `road ${D.fmt(K.disp.road)} · rail ${D.fmt(K.disp.rail)} · sea ${D.fmt(K.disp.sea)}`, null, () => A.tab('wh')),
-    kpi('Blended today', T0(K.blend.t), `${K.blend.batches} batches · ${K.blend.inProcess} in process`, K.blend.waiting ? 'warn' : null, () => A.tab('blend')),
-    kpi('Filling lines', `${K.lines.running}/34 running`, `OEE P ${PCT(K.lines.hall.P)} · D ${PCT(K.lines.hall.D)}`, null, () => A.tab('fill')),
-    kpi('Warehouse', `${PCT(K.wh.hbw)} · ${PCT(K.wh.drm)}`, `high-bay · drum store`, Math.max(K.wh.hbw, K.wh.drm) >= .88 ? 'warn' : null, () => A.tab('wh')),
-    kpi('ISO yard', `${S.iso.occ}/250`, `${K.iso.fills} fills · ${K.iso.disch} discharges`, K.iso.occ >= .9 ? 'warn' : null, () => A.tab('iso')),
-    kpi('Berths', `${K.berths.busy}/9 busy`, `${K.berths.anchorage} at anchorage · ${K.berths.expected72} due 72 h`, K.berths.anchorage > 2 ? 'warn' : null, () => A.tab('marine')),
-    kpi('Lab', `${K.lab.queue + K.lab.inTest} samples`, `TAT ${HRS(K.lab.tatAvg)} · RFT ${PCT(K.blend.rft)}`, null, () => A.tab('lab')),
+    figure('Output today', T0(K.out.today), outPct != null ? `${PCT(outPct)} of plan to now` : `plan ${D.fmt(HUB.info.PLAN)} t/d`, outT, () => A.tab('fill')),
+    figure('Dispatched', T0(K.disp.road + K.disp.rail + K.disp.sea), `road ${D.fmt(K.disp.road)} · rail ${D.fmt(K.disp.rail)} · sea ${D.fmt(K.disp.sea)}`, null, () => A.tab('wh')),
+    figure('Blended today', T0(K.blend.t), `${K.blend.batches} batches · ${K.blend.inProcess} in process`, K.blend.waiting ? 'warn' : null, () => A.tab('blend')),
+    figure('Filling lines running', `${K.lines.running}${NB}/${NB}34`, `OEE P ${PCT(K.lines.hall.P)} · D ${PCT(K.lines.hall.D)}`, null, () => A.tab('fill')),
+    figure('High-bay store', PCT(K.wh.hbw), `drum store ${PCT(K.wh.drm)}`, Math.max(K.wh.hbw, K.wh.drm) >= .88 ? 'warn' : null, () => A.tab('wh')),
+    figure('ISO yard', `${S.iso.occ}${NB}/${NB}250`, `${K.iso.fills} fills · ${K.iso.disch} discharges`, K.iso.occ >= .9 ? 'warn' : null, () => A.tab('iso')),
+    figure('Berths busy', `${K.berths.busy}${NB}/${NB}9`, `${K.berths.anchorage} at anchorage · ${K.berths.expected72} due in 72 h`, K.berths.anchorage > 2 ? 'warn' : null, () => A.tab('marine')),
+    figure('Lab samples', String(K.lab.queue + K.lab.inTest), `TAT ${HRS(K.lab.tatAvg)} · RFT ${PCT(K.blend.rft)}`, null, () => A.tab('lab')),
   ];
-  return h('div', { key: 'hdr', style: { flex: 'none', padding: mob ? '12px 14px 10px' : '14px 20px 12px', borderBottom: '1px solid var(--line)', background: 'var(--surf)', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 } },
-    div({ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-      div({ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: '1 1 380px' },
-        div({ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
-          h('h1', { style: { margin: 0, fontSize: mob ? 21 : 28, fontWeight: 500, letterSpacing: '-.015em', lineHeight: 1.15, minWidth: 0, overflowWrap: 'anywhere' } }, t.name),
-          chip(t.status === 'Operating' ? 'Operating' : t.status, t.status === 'Operating' ? 'ok' : 'warn')),
-        div({ fontSize: 12.5, color: 'var(--ink3)', display: 'flex', gap: '4px 12px', flexWrap: 'wrap', minWidth: 0 },
+  const ok = t.status === 'Operating';
+  return h('div', { key: 'hdr', style: { flex: 'none', padding: mob ? '14px 14px 12px' : '18px 22px 16px', display: 'flex', flexDirection: 'column', gap: mob ? 12 : 16, minWidth: 0 } },
+    div({ display: 'flex', alignItems: 'flex-end', gap: '6px 18px', flexWrap: 'wrap', minWidth: 0 },
+      div({ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 380px' },
+        h('h1', { style: { margin: 0, fontSize: mob ? 22 : 30, fontWeight: 500, letterSpacing: '-.02em', lineHeight: 1.12, minWidth: 0, overflowWrap: 'anywhere' } }, t.name),
+        div({ fontSize: 12.5, color: 'var(--ink3)', display: 'flex', alignItems: 'center', gap: '4px 14px', flexWrap: 'wrap', minWidth: 0 },
+          span({ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink2)' }, dot(ok ? 'ok' : 'warn', 7), ok ? 'Operating' : t.status),
           span({}, `${t.area} · ${t.kind}`), span({ fontFamily: 'var(--fnum)' }, `Local ${D.tm(D.NOW, tz, { date: true })}`))),
-      div({ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-        chip(W.text, wxT, `${W.season} · wind ${W.wind} km/h`),
-        S.gridDown ? chip('On gensets', 'crit') : null,
-        K.alarms.open ? h('button', { onClick: () => A.alarms(), className: 'sh-press', style: { height: 26, padding: '0 9px', border: '1px solid var(--line)', background: K.alarms.critical ? 'var(--critSoft)' : 'var(--warnSoft)', color: K.alarms.critical ? 'var(--critInk)' : 'var(--warnInk)', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' } }, I.st[K.alarms.critical ? 'critical' : 'attention'], `${K.alarms.open} open alarm${K.alarms.open > 1 ? 's' : ''}`) : chip('No open alarms', 'ok'))),
-    h('div', { style: { display: 'grid', gridTemplateColumns: mob ? 'repeat(2, minmax(0,1fr))' : 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6, minWidth: 0 } }, ...kp));
+      div({ display: 'flex', gap: '4px 14px', alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ink3)' },
+        span({ title: `${W.season} · wind ${W.wind} km/h`, color: W.state === 'Thunderstorm' ? 'var(--warnInk)' : 'var(--ink3)' }, `${W.text} · ${W.tempC} °C`),
+        S.gridDown ? span({ color: 'var(--warnInk)' }, 'On gensets') : null)),
+    h('div', { style: { display: 'grid', gridTemplateColumns: mob ? 'repeat(2, minmax(0,1fr))' : 'repeat(auto-fit, minmax(150px, 1fr))', gap: mob ? '14px 12px' : '8px 20px', minWidth: 0 } }, ...kp));
 }
 function tabBar(cur) {
-  return h('div', { key: 'tabs', role: 'tablist', 'aria-label': 'Superhub views', className: 'sh-tabs', style: { flex: 'none', display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--line)', background: 'var(--surf)', padding: ctx.mobile ? '0 8px' : '0 14px', scrollbarWidth: 'thin' } },
-    ...TABS.map(([id, label]) => h('button', { key: id, role: 'tab', 'aria-selected': cur === id ? 'true' : 'false', onClick: () => A.tab(id), className: 'sh-tab', style: { flex: 'none', height: 40, padding: '0 13px', border: 0, borderBottom: `2px solid ${cur === id ? 'var(--acc)' : 'transparent'}`, background: 'transparent', color: cur === id ? 'var(--ink)' : 'var(--ink2)', fontWeight: cur === id ? 600 : 400, fontSize: 13.5, whiteSpace: 'nowrap', cursor: 'pointer' } }, label)));
+  return h('div', { key: 'tabs', role: 'tablist', 'aria-label': 'Superhub views', className: 'sh-tabs', style: { flex: 'none', display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--line2)', padding: ctx.mobile ? '0 8px' : '0 12px', scrollbarWidth: 'thin' } },
+    ...TABS.map(([id, label]) => h('button', { key: id, role: 'tab', 'aria-selected': cur === id ? 'true' : 'false', onClick: () => A.tab(id), className: 'sh-tab', style: { flex: 'none', height: 42, padding: '0 12px', border: 0, borderBottom: `2px solid ${cur === id ? 'var(--ink)' : 'transparent'}`, background: 'transparent', color: cur === id ? 'var(--ink)' : 'var(--ink3)', fontWeight: 500, fontSize: 13.5, whiteSpace: 'nowrap', cursor: 'pointer' } }, label)), h('style', { key: 'css' }, CSS));
 }
 
 // ── site plan tab ──
 const ZONES = { marine: 'Marine · 9 jetties', bot: 'Base-oil tank farm', add: 'Additive store', lab: 'QC laboratory', util: 'Utilities', blend: 'Blend halls', grease: 'Grease plant', fpt: 'Finished-product tanks', fill: 'Filling halls', wh: 'Warehouse', docks: 'Dispatch docks', bulk: 'Bulk & receiving bays', iso: 'ISO station & yard', stuff: 'Container stuffing', rail: 'Rail & container yard', gate: 'Gate & truck park' };
-function zoneCards() { // phone: the zones as cards instead of the scaled plan
-  const K = S.kpi, z = (id, line1, line2, t) => tile({ key: 'zc' + id, id: id === 'fpt' ? 'Finished products' : ZONES[id], title: ZONES[id], sans: true, state: '', tone: t || 'idle', line1, line2, on: ST.zone === id, onClick: () => A.zone(id) });
-  return grid(160, [
-    z('marine', `${K.berths.busy}/9 berths busy`, `${K.berths.anchorage} at anchorage`, K.berths.busy ? 'run' : 'idle'),
-    z('bot', `≥ ${DAYS(Math.min(...K.base.map(b => b.days)))} base-oil cover`, `${S._tanks.BOT.filter(t => t.status === 'Receiving').length} receiving`, 'run'),
-    z('add', `≥ ${DAYS(Math.min(...K.add.filter(a => a.days < 90).map(a => a.days)))} additive cover`, '20 heated tanks'),
-    z('blend', `${K.blend.inProcess}/23 blenders busy`, `${T0(K.blend.t)} today`, 'run'), z('grease', `${K.grease.inProcess} kettles busy`, `${T0(K.grease.t)} today`, 'run'),
-    z('lab', `${K.lab.queue} queued · ${K.lab.inTest} in test`, `TAT ${HRS(K.lab.tatAvg)}`), z('fpt', `${DAYS(K.fin.days)} released`, `${T0(K.fin.qc)} in QC`),
-    z('fill', `${K.lines.running}/34 lines running`, `${D.fmt(S.today.units)} units today`, 'run'), z('wh', `High-bay ${PCT(K.wh.hbw)}`, `Drum store ${PCT(K.wh.drm)}`),
-    z('docks', `${K.docks.PKG || 0}/64 docks busy`, `${S.gate.queue} at the gate`), z('bulk', `${K.docks.BLK || 0}/12 bulk bays`, `${K.docks.MAT || 0}/24 receiving`),
-    z('iso', `${S.iso.occ}/250 in the yard`, `${K.iso.busy}/18 cranes working`, 'run'), z('stuff', `${K.stuffing.inWork}/28 boxes in work`, `${K.stuffing.boxes} stuffed today`),
-    z('rail', `${S.trains.filter(t => t.state === 'Working').length} trains working`, `${Math.round(K.rail.movesToday)} moves today`), z('util', `Steam ${S.utilities.steam.demand.toFixed(1)} t/h`, `${S.utilities.power.mw.toFixed(1)} MW`), z('gate', `${S.gate.onSite} trucks on site`, `park ${S.gate.park.occ}/220`),
+function zoneCards() { // phone: the zones as cards, each with its headline figure, instead of the scaled plan
+  const K = S.kpi, z = (id, big, sub, t) => { const on = ST.zone === id, warn = t === 'warn' || t === 'crit';
+    return h('button', { key: 'zc' + id, onClick: () => A.zone(id), 'aria-pressed': on ? 'true' : 'false', title: ZONES[id], className: 'sh-tile sh-card', style: { display: 'flex', flexDirection: 'column', gap: 2, padding: '11px 12px 12px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: on ? 'var(--accSoft)' : 'var(--surf2)', border: 0, borderRadius: 'var(--r-c)', boxShadow: on ? 'inset 0 0 0 1px var(--acc)' : 'none', cursor: 'pointer' } },
+      span({ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 500, color: 'var(--ink2)', minWidth: 0 }, warn ? dot(t, 6) : null, span({ ...ell }, id === 'fpt' ? 'Finished products' : ZONES[id])),
+      num(big, 22, warn ? TINK[t] : null), span({ fontSize: 11.5, color: 'var(--ink3)', ...ell }, sub)); };
+  return grid(150, [
+    z('marine', `${K.berths.busy}${NB}/${NB}9`, `berths busy · ${K.berths.anchorage} at anchorage`, K.berths.anchorage > 2 ? 'warn' : null),
+    z('bot', DAYS(Math.min(...K.base.map(b => b.days))), `base-oil cover · ${S._tanks.BOT.filter(t => t.status === 'Receiving').length} receiving`),
+    z('add', DAYS(Math.min(...K.add.filter(a => a.days < 90).map(a => a.days))), 'additive cover · 20 heated tanks'),
+    z('blend', `${K.blend.inProcess}${NB}/${NB}23`, `blenders busy · ${T0(K.blend.t)} today`), z('grease', String(K.grease.inProcess), `kettles busy · ${T0(K.grease.t)} today`),
+    z('lab', String(K.lab.queue + K.lab.inTest), `samples · TAT ${HRS(K.lab.tatAvg)}`), z('fpt', DAYS(K.fin.days), `released · ${T0(K.fin.qc)} in QC`),
+    z('fill', `${K.lines.running}${NB}/${NB}34`, `lines running · ${D.fmt(S.today.units)} units`), z('wh', PCT(K.wh.hbw), `high-bay · drum store ${PCT(K.wh.drm)}`, Math.max(K.wh.hbw, K.wh.drm) >= .88 ? 'warn' : null),
+    z('docks', `${K.docks.PKG || 0}${NB}/${NB}64`, `docks busy · ${S.gate.queue} at the gate`), z('bulk', `${(K.docks.BLK || 0) + (K.docks.UNL || 0) + (K.docks.MAT || 0)}${NB}/${NB}48`, 'bulk and receiving bays busy'),
+    z('iso', `${S.iso.occ}${NB}/${NB}250`, `in the yard · ${K.iso.busy}/18 cranes working`, K.iso.occ >= .9 ? 'warn' : null), z('stuff', `${K.stuffing.inWork}${NB}/${NB}28`, `boxes in work · ${K.stuffing.boxes} today`),
+    z('rail', String(S.trains.filter(t => t.state === 'Working').length), `trains working · ${Math.round(K.rail.movesToday)} moves`), z('util', `${S.utilities.steam.demand.toFixed(1)}${NB}t/h`, `steam · ${S.utilities.power.mw.toFixed(1)} MW`), z('gate', String(S.gate.onSite), `trucks on site · park ${S.gate.park.occ}/220`),
   ], 8);
 }
 function hourly(key, hours, color, label) {
@@ -360,9 +637,9 @@ function trend(title, specs, o = {}) {
 // today's material flow, received → stocked → blended → filled → shipped; each stage opens its tab
 function flowStrip() {
   const K = S.kpi, X = S.today, base = K.base.reduce((a, b) => a + b.t, 0), add = K.add.reduce((a, b) => a + b.t, 0);
-  const stage = (title, rows, col, tab) => h('button', { key: 'fs-' + tab, onClick: () => A.tab(tab), title: `Open ${TABS.find(t => t[0] === tab)[1]}`, className: 'sh-tile tn-lift', style: { display: 'flex', flexDirection: 'column', gap: 4, padding: '9px 11px 10px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: 'var(--surf)', border: '1px solid var(--pBd)', borderRadius: 'var(--r-p)', overflow: 'hidden', borderTop: `3px solid ${col}`, cursor: 'pointer' } },
-    span({ fontSize: 12.5, fontWeight: 500 }, title),
-    ...rows.map(([l, v]) => div({ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, minWidth: 0, fontSize: 12.5 }, span({ ...ell, color: 'var(--ink2)' }, l), span({ fontFamily: 'var(--fnum)', flex: 'none' }, v))));
+  const stage = (title, rows, col, tab) => h('button', { key: 'fs-' + tab, onClick: () => A.tab(tab), title: `Open ${TABS.find(t => t[0] === tab)[1]}`, className: 'sh-tile sh-card', style: { display: 'flex', flexDirection: 'column', gap: 5, padding: '11px 12px 12px', minWidth: 0, textAlign: 'left', font: 'inherit', color: 'var(--ink)', background: 'var(--surf2)', border: 0, borderRadius: 'var(--r-c)', overflow: 'hidden', cursor: 'pointer' } },
+    span({ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 500 }, dot(col, 6), title),
+    ...rows.map(([l, v]) => div({ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, minWidth: 0, fontSize: 12.5 }, span({ ...ell, color: 'var(--ink3)' }, l), span({ fontFamily: 'var(--fnum)', flex: 'none', color: 'var(--ink)' }, v))));
   const st = [
     stage('Received', [['By sea', T0(K.rec.sea)], ['Rail ISO tanks', T0(K.rec.rail)], ['Road tankers & ISO', T0(K.rec.road + K.rec.iso)], ['Cross-dock pallets', T0(K.hub.xd)]], 'var(--ink3)', 'marine'),
     stage('In stock', [['Base oils', T0(base)], ['Additives', T0(add)], ['Finished, released', T0(K.fin.rel)], ['Cross-dock floor', T0(K.hub.xdStock)]], 'var(--ink3)', 'tanks'),
@@ -370,17 +647,25 @@ function flowStrip() {
     stage('Filled', [['Packed', T0(K.out.pkg)], ['Units', D.fmt(X.units)], ['Bulk & ISO loaded', T0(K.out.bulk)], ['Lines running', `${K.lines.running}/34`]], 'var(--acc)', 'fill'),
     stage('Shipped', [['Road', T0(K.disp.road)], ['Rail', T0(K.disp.rail)], ['Sea', T0(K.disp.sea)], ['Base oil re-exported', T0(K.hub.reexp)]], 'var(--ok)', 'wh'),
   ];
-  const arrow = i => span({ key: 'fa' + i, alignSelf: 'center', textAlign: 'center', color: 'var(--ink4)', fontSize: 16 }, '→');
+  const arrow = i => span({ key: 'fa' + i, alignSelf: 'center', textAlign: 'center', color: 'var(--ink4)', fontSize: 15 }, '→');
   const body = ctx.tablet ? grid(170, st, 8) : div({ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr)', gap: 6, alignItems: 'stretch', minWidth: 0 }, ...st.flatMap((x, i) => i ? [arrow(i), x] : [x]));
   return section('Material flow today', span({ fontSize: 12, color: 'var(--ink3)' }, 'since 00:00 WIB · press a stage for details'), [body], { key: 'flow' });
 }
 function planTab() {
   const K = S.kpi;
-  const planBox = section('Site plan', [span({ fontSize: 12, color: 'var(--ink3)' }, ctx.mobile ? 'Tap a zone for details' : 'Press a zone for details'), ctx.mobile ? seg([['cards', 'Zones'], ['map', 'Plan']], ST.pv || 'cards', v => A.set({ pv: v }), 'Plan view') : null], [
-    ctx.mobile && (ST.pv || 'cards') === 'cards' ? zoneCards() : div({ overflowX: ctx.tablet ? 'auto' : 'visible', minWidth: 0 }, div({ minWidth: ctx.mobile ? 760 : ctx.tablet ? 900 : 0 }, plan())),
-    div({ display: 'flex', gap: '6px 14px', flexWrap: 'wrap', fontSize: 11.5, color: 'var(--ink3)', alignItems: 'center' }, span({ display: 'inline-flex', alignItems: 'center', gap: 5 }, dot('run'), 'Running / in use'), span({ display: 'inline-flex', alignItems: 'center', gap: 5 }, dot('warn'), 'Waiting / attention'), span({ display: 'inline-flex', alignItems: 'center', gap: 5 }, dot('crit'), 'Fault'), span({ display: 'inline-flex', alignItems: 'center', gap: 5 }, span({ width: 10, height: 10, display: 'inline-block', background: 'repeating-linear-gradient(45deg, var(--ink3) 0 1.5px, transparent 1.5px 4px)', border: '1px solid var(--ink4)' }), 'QC hold'), span({ display: 'inline-flex', alignItems: 'center', gap: 5 }, span({ width: 10, height: 10, display: 'inline-block', border: '1px dashed var(--ink3)' }), 'Free tank'), span({}, 'Tank fill colour = product family; height = level')),
-  ], { key: 'planbox', pad: ctx.mobile ? '8px' : '10px 12px' });
-  const ev = S.events.slice(0, 9).map((e, i) => div({ key: 'e' + i, display: 'grid', gridTemplateColumns: '54px 16px minmax(0,1fr)', gap: 8, alignItems: 'start', padding: '6px 0', borderBottom: '1px solid var(--line2)' }, span({ fontFamily: 'var(--fnum)', fontSize: 12, color: 'var(--ink3)' }, D.tm(e.at, tz, { tz: false })), I.st[e.sev === 'critical' ? 'critical' : e.sev === 'attention' ? 'attention' : 'info'], span({ fontSize: 12.5, minWidth: 0, overflowWrap: 'anywhere' }, `${e.area} · ${e.text}`)));
+  const cards = ctx.mobile && (ST.pv || 'cards') === 'cards';
+  const lg = (mark, label) => span({ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }, mark, label);
+  const ring = dash => h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true', style: { flex: 'none' } }, h('circle', { cx: 7, cy: 7, r: 5, fill: 'none', stroke: 'var(--surf3)', strokeWidth: 2.2 }), h('path', { d: 'M7 2A5 5 0 1 1 2.2 8.4', fill: 'none', stroke: 'var(--ink3)', strokeWidth: 2.2, strokeDasharray: dash ? '2.4 1.6' : undefined }));
+  const flowMark = h('svg', { width: 22, height: 10, viewBox: '0 0 22 10', 'aria-hidden': 'true', style: { flex: 'none' } }, h('path', { d: 'M1 5H21', stroke: 'var(--acc)', strokeWidth: 2.2, strokeLinecap: 'round' }), h('path', { d: 'M1 5H21', stroke: '#fff', strokeWidth: 1, strokeDasharray: '1 5', strokeLinecap: 'round', opacity: 0.8 }));
+  const planBox = h('section', { key: 'planbox', 'aria-label': 'Site plan', className: 'tn-rise', style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 } },
+    div({ display: 'flex', alignItems: 'baseline', gap: '6px 14px', flexWrap: 'wrap', minWidth: 0 },
+      h('h2', { style: { margin: 0, fontSize: 17, fontWeight: 500, letterSpacing: '-.01em', flex: '1 1 auto' } }, 'Site plan'),
+      span({ fontSize: 12.5, color: 'var(--ink3)' }, ctx.mobile ? 'Tap a zone or an asset for details' : 'Press a zone or an asset for details'),
+      ctx.mobile ? seg([['cards', 'Zones'], ['map', 'Plan']], ST.pv || 'cards', v => A.set({ pv: v }), 'Plan view') : null),
+    cards ? zoneCards() : div({ overflowX: ctx.mobile || ctx.tablet ? 'auto' : 'visible', minWidth: 0, borderRadius: 'var(--r-p)' }, div({ minWidth: ctx.mobile || ctx.tablet ? 1200 : 0, maxWidth: 1640, margin: '0 auto' }, plan())),
+    cards ? null : div({ display: 'flex', gap: '6px 18px', flexWrap: 'wrap', fontSize: 12, color: 'var(--ink3)', alignItems: 'center' },
+      lg(ring(false), 'Tank fill in the product colour'), lg(ring(true), 'Awaiting release'), lg(flowMark, 'Live flow'), lg(dot('run', 7), 'Running'), lg(dot('warn', 7), 'Waiting'), lg(dot('crit', 7), 'Stopped'), span({}, 'Tanks to scale · press a tank, ship or machine for its details')));
+  const ev = S.events.slice(0, 9).map((e, i) => div({ key: 'e' + i, display: 'grid', gridTemplateColumns: '54px 16px minmax(0,1fr)', gap: 8, alignItems: 'start', padding: '6px 0', borderBottom: '1px solid var(--line2)' }, span({ fontFamily: 'var(--fnum)', fontSize: 12, color: 'var(--ink3)' }, D.tm(e.at, tz, { tz: false })), span({ display: 'flex', alignItems: 'center', height: 18 }, dot(evTone(e), 6)), span({ fontSize: 12.5, minWidth: 0, overflowWrap: 'anywhere' }, `${e.area} · ${e.text}`)));
   const disp = [['Road', K.disp.road, K.disp.roadPlan], ['Rail', K.disp.rail, K.disp.railPlan], ['Sea', K.disp.sea, K.disp.seaPlan]].map(([m, v, p]) => div({ key: m, display: 'flex', flexDirection: 'column', gap: 4 }, div({ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5 }, span({}, m), span({ fontFamily: 'var(--fnum)', ...ell }, `${T0(v)} of ${T0(p)} plan`)), bar(p ? v / p : 0, 'var(--ink3)', 7)));
   return div({ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
     planBox,
@@ -607,7 +892,7 @@ function cargoOf(x) {
 }
 function bayCell(b) {
   const t = b.fault ? 'crit' : b.state === 'Free' ? 'idle' : 'run', on = isSel('bay', b.id);
-  return h('button', { key: 'bay' + b.id, onClick: () => A.sel('bay', b.id), 'aria-pressed': on ? 'true' : 'false', title: `${b.id} · ${b.fault ? 'Blocked' : b.state}`, className: 'sh-cell', style: { minWidth: 0, height: 30, padding: 0, border: '1px solid ' + (on ? 'var(--acc)' : 'var(--line)'), background: t === 'idle' ? 'var(--surf)' : TSOFT[t], color: t === 'idle' ? 'var(--ink3)' : TINK[t], fontFamily: 'var(--fnum)', fontSize: 10.5, position: 'relative', overflow: 'hidden', cursor: 'pointer', boxShadow: on ? 'inset 0 0 0 1px var(--acc)' : 'none' } },
+  return h('button', { key: 'bay' + b.id, onClick: () => A.sel('bay', b.id), 'aria-pressed': on ? 'true' : 'false', title: `${b.id} · ${b.fault ? 'Blocked' : b.state}`, className: 'sh-cell', style: { minWidth: 0, height: 30, padding: 0, border: '1px solid ' + (on ? 'var(--acc)' : 'var(--line)'), background: t === 'idle' ? 'var(--surf)' : TSOFT[t], color: t === 'idle' ? 'var(--ink3)' : TINK[t], fontFamily: 'var(--fnum)', fontSize: 11, position: 'relative', overflow: 'hidden', cursor: 'pointer', boxShadow: on ? 'inset 0 0 0 1px var(--acc)' : 'none' } },
     span({ position: 'relative', zIndex: 1 }, b.id.replace(/^[A-Z]+-/, '')),
     b.state !== 'Free' && b.pct ? span({ position: 'absolute', left: 0, bottom: 0, height: 3, width: (c01(b.pct) * 100).toFixed(0) + '%', background: TC[t] }) : null);
 }
@@ -826,29 +1111,20 @@ function productsTab() {
     note('Tonnes; demand is the planned average per day; cover = (released tank stock + warehouse stock) ÷ demand. Grease stock sits in the hoppers and the warehouse.'));
 }
 
-// ── events and alarms ──
+// ── events ──
+const evTone = e => e.sev === 'critical' ? 'crit' : e.sev === 'attention' ? 'warn' : 'idle';
 function logTab() {
-  const ev = ST.ev || 'events', ar = ST.ar || 'all';
+  const ar = ST.ar || 'all';
   const areas = [...new Set(S.events.map(e => e.area))].sort();
   const evs = (ar === 'all' ? S.events : S.events.filter(e => e.area === ar)).slice(0, 220);
-  const al = S.alarms.slice().sort((a, b) => (a.status === 'Resolved') - (b.status === 'Resolved') || b.since - a.since);
   return div({ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-    div({ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }, seg([['events', 'Event log'], ['alarms', `Alarms · ${S.kpi.alarms.open} open`]], ev, x => A.set({ ev: x }), 'Log view'), btn('Open the alarm panel', () => A.alarms())),
-    ev === 'events' ? section('Event log', h('select', { value: ar, onChange: e => A.set({ ar: e.target.value }), 'aria-label': 'Area', style: { height: 30, padding: '0 6px', border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 12.5, maxWidth: '100%' } }, h('option', { value: 'all' }, 'All areas'), ...areas.map(a => h('option', { key: a, value: a }, a))), [
+    section('Event log', h('select', { value: ar, onChange: e => A.set({ ar: e.target.value }), 'aria-label': 'Area', style: { height: 30, padding: '0 6px', border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 12.5, maxWidth: '100%' } }, h('option', { value: 'all' }, 'All areas'), ...areas.map(a => h('option', { key: a, value: a }, a))), [
       ...evs.map((e, i) => div({ key: 'e' + i, display: 'grid', gridTemplateColumns: ctx.mobile ? '48px 16px minmax(0,1fr)' : '62px 16px 96px minmax(0,1fr)', gap: 8, alignItems: 'start', padding: '6px 0', borderBottom: '1px solid var(--line2)' },
-        span({ fontFamily: 'var(--fnum)', fontSize: 12, color: 'var(--ink3)' }, hh(e.at)), I.st[e.sev === 'critical' ? 'critical' : e.sev === 'attention' ? 'attention' : 'info'],
+        span({ fontFamily: 'var(--fnum)', fontSize: 12, color: 'var(--ink3)' }, hh(e.at)), span({ display: 'flex', alignItems: 'center', height: 18 }, dot(evTone(e), 6)),
         ctx.mobile ? null : span({ fontSize: 12, color: 'var(--ink3)', ...ell }, e.area),
         span({ fontSize: 12.5, minWidth: 0, overflowWrap: 'anywhere' }, ctx.mobile ? `${e.area} · ${e.text}` : e.text))),
       evs.length ? null : empty('No events in this area yet.'),
-    ], { key: 'evlog' }) :
-    section('Alarms', note('acknowledge and resolve them in the alarm panel'), [table([
-      { label: 'Alarm', w: '84px', f: e => e.id, mono: true },
-      { label: 'Severity', w: '98px', f: e => chip(e.sev === 'critical' ? 'Critical' : e.sev === 'attention' ? 'Attention' : 'Advisory', e.sev === 'critical' ? 'crit' : e.sev === 'attention' ? 'warn' : 'idle') },
-      { label: 'Asset', w: 'minmax(110px,1fr)', f: e => e.asset },
-      { label: 'What happened', w: 'minmax(220px,2.6fr)', f: e => span({ ...ell }, e.what) },
-      { label: 'Raised', w: '74px', f: e => hh(e.since), mono: true },
-      { label: 'Status', w: '96px', f: e => chip(e.status, e.status === 'Resolved' ? 'ok' : e.status === 'Open' ? (e.sev === 'critical' ? 'crit' : 'warn') : 'run') },
-    ], al, { onRow: () => A.alarms(), key: e => e.id, scroll: true, minW: 820, max: 620, sticky: true, empty: 'No alarms raised yet.' })], { key: 'alarms', pad: 0 }));
+    ], { key: 'evlog' }));
 }
 
 // ── detail drawer: a zone of the site plan or one asset ──
@@ -877,7 +1153,7 @@ function steps(list, si, t0) { // [[name, minutes]] with the current index
 function tankChart(t) {
   const hist = D.tankHistory(t, 24, 30), pts = hist.map(p => ({ t: p.t, v: p.v }));
   const xt = []; for (let x = Math.ceil(pts[0].t / 360) * 360; x <= D.NOW; x += 360) xt.push({ t: x, label: hh(x) });
-  return D.lineChart(h, { w: 400, h: 150, l: 52, series: [{ pts, color: famColor(t.code) === 'var(--ink3)' ? 'var(--ink)' : famColor(t.code), label: 'Volume', unit: 'kL', area: true }], refs: [{ v: t.hla, label: 'High-level alarm', color: 'var(--critInk)' }], y0: 0, y1: t.nominal, xTicks: xt, hover: ST.hv && ST.hv.tank, onHover: v => A.hover('tank', v), tz, aria: `${t.id} volume, last 24 h` });
+  return D.lineChart(h, { w: 400, h: 150, l: 52, series: [{ pts, color: famColor(t.code) === 'var(--ink3)' ? 'var(--ink)' : famColor(t.code), label: 'Volume', unit: 'kL', area: true }], refs: [{ v: t.hla, label: 'High level (HLA)', color: 'var(--ink3)' }], y0: 0, y1: t.nominal, xTicks: xt, hover: ST.hv && ST.hv.tank, onHover: v => A.hover('tank', v), tz, aria: `${t.id} volume, last 24 h` });
 }
 const findTank = id => S._all[id];
 function dTank(t) {
@@ -1144,11 +1420,10 @@ function drawer() {
   const { kicker, title, subT, t, body, sel, zone } = p;
   const mob = ctx.mobile;
   return h('aside', { key: 'drawer', className: 'tn-drawer sh-drawer', role: 'complementary', 'aria-label': `${kicker}: ${title}`, style: { position: 'absolute', top: 0, right: 0, bottom: 0, width: mob ? '100%' : 'min(440px, 100%)', zIndex: 6, background: 'var(--surf)', borderLeft: '1px solid var(--pBd)', boxShadow: mob ? 'none' : '-10px 0 28px rgba(20,24,28,.12)', display: 'flex', flexDirection: 'column', minWidth: 0 } },
-    div({ flex: 'none', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px 10px', borderBottom: '1px solid var(--line)', borderTop: `3px solid ${TC[t]}`, minWidth: 0 },
+    div({ flex: 'none', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '16px 16px 12px', borderBottom: '1px solid var(--line2)', minWidth: 0 },
       div({ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 },
-        span({ fontSize: 11.5, color: 'var(--ink3)', letterSpacing: '.02em', ...ell }, kicker),
-        h('h2', { style: { margin: 0, fontSize: 18, fontWeight: 500, lineHeight: 1.25, fontFamily: sel && sel.kind !== 'grade' && sel.kind !== 'vessel' && sel.kind !== 'instr' ? 'var(--fid)' : 'var(--fsans)', overflowWrap: 'anywhere' } }, title),
-        subT ? span({ fontSize: 12.5, color: 'var(--ink2)', overflowWrap: 'anywhere' }, subT) : null),
+        h('h2', { style: { margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-.015em', lineHeight: 1.2, fontFamily: sel && sel.kind !== 'grade' && sel.kind !== 'vessel' && sel.kind !== 'instr' ? 'var(--fid)' : 'var(--fsans)', overflowWrap: 'anywhere' } }, title),
+        span({ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--ink3)', overflowWrap: 'anywhere', minWidth: 0 }, t !== 'idle' ? dot(t, 7) : null, span({ minWidth: 0 }, subT ? `${kicker} · ${subT}` : kicker))),
       sel && ST.zone ? h('button', { onClick: () => A.back(), title: 'Back to the zone', 'aria-label': 'Back to the zone', className: 'sh-press', style: { flex: 'none', height: 32, padding: '0 10px', border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 12.5, cursor: 'pointer' } }, 'Back') : null,
       h('button', { onClick: () => A.close(), title: 'Close (Esc)', 'aria-label': 'Close details', className: 'sh-press', style: { flex: 'none', width: 32, height: 32, border: '1px solid var(--line)', background: 'var(--surf)', color: 'var(--ink)', fontSize: 18, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, '×')),
     h('div', { key: 'dbody-' + (sel ? sel.kind + sel.id : zone), className: 'tn-fade', style: { flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '12px 14px 18px', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 } }, ...body.filter(Boolean)));
@@ -1175,7 +1450,7 @@ export function view(h_, D_, ctx_, st, act) {
   const tabs = { plan: planTab, marine: marineTab, tanks: tanksTab, blend: blendTab, fill: fillTab, wh: whTab, iso: isoTab, lab: labTab, products: productsTab, log: logTab };
   return { header: header(), tabs: tabBar(tab), body: h('div', { key: 'tab-' + tab, className: 'tn-fade', style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 } }, tabs[tab]()), drawer: drawer() };
 }
-// resolve an asset id from an alarm or a search result to a selection
+// resolve an asset id from a search result or a focus link to a selection
 export function resolve(D_, id) {
   const S2 = D_.HUB && D_.HUB.state; if (!S2 || !id) return null;
   const x = String(id).split(' ')[0];
