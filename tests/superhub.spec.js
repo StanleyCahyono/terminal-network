@@ -1,10 +1,10 @@
 // Superhub workspace: zone drill-down on the site plan, the detail's items open their drawers, the 3D views open and
-// close, and the safety data sheet button follows the shell's ctx.openSds.
+// close, the phone shows the drilled zone as a list of cards, and the safety data sheet button follows the shell's ctx.openSds.
 const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 const PLAN = 'svg[aria-label^="Site plan of the superhub"]', DETAIL = 'svg[aria-label^="Detailed schematic"]';
 // zone (as the plan names it) → title of its drill-down
-const ZONES = [['Blend halls', 'Blend halls'], ['Filling halls', 'Filling halls'], ['Base-oil tank farm', 'Base-oil tank farm'], ['Finished-product tanks', 'Finished-product tanks'], ['Additive store', 'Additive store'], ['Warehouse', 'Warehouse & docks'], ['Packaged dispatch docks', 'Warehouse & docks'], ['Marine · 9 jetties', 'Marine'], ['ISO station & yard', 'ISO & rail'], ['Rail & container yard', 'ISO & rail']];
+const ZONES = [['Blend halls', 'Blend halls'], ['Filling halls', 'Filling halls'], ['Base-oil tank farm', 'Base-oil tank farm'], ['Finished-product tanks', 'Finished-product tanks'], ['Additive store', 'Additive store'], ['Warehouse', 'Warehouse & docks'], ['Packaged dispatch docks', 'Warehouse & docks'], ['Marine · 9 jetties', 'Marine'], ['ISO station & yard', 'ISO & rail'], ['Rail & container yard', 'ISO & rail'], ['Grease plant', 'Grease plant'], ['QC laboratory', 'Quality lab'], ['Utilities', 'Utilities'], ['Gate & truck park', 'Gate & truck park'], ['Bulk & receiving bays', 'Bulk & receiving bays'], ['Container stuffing', 'Container stuffing']];
 async function open(page, context, o = {}) {
   await H.vendorReact(context); await H.shell(context, { theme: o.theme || 'dark', screen: 'terminal', terminalId: 'MLB', scope: 'terminal', ...(o.shell || {}) }); await H.signIn(page);
   await H.openConsole(page, PLAN);
@@ -57,6 +57,32 @@ test.describe('superhub zone drill-down', () => {
     expect(errs).toEqual([]);
   });
 
+  test('every detail keeps its labels at 11 units or more', async ({ page, context }) => {
+    await open(page, context);
+    for (const [z, title] of ZONES) {
+      await zone(page, z).press('Enter');
+      const small = await page.locator(`${DETAIL} g[role="group"][aria-label="${title}"] text`).evaluateAll(ts => ts.filter(t => parseFloat(t.getAttribute('font-size')) < 11).map(t => t.textContent));
+      expect(small, title).toEqual([]);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  // the six zones added later: an item in each opens its drawer (equipment without a record opens the equipment drawer)
+  for (const [z, title, re] of [['Grease plant', 'Grease plant', /^(RM-|TOH|CT|OK|FK|HM|DA|GH|PL|DL)/], ['QC laboratory', 'Quality lab', /./], ['Utilities', 'Utilities', /^BLR-/], ['Gate & truck park', 'Gate & truck park', /^(GI|GO|WB)-|^[A-Z]{1,2} \d/], ['Bulk & receiving bays', 'Bulk & receiving bays', /^(BT|UL|RC)-/], ['Container stuffing', 'Container stuffing', /^CS-/]]) {
+    test(`${title}: an item in the detail opens its drawer`, async ({ page, context }) => {
+      const errs = H.errors(page); await open(page, context);
+      await zone(page, z).press('Enter');
+      await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(title);
+      await page.locator(`g[role="group"][aria-label="${title}"] .sh-hit`).first().click();
+      const drawer = page.locator('aside.sh-drawer');
+      await expect(drawer).toBeVisible();
+      await expect(drawer.locator('h2')).toHaveText(re);
+      await page.keyboard.press('Escape'); await expect(drawer).toHaveCount(0);
+      await page.keyboard.press('Escape'); await expect(page.locator(PLAN)).toBeVisible();
+      expect(errs).toEqual([]);
+    });
+  }
+
   test('the zone drawer offers Zoom into zone', async ({ page, context }) => {
     await open(page, context);
     await page.getByRole('tab', { name: 'Marine' }).click();
@@ -94,6 +120,34 @@ test.describe('superhub 3D views', () => {
     expect(attrs).toBe(false);
     await page.getByRole('button', { name: 'Close 3D view' }).click();
     await expect(page.locator('.h3d')).toHaveCount(0);
+    expect(errs).toEqual([]);
+  });
+});
+
+test.describe('superhub on a phone', () => {
+  test.use({ viewport: { width: 402, height: 874 } });
+  test('a zone card drills into a list of cards that open their drawers; the schematic is one press away', async ({ page, context }) => {
+    const errs = H.errors(page);
+    await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'MLB', scope: 'terminal' }); await H.signIn(page);
+    await H.openConsole(page, 'button[title="Blend halls"]');
+    for (const [card, title, tileRe] of [['Blend halls', 'Blend halls', /ILB-1/], ['Utilities', 'Utilities', /BLR-1/], ['Finished-product tanks', 'Finished-product tanks', /FP-001/], ['Gate & truck park', 'Gate & truck park', /GI-1/]]) {
+      await page.locator(`button[title="${card}"]`).click();
+      const list = page.locator('[data-drill-list]');
+      await expect(list).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(title);
+      await expect(page.locator(DETAIL)).toHaveCount(0);
+      const t = list.locator('button.sh-tile', { hasText: tileRe }).first();
+      await t.click();
+      await expect(page.locator('aside.sh-drawer')).toBeVisible();
+      await page.keyboard.press('Escape'); await expect(page.locator('aside.sh-drawer')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Back to the site plan' }).click();
+      await expect(list).toHaveCount(0);
+    }
+    await page.locator('button[title="Marine · 9 jetties"]').click();
+    await page.getByRole('group', { name: 'Zone view' }).getByRole('button', { name: 'Schematic' }).click();
+    await expect(page.locator(DETAIL)).toBeVisible();
+    await page.getByRole('group', { name: 'Zone view' }).getByRole('button', { name: 'List' }).click();
+    await expect(page.locator('[data-drill-list]')).toBeVisible();
     expect(errs).toEqual([]);
   });
 });
