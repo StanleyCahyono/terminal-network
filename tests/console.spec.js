@@ -73,3 +73,16 @@ test('the 3D gantry builds from the real filling sheds', async ({ page, context 
   await expect(page.getByText(/Filling shed B · 5 bays · 52 × 14 m/)).toBeAttached({ timeout: 15000 });
   expect(errs).toEqual([]);
 });
+test('light graphics drops filters and glows and keeps the schematic', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal', gfx: 'light' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
+  await expect(page.locator('html')).toHaveAttribute('data-gfx', 'light');
+  await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(25);
+  expect(await page.locator('svg[aria-label^="Illustrative"] [filter="url(#scBloom)"]').count()).toBe(0);
+  // the user menu cycles Auto → Light → Full
+  await page.locator('button[aria-haspopup="dialog"][aria-expanded]').last().click();
+  await expect(page.getByRole('button', { name: /Graphics quality: Light/ })).toBeVisible();
+  await page.getByRole('button', { name: /Graphics quality/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-gfx', 'full');
+  expect(errs).toEqual([]);
+});

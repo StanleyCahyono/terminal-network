@@ -177,6 +177,20 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 
 It behaves like a native app: each tab keeps its own history, screens slide in and out, the phone's back button and an edge swipe go back, sheets drag down to close, and lists refresh with a pull. Add it to the home screen (Share → Add to Home Screen on iPhone, Install on Android) and it opens full screen and works offline.
 
+## Graphics
+
+The user menu (console) and More → Settings (app) have a **Graphics** setting: Auto, Full or Light.
+- **Auto** (the default) picks Light for:
+  - a software renderer;
+  - an older integrated or mobile graphics chip;
+  - a machine with 4 GB of memory or less, or 4 cores or fewer;
+  - a page whose frames stay slow in its first seconds.
+- **Light** removes the costly effects but keeps every figure on screen:
+  - **Panels:** no background blur.
+  - **Schematic:** no bloom glow on live flows and tanks, no halo, and flow pulses stand still. The arrowheads still show direction.
+  - **3D views:** no shadows or antialiasing, at most 1× resolution and about 30 frames a second.
+- `gfx.js` holds the detection and the shared CSS.
+
 ## Sign-in
 
 Everyone signs in before they see the console or the app. One sign-in covers both on the same browser. Without "Keep me signed in" a session lasts 12 hours (one shift); with it, 30 days. After five wrong passwords in a row, sign-in pauses for 30 seconds. **Sign out** is in the console's user menu (top right) and in the app under More → your name.

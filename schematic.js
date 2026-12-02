@@ -13,14 +13,15 @@ export function render(h, D, t, L, o) {
   setNow(D.NOW);
   const dark = o.theme === 'dark', C = o.contrast === 'high' ? { ...PAL[dark ? 'dark' : 'light'], ...PAL[dark ? 'darkHC' : 'lightHC'] } : PAL[dark ? 'dark' : 'light'];
   // progressive detail: the fitted overview stays calm; instruments, closed valves, line sizes and bund internals fade in on zoom
-  const plan = !!o.plan, zoom = W / Math.max(1, o.view.w), fine = zoom >= 1.3, deep = zoom >= 1.6; o = { ...o, deep };
+  // light graphics: no blur filters, glows or halo gradient, and no animated pulses (arrowheads keep the direction)
+  const lite = o.gfx === 'light', plan = !!o.plan, zoom = W / Math.max(1, o.view.w), fine = zoom >= 1.3, deep = zoom >= 1.6; o = { ...o, deep, lite };
   const DEEP = { opacity: deep ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: 'none' };
   const micro = (key, x, y, str, st = {}) => h('text', { key, x, y, fontFamily: SANS, fontSize: 7.2, fill: C.mute, ...st }, str);
   const FINE = { opacity: fine ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: fine ? 'auto' : 'none' };
   const MAIN = [], late = [], top = []; let K = MAIN;
   // static layers (ground, roads, bunds, idle pipework, buildings) are built once per terminal, view mode and zoom band and
   // reused as the same React elements on every live update, so React skips them instead of diffing thousands of nodes
-  const ck = [t.id, plan, dark, o.contrast === 'high', fine, deep, o.focus.size > 0, o.present ? 1 : 0].join('|'), SC = STATIC.get(ck) || {}; if (!STATIC.has(ck)) { if (STATIC.size > 40) STATIC.clear(); STATIC.set(ck, SC); }
+  const ck = [t.id, plan, dark, o.contrast === 'high', fine, deep, o.focus.size > 0, o.present ? 1 : 0, lite].join('|'), SC = STATIC.get(ck) || {}; if (!STATIC.has(ck)) { if (STATIC.size > 40) STATIC.clear(); STATIC.set(ck, SC); }
   const cached = (part, build) => { if (!SC[part]) { const keep = K; K = []; build(); SC[part] = h('g', { key: 'st-' + part }, ...K); K = keep; } K.push(SC[part]); };
   const T = (key, x, y, s, st = {}) => h('text', { key, x, y, fontFamily: SANS, fontSize: 12, fill: C.mute, ...st }, s);
   const dim = o.focus.size > 0;
@@ -71,7 +72,7 @@ export function render(h, D, t, L, o) {
     K.push(h('g', { key: 'sleepers', style: FINE }, ...Array.from({ length: Math.floor((M2X - M1X) / 16) }, (_, i) => h('line', { key: i, x1: M1X + 14 + i * 16, x2: M1X + 14 + i * 16, y1: RY - 8, y2: DY + 8, stroke: C.bundBd, strokeWidth: 0.8 }))));
   }
 
-  K.push(h('ellipse', { key: 'halo', cx: (TX0 + TX1) / 2, cy: (RY + DY) / 2, rx: 620, ry: 470, fill: 'url(#scHalo)', style: { pointerEvents: 'none' } }));
+  if (!lite) K.push(h('ellipse', { key: 'halo', cx: (TX0 + TX1) / 2, cy: (RY + DY) / 2, rx: 620, ry: 470, fill: 'url(#scHalo)', style: { pointerEvents: 'none' } }));
   // ── utilities and safety band ──
   K.push(h('rect', { key: 'ub', x: 16, y: UY, width: W - 32, height: UH, rx: 14, fill: C.bund, stroke: C.bundBd }));
   K.push(T('ubt', 30, UY - 9, 'Utilities and safety', { fontSize: 11.5, fill: C.mute, fontWeight: 500 }));
@@ -230,13 +231,13 @@ export function render(h, D, t, L, o) {
   o.active.forEach(tr => { const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color; route(L, tr).forEach((pp, i) => { if (pp.length) drawn.push({ id: tr.id + '-' + i, pp, sel, col, paused: tr.state !== 'In progress' }); }); });
   const head = (pp, col, key) => { const n = pp.length; if (n < 2) return null; const [ax, ay] = pp[n - 2], [bx, by] = pp[n - 1], ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
     return h('path', { key, d: 'M-6 -4.5L2 0L-6 4.5Z', fill: col, transform: `translate(${bx - Math.cos(ang * Math.PI / 180) * 3},${by - Math.sin(ang * Math.PI / 180) * 3}) rotate(${ang})` }); };
-  drawn.forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'mv-' + d.id, style: { opacity: dim && !d.sel ? 0.35 : 1, transition: tx(['opacity']) } }, d.paused ? null : h('path', { key: 'glow', d: dd, fill: 'none', stroke: d.col, strokeWidth: 10, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: dark ? 0.16 : 0.12, filter: 'url(#scBloom)' }), head(d.pp, d.paused ? C.pause : d.col, 'hd'),
+  drawn.forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'mv-' + d.id, style: { opacity: dim && !d.sel ? 0.35 : 1, transition: tx(['opacity']) } }, d.paused || lite ? null : h('path', { key: 'glow', d: dd, fill: 'none', stroke: d.col, strokeWidth: 10, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: dark ? 0.16 : 0.12, filter: 'url(#scBloom)' }), head(d.pp, d.paused ? C.pause : d.col, 'hd'),
     h('path', { key: 'l', d: dd, fill: 'none', stroke: d.paused ? C.pause : d.col, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', ...(d.paused ? { strokeDasharray: '7 5' } : { pathLength: 1, strokeDasharray: 1, className: 'sc-draw', style: { animationDelay: '500ms' } }) }),
-    d.paused ? null : h('path', { key: 'f', d: dd, fill: 'none', stroke: C.pulse, strokeWidth: 1.1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.7, style: { animation: 'tnflow 1.1s linear infinite' } }))); });
+    d.paused ? null : h('path', { key: 'f', d: dd, fill: 'none', stroke: C.pulse, strokeWidth: 1.1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.7, style: lite ? undefined : { animation: 'tnflow 1.1s linear infinite' } }))); });
   drawn.filter(d => d.sel).forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'sel-' + d.id, style: FADE_IN },
     h('path', { key: 'halo', d: dd, fill: 'none', stroke: C.selSoft, strokeWidth: 13, strokeLinecap: 'round', strokeLinejoin: 'round' }), head(d.pp, d.paused ? C.pause : C.sel, 'hd'),
     h('path', { key: 'l', d: dd, fill: 'none', stroke: d.paused ? C.pause : C.sel, strokeWidth: 3.6, strokeLinecap: 'round', strokeLinejoin: 'round', strokeDasharray: d.paused ? '7 5' : undefined }),
-    d.paused ? null : h('path', { key: 'f', d: dd, fill: 'none', stroke: '#ffffff', strokeWidth: 1.6, strokeLinecap: 'round', strokeDasharray: '2 10', style: { animation: 'tnflow .9s linear infinite' } }))); });
+    d.paused ? null : h('path', { key: 'f', d: dd, fill: 'none', stroke: '#ffffff', strokeWidth: 1.6, strokeLinecap: 'round', strokeDasharray: '2 10', style: lite ? undefined : { animation: 'tnflow .9s linear infinite' } }))); });
 
   // ── metering: a skid per jetty line (or the pipeline inlet) with the prover loop and an automatic sampler ──
   const meter = (id, x, y) => { const e = eqById(id), f = rd(e, 'Flow'); return G(id, [

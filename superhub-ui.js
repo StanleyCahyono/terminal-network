@@ -547,9 +547,9 @@ function plan() {
   // ── live flows: the glow, the line, moving pulses, drawn in on arrival ──
   const fl = [];
   FL.forEach(f => { const d = rpath(f.pp, 6); fl.push(h('g', { key: 'f-' + f.id, style: { pointerEvents: 'none' } },
-    h('path', { key: 'g', d, fill: 'none', stroke: f.col, strokeWidth: 8, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: P.glow, filter: 'url(#shpBloom)' }),
+    ctx.gfx === 'light' ? null : h('path', { key: 'g', d, fill: 'none', stroke: f.col, strokeWidth: 8, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: P.glow, filter: 'url(#shpBloom)' }),
     h('path', { key: 'l', d, pathLength: 1, className: 'shp-draw', fill: 'none', stroke: f.col, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-    h('path', { key: 'p', d, className: 'shp-pulse', fill: 'none', stroke: P.pulse, strokeWidth: 1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.75 }),
+    h('path', { key: 'p', d, className: ctx.gfx === 'light' ? undefined : 'shp-pulse', fill: 'none', stroke: P.pulse, strokeWidth: 1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.75 }),
     h('title', { key: 't' }, `${f.tank.id} ${f.dir === 'in' ? '← ' : '→ '}${f.who} · ${shortOf(f.tank.code)} · ${D.fmt(f.rate)} kL/h`))); });
   // tanks sit above the flows, so the flows run into them; each tank stops the press, so it opens the tank, not its zone
   const tK = [];

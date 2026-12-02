@@ -201,14 +201,17 @@ class BayView {
   // ── scene ──
   buildScene() {
     const P = this.P = palette(this.theme), stage = this.q('.b3d-stage');
-    const rend = this.rend = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.dpr = Math.min(1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
-    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
+    // light graphics (gfx.js sets data-gfx on <html>): no antialiasing or shadows, resolution capped at 1x
+    // and frames capped near 30 per second; the scene and every figure stay the same
+    const lite = this.lite = document.documentElement.dataset.gfx === 'light';
+    const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
+    this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
+    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
     stage.appendChild(rend.domElement);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI; pm.dispose();
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.6));
-    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose(); // built once; cheap to sample
+    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6))); // a little more sky light makes up for the missing shadows' contrast
+    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key);
     const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
     const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 600);
@@ -580,11 +583,12 @@ class BayView {
   // ── frame ──
   loop() {
     if (this.closed) return; this.raf = requestAnimationFrame(this.loop);
-    const dt0 = this.clock.getDelta(), dt = Math.min(0.05, dt0), now = performance.now();
+    if (this.lite) { const t0 = performance.now(); if (t0 - (this.lastF || 0) < 31) return; this.lastF = t0; } // about 30 frames a second
+    const dt0 = this.clock.getDelta(), dt = Math.min(this.lite ? 0.08 : 0.05, dt0), now = performance.now();
     // adaptive quality: sustained slow frames drop the resolution, then the shadows
     this.ft = (this.ft || 16) * 0.95 + dt0 * 1000 * 0.05; this.frame = (this.frame || 0) + 1;
-    if (this.frame > 90 && this.frame % 60 === 0 && this.ft > 30 && this.dpr > 0.6) { this.dpr = this.dpr > 1 ? 1 : this.dpr > 0.8 ? 0.75 : 0.6; this.rend.setPixelRatio(this.dpr); this.onResize(); }
-    if (this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true; // shadows refresh a few times a second, not every frame
+    if (this.frame > 90 && this.frame % 60 === 0 && this.ft > (this.lite ? 45 : 30) && this.dpr > 0.6) { this.dpr = this.dpr > 1 ? 1 : this.dpr > 0.8 ? 0.75 : 0.6; this.rend.setPixelRatio(this.dpr); this.onResize(); }
+    if (!this.lite && this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true; // shadows refresh a few times a second, not every frame
     this.anims = this.anims.filter(a => a(now));
     if (!this.reduced) this.flowTex.offset.y -= dt * 1.6;
     if (this.waterTick && !this.reduced) this.waterTick(dt); if (this.radars && !this.reduced) { this.radars[0].rotation.y += dt * 2.1; this.radars[1].rotation.y -= dt * 1.4; }
