@@ -47,6 +47,11 @@ export function pick(cands, max, sizes, wt = 400, fam = SANS) {
   const fs = sizes[sizes.length - 1];
   return { s: clip(cands[cands.length - 1], max, fs, wt, fam), fs };
 }
+// like pick, but never clips: null when no candidate fits at any size (the caller drops that line)
+export function pickFit(cands, max, sizes, wt = 400, fam = SANS) {
+  for (const s of cands) for (const fs of sizes) if (textW(s, fs, wt, fam) <= max - FIT_PAD) return { s, fs };
+  return null;
+}
 // word wrap by measured width, at most `lines` lines (the last one clipped when text remains)
 export function wrapW(str, max, size, lines = 9, wt = 400, fam = SANS) {
   const out = []; let cur = '';

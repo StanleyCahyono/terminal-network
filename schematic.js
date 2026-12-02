@@ -198,6 +198,8 @@ export function render(h, D, t, L, o) {
   });
   else L.bunds.forEach(b => {
     K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 16, fill: C.bund, stroke: C.bundBd, strokeWidth: 1.2 }));
+    // a bund drawn in two ranks: the step between the far rank and the near rank
+    if (b.split) K.push(h('line', { key: 'bundr-' + b.id, x1: b.x + 10, x2: b.x + b.w - 10, y1: b.split, y2: b.split, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
     const sx = b.x + 14, sy = b.row === 0 ? b.y + 14 : b.y + b.h - 14;
     K.push(h('g', { key: 'bundf-' + b.id, style: FINE }, h('rect', { x: b.x + 4, y: b.y + 4, width: b.w - 8, height: b.h - 8, rx: 12, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.7 }), h('rect', { x: sx - 5, y: sy - 5, width: 10, height: 10, rx: 2, fill: 'none', stroke: C.bundBd, strokeWidth: 0.9 }), h('path', { d: `M${sx - 3} ${sy - 3}l6 6m0 -6l-6 6`, stroke: C.bundBd, strokeWidth: 0.7 }), h('title', null, `Bund ${b.id} · sump and drain valve · sized for 110% of the largest tank`)));
     const ty = b.row === 0 ? b.y - 11 : b.y + b.h + 19;
@@ -253,7 +255,7 @@ export function render(h, D, t, L, o) {
   const unloadBlock = (bx, by0, bw, link) => {
     const slots = ub ? ub.bays : [], nU = Math.max(2, slots.length), rowH = 48 / nU;
     K.push(h('rect', { key: 'road-b', x: bx, y: by0, width: bw, height: 54, rx: 10, fill: C.eq, stroke: C.eqBd, strokeWidth: 1.2 }));
-    K.push(T('road-t', bx, by0 - 8, pick(ub ? [`Road unloading · ${D.fmt(ub.kLh)} kL/h · ${ub.queue} waiting`, `Road unloading · ${D.fmt(ub.kLh)} kL/h`] : ['Road unloading'], bw + 8, [11]).s, { fontSize: 11, fill: C.mute }));
+    K.push(T('road-t', bx, by0 - 8, pick(ub ? [`Road unloading · ${D.fmt(ub.kLh)} kL/h · ${ub.queue} waiting`, `Road unloading · ${D.fmt(ub.kLh)} kL/h`, `Road · ${D.fmt(ub.kLh)} kL/h`, 'Road unloading'] : ['Road unloading'], bw + 8, [11]).s, { fontSize: 11, fill: C.mute }));
     for (let i = 0; i < nU; i++) { const s0 = slots[i], cy = by0 + 3 + rowH * (i + 0.5), lab = s0 ? 'U' + s0.bay : 'U' + (i + 1);
       K.push(T('road-u' + i, bx + 8, cy + 3.5, lab, { fontSize: 10.5, fill: s0 ? C.mute : C.faint }));
       if (s0 && s0.truck) { const tx0 = bx + 28, tl = bw - 64, th2 = Math.min(12, rowH - 4), ty0 = cy - th2 / 2, comps = s0.truck.comps, cw = tl / comps.length, col = s0.prod ? s0.prod.color : C.mute;
