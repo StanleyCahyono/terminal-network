@@ -142,7 +142,7 @@ function Terminals({ app }) {
 // ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan ──
 function SitePlan({ app, t }) {
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false);
-  useEffect(() => { let on = true; import('../schematic.js?v=20').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=21').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   const svg = useMemo(() => { if (!S) return null; const L = S.layout(D, t, { plan: true }), active = D.TRANSFERS.filter(x => x.term === t.id && x.active);
     return S.render(h, D, t, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
       onTank: id => app.push('tank', [t.id, id]), onEq: () => {}, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, t.id]);
