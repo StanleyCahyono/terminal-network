@@ -1,8 +1,11 @@
 // Screens of the mobile app for the fuel network: overview, terminals, tanks, transfers, alarms, quality, blending, search, more.
-import { h, useState, useContext, useMemo, useEffect, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
+import { h, useState, useContext, useMemo, useEffect, useRef, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
 import { insightsModel, coverState } from '../insights.js?v=1';
+import { MapCard, MapScreen } from './netmap.js';
+import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
+import { WhatIf, Activity } from './whatif.js';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -80,11 +83,12 @@ function Overview({ app }) {
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong' }, 'Add to your home screen'), h('div', { className: 'row-s' }, 'Opens full screen, like any other app.')),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, flex: 'none' } }, h(Btn, { small: true, onPress: () => app.install ? app.install() : app.sheet({ title: 'Install on iPhone', body: IosInstall }) }, 'Install'), h('button', { style: { fontSize: 13.5, color: 'var(--ink3)', padding: 4 }, onClick: () => app.setPref('installSeen', true) }, 'Not now')))) : null,
     h('div', { className: 'statusline', role: 'status' }, h('i', { style: { background: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warn'})` } }), h('span', { className: 'ell' }, status.title)),
+    h(MapCard, { app }),
     h(Section, { title: 'Live flow' }, h('div', { className: 'flowcard' }, D.flowStage(h, D.networkFlow({ terms: fuel.map(t => t.id), inv, cap }), { vertical: true, coreLabel: 'Fuels in storage', onPick: k => k === 'core' ? app.switchTab('terminals') : app.switchTab('transfers') }))),
     h(Section, null, h('div', { className: 'qrow' },
       ...[['transfer', 'Transfers', () => app.switchTab('transfers'), live.length ? null : null, true], ['chart', 'Insights', () => app.push('insights'), null, false], ['tank', 'Terminals', () => app.switchTab('terminals'), null, false], [K ? 'factory' : 'flask', K ? 'Superhub' : 'Blending', () => K ? app.push('hub') : app.push('blending'), null, false]].map(([icn, l, fn, badge, on]) =>
         h(Press, { key: l, className: 'q', onPress: fn, label: badge ? `${l}, ${badge} new` : l }, h('span', { className: cx('q-ic', on && 'on') }, ic(icn, 24, { w: 1.7 }), badge ? h('b', { className: 'num' }, badge) : null), h('span', null, l))))),
-    status.t === 'ok' ? null : h(Section, null, h(Press, { className: 'card press callout', style: { margin: '0 var(--gut)', background: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warn'}Soft)`, color: 'var(--ink)' }, onPress: () => app.switchTab('alarms') },
+    status.t === 'ok' ? null : h(Section, null, h(Press, { className: 'card press callout', style: { margin: '0 var(--gut)', background: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warn'}Soft)`, color: 'var(--ink)' }, onPress: () => app.push('alarms') },
       h('span', { style: { color: `var(--${status.t === 'ok' ? 'ok' : status.t === 'crit' ? 'crit' : 'warnInk'})`, marginTop: 1 } }, ic(status.icon, 22, { w: 2.2 })),
       h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, status.title), h('div', { className: 'row-s two', style: { color: 'var(--ink2)', marginTop: 2, fontSize: 14 } }, status.text)), h('span', { className: 'chev', style: { alignSelf: 'center' } }, ic('chevR', 18, { w: 2.2 })))),
     h(Section, null, h('div', { className: 'grid2' },
@@ -139,17 +143,47 @@ function Terminals({ app }) {
     })) : h(Empty, { icon: 'search', title: 'No terminals found', text: 'Try another name or clear the filter.' })));
 }
 
-// ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan ──
+// ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan.
+// Replay 24 h scrubs the plan back through the last day (tank levels from D.volAt, movements running at that minute). ──
+const pausedAt = (tr, m) => (tr.pauses || []).some(([a, b]) => m >= a && m < (b == null ? Infinity : b));
 function SitePlan({ app, t }) {
-  const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false);
+  const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
+  const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
   useEffect(() => { let on = true; import('../schematic.js?v=27').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
-  const svg = useMemo(() => { if (!S) return null; const L = S.layout(D, t, { plan: true }), active = D.TRANSFERS.filter(x => x.term === t.id && x.active);
-    return S.render(h, D, t, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
-      onTank: id => app.push('tank', [t.id, id]), onEq: () => {}, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id]);
+  useEffect(() => () => clearInterval(timer.current), []);
+  const stop = () => { clearInterval(timer.current); setPlaying(false); };
+  const play = () => {
+    if (playing) { stop(); return; }
+    const light = document.documentElement.dataset.gfx === 'light', stepM = light ? 20 : 10, ms = light ? 200 : 110; // a day in about 16 s (light graphics: fewer, larger steps)
+    let v = rpRef.current == null || rpRef.current >= 0 ? -1440 : rpRef.current; setRp(v); setPlaying(true); haptic(5);
+    clearInterval(timer.current); timer.current = setInterval(() => { v += stepM; if (v >= 0) { clearInterval(timer.current); setRp(0); setPlaying(false); } else setRp(v); }, ms);
+  };
+  const at = rp != null ? D.NOW + rp : null;
+  const openEq = id => { const x = D.equipment(t).find(e => e.id === id); if (x) app.sheet({ title: `${x.id} · ${x.name}`, body: () => h(EquipSheet, { x }) }); else app.toast(`${id} has no details yet`, 'info'); };
+  const svg = useMemo(() => { if (!S) return null;
+    const tS = at == null ? t : { ...t, tanks: t.tanks.map(k => ({ ...k, vol: Math.max(0, D.volAt(k, at)) })) }, L = S.layout(D, tS, { plan: true });
+    const active = at == null ? D.TRANSFERS.filter(x => x.term === t.id && x.active)
+      : D.TRANSFERS.filter(tr => tr.term === t.id && tr.start <= at && (tr.end == null || tr.end > at) && !(tr.state === 'Scheduled' || tr.state === 'Delayed')).map(tr => { const p = pausedAt(tr, at); return { ...tr, state: p ? 'Paused' : 'In progress', flow: p ? 0 : Math.round(tr.avgRate || tr.flow || tr.lastFlow || 0), active: true }; });
+    return S.render(h, D, tS, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
+      onTank: id => app.push('tank', [t.id, id]), onEq: openEq, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id, at]);
+  // terminal stock through the day, drawn behind the slider
+  const spark = useMemo(() => { const pts = Array.from({ length: 49 }, (_, i) => t.tanks.reduce((a, k) => a + Math.max(0, D.volAt(k, D.NOW - 1440 + i * 30)), 0)), lo = Math.min(...pts), hi = Math.max(...pts), sp = Math.max(1, hi - lo);
+    return pts.map((v, i) => `${i ? 'L' : 'M'}${(i / 48 * 100).toFixed(2)} ${(22 - (v - lo) / sp * 18).toFixed(2)}`).join(''); }, [t.id, Math.floor(D.NOW / 15)]);
+  const back = -(rp || 0), agoTxt = back < 5 ? 'Now' : back < 60 ? `${back} min ago` : `${Math.floor(back / 60)} h ${back % 60 ? (back % 60) + ' min ' : ''}ago`;
   return h(Section, { title: 'Site plan', small: true, action: zoom ? 'Fit' : 'Zoom', onAction: () => setZoom(!zoom) },
-    h('div', { className: 'card siteplan', style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
-      svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…')),
-    h('div', { className: 'row-s', style: { padding: '8px var(--gut) 0' } }, 'Tap a tank to open it. Live movements glow in their product colour.'));
+    h('div', { className: cx('card siteplan', rp != null && 'replaying'), style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
+      svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…'),
+      rp != null ? h('span', { className: 'rp-badge' }, ic('history', 14, { w: 2.2 }), `Replay · ${hm(at, tz)}`) : null),
+    rp == null ? h('div', { className: 'rp-off' }, h('span', { className: 'row-s' }, 'Tap a tank or equipment to open it. Live movements glow in their product colour.'),
+      h('button', { className: 'rp-btn', onClick: () => { haptic(5); setRp(-360); } }, ic('history', 17, { w: 2.1 }), 'Replay 24 h'))
+      : h('div', { className: 'card rp', role: 'group', 'aria-label': 'Replay the last 24 hours' },
+        h('div', { className: 'rp-top' }, h('div', { style: { minWidth: 0 } }, h('div', { className: 'rp-time num', 'aria-live': 'polite' }, `${when(at, tz)}${tz === 'WIB' ? ' WIB' : ''}`), h('div', { className: 'rp-ago' }, agoTxt)),
+          h('button', { className: 'rp-live', onClick: () => { stop(); setRp(null); haptic(6); } }, h('i'), 'Back to live')),
+        h('div', { className: 'rp-ctl' },
+          h('button', { className: 'rp-play', onClick: play, 'aria-label': playing ? 'Pause replay' : 'Play the day' }, ic(playing ? 'pause' : 'play', 20, { w: 2.4 })),
+          h('div', { className: 'rp-track' }, h('svg', { viewBox: '0 0 100 24', preserveAspectRatio: 'none', 'aria-hidden': true }, h('path', { d: spark + 'L100 24L0 24Z', className: 'rp-area' }), h('path', { d: spark, className: 'rp-line' })),
+            h('input', { type: 'range', min: -1440, max: 0, step: 5, value: rp, onChange: e => { stop(); setRp(+e.target.value); }, 'aria-label': 'Time', 'aria-valuetext': `${when(at, tz)}, ${agoTxt}` }))),
+        h('div', { className: 'rp-ax' }, h('span', null, '24 h ago'), h('span', null, '12 h'), h('span', null, 'Now'))));
 }
 
 // ── Terminal ──
@@ -176,13 +210,14 @@ function Terminal({ p, app }) {
         return h(Press, { key: k.id, className: 'tile press', onPress: () => app.push('tank', [t.id, k.id]), label: `${k.id} ${P.label} ${pct(st.fill)}` },
           h(TankGlyph, { fill: st.fill, color: swatch(k.code), hla: k.hla / k.nominal, w: 30, ht: 44, state: tankState(k), hold }),
           h('div', { className: 'tile-main' }, h('div', { className: 'tile-id' }, k.id), h('div', { className: 'tile-p' }, plabel(k.code)), h('div', { className: 'tile-v num' }, `${pct(st.fill)} · ${big(k.vol)} kL`)),
-          k.alarm || hold ? h('span', { className: 'tile-st' }, h(Dot, { t: k.alarm ? 'crit' : 'warn' })) : null); }))
+          k.alarm || hold ? h('span', { className: 'tile-st' }, h(Dot, { t: k.alarm && (k.alarm.sev || 'critical') === 'critical' ? 'crit' : 'warn' })) : null); }))
       : h(Group, null, ...t.tanks.map(k => { const st = D.stock(k); return h(Row, { key: k.id, onPress: () => app.push('tank', [t.id, k.id]), lead: h(Sw, { c: k.code }), title: `${k.id} · ${plabel(k.code)}`, sub: `${k.status}${k.q !== 'Released' ? ' · ' + k.q : ''}`, value: pct(st.fill), valueSub: kL(k.vol) }); }))),
     h(Section, { title: `Live transfers · ${live.length}`, action: 'See all', onAction: () => app.push('transfers', [t.id]) }, live.length ? h('div', { className: 'cards' }, ...live.slice(0, 6).map(tr => h(TransferCard, { key: tr.id, app, tr })))
       : h('div', { className: 'card', style: { color: 'var(--ink3)', fontSize: 15 } }, next.length ? `Nothing pumping now. Next: ${typeOf(next[0])[2].toLowerCase()} ${when(next[0].start, tz)}.` : 'Nothing pumping now.')),
     next.length ? h(Section, { title: 'Up next', small: true }, h(Group, null, ...next.slice(0, 4).map(tr => h(Row, { key: tr.id, onPress: () => app.push('transfer', [tr.id]), icon: typeOf(tr)[0], iconSoft: true, title: `${plabel(tr.code)} · ${typeOf(tr)[2]}`, sub: routeText(D, tr), value: when(tr.start, tz), valueSub: kL(tr.planned) })))) : null,
-    (t.marine || []).length ? h(Section, { title: 'Berths', small: true }, h(Group, null, ...t.marine.map(b => { const on = D.TRANSFERS.find(x => x.term === t.id && x.berth === b && (x.state === 'In progress' || x.state === 'Paused')), nx = D.TRANSFERS.filter(x => x.term === t.id && x.berth === b && (x.state === 'Scheduled' || x.state === 'Delayed')).sort((a, c) => a.start - c.start)[0];
-      return h(Row, { key: b, icon: 'ship', iconBg: on ? 'var(--acc)' : undefined, iconSoft: !on, title: b, sub: on ? `${on.vessel} · ${plabel(on.code)}` : nx ? `Free · next ${nx.vessel || ''} ${when(nx.start, tz)}` : 'Free', value: on ? pct(trFrac(on)) : null, valueSub: on ? (on.state === 'Paused' ? 'Paused' : `ends ${when(on.etaMin, tz)}`) : null, onPress: on ? () => app.push('transfer', [on.id]) : nx ? () => app.push('transfer', [nx.id]) : undefined }); }))) : null,
+    (t.marine || []).length ? h(ShipSchedule, { app, t }) : null,
+    t.truck > 0 ? h(TruckJourney, { app, t }) : null,
+    h(Maintenance, { app, t }),
     blends.length ? h(Section, { title: 'Blending', small: true }, h(Group, null, ...blends.slice(0, 3).map(b => h(Row, { key: b.id, lead: h(Sw, { c: b.code }), onPress: () => app.push('batch', [b.id]), title: `${plabel(b.code)} · ${b.mode}`, sub: `${b.id} → ${b.dst}`, value: kL(b.target), valueSub: b.state })))) : null,
     h(Section, { title: 'Quality', small: true, action: 'All samples', onAction: () => app.push('quality', [t.id]) }, samples.length ? h(Group, null, ...samples.slice(0, 4).map(x => h(SampleRow, { key: x.id, app, x }))) : h('div', { className: 'card', style: { color: 'var(--ink3)', fontSize: 15 } }, 'No samples waiting for a decision.')),
     h(Section, { title: 'Equipment', small: true }, h(Group, null, ...eq.map(x => h(Row, { key: x.id, compact: true, title: `${x.id} · ${x.name}`, sub: x.type, right: h(Pill, { t: toneOf(x.status) }, x.status), onPress: () => app.sheet({ title: `${x.id} · ${x.name}`, body: () => h(EquipSheet, { x }) }) })))));
@@ -200,14 +235,16 @@ function Tank({ p, app }) {
   const st = D.stock(k), P = prod(k.code), tz = t.tz, flows = D.tankFlows(k), hist = useMemo(() => D.tankHistory(k, 24, 30), [app.rev, k.id]);
   const smp = D.SAMPLES.filter(x => x.term === t.id && x.link && x.link.id === k.id).sort((a, b) => b.at - a.at)[0];
   const hold = k.q === 'On hold', qt = k.q === 'Released' ? 'ok' : hold ? 'warn' : 'idle';
+  const wos = D.maintFor(t.id, k.id).filter(w => w.state !== 'Completed' || w.end > D.NOW - 1440).sort((a, b) => b.start - a.start);
   return h(Screen, { title: k.id, large: true, kicker: h(React.Fragment, null, h(Sw, { c: k.code }), h('span', null, plabel(k.code))), sub: `${t.name} · bund ${k.bund}` },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split', style: { gap: 20 } },
       h(TankGlyph, { fill: st.fill, color: swatch(k.code), hla: k.hla / k.nominal, w: 74, ht: 112, state: tankState(k), hold }),
       h('div', { className: 'figs' }, h(Fig, { l: 'Fill', v: pct(st.fill, 1) }), h(Fig, { l: 'Volume', v: fmt(k.vol), u: 'kL' }), h(Fig, { l: 'Room to MOC', v: fmt(Math.max(0, k.moc - k.vol)), u: 'kL' }), h(Fig, { l: 'Available', v: fmt(st.avail), u: 'kL' }))),
-      h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 } }, h(Pill, { t: toneOf(k.status) }, k.status), h(Pill, { t: qt }, k.q), k.alarm ? h(Pill, { t: 'crit' }, k.alarm) : null))),
+      h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 } }, h(Pill, { t: toneOf(k.status) }, k.status), h(Pill, { t: qt }, k.q), k.alarm ? h(Pill, { t: (k.alarm.sev || 'critical') === 'critical' ? 'crit' : 'warn' }, k.alarm.text || String(k.alarm)) : null))),
     flows.length ? h(Section, { title: 'Moving now', small: true }, h(Group, null, ...flows.map(f => { const tr = f.tr; return h(Row, { key: tr.id, onPress: () => app.push('transfer', [tr.id]), icon: f.sign > 0 ? 'down' : 'up', iconBg: f.sign > 0 ? 'var(--ok)' : 'var(--acc)', title: typeOf(tr)[2], sub: `${f.sign > 0 ? 'In from' : 'Out to'} ${f.sign > 0 ? routeOf(D, tr).from.l : routeOf(D, tr).to.l} · ${tr.state}`, value: tr.flow ? `${fmt(tr.flow * (f.share || 1))} kL/h` : tr.state, valueSub: tr.etaMin ? `ends ${when(tr.etaMin, tz)}` : null }); }))) : null,
     h(Section, { title: 'Last 24 hours', small: true }, h('div', { className: 'card', style: { padding: '12px 10px 6px' } }, h(TrendChart, { pts: hist.map(x => ({ t: x.t, v: x.v })), color: swatch(k.code), unit: 'kL', tz, refs: [{ v: k.hla, label: 'High level', color: 'var(--crit)' }], y0: 0, y1: k.nominal }))),
     h(Section, { title: 'Quality', small: true }, h(Group, null, h(Row, { icon: 'shield', iconBg: qt === 'ok' ? 'var(--ok)' : qt === 'warn' ? 'var(--warn)' : 'var(--ink4)', title: k.q, sub: `Batch ${k.batch || '—'}` }), smp ? h(SampleRow, { app, x: smp }) : null)),
+    wos.length ? h(Section, { title: 'Maintenance', small: true }, h(Group, null, ...wos.map(w => h(WORow, { key: w.id, app, t, w, asset: false })))) : null,
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Nominal capacity', kL(k.nominal)], ['Max operating (MOC)', kL(k.moc)], ['High-level alarm', kL(k.hla)], ['Heel', kL(k.heel)], ['Level', `${fmt(st.level / 1000, 2)} m of ${fmt(k.height, 1)} m`], ['Temperature', k.temp != null ? `${fmt(k.temp, 1)} °C${k.tempSrc && k.tempSrc !== 'measured' ? ' · ' + k.tempSrc : ''}` : null], ['Density @ 15 °C', k.dens15 ? `${fmt(k.dens15, 1)} kg/m³` : null], ['Water', k.water != null ? `${fmt(k.water)} mm` : null], ['Roof', k.roof], ['Shell', k.material], ['Coating', k.coating], ['Diameter', k.diam ? `${fmt(k.diam, 1)} m` : null]] })));
 }
 
@@ -239,7 +276,12 @@ function Transfer({ p, app }) {
   const toTank = id => id && T.tanks.some(k => k.id === id) ? () => app.push(T.superhub ? 'hubItem' : 'tank', T.superhub ? ['tank', id] : [T.id, id]) : undefined;
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
-  const open3d = () => import('../bay3d.js?v=16').then(m => m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off' })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  // the 3D view takes a history entry, so the phone's back button or gesture closes it instead of leaving the screen underneath
+  const open3d = () => import('../bay3d.js?v=16').then(m => {
+    const onPop = () => { window.removeEventListener('popstate', onPop); m.closeBay3D(); };
+    m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', onClose: () => { window.removeEventListener('popstate', onPop); if (history.state && history.state.b3d) history.back(); } });
+    history.pushState({ ...(history.state || {}), b3d: 1 }, '', location.hash); window.addEventListener('popstate', onPop);
+  }).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Screen, { title: `${plabel(tr.code)} · ${tl}`, navTitle: tr.id, large: true, sub: `${T.name} · ${tr.id}` },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split', style: { gap: 18 } },
       h(Ring, { v: f, size: 104, w: 9, color: t === 'warn' ? 'var(--warn)' : t === 'ok' ? 'var(--ok)' : P.color || 'var(--acc)', label: `${pct(f)} done` }, h('b', { className: 'num', style: { fontSize: 23, letterSpacing: '-.02em' } }, pct(f)), h('span', { style: { fontSize: 11.5, color: 'var(--ink3)' } }, tr.state === 'Completed' ? 'complete' : 'done')),
@@ -389,7 +431,7 @@ function Search({ app }) {
 
 // ── More and settings ──
 function More({ app }) {
-  const D = app.D, wait = D.SAMPLES.filter(x => x.decision === 'Pending').length, act = D.BLENDS.filter(b => b.state === 'In progress' || b.state === 'Awaiting test results').length, S = D.HUB.state, initials = app.role.name.split(/[ .]+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+  const D = app.D, wifN = ((D.ui.load('wif-app', { events: [] }).events) || []).length, wait = D.SAMPLES.filter(x => x.decision === 'Pending').length, act = D.BLENDS.filter(b => b.state === 'In progress' || b.state === 'Awaiting test results').length, S = D.HUB.state, initials = app.role.name.split(/[ .]+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase();
   return h(Screen, { title: 'More', large: true },
     h(Section, null, h(Press, { className: 'card press', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }), label: 'Account' }, h('div', { style: { display: 'flex', gap: 14, alignItems: 'center' } }, h('span', { className: 'avatar' }, initials),
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong', style: { fontSize: 19 } }, app.role.name), h('div', { className: 'row-s' }, app.role.label)), h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 }))))),
@@ -398,6 +440,10 @@ function More({ app }) {
       h(Row, { icon: 'shield', iconBg: '#3d9638', title: 'Quality', sub: 'Samples, results and release', value: wait ? String(wait) : null, valueSub: wait ? 'waiting' : null, onPress: () => app.push('quality') }),
       h(Row, { icon: 'flask', iconBg: '#c97a12', title: 'Blending', sub: 'Batches across the network', value: act ? String(act) : null, valueSub: act ? 'active' : null, onPress: () => app.push('blending') }),
       h(Row, { icon: 'factory', iconBg: '#1f8a8a', title: 'Maiza Lubrika', sub: 'Lubricant superhub, Kendal', value: S && S.kpi ? pct(S.kpi.out.pct) : null, valueSub: 'of plan', onPress: () => app.push('hub') }))),
+    h(Section, { title: 'Planning', small: true }, h(Group, null,
+      h(Row, { icon: 'map', iconBg: '#2f6fc0', title: 'Network map', sub: 'Terminals and ships across Indonesia', onPress: () => app.push('map') }),
+      h(Row, { icon: 'fork', iconBg: '#7a59c9', title: 'What if', sub: 'Test a disruption against 72 h of stock', value: wifN ? String(wifN) : null, valueSub: wifN ? (wifN === 1 ? 'event' : 'events') : null, onPress: () => app.push('whatif') }),
+      h(Row, { icon: 'history', iconBg: '#3b4450', title: 'Activity', sub: app.syncTxt, value: D.JOURNAL.length ? String(D.JOURNAL.length) : null, valueSub: D.JOURNAL.length ? 'this run' : null, onPress: () => app.push('activity') }))),
     h(Section, { title: 'App', small: true }, h(Group, null,
       h(Row, { icon: 'sliders', iconBg: '#6b737c', title: 'Settings', sub: 'Appearance, motion and contrast', onPress: () => app.push('settings') }),
       app.install ? h(Row, { icon: 'install', iconBg: 'var(--acc)', title: 'Install the app', sub: 'Add to your home screen', onPress: () => app.install() }) : app.ios && !app.standalone ? h(Row, { icon: 'install', iconBg: 'var(--acc)', title: 'Add to Home Screen', sub: 'Run it full screen on your iPhone', onPress: () => app.sheet({ title: 'Install on iPhone', body: IosInstall }) }) : null,
@@ -414,7 +460,7 @@ function Account({ app }) {
     h('div', { style: { padding: '14px var(--gut) 4px' } }, h(Btn, { kind: 'danger', icon: 'close', onPress: signOut }, 'Sign out')));
 }
 function Settings({ app }) {
-  const pr = app.prefs, opt = (k, v, l, sub) => h('button', { key: v, className: 'opt', onClick: () => { haptic(4); app.setPref(k, v); } }, h('span', { style: { display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 } }, h('span', null, l), sub ? h('span', { style: { fontSize: 13.5, color: 'var(--ink3)' } }, sub) : null), pr[k] === v ? h('span', { className: 'ck' }, ic('check', 20, { w: 2.4 })) : null);
+  const pr = app.prefs, opt = (k, v, l, sub) => h('button', { key: v, className: 'opt', 'aria-pressed': pr[k] === v ? 'true' : 'false', onClick: () => { haptic(4); app.setPref(k, v); } }, h('span', { style: { display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 } }, h('span', null, l), sub ? h('span', { style: { fontSize: 13.5, color: 'var(--ink3)' } }, sub) : null), pr[k] === v ? h('span', { className: 'ck' }, ic('check', 20, { w: 2.4 })) : null);
   return h(Screen, { title: 'Settings', large: true },
     h(Section, { title: 'Appearance', small: true }, h('div', { className: 'grp' }, opt('theme', 'system', 'Match the phone', `Now ${app.theme}`), opt('theme', 'light', 'Light'), opt('theme', 'dark', 'Dark'))),
     h(Section, { title: 'Motion', small: true, foot: 'Reduced motion swaps slides and springs for quick fades.' }, h('div', { className: 'grp' }, opt('motion', 'system', 'Match the phone'), opt('motion', 'on', 'Full motion'), opt('motion', 'off', 'Reduced motion'))),
@@ -461,11 +507,11 @@ function Insights({ app }) {
       h(Group, null, ...M.trucks.map(({ t, p }) => h(Row, { key: t.id, icon: 'truck', iconSoft: true, title: short(t), sub: `Wait ${p.wait} · load ${p.load} · gate ${p.gate} min`, sub2: `${fmt(p.today)} loaded · ${p.queue} in the queue`, value: `${p.tat} min`, onPress: () => app.push('terminal', [t.id]) })))) : null);
 }
 
-export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, ...HUB_SCREENS };
+export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...HUB_SCREENS };
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
-    case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search';
+    case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
     default: return hubTitle(D, e) || 'Back';

@@ -4,7 +4,8 @@
   "description": "Static operations console and phone app. No build; these scripts only run the tests.",
   "scripts": {
     "test": "playwright test",
-    "serve": "node tests/server.js"
+    "serve": "node tests/server.js",
+    "sweep": "node tools/console-sweep.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
