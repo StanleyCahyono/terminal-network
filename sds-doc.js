@@ -479,10 +479,8 @@ export const SDS_DOC_CSS = `
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font:9.6pt/1.42 Carlito,Calibri,'DejaVu Sans',Arial,sans-serif;color:#111;background:#fff}
-.notice{border:1px solid #9aa4b2;background:#f3f5f8;padding:7px 10px;margin:0 0 10px;font-size:8.8pt;color:#333}
-.title{margin:0 0 10px}
+.title{margin:0 0 12px}
 .title h1{margin:0;font-size:17pt;line-height:1.2;font-weight:700}
-.title .meta{color:#444;font-size:9pt;margin-top:2px}
 .sec{margin:0 0 12px}
 .sec>table{width:100%;border-collapse:collapse;border:1px solid #222;border-top:0}
 .bar{margin:0;background:#1f4e86;color:#fff;font-weight:700;font-size:10.5pt;line-height:1.4;padding:3px 8px;text-align:center;border:1px solid #222;break-after:avoid;page-break-after:avoid}
@@ -671,8 +669,7 @@ export function sdsDocHtml(code, D, o = {}) {
   ]);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Safety data sheet · ${esc(p.label || code)}</title><style>${SDS_DOC_CSS}</style></head><body>
-<div class="title"><h1>${esc(p.label || code)}</h1><div class="meta">${esc(S.type)} · Product code ${esc(code)} · Prepared ${esc(date)}</div></div>
-<div class="notice"><b>${SDS_ISSUE}.</b> Reference safety data sheet showing the typical GHS classification for this type of product, compiled for the Terminal Network demonstration. It is not the manufacturer’s or supplier’s safety data sheet: use theirs for decisions, training and emergencies.</div>
+<div class="title"><h1>${esc(p.label || code)}</h1></div>
 ${[s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16].join('\n')}
 <div class="disc"><h2>Disclaimer</h2><p>This information is based on present knowledge and typical data for this type of product and is intended to describe its safety, health and environmental hazards. It is not a guarantee of any specific property of the product. The user is responsible for all risks of use. This document must not be altered except with formal approval.</p></div>
 </body></html>`;

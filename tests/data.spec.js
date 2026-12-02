@@ -81,7 +81,7 @@ test('every product in the catalogue has a full 16-section safety data sheet PDF
   for (const h of r.html) {
     for (let n = 1; n <= 16; n++) expect(h).toContain(`Section ${n}:`);
     expect(h).not.toMatch(/undefined|\[object|>null</); expect(h).not.toMatch(/<img/i); // the body has only drawn pictograms
-    expect(h).toContain('Issued for internal reference use only'); expect(h).toContain('not the manufacturer');
+    expect(h).toContain('Issued for internal reference use only'); expect(h).toMatch(/not issued by the manufacturer/i);
   }
   // every page header carries the red flame logo and the internal-use line
   expect(r.chrome).toContain('<img src="data:image/png;base64,AA"'); expect(r.chrome).toContain('Issued for internal reference use only');
