@@ -14,9 +14,9 @@ test.describe('terminal schematic', () => {
   test.beforeEach(async ({ page, context }) => { await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal' }); await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]'); });
   test('site plan and process views both draw every tank', async ({ page }) => {
     const n = await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]').count();
-    expect(n).toBe(16);
+    expect(n).toBe(25); // every tank OpenStreetMap has at Plumpang
     await page.getByRole('button', { name: 'Process', exact: true }).click();
-    await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(16);
+    await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(25);
   });
   test('zoom goes below 100 %', async ({ page }) => {
     for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: 'Zoom out' }).click(); await page.waitForTimeout(400); }
@@ -32,7 +32,7 @@ test.describe('terminal schematic', () => {
   });
   test('present mode writes a caption per area', async ({ page }) => {
     await page.getByRole('button', { name: 'Present', exact: true }).click();
-    await expect(page.getByText(/kL in 16 tanks/)).toBeVisible();
+    await expect(page.getByText(/kL in 25 tanks/)).toBeVisible();
     await page.getByRole('button', { name: 'Next area' }).click();
     await expect(page.getByText(/(discharging .* kL\/h|is free\.)/).first()).toBeVisible();
     await page.keyboard.press('Escape');

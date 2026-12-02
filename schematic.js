@@ -294,6 +294,54 @@ export function render(h, D, t, L, o) {
       const bays = t.truck, bh = (n.h - 16) / bays, board = D.gantryBoard ? D.gantryBoard(t) : null;
       const kids = [h('text', { key: 'lab', x: n.x, y: n.y - 9, fontFamily: SANS, fontSize: 11.5, fontWeight: 500, fill: C.mute }, clip(board ? `Gantry · ${bays} bays · ${D.fmt(board.trucksH, 1)} trucks/h · ${board.queue} waiting` : `Gantry · ${bays} bays`, n.w, 11.5, 500))];
       // canopy: the roof edge and columns behind the bays
+      const bayState = b => b.idle ? null : b.phase === 'Isolated' ? 'crit' : /Loading/.test(b.phase) ? 'run' : /Stopped/.test(b.phase || '') ? 'warn' : 'idle';
+      const bayTitle = (b, no) => `Bay ${no} · ${b.idle ? 'Idle' : b.phase}${b.truck ? ' · ' + b.truck.plate + (b.phase === 'Loading' ? ' · ' + Math.round(b.frac * 100) + '%' : '') : ''}`;
+      const sheds = plan && L.real && L.real.sheds.length ? L.real.sheds : null;
+      if (sheds) {
+        // the real filling sheds (OpenStreetMap), each at its own angle and place, at the site plan's scale where it fits;
+        // trucks drive through across the canopy, one lane per bay, each truck's compartments filling in the product colour
+        const pad = 12, ax0 = n.x + pad, ay0 = n.y + 24, aw = n.w - 2 * pad, ah = n.h - 24 - 30;
+        const corners = (g, rot) => { const [x, y, l, w, a] = g, an = (a + rot) * Math.PI / 180, c = Math.cos(an), s2 = Math.sin(an), [X, Y] = rot ? [-y, x] : [x, y];
+          return [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]].map(([u, v]) => [X + u * c - v * s2, Y + u * s2 + v * c]); };
+        const fit = rot => { const P = sheds.flatMap(g => corners(g, rot)), xs = P.map(p => p[0]), ys = P.map(p => p[1]), bw2 = Math.max(...xs) - Math.min(...xs), bh2 = Math.max(...ys) - Math.min(...ys);
+          return { rot, s: Math.min(aw / bw2, ah / bh2), x0: Math.min(...xs), y0: Math.min(...ys), bw2, bh2 }; };
+        const f0 = fit(0), f1 = fit(90), F = f1.s > f0.s * 1.15 ? f1 : f0, s2 = F.s;
+        const ox = ax0 + (aw - F.bw2 * s2) / 2 - F.x0 * s2, oy = ay0 + (ah - F.bh2 * s2) / 2 - F.y0 * s2;
+        let no0 = 0;
+        sheds.forEach((g, si) => {
+          const [x, y, l, w, a, nb] = g, [X, Y] = F.rot ? [-y, x] : [x, y], cx = ox + X * s2, cy = oy + Y * s2, lp = l * s2, wp = w * s2, pitch = lp / nb, ang = a + F.rot, along = w < 18;
+          const sk = [h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 3, fill: C.building, stroke: C.shellBd, strokeWidth: 1 })];
+          for (let j = 0; j < nb; j++) {
+            const no = no0 + j + 1, b = board ? board.bays[no - 1] || { idle: true } : { idle: true }, lx = -lp / 2 + (j + 0.5) * pitch, st = bayState(b);
+            if (j) sk.push(h('line', { key: 'is' + j, x1: -lp / 2 + j * pitch, x2: -lp / 2 + j * pitch, y1: -wp / 2 + 2, y2: wp / 2 - 2, stroke: C.bayLine, strokeWidth: 0.8 }));
+            if (b.truck && b.phase !== 'Isolated') {
+              // a truck seen from above: cab, then its compartments filling in the product colour (drawn along +v, then turned)
+              const tw2 = along ? Math.max(3, wp * 0.5) : Math.max(2.5, pitch * 0.58), tl2 = along ? pitch * 0.86 : wp * 0.8, comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, col = b.prod ? b.prod.color : C.mute, v0 = -tl2 / 2 + tw2;
+              const tk = [h('rect', { key: 'cab', x: -tw2 / 2, y: -tl2 / 2, width: tw2, height: tw2 * 0.9, rx: 1, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.6 }),
+                h('rect', { key: 'tk', x: -tw2 / 2, y: v0, width: tw2, height: tl2 - tw2, rx: Math.min(2, tw2 / 2), fill: C.bund, stroke: C.shellBd, strokeWidth: 0.6 })];
+              comps.forEach((c, ci) => { const fr = c.cap ? c.v / c.cap : 0; if (fr > 0.02) tk.push(h('rect', { key: 'c' + ci, x: -tw2 / 2 + 0.6, y: v0 + ci * ch + ch * (1 - fr) + 0.4, width: tw2 - 1.2, height: Math.max(0, ch * fr - 0.8), fill: col, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
+              if (/Loading/.test(b.phase) && !b.stopped) tk.push(h('circle', { key: 'arm', cx: 0, cy: v0 + ((b.truck.active ?? 0) + 0.5) * ch, r: Math.max(1.2, tw2 * 0.28), fill: C.pulse, stroke: col, strokeWidth: 0.8 }));
+              sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} 0)${along ? ' rotate(-90)' : ''}` }, ...tk));
+            } else if (b.phase === 'Isolated') sk.push(h('path', { key: 'x' + j, d: `M${lx - pitch * 0.3} ${-wp * 0.3}L${lx + pitch * 0.3} ${wp * 0.3}M${lx + pitch * 0.3} ${-wp * 0.3}L${lx - pitch * 0.3} ${wp * 0.3}`, stroke: C.crit, strokeWidth: 1.2 }));
+            if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx, cy: wp / 2 + 4, r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
+            if (pitch >= 11 || j === 0 || (j + 1) % 5 === 0 || j === nb - 1) sk.push(h('text', { key: 'n' + j, x: lx, y: -wp / 2 - 4, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.faint, transform: `rotate(${-ang} ${lx} ${-wp / 2 - 7})` }, String(no)));
+            sk.push(h('rect', { key: 'hit' + j, x: lx - pitch / 2, y: -wp / 2, width: pitch, height: wp, fill: 'transparent', style: { cursor: b.tr && o.on3d ? 'pointer' : 'default' }, onClick: b.tr && o.on3d ? ev => { ev.stopPropagation(); o.on3d(b.tr, no); } : undefined }, h('title', null, bayTitle(b, no))));
+          }
+          kids.push(h('g', { key: 'shed' + si, transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${ang})` }, ...sk));
+          no0 += nb;
+        });
+        const longest = Math.max(...sheds.map(g => g[2]));
+        kids.push(h('text', { key: 'src', x: n.x + 12, y: n.y + n.h - 12, fontFamily: SANS, fontSize: 10, fill: C.faint }, clip(`${sheds.length > 1 ? sheds.length + ' filling sheds' : 'Filling shed'}, real shape · ${sheds.length > 1 ? 'longest ' : ''}${longest} m · OpenStreetMap`, n.w - 24, 10)));
+      } else if ((n.h - 16) / bays < 20) {
+        // many bays: a compact grid, each cell the bay number, its truck's progress in the product colour and its state
+        const cols = Math.ceil(bays / Math.floor((n.h - 20) / 20)), rows = Math.ceil(bays / cols), cw = (n.w - 16) / cols, rh = (n.h - 16) / rows;
+        for (let i = 0; i < bays; i++) { const no = i + 1, b = board ? board.bays[i] || { idle: true } : { idle: true }, x = n.x + 8 + Math.floor(i / rows) * cw, y = n.y + 8 + (i % rows) * rh, st = bayState(b), col = b.prod ? b.prod.color : C.mute;
+          kids.push(h('text', { key: 't' + i, x: x + 4, y: y + rh / 2 + 4, fontFamily: SANS, fontSize: 10.5, fill: b.idle ? C.faint : C.mute }, String(no)));
+          kids.push(h('rect', { key: 'bt' + i, x: x + 24, y: y + rh / 2 - 3, width: cw - 40, height: 6, rx: 3, fill: C.ringTrack }));
+          if (b.truck && b.phase === 'Loading') kids.push(h('rect', { key: 'bf' + i, x: x + 24, y: y + rh / 2 - 3, width: Math.max(2, (cw - 40) * (b.frac || 0)), height: 6, rx: 3, fill: col, style: { transition: tx(['width', T_SLOW]) } }));
+          if (st) kids.push(dot('sd' + i, x + cw - 8, y + rh / 2, st));
+          kids.push(h('rect', { key: 'hit' + i, x, y, width: cw, height: rh, fill: 'transparent', style: { cursor: b.tr && o.on3d ? 'pointer' : 'default' }, onClick: b.tr && o.on3d ? ev => { ev.stopPropagation(); o.on3d(b.tr, no); } : undefined }, h('title', null, bayTitle(b, no)))); }
+      } else {
       kids.push(h('rect', { key: 'can', x: n.x + 6, y: n.y + 6, width: n.w - 12, height: n.h - 12, rx: 8, fill: 'none', stroke: C.bayLine, strokeDasharray: '1 4', strokeLinecap: 'round' }));
       for (let i = 0; i < bays; i++) {
         const y = n.y + 8 + i * bh, no = i + 1, b = board ? board.bays[i] : { idle: true }, cy = y + bh / 2;
@@ -316,6 +364,7 @@ export function render(h, D, t, L, o) {
         else kids.push(h('text', { key: 'idle' + i, x: n.x + 44, y: cy + 4, fontFamily: SANS, fontSize: 11, fill: C.faint }, 'Idle'));
         if (sc) kids.push(dot('sd' + i, n.x + n.w - 10, cy, sc));
         if (b.tr && o.on3d) kids.push(h('rect', { key: 'hit' + i, x: n.x + 2, y: y + 1, width: n.w - 4, height: bh - 2, rx: 6, fill: 'transparent', style: { cursor: 'pointer' }, onClick: ev => { ev.stopPropagation(); o.on3d(b.tr, no); } }, h('title', null, `Bay ${no} · ${b.phase}${b.truck ? ' · ' + b.truck.plate : ''}${/Loading|Earth/.test(b.phase) ? ' · earth OK · overfill OK · vapour hose connected' : ''} · open 3D view`)));
+      }
       }
       box(n, kids, `Truck loading gantry · ${bays} bays`);
       // vapour recovery: vapour collected from every bay goes to the VRU; additive is injected at each bay's meter
@@ -418,7 +467,7 @@ export function render(h, D, t, L, o) {
 
   if (plan) {
     const g = L.top && L.top.kind === 'gantry' && D.gantryBoard ? D.gantryBoard(t) : null;
-    if (g) { const qx = OX, qy = 446, nq = Math.min(10, g.queue);
+    if (g) { const qx = OX, qy = Math.max(446, L.top.y + L.top.h + 112), nq = Math.min(10, g.queue);
       K.push(h('rect', { key: 'lot', x: qx, y: qy, width: OW, height: 92, rx: 12, fill: C.road }));
       K.push(T('lott', qx, qy - 8, `Truck queue · ${g.queue} waiting`, { fontSize: 11.5, fill: C.mute, fontWeight: 500 }));
       for (let i = 0; i < 10; i++) { const cx2 = qx + 14 + (i % 5) * 44, cy2 = qy + 14 + Math.floor(i / 5) * 40; K.push(h('rect', { key: 'lsl' + i, x: cx2 - 2, y: cy2 - 4, width: 40, height: 28, rx: 3, fill: 'none', stroke: C.roadLine, strokeWidth: 0.8, strokeDasharray: '3 3' }));

@@ -50,3 +50,16 @@ test('true site layouts place every modelled tank on the plan without overlaps',
     console.log(JSON.stringify(bad));`]).toString().trim();
   expect(JSON.parse(out.split('\n').pop())).toEqual([]);
 });
+test('every mapped tank is modelled and sized from its real diameter; gantries have the real sheds\' bays', async () => {
+  const D = await load(0, 'size');
+  for (const id of ['PLM', 'SBY', 'UPG', 'SMB', 'BIK']) {
+    const t = D.term(id), sized = t.tanks.filter(k => k.sized);
+    expect(sized.length, id).toBeGreaterThan(t.tanks.length / 2);
+    for (const k of sized) { expect(k.vol, `${id} ${k.id}`).toBeLessThanOrEqual(k.moc + 1); expect(k.nominal / (Math.PI / 4 * k.diam * k.diam * k.height), `${id} ${k.id} volume vs geometry`).toBeLessThan(1); }
+  }
+  // modelled tanks are a subset of the site, so they stay within the published capacity
+  // every mapped tank is modelled, so the sites add up to their published capacity (within rounding)
+  for (const [id, pub] of [['PLM', 324535], ['SBY', 144000], ['SMB', 320000]]) { const cap = D.term(id).tanks.reduce((a, k) => a + k.nominal, 0); expect(Math.abs(cap - pub) / pub, id).toBeLessThan(0.02); }
+  expect([D.term('PLM').tanks.length, D.term('SBY').tanks.length, D.term('UPG').tanks.length, D.term('SMB').tanks.length, D.term('BIK').tanks.length]).toEqual([25, 24, 28, 36, 11]);
+  expect([D.term('PLM').truck, D.term('SBY').truck, D.term('UPG').truck]).toEqual([30, 11, 14]);
+});

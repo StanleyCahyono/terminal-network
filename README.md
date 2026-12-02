@@ -18,7 +18,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `Terminal Network.dc.html` | Shell: navigation, top bar, roles, light/dark and high contrast |
 | `Network.dc.html` | Network overview and terminal registry |
 | `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export and print |
-| `sites.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary) used by the site plan |
+| `sites.js`, `site-fit.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary, filling sheds) and the fit of the modelled tanks onto it, shared by the simulation (tank sizes, bay counts) and the site plan |
 | `schematic.js` | The terminal schematic's renderer (site plan and process views); `sch-layout.js` places tanks, bunds, pumps and outlets and routes movements, `sch-tanks.js` draws tanks, `sch-base.js` holds the palette, text fitting and canvas geometry |
 | `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
 | `Terminal Workspace.dc.html` | Terminal schematic, tank table and inspector |
@@ -122,12 +122,16 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 - **Filters:** pressure drop against the change limit.
 
 **True site layouts.** At IT Jakarta (Plumpang), IT Surabaya, IT Makassar, FT Biak, FT Boyolali and FT Pulau Sambu the site plan uses the real terminal, mapped from OpenStreetMap:
-- **Tanks** stand where the real tanks stand, at their real diameter, with true north on the arrow. The modelled tanks take a compact group of the larger real tanks; real tanks the model does not carry are drawn faintly.
+- **Tanks:** every tank on the map is modelled, standing where the real tank stands, at its real diameter, with true north on the arrow. The terminal's original tanks (and their story) take a compact group of the larger real tanks. Each remaining real tank joins the nearest bund on its side of the rack and stores what its nearest neighbour stores. That gives Plumpang 25 tanks, Surabaya 24, Makassar 28, Pulau Sambu 36 and Biak 11.
 - **Cut and fold:** the farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut. A long strip such as Pulau Sambu is folded in two.
 - **Bund walls** follow their tanks, and the real site boundary is drawn where the cut allows.
 - **Where the map is incomplete** (Plumpang has 11 mapped tanks, Boyolali only its boundary), the remaining tanks are placed on a fire-spaced grid beside the mapped ones.
 - **Legibility:** tanks too small to read at the site's scale are drawn larger, and their neighbours eased apart.
 - **What the plan states:** a note on the plan says which of these apply.
+
+**Tank sizes.** Each modelled tank that stands on a mapped tank takes its capacity from that tank's real diameter: a shell height that grows with diameter (9 m on a small tank, 15 m on the largest), about 85 % of it usable, and the result scaled so the mapped tanks add up to the published site capacity where one exists. The modelled totals are Plumpang 324,400 kL (published 324,535), Surabaya 144,100 (144,000) and Pulau Sambu 320,200 (320,000). Stock keeps its fill, and a story parcel larger than its resized tank is cut to fit. These are rough figures, not tank tables.
+
+**Gantry bays.** The filling sheds come from the same map: one at Plumpang (177 m, 30 bays), one at Surabaya (59 m, 11 bays) and three at Makassar (14 bays). Bays are estimated at one per ~140 m² of canopy (a 23 m truck in a 6 m lane). The site plan draws each shed in its real shape and arrangement, with every truck in its lane and its compartments filling. Trucks drive across a wide canopy and nose to tail down a narrow one. With many bays, the process view shows a compact grid, and the operations band lists the bays in use, then the idle ones on one line. Trucks load at a rate the storage supports (about ten days of cover), so a long shed is rarely full. Boyolali, Biak and Pulau Sambu have no shed on the map and keep their modelled bays.
 
 Other terminals keep the generated grid layout.
 
