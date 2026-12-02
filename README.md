@@ -121,7 +121,12 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 - **Tanks:** standard volume, temperature, density and room to the high-high switch.
 - **Filters:** pressure drop against the change limit.
 
-**True site layouts.** At IT Jakarta (Plumpang), IT Surabaya, IT Makassar, FT Biak, FT Boyolali and FT Pulau Sambu the site plan uses the real terminal, mapped from OpenStreetMap:
+**True site layouts.** Every terminal except IT Panjang (not mapped in OpenStreetMap) and the lubricant superhub uses the real site, mapped from OpenStreetMap. That covers Plumpang, Surabaya, Makassar, Biak, Boyolali, Pulau Sambu, Palembang, Balongan, Vopak Jakarta and the four aviation depots at Soekarno-Hatta, Juanda, Ngurah Rai and Kualanamu. Three are less certain, and the note on each plan says so:
+- **Palembang:** a best-guess tank yard inside the Plaju refinery.
+- **Balongan:** only the west-side terminal tanks of the farm; the rest is refinery storage.
+- **Soekarno-Hatta:** the fuel farm placed by where its pipeline ends.
+
+What the plan shows:
 - **Tanks:** every tank on the map is modelled, standing where the real tank stands, at its real diameter, with true north on the arrow. The terminal's original tanks (and their story) take a compact group of the larger real tanks. Each remaining real tank joins the nearest bund on its side of the rack and stores what its nearest neighbour stores. That gives Plumpang 25 tanks, Surabaya 24, Makassar 28, Pulau Sambu 36 and Biak 11.
 - **Cut and fold:** the farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut. A long strip such as Pulau Sambu is folded in two.
 - **No drawn groupings:** tanks stand as they are on the map, without bund outlines (bunds still exist in the data). The area buttons read Upper and Lower tank farm, and the real site boundary is drawn where the cut allows.

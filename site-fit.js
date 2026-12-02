@@ -14,7 +14,7 @@ export const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length
 export const shellHeight = d => +Math.max(9, Math.min(15, 7 + d * 0.16)).toFixed(1);
 const rawCapacity = d => Math.PI / 4 * d * d * shellHeight(d) * 0.85;
 // where a total capacity is published (S.pub), the rough figures are scaled so the mapped tanks add up to it
-export const calibration = S => S && S.pub && S.t.length ? Math.max(0.6, Math.min(1.25, S.pub / S.t.reduce((a, c) => a + rawCapacity(c[2]), 0))) : 1;
+export const calibration = S => S && S.pub && S.t.length ? Math.max(0.6, Math.min(1.8, S.pub / S.t.reduce((a, c) => a + rawCapacity(c[2]), 0))) : 1;
 export const tankCapacity = (d, cal = 1) => Math.max(100, Math.round(rawCapacity(d) * cal / 100) * 100);
 const FIT = new Map();
 export function siteFit(t) {
