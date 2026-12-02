@@ -43,6 +43,66 @@
     </div>
   </sc-if>
 
+  <sc-if value="{{ showMap3d }}" hint-placeholder-val="{{ false }}">
+  <section ref="{{ presRef }}" aria-label="Network map" style="{{ nm.secStyle }}">
+    <div style="display:{{ nm.chromeFlex }};align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:20px 24px 16px;min-width:0">
+      <h2 style="margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em">Network map</h2>
+      <span style="font-size:12.5px;color:var(--ink3);min-width:0">{{ nm.sub }}</span>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px;align-items:center;align-self:center">
+        <button onClick="{{ nm.reset }}" title="Fit the whole network again" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Reset view</button>
+        <button onClick="{{ nm.startPresent }}" title="Full screen presentation that tours the network (Esc to leave)" style="height:30px;padding:0 15px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
+      </div>
+    </div>
+    <div style="{{ nm.wrapStyle }}">
+      <div ref="{{ mapRef }}" style="position:absolute;inset:0"></div>
+      <sc-if value="{{ nm.card }}" hint-placeholder-val="{{ false }}">
+        <div key="{{ nm.c.id }}" class="tn-fade nm-card" style="position:absolute;right:16px;bottom:16px;width:{{ nm.cardW }};max-width:calc(100% - 32px);display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:var(--nmCard);box-shadow:0 0 0 1px var(--pBd),var(--shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:500;font-size:14px;overflow-wrap:anywhere">{{ nm.c.name }}</div>
+              <div style="font-size:11.5px;color:var(--ink3);overflow-wrap:anywhere">{{ nm.c.kind }} · {{ nm.c.local }}</div>
+            </div>
+            <div style="text-align:right;flex:none"><span style="font-size:30px;font-weight:300;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums">{{ nm.c.pct }}</span><span style="font-size:13px;color:var(--ink3);margin-left:2px">%</span></div>
+          </div>
+          <div style="height:5px;background:var(--surf3);border-radius:5px;overflow:hidden"><div class="tn-bar" style="height:5px;width:{{ nm.c.w }};background:var(--acc);border-radius:5px"></div></div>
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink2);min-width:0"><span style="white-space:nowrap">{{ nm.c.inv }} kL stored</span><span style="white-space:nowrap;color:var(--ink3)">of {{ nm.c.cap }} kL</span></div>
+          <div style="font-size:12.5px;line-height:1.4;color:var(--ink);text-wrap:pretty">{{ nm.c.now }}</div>
+          <button onClick="{{ nm.c.open }}" style="align-self:flex-start;border:0;background:transparent;color:var(--acc);font-size:12.5px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap" style-hover="text-decoration:underline">Open terminal workspace {{ I.arrowR }}</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ nm.present }}" hint-placeholder-val="{{ false }}">
+        <div class="tn-fade" style="position:absolute;inset:0;pointer-events:none;background:{{ nm.scrim }}"></div>
+        <div style="position:absolute;left:44px;top:36px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:min(760px,60%)">
+          <span key="{{ nm.hud.title }}" class="tn-fade" style="font-size:40px;font-weight:300;letter-spacing:-.035em;line-height:1.05">{{ nm.hud.title }}</span>
+          <span key="{{ nm.hud.sub }}" class="tn-fade" style="font-size:16px;color:var(--ink2)">{{ nm.hud.sub }}</span>
+          <span key="{{ nm.hud.caption }}" class="tn-fade" style="font-size:21px;font-weight:300;letter-spacing:-.01em;line-height:1.35;color:var(--ink);text-wrap:pretty;margin-top:6px">{{ nm.hud.caption }}</span>
+        </div>
+        <div style="position:absolute;right:28px;top:28px;display:flex;gap:8px">
+          <button onClick="{{ nm.next }}" style="{{ nm.hudBtn }}">Next terminal</button>
+          <button onClick="{{ nm.toggleTour }}" style="{{ nm.hudBtn }}">{{ nm.tourLabel }}</button>
+          <button onClick="{{ nm.stopPresent }}" aria-label="Leave presentation" style="height:36px;padding:0 16px;border:0;border-radius:99px;background:var(--ink);color:var(--surf);font-size:13px;font-weight:500">Leave · Esc</button>
+        </div>
+        <div style="position:absolute;left:44px;right:44px;bottom:36px;display:flex;align-items:flex-end;gap:20px 48px;flex-wrap:wrap;pointer-events:none">
+          <sc-for list="{{ nm.hud.figs }}" as="f" hint-placeholder-count="6">
+            <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:var(--ink3)">{{ f.l }}</span><span style="font-size:40px;font-weight:300;letter-spacing:-.035em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums">{{ f.v }}<small style="font-size:15px;color:var(--ink3);letter-spacing:0;margin-left:5px">{{ f.u }}</small></span></div>
+          </sc-for>
+          <div style="flex:1"></div>
+          <div style="display:flex;gap:6px;align-items:center;padding-bottom:12px"><sc-for list="{{ nm.hud.dots }}" as="d" hint-placeholder-count="8"><span style="display:block;height:6px;width:{{ d.w }};border-radius:3px;background:{{ d.bg }};transition:width .4s cubic-bezier(.2,.7,.2,1)"></span></sc-for></div>
+        </div>
+      </sc-if>
+    </div>
+    <div style="display:{{ nm.chromeFlex }};gap:8px 20px;flex-wrap:wrap;align-items:center;padding:10px 24px 12px;border-top:1px solid var(--line2);font-size:12px;color:var(--ink2);min-width:0">
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="display:flex;align-items:flex-end;gap:2px;height:13px"><i style="display:block;width:6px;height:13px;border-radius:2px;background:linear-gradient(0deg,var(--acc) 0 62%,var(--ink4) 62% 100%)"></i><i style="display:block;width:6px;height:10px;border-radius:2px;background:linear-gradient(0deg,var(--acc) 0 40%,var(--ink4) 40% 100%)"></i></span>Terminal · tanks scaled by storage, fill in blue</span>
+      <span style="display:flex;align-items:center;gap:7px"><svg aria-hidden="true" width="22" height="10" viewBox="0 0 22 10"><path d="M1 2h14l5 3-5 3H1z" fill="var(--ink2)"/></svg>Ship alongside, or at anchor offshore</span>
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:22px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1f9fb0,#9cc05a,#a68f45)"></span>Pipeline or discharge, flowing in its product colour</span>
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:22px;height:0;border-top:2px dashed var(--ink3)"></span>Coastal tanker lane (indicative)</span>
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--warn)"></span>Restricted</span>
+      <span style="margin-left:auto;color:var(--ink3)">{{ nm.hint }}</span>
+    </div>
+  </section>
+  </sc-if>
+
   <section aria-label="Live product flow" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:24px;padding:{{ L.flowPad }};min-width:0">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin-bottom:{{ L.flowGap }};min-width:0">
       <h2 style="margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em;display:flex;align-items:center;gap:10px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent);animation:tnpulse 2s ease-in-out infinite"></span>Live flow</h2>
@@ -280,14 +340,79 @@ class Component extends DCLogic {
     super(p);
     const D = p.d;
     this.state = D ? D.ui.load('net', { text: '', cap: 'All capabilities', status: 'All statuses', sort: 'name', dir: 1, trList: false, hover: null }) : {};
-    this.mapRef = React.createRef();
+    this.state = { ...this.state, present: false, tourOn: false, tourI: 0 };
+    this.mapRef = React.createRef(); this.presRef = React.createRef();
   }
   componentDidMount() {
-    this.onSel = e => { this.setState({ hover: e.detail }); };
-    const el = this.mapRef.current; if (el) el.addEventListener('terminalselect', this.onSel);
+    this.onSel = e => { if (!this.state.present) this.setState({ hover: e.detail }); };
+    this.syncMap();
   }
-  componentWillUnmount() { clearTimeout(this.hT); const el = this.mapRef.current; if (el) el.removeEventListener('terminalselect', this.onSel); }
-  upd(p) { this.setState(p, () => { const { hover, ...rest } = this.state; this.props.d.ui.save('net', rest); }); }
+  componentDidUpdate() { this.syncMap(); }
+  componentWillUnmount() {
+    clearTimeout(this.hT); clearInterval(this.tour); this.unmounted = true; this.dropMap();
+    if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs);
+    try { if (document.fullscreenElement && document.fullscreenElement === this.presRef.current) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  }
+  // The 3D network map (netmap3d.js, loaded on first use) lives in the map host element; React never renders into it.
+  // It is rebuilt when the host is replaced or the graphics level changes (antialiasing is fixed when a renderer is made).
+  // Picking a terminal on the map fires `terminalselect` on the host, the same event the Terminal preview listens for.
+  syncMap() {
+    const el = this.mapRef.current, ctx = this.props.ctx, D = this.props.d;
+    if (this.map && (this.mapEl !== el || this.mapGfx !== ctx.gfx)) this.dropMap();
+    if (!el || !D || !ctx) return;
+    const st = { theme: ctx.theme, prods: ctx.products, present: !!this.state.present, selected: this.state.present ? this.tourId() : (this.state.hover || (ctx.scope === 'terminal' ? ctx.terminalId : 'PLM')) };
+    if (this.map) { this.map.update(st); return; }
+    if (this.mapLoading) return;
+    this.mapLoading = true;
+    import(new URL('./netmap3d.js?v=1', document.baseURI).href).then(m => {
+      this.mapLoading = false; const host = this.mapRef.current; if (this.unmounted || !host) return;
+      this.mapEl = host; this.mapGfx = this.props.ctx.gfx; host.addEventListener('terminalselect', this.onSel);
+      this.map = m.createNetMap(host, { D: this.props.d, theme: this.props.ctx.theme, gfx: this.props.ctx.gfx, selected: st.selected, onSelect: id => host.dispatchEvent(new CustomEvent('terminalselect', { detail: id })) });
+      this.map.ready.then(() => this.syncMap());
+    }).catch(e => { this.mapLoading = false; console.error(e); });
+  }
+  dropMap() { if (!this.map) return; try { this.mapEl && this.mapEl.removeEventListener('terminalselect', this.onSel); this.map.dispose(); } catch (e) {} this.map = null; this.mapEl = null; }
+  // presentation: the map full screen with large live figures, touring the terminals west to east on its own
+  tourList() { return ['all', ...this.props.d.TERMINALS.slice().sort((a, b) => a.lon - b.lon).map(t => t.id)]; }
+  tourId() { const id = this.tourList()[this.state.tourI || 0]; return id === 'all' ? null : id; }
+  present(on) {
+    clearInterval(this.tour); this.tour = 0;
+    if (on) {
+      this.setState({ present: true, tourOn: true, tourI: 0 }, () => { if (this.map) this.map.flyTo(null, 1400); this.tour = setInterval(() => this.tourNext(), 8000); });
+      try { const el = this.presRef.current; if (el && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) {}
+      if (!this.onPresKey) {
+        this.onPresKey = e => { if (!this.state.present) return; if (e.key === 'Escape') { e.preventDefault(); this.present(false); } if (e.key === ' ') { e.preventDefault(); this.toggleTour(); } if (e.key === 'ArrowRight') { e.preventDefault(); this.tourNext(true); } };
+        window.addEventListener('keydown', this.onPresKey);
+        this.onFs = () => { if (!document.fullscreenElement && this.state.present) this.present(false); }; document.addEventListener('fullscreenchange', this.onFs);
+      }
+    } else {
+      this.setState({ present: false }, () => { if (this.map) this.map.flyTo(null, 1000); });
+      try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+    }
+  }
+  tourNext(manual) { if (manual && this.tour) { clearInterval(this.tour); this.tour = setInterval(() => this.tourNext(), 8000); } const list = this.tourList(), i = ((this.state.tourI || 0) + 1) % list.length; this.setState({ tourI: i }); if (this.map) this.map.flyTo(list[i] === 'all' ? null : list[i]); }
+  toggleTour() { if (this.tour) { clearInterval(this.tour); this.tour = 0; this.setState({ tourOn: false }); } else { this.tour = setInterval(() => this.tourNext(), 8000); this.setState({ tourOn: true }); } }
+  // one plain sentence, written from the live data: what a terminal is receiving and dispatching now
+  termCaption(D, t) {
+    const live = D.TRANSFERS.filter(x => x.term === t.id && x.state === 'In progress'), rate = x => x.flow ?? x.lastFlow ?? 0, sumR = xs => xs.reduce((a, x) => a + rate(x), 0), name = t.short || t.name, P = c => D.prod(c).short || c;
+    const rx = [], dx = [];
+    live.filter(x => x.marine).slice(0, 2).forEach(x => rx.push(`discharging ${P(x.code)} from ${x.vessel} at ${D.fmt(rate(x))} kL/h`));
+    const pipe = live.filter(x => x.type === 'Pipeline receipt'); if (pipe.length) rx.push(`taking ${[...new Set(pipe.map(x => P(x.code)))].join(' and ')} by pipeline at ${D.fmt(sumR(pipe))} kL/h`);
+    const road = live.filter(x => x.type === 'Road receipt'); if (road.length && rx.length < 2) rx.push(`receiving ${[...new Set(road.map(x => P(x.code)))].join(' and ')} from road tankers`);
+    const trucks = live.filter(x => x.type === 'Truck dispatch' || x.type === 'Rail loading'); if (trucks.length) dx.push(`loading trucks at ${D.fmt(sumR(trucks))} kL/h`);
+    const hyd = live.filter(x => x.type === 'Hydrant dispatch'); if (hyd.length) dx.push(`fuelling aircraft through the hydrant at ${D.fmt(sumR(hyd))} kL/h`);
+    const pd = live.filter(x => x.type === 'Pipeline dispatch'); if (pd.length) dx.push(`pumping ${P(pd[0].code)} down the line to Soekarno-Hatta at ${D.fmt(sumR(pd))} kL/h`);
+    const sl = live.filter(x => x.type === 'Ship loading'); if (sl.length) dx.push(`loading a tanker for the coast`);
+    const blend = live.filter(x => /blend/i.test(x.type)); if (!dx.length && blend.length) dx.push(`blending ${P(blend[0].code)}`);
+    const waiting = new Set(D.TRANSFERS.filter(x => x.term === t.id && x.marine && (x.state === 'Scheduled' || x.state === 'Delayed') && x.arrive != null && x.arrive <= D.NOW).map(x => x.vessel)).size;
+    const paused = D.TRANSFERS.find(x => x.term === t.id && x.marine && x.state === 'Paused');
+    const parts = [...rx.slice(0, 2), ...dx.slice(0, 2)];
+    let s = parts.length ? `${name} is ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]}` : `${name} is quiet, with no receipts or dispatches running right now`;
+    if (paused) s += `, while ${paused.vessel} waits alongside with its discharge paused`;
+    if (waiting) s += `; ${waiting} ship${waiting > 1 ? 's' : ''} at anchor`;
+    return s + '.';
+  }
+  upd(p) { this.setState(p, () => { const { hover, present, tourOn, tourI, ...rest } = this.state; this.props.d.ui.save('net', rest); }); }
   // The preview follows the pointer once it rests on a row (a short delay keeps a sweep across rows from flickering it); keyboard focus selects at once.
   hoverTo(id, now) { clearTimeout(this.hT); if (this.state.hover === id) return; if (now) this.setState({ hover: id }); else this.hT = setTimeout(() => { if (this.state.hover !== id) this.setState({ hover: id }); }, 90); }
   // KPI tiles act on a click anywhere in the tile, except a click that ends a text selection (copying a figure must not navigate).
@@ -367,6 +492,32 @@ class Component extends DCLogic {
     const flow = D.flowStage(React.createElement, F, { vertical: !!ctx.mobile, onPick: k => k === 'core' ? this.props.go('inventory', { scope: 'network' }) : this.props.go('transfers', { scope: 'network' }) });
     const L = { flowPad: ctx.mobile ? '20px 14px 18px' : '26px 28px 34px', flowGap: ctx.mobile ? '14px' : '22px', pad: mob ? '20px 16px 40px' : tab ? '28px 24px 48px' : '32px 40px 56px', gap: mob ? '24px' : tab ? '32px' : '40px', h1: mob ? '26px' : '30px', filtFlex: mob ? '1 1 100%' : '0 1 auto', searchW: mob ? '100%' : '200px', selFlex: mob ? '1 1 auto' : '0 0 auto', clearOrder: mob ? 9 : -1, clearVis: filtered ? 'visible' : 'hidden', clearOp: filtered ? 1 : 0, sumCols: mob ? 'minmax(0,1fr)' : tab ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr)', tileGap: mob ? '10px' : '12px', tilePad: mob ? '14px 16px' : '14px 18px', mainGap: tab ? '28px' : '40px' };
     const K = { inv: this.tileAct(() => this.props.go('inventory', { scope: 'network' })), rx: this.tileAct(() => this.upd({ sort: 'rx', dir: -1 })), tr: this.tileAct(() => this.upd({ trList: !this.state.trList })), ex: this.tileAct(() => this.props.go('transfers', { scope: 'network' })), rxOn: rxSel ? 1 : 0, rxBd: rxSel ? 'var(--accLine)' : 'var(--pBd)', rxPressed: rxSel, trOn: s.trList ? 1 : 0, trBd: s.trList ? 'var(--accLine)' : 'var(--pBd)', trOpen: !!s.trList, trChev: s.trList ? 'rotate(180deg)' : 'none' };
+    // 3D network map and its presentation
+    const pres = !!s.present, tourId = pres ? this.tourId() : null, opN = D.TERMINALS.filter(t => t.status !== 'Restricted').length;
+    const cardT = D.term(previewId), cardS = D.tsum(cardT, []), cardPct = cardS.cap ? Math.round(cardS.inv / cardS.cap * 100) : 0;
+    const hudFor = () => {
+      const list = this.tourList(), i = s.tourI || 0, dots = list.map((_, j) => ({ w: j === i ? '22px' : '6px', bg: j === i ? 'var(--ink)' : 'var(--ink4)' }));
+      if (!tourId) {
+        const FN = D.networkFlow({}), dis = D.TRANSFERS.filter(x => x.marine && x.state === 'In progress').length;
+        const caption = `${opN} of ${D.TERMINALS.length} terminals operating, ${sum.shipsAlong} ship${sum.shipsAlong === 1 ? '' : 's'} alongside and ${sum.shipsWait} at anchor, with ${D.fmt(FN.inRate)} kL an hour coming in and ${D.fmt(FN.outRate)} kL going out.`;
+        return { title: 'Terminal network', sub: `${D.TERMINALS.length} terminals · ${D.tm(D.NOW, 'WIB')}`, caption, dots, figs: [{ v: D.fmt(FN.inv), u: 'kL', l: 'Network stock' }, { v: String(Math.round(FN.inv / Math.max(1, FN.cap) * 100)), u: '%', l: 'Tank farms full' }, { v: D.fmt(FN.inRate), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(FN.outRate), u: 'kL/h', l: 'Going out' }, { v: String(D.TRANSFERS.filter(x => x.active).length), u: '', l: 'Live movements' }, { v: String(dis), u: '', l: 'Ships discharging' }, { v: String(opN), u: '', l: 'Terminals operating' }] };
+      }
+      const t = D.term(tourId), sm = D.tsum(t, []), FT = D.networkFlow({ terms: [t.id] }), dis = D.TRANSFERS.filter(x => x.term === t.id && x.marine && x.state === 'In progress').length;
+      return { title: t.name, sub: `${t.area} · ${D.tm(D.NOW, t.tz)}`, caption: this.termCaption(D, t), dots, figs: [{ v: String(sm.cap ? Math.round(sm.inv / sm.cap * 100) : 0), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(FT.inRate), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(FT.outRate), u: 'kL/h', l: 'Going out' }, { v: String(sm.active), u: '', l: 'Live movements' }, { v: String(dis), u: '', l: 'Ships discharging' }] };
+    };
+    const lightT = ctx.theme === 'light';
+    const nm = {
+      present: pres, chromeFlex: pres ? 'none' : 'flex', card: !pres, cardW: '300px',
+      sub: `${D.TERMINALS.length} terminals · ${sum.shipsAlong} ship${sum.shipsAlong === 1 ? '' : 's'} alongside · ${sum.shipsWait} at anchor · pipelines and coastal lanes`,
+      hint: ctx.tablet ? 'Drag to orbit · pinch to zoom · tap a terminal' : 'Drag to orbit · scroll to zoom · point at a terminal',
+      secStyle: pres ? 'position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden;--nmCard:color-mix(in srgb,var(--surf) 88%,transparent)' : 'background:var(--surf);border:1px solid var(--pBd);border-radius:24px;overflow:hidden;min-width:0;--nmCard:color-mix(in srgb,var(--surf) 88%,transparent)',
+      wrapStyle: pres ? 'position:relative;flex:1;min-height:0;overflow:hidden' : `position:relative;height:${ctx.tablet ? '440px' : ctx.vw >= 1700 ? '580px' : '500px'};overflow:hidden`,
+      reset: () => { if (this.map) this.map.reset(); }, startPresent: () => this.present(true), stopPresent: () => this.present(false), next: () => this.tourNext(true), toggleTour: () => this.toggleTour(), tourLabel: s.tourOn ? 'Pause tour' : 'Resume tour',
+      scrim: lightT ? 'linear-gradient(180deg,rgba(244,244,244,.9) 0,rgba(244,244,244,0) 26%,rgba(244,244,244,0) 66%,rgba(244,244,244,.94) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.74) 0,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 66%,rgba(0,0,0,.84) 100%),radial-gradient(130% 100% at 50% 45%,transparent 60%,rgba(0,0,0,.45) 100%)',
+      hudBtn: lightT ? 'height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.86);color:#171a20;font-size:13px;box-shadow:0 0 0 1px rgba(23,26,32,.10);backdrop-filter:blur(10px)' : 'height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(20,22,25,.72);color:#f4f5f6;font-size:13px;backdrop-filter:blur(10px)',
+      hud: pres ? hudFor() : { title: '', sub: '', caption: '', figs: [], dots: [] },
+      c: { id: cardT.id, name: cardT.name, kind: cardT.kind, local: D.tm(D.NOW, cardT.tz), pct: cardPct, w: Math.min(100, cardPct) + '%', inv: D.fmt(cardS.inv), cap: D.fmt(cardS.cap), now: this.termCaption(D, cardT), open: () => this.props.go('terminal', { terminalId: cardT.id, scope: 'terminal' }) },
+    };
     const T = { table: !mob, cards: mob, empty: !trRows.length, emptyMsg: prods.length ? 'No active transfers for the current product filter.' : 'No active transfers right now.', minW: '900px', cols: '116px 124px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(110px,.8fr) 112px' };
     return {
       ready: true, I, f: s, subtitle: `${D.TERMINALS.length} terminals · ${D.SNAPSHOT}`,
@@ -378,7 +529,7 @@ class Component extends DCLogic {
       trListOpen: s.trList, trListLabel: s.trList ? 'Hide records' : 'Show records', trRows,
       mainCols: ctx.vw < 1700 ? 'minmax(0,1fr)' : 'minmax(0,1fr) 400px', asideCols: ctx.vw < 1700 ? 'minmax(0,720px)' : '1fr', asideDir: ctx.vw < 1700 ? 'grid' : 'flex', cols: 'minmax(200px,1.6fr) 118px minmax(190px,1.5fr) 112px 68px 92px 68px minmax(200px,2.2fr) 104px', R: { minW: '1180px', table: !mob, cards: mob },
       heads, rows, empty: !rows.length, hasRows: rows.length > 0, rowCount: `${rows.length} of ${D.TERMINALS.length}`, tot, listKey: [s.cap, s.status, s.sev, s.sort, s.dir, prods.join('+')].join('|'),
-      showMap: !ctx.mobile, mapRef: this.mapRef, mapJson, previewId, pv, pvNoProds: !pv.prods.length, mapH, theme: ctx.theme, L, K, T,
+      showMap: !ctx.mobile, showMap3d: !ctx.mobile, nm, presRef: this.presRef, mapRef: this.mapRef, mapJson, previewId, pv, pvNoProds: !pv.prods.length, mapH, theme: ctx.theme, L, K, T,
     };
   }
 }

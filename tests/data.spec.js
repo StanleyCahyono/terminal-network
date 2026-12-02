@@ -5,10 +5,11 @@ const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('url'), path = require('path'), { execFileSync } = require('child_process');
 const url = f => JSON.stringify(pathToFileURL(path.resolve(__dirname, '..', f)).href);
 // runs `body` (an async function body with D, the data module, in scope) and returns what it returns
-function inNode(body, { offsetMs = 0, mods = '' } = {}) {
+const T0 = Date.now(); // one fixed moment for every process in this file, so runs compare exactly
+function inNode(body, { offsetMs = 0, mods = '', fixed = false } = {}) {
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', `
     globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
-    const real = Date.now; Date.now = () => real() + ${offsetMs};
+    const real = Date.now; Date.now = ${fixed ? `() => ${T0} + ${offsetMs}` : `() => real() + ${offsetMs}`};
     const D = await import(${url('data.js')}); ${mods}
     const res = await (async () => { ${body} })();
     console.log('\\n@@' + JSON.stringify(res));`], { maxBuffer: 64 << 20 }).toString();
@@ -20,7 +21,7 @@ test('no tank starts or runs above its capacity', () => {
   expect(over).toEqual([]);
 });
 const runSig = offsetMs => inNode(`D.tick(Math.ceil(D.NOW / 60) * 60 + 120);
-  return D.TRANSFERS.filter(x => x.term === 'PLM' && x.vessel).map(x => x.id + x.vessel + x.planned).join('|') + D.term('BOY').tanks.map(k => Math.round(k.vol)).join(',');`, { offsetMs });
+  return D.TRANSFERS.filter(x => x.term === 'PLM' && x.vessel).map(x => x.id + x.vessel + x.planned).join('|') + D.term('BOY').tanks.map(k => Math.round(k.vol)).join(',');`, { offsetMs, fixed: true });
 test('every run is its own day; the same run is identical everywhere', () => {
   const a = runSig(0), b = runSig(0), c = runSig(12 * 3600e3);
   expect(a).toBe(b);
