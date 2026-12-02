@@ -233,6 +233,13 @@ To share actions between every device, use a free Supabase project (or any Postg
 
 The sign-in still runs in the browser, so this shares work between trusted people; it is not access control.
 
+## Checking every control
+
+- `npm test` runs the Playwright suite. It includes a sweep that taps every control on the app's main screens (`tests/sweep.js`).
+- `npm run sweep` (`tools/console-sweep.cjs`) clicks every control on every console screen. It reports page errors, controls that change nothing and blank screens.
+  - Options are environment variables: terminals, screens, role, theme and phone width.
+  - Its last run covered 5 terminals × 11 screens, in dark, light and phone width, as an operator and a viewer.
+
 ## Graphics
 
 The user menu (console) and More → Settings (app) have a **Graphics** setting: Auto, Full or Light.

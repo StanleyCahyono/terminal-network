@@ -1,10 +1,12 @@
-// Phone app tests: every tab and the insights screen open without errors; the alarm tab is gone.
+// Phone app tests: every tab and the insights screen open without errors; the alarm tab is gone; the network map, site
+// plan replay, what-if planner and activity log work; and a sweep taps every control on the main screens.
 const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
+const SW = require('./sweep');
 test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true });
 test('app screens open without errors', async ({ page, context }) => {
   await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
-  for (const r of ['#/overview', '#/overview/insights', '#/terminals', '#/transfers', '#/more']) { await page.goto('/app/' + r); await page.waitForTimeout(1200); }
+  for (const r of ['#/overview', '#/overview/insights', '#/terminals', '#/transfers', '#/more', '#/more/map', '#/more/whatif', '#/more/activity']) { await page.goto('/app/' + r); await page.waitForTimeout(1200); }
   expect(errs).toEqual([]);
   await expect(page.getByRole('button', { name: /^Alarms/ })).toHaveCount(0);
 });
@@ -13,6 +15,78 @@ test('terminal screen shows the site plan', async ({ page, context }) => {
   await H.vendorReact(context); await H.signIn(page); await page.goto('/app/#/terminals/terminal~PLM');
   await expect(page.locator('.siteplan svg')).toBeVisible({ timeout: 15000 });
 });
+
+test('network map: tapping a terminal opens it', async ({ page, context }) => {
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page); await page.goto('/app/#/home');
+  const dot = page.locator('.nm-hit[data-term="UPG"]');
+  await expect(dot).toBeAttached({ timeout: 15000 });
+  await dot.click();
+  await expect(page).toHaveURL(/terminal~UPG/);
+  await expect(page.getByRole('heading', { name: 'Integrated Terminal Makassar' })).toBeVisible();
+  // the full map: Java preset, and a terminal there opens too
+  await page.goto('/app/#/home/map~java');
+  await expect(page.locator('.nm-hit[data-term="SBY"]')).toBeAttached({ timeout: 15000 });
+  await page.locator('.nm-hit[data-term="SBY"]').dispatchEvent('click');
+  await expect(page).toHaveURL(/terminal~SBY/);
+  expect(errs).toEqual([]);
+});
+
+test('site plan replay: the slider moves the time', async ({ page, context }) => {
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page); await page.goto('/app/#/terminals/terminal~PLM');
+  await expect(page.locator('.siteplan svg')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Replay 24 h' }).click();
+  const time = page.locator('.rp-time'), ago = page.locator('.rp-ago');
+  await expect(ago).toHaveText('6 h ago');
+  const t0 = await time.innerText();
+  await page.getByRole('slider', { name: 'Time' }).fill('-1200');
+  await expect(ago).toHaveText('20 h ago');
+  expect(await time.innerText()).not.toBe(t0);
+  await expect(page.locator('.rp-badge')).toContainText('Replay');
+  await page.getByRole('button', { name: 'Back to live' }).click();
+  await expect(page.getByRole('button', { name: 'Replay 24 h' })).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('what if: a ready-made scenario shows results and is kept', async ({ page, context }) => {
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
+  await page.goto('/app/#/more/whatif'); await page.evaluate(() => localStorage.removeItem('tnops:wif-app')); await page.reload();
+  await expect(page.getByText('No scenario yet')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: /Network demand \+30/ }).click();
+  await expect(page.getByText('Worse off')).toBeVisible();
+  await expect(page.getByText(/^Effect · \d+ products?$/i)).toBeVisible();
+  await expect(page.locator('.chart svg')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Network demand \+30/ })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(page.getByText('Worse off')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('activity log lists an action as it happens', async ({ page, context }) => {
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
+  await page.goto('/app/#/more/activity');
+  await expect(page.locator('h1', { hasText: 'Activity' })).toBeVisible({ timeout: 15000 });
+  // the app's own data module (same URL, same instance): add a note to a live transfer as another person would
+  const id = await page.evaluate(async () => { const D = await import('/data.js?v=17'); const tr = D.TRANSFERS.find(x => x.state === 'In progress'); D.act('transfer.note', { id: tr.id, text: 'Hose pressure checked' }, 'R. Hakim · Shift supervisor', { term: tr.term }); return tr.id; });
+  const row = page.getByRole('button', { name: new RegExp(`Note on ${id}`) });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('R. Hakim');
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`transfer~${id}`));
+  expect(errs).toEqual([]);
+});
+
+test('every control on the main screens works', async ({ page, context }) => {
+  test.setTimeout(480000);
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
+  await context.addInitScript(() => { const v = JSON.parse(localStorage.getItem('tnops:app') || '{}'); v.installSeen = true; localStorage.setItem('tnops:app', JSON.stringify(v)); });
+  const base = new URL(page.url() === 'about:blank' ? 'http://localhost:4173' : page.url()).origin;
+  const routes = ['#/home', '#/home/map~all', '#/terminals/terminal~PLM', '#/terminals/terminal~PLM/tank~PLM~T-15', '#/transfers', '#/more', '#/more/settings', '#/more/whatif', '#/more/activity'];
+  const problems = [];
+  for (const r of routes) { const o = { errs, swipe: r === routes[2], cap: 45, budget: 30000 }; const { found } = await SW.sweepRoute(page, base, r, o); problems.push(...found.filter(f => !f.note && !/nothing happened/.test(f.what))); }
+  expect(errs).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('the sign-in page turns away a wrong password and keeps people out of the console', async ({ page, context }) => {
   await H.vendorReact(context);
   await page.goto('/Terminal%20Network.dc.html?console'); await page.waitForURL(/login\.html/, { timeout: 15000 });

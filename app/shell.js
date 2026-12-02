@@ -114,7 +114,11 @@ export function App({ D, ses, onSignOut }) {
   // ── history ──
   const stateOf = (tab, stack, extra) => ({ tn: 1, tab, stack: stack.map(e => [e.s, ...(e.p || [])]), ...(extra || {}) });
   useEffect(() => {
-    const n = navRef.current; history.replaceState(stateOf(n.tab, n.stacks[n.tab]), '', hashOf(n.tab, n.stacks[n.tab]));
+    // opened on a deep link (a shared or bookmarked screen): lay the screens underneath into history first, so Back and the
+    // back gesture step up through the app instead of leaving it. A reload keeps the entries it already has.
+    const n = navRef.current, st0 = n.stacks[n.tab];
+    if (st0.length > 1 && !(history.state && history.state.tn)) { history.replaceState(stateOf(n.tab, st0.slice(0, 1)), '', hashOf(n.tab, st0.slice(0, 1))); for (let i = 2; i <= st0.length; i++) history.pushState(stateOf(n.tab, st0.slice(0, i)), '', hashOf(n.tab, st0.slice(0, i))); }
+    else history.replaceState(stateOf(n.tab, st0), '', hashOf(n.tab, st0));
     const onPop = ev => {
       const st = ev.state && ev.state.tn ? ev.state : null;
       if (sheetRef.current && !(st && st.sheet)) { setSheet(s => s && { ...s, out: true }); const f = pendingAfterSheet.current; pendingAfterSheet.current = null; if (f) setTimeout(f, 30); if (st && st.tab === navRef.current.tab && st.stack.length === navRef.current.stacks[navRef.current.tab].length) return; }
