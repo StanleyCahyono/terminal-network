@@ -16,7 +16,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | File | Purpose |
 | --- | --- |
 | `Terminal Network.dc.html` | Shell: navigation, top bar, roles, light/dark and high contrast |
-| `Network.dc.html` | Network overview and terminal registry |
+| `Network.dc.html` | Network overview, 3D network map with Present mode, and terminal registry |
 | `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export and print |
 | `sites.js`, `site-fit.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary, filling sheds) and the fit of the modelled tanks onto it, shared by the simulation (tank sizes, bay counts) and the site plan |
 | `schematic.js` | The terminal schematic's renderer (site plan and process views); `sch-layout.js` places tanks, bunds, pumps and outlets and routes movements, `sch-tanks.js` draws tanks, `sch-base.js` holds the palette, text fitting and canvas geometry |
@@ -34,6 +34,9 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
 | `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
 | `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
+| `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
+| `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
+| `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, road receipts, berths, inline blender |
 | `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
@@ -96,6 +99,17 @@ Every terminal has a blend skid. Terminals that had no blend components got comp
 - **Diesel B40 (B0 + FAME):** a FAME tank at IT Makassar, FT Pulau Sambu, IT Panjang and Vopak Jakarta; B0 and FAME tanks at FT Biak and FT Boyolali.
 - **Jet A-1 (5.3% bio):** made at the airport depots from Jet A-1 (2% bio) topped up with HEFA, 96.6% / 3.4%. AFT Juanda, AFT Soekarno-Hatta, AFT Ngurah Rai and AFT Kualanamu got a HEFA tank, and AFT Juanda and AFT Kualanamu also got a Jet A-1 (5.3%) tank.
 - **RON 95:** IT Jakarta, IT Surabaya and Vopak Jakarta can also make RON 95 from RON 92 and RON 98, 50 / 50.
+
+## Network map
+
+The Network page opens with a 3D map of the network (Three.js, `netmap3d.js`):
+- **Land and sea:** Indonesia as low extruded land on a dark sea, with Malaysia, Singapore, Brunei, Timor-Leste, Papua New Guinea, the southern Philippines and the edge of northern Australia for context. Coastlines are Natural Earth 1:10m data (see `geo/README.md`).
+- **Terminals:** each is a cluster of short tanks whose size follows the terminal's storage, with tank fill in the accent blue. Restricted terminals carry an amber ring. Point at or click a terminal (or its label) to show it in the map card and the Terminal preview. Where sites crowd, as in Jakarta, the pads are spread apart and a fine line leads back to the true place.
+- **Ships:** a ship alongside sits at the coast by its terminal. While it discharges, a line in the product colour runs to the terminal and slow rings spread around it. Ships waiting at anchor, or due within 18 hours (fainter), lie offshore.
+- **Pipelines and lanes:** pipelines named in the data (Balongan to Soekarno-Hatta, Surabaya to Juanda, Benoa to Ngurah Rai, Pantai Labu to Kualanamu, Semarang to Boyolali) are grey and pulse in the product colour while product flows through them. Faint dashed arcs show indicative coastal tanker lanes.
+- **Camera:** fitted to the archipelago. Drag to orbit, scroll to zoom, within limits. **Reset view** fits it again.
+- **Present:** takes the map full screen with large live figures (network stock and fill, kL/h coming in and going out, live movements, ships discharging, terminals operating) and one live sentence. It then tours the terminals west to east, flying to each one with its own figures and a sentence on what it is receiving and dispatching. Space pauses, → goes to the next terminal, Esc leaves.
+- **Performance:** light graphics drops shadows, antialiasing and the animated rings, renders at 1× and about 30 frames a second. With reduced motion nothing animates and a frame is drawn only when something changes. The map stops drawing while it is scrolled out of view. Phones do not show the map.
 
 ## All ongoing transfers
 
@@ -188,7 +202,7 @@ The user menu (console) and More → Settings (app) have a **Graphics** setting:
 - **Light** removes the costly effects but keeps every figure on screen:
   - **Panels:** no background blur.
   - **Schematic:** no bloom glow on live flows and tanks, no halo, and flow pulses stand still. The arrowheads still show direction.
-  - **3D views:** no shadows or antialiasing, at most 1× resolution and about 30 frames a second.
+  - **3D views:** no shadows or antialiasing, at most 1× resolution and about 30 frames a second. The network map also drops its environment lighting and the rings around discharging ships.
 - `gfx.js` holds the detection and the shared CSS.
 
 ## Sign-in

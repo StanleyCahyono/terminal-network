@@ -86,3 +86,22 @@ test('light graphics drops filters and glows and keeps the schematic', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-gfx', 'full');
   expect(errs).toEqual([]);
 });
+test('network map draws in 3D and presents the network full screen', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'section[aria-label="Network map"]');
+  await expect(page.locator('section[aria-label="Network map"] .nm3d canvas')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.nm3d-lab[data-id="SBY"]')).toBeAttached();
+  // a terminal picked on the map shows in the map card (and the Terminal preview, through the same event)
+  await page.locator('.nm3d-lab[data-id="UPG"]').dispatchEvent('click');
+  await expect(page.locator('section[aria-label="Network map"]').getByText('Integrated Terminal Makassar')).toBeVisible();
+  await page.getByRole('button', { name: 'Present', exact: true }).click();
+  await expect(page.getByText('Terminals operating', { exact: true })).toBeVisible();
+  await expect(page.getByText('Network stock', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Leave presentation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next terminal' }).click();
+  await expect(page.getByText('Tank farm full', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Tank farm full', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Leave presentation' })).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
