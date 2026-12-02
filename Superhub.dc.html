@@ -38,7 +38,7 @@ class Component extends DCLogic {
   constructor(p) {
     super(p);
     const D = p.d;
-    this.state = { ...(D ? D.ui.load('hub', { tabBy: {}, tv: 'bot', fam: 'all', bf: 'live', tf: 'all', iv: 'IF', lf: 'open', pf: 'all', ps: 'cover', ar: 'all', pv: 'cards', q: '' }) : {}), sel: null, zone: null, hv: {}, err: null };
+    this.state = { ...(D ? D.ui.load('hub', { tabBy: {}, tv: 'bot', fam: 'all', bf: 'live', tf: 'all', iv: 'IF', lf: 'open', pf: 'all', ps: 'cover', ar: 'all', pv: 'cards', q: '' }) : {}), sel: null, zone: null, drill: null, hv: {}, err: null };
     this.scrollRef = React.createRef();
     const act = {
       tab: (id, extra) => { const scr = this.screen(); this.upd({ tabBy: { ...(this.state.tabBy || {}), [scr]: id }, ...(extra || {}) }); const el = this.scrollRef.current; if (el) el.scrollTop = 0; },
@@ -47,18 +47,22 @@ class Component extends DCLogic {
       set: patch => this.upd(patch),
       hover: (key, v) => this.setState(s => ({ hv: { ...s.hv, [key]: v } })),
       close: () => this.setState({ sel: null, zone: null }),
+      // zone drill-down on the site plan: g is a drill group (superhub-ui DRILL_GROUPS) or null for the whole plan
+      drill: g => { const scr = this.screen(); this.setState(s => ({ drill: g || null, sel: null, zone: null, tabBy: g ? { ...(s.tabBy || {}), [scr]: 'plan' } : s.tabBy }), () => { if (g) this.scrollToPlan(); }); },
       back: () => this.setState({ sel: null }),
       go: (screen, patch) => this.props.go && this.props.go(screen, patch),
     };
     this.act = act;
   }
   componentDidMount() {
-    import(new URL('./superhub-ui.js?v=3', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
-    this.onKey = e => { if (e.key === 'Escape' && (this.state.sel || this.state.zone)) { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return; this.setState({ sel: null, zone: null }); } };
+    import(new URL('./superhub-ui.js?v=4', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
+    // Esc closes the drawer first, then leaves a drilled zone; a 3D view open on top handles its own Esc
+    this.onKey = e => { if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.h3d')) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return; if (this.state.sel || this.state.zone) this.setState({ sel: null, zone: null }); else if (this.state.drill) this.act.drill(null); };
     window.addEventListener('keydown', this.onKey);
   }
   componentWillUnmount() { window.removeEventListener('keydown', this.onKey); }
-  componentDidUpdate() { this.applyFocus(); }
+  componentDidUpdate() { this.applyFocus(); if (this.M && this.M.afterRender) this.M.afterRender(); }
+  scrollToPlan() { const el = this.scrollRef.current, box = el && el.querySelector('[data-plan-box]'); if (!box) return; const top = box.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8; const reduced = this.M && this.M.reducedMotion && this.M.reducedMotion(); el.scrollTo({ top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' }); }
   screen() { const c = this.props.ctx; return c && (c.screen === 'blending' || c.screen === 'quality') ? c.screen : 'terminal'; }
   applyFocus(force) {
     const f = this.props.ctx && this.props.ctx.focus, M = this.M;
@@ -66,7 +70,7 @@ class Component extends DCLogic {
     const D = this.props.d, x = f.type === 'blend' || f.type === 'batch' ? { kind: 'batch', id: f.id } : f.type === 'sample' ? { kind: 'sample', id: f.id } : M.resolve(D, f.id);
     if (x) this.setState({ sel: x, zone: null });
   }
-  upd(p) { this.setState(p, () => { const { sel, zone, hv, err, ...rest } = this.state; this.props.d.ui.save('hub', rest); }); }
+  upd(p) { this.setState(p, () => { const { sel, zone, drill, hv, err, ...rest } = this.state; this.props.d.ui.save('hub', rest); }); }
 
   renderVals() {
     const D = this.props.d, ctx = this.props.ctx, M = this.M;
