@@ -32,7 +32,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `superhub-ui.js` | Views of the superhub workspace |
 | `superhub.js` | Lubricant superhub: product catalogue, plant layout and live simulation |
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
-| `data.js` | Terminal, tank, transfer and quality data |
+| `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
 | `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, road receipts, berths, inline blender |
 | `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
