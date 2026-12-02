@@ -323,7 +323,6 @@ class Component extends DCLogic {
         comps: T0.comps.map((c, i) => { const P = D.prod(c.c); const kid = c.tank.split(' ')[0]; const go = c.tank.startsWith('T-') && !!D.tank(term0, kid); const d = 80 + Math.min(i, 4) * 50; return { label: P.label, sw: P.sw, swBd: P.kind === 'component' ? P.color : 'transparent', share: c.share + ' %', batch: c.batch, tank: c.tank, src: c.src, docs: c.docs, noDocs: !c.docs.length, canGo: go, noGo: !go, goTitle: `Open ${kid} in the terminal workspace`, delay: d + 'ms', delay2: (d + 60) + 'ms', delay3: (d + 120) + 'ms', onTank: () => go && this.props.go('terminal', { terminalId: term0, focus: { type: 'tank', id: kid } }) }; }) };
     } else if (tb) tr.noneText = `No component trace recorded for ${tb}. Tank batches received directly from a vessel trace to their receipt documents in the Transfers workspace.`;
 
-    const decide = (decision, msg) => { sel.decision = decision; sel.by = { who: `${ctx.user} · Quality officer`, at: ctx.now }; this.props.toast && this.props.toast(msg); ctx.bump(); this.flash(sel.id); };
     const onT = (on, hov) => ({ bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : hov });
     return {
       ready: true, rootRef: this.rootRef, traceRef: this.traceRef, backRef: this.backRef, I, L, M, TL, statusChips, rows, empty: !rows.length, emptyTitle, emptyText, emptyAct, emptyActLabel,
@@ -337,8 +336,9 @@ class Component extends DCLogic {
       goTrace: () => { const go = () => { const el = this.traceRef.current; if (el) el.scrollIntoView({ behavior: this.still() ? 'auto' : 'smooth', block: 'start' }); }; if (sheet) this.setState({ open: false }, () => setTimeout(go, 0)); else go(); },
       relDisabled, relOp: relDisabled ? 0.4 : 1, relCur: relDisabled ? 'not-allowed' : 'pointer', relHover: relDisabled ? 'var(--ink)' : 'var(--ink2)', relTitle, relIcon: relDisabled ? I.lock : I.st.ok,
       holdDisabled, holdOp: holdDisabled ? 0.4 : 1, holdCur: holdDisabled ? 'not-allowed' : 'pointer', holdHover: holdDisabled ? 'var(--line)' : 'var(--ink3)', holdTitle,
-      doRelease: () => { const k = D.tank(sel.term, sel.link.id) || null; if (k && k.batch === sel.batch) k.q = 'Released'; const b = D.BLENDS.find(x => x.id === sel.batch); if (b) b.state = 'Released'; decide('Released', `${sel.batch} released by ${ctx.user}.`); },
-      doHold: () => { const k = D.TERMINALS.find(x => x.id === sel.term).tanks.find(x => x.batch === sel.batch); if (k) k.q = 'On hold'; const b = D.BLENDS.find(x => x.id === sel.batch); if (b) b.state = 'On hold'; decide('On hold', `${sel.batch} placed on hold.`); },
+      // decisions go through the action journal (sim/actions.js): applied here, shared with other tabs and devices, and logged
+      doRelease: () => { D.act('sample.decide', { sample: sel.id, decision: 'Released' }, `${ctx.user} · Quality officer`, { term: sel.term }); this.props.toast && this.props.toast(`${sel.batch} released by ${ctx.user}.`); ctx.bump(); this.flash(sel.id); },
+      doHold: () => { D.act('sample.decide', { sample: sel.id, decision: 'On hold' }, `${ctx.user} · Quality officer`, { term: sel.term }); this.props.toast && this.props.toast(`${sel.batch} placed on hold.`); ctx.bump(); this.flash(sel.id); },
     };
   }
 }

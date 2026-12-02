@@ -172,7 +172,7 @@ class Component extends DCLogic {
         prods: [...new Set(x.tanks.map(k => k.code))].map(c => D.prod(c)), on,
         bg: on ? 'var(--accSoft)' : 'var(--surf)', hv: on ? 'var(--accSoft)' : 'var(--surf2)', ac: on ? 'var(--accSoft)' : 'var(--surf3)',
         stick: stick(on, s.mxL), bar: on ? 1 : 0, tileBd: on ? 'var(--accLine)' : 'var(--line)', onClick: pick, onKey: press(pick),
-        onTz: e => { x.tz = e.target.value; this.props.toast && this.props.toast(`${x.name} time zone set to ${x.tz}. Local times update across screens.`); done(); } };
+        onTz: e => { D.act('term.set', { term: x.id, field: 'tz', value: e.target.value }, ctx.user, { term: x.id }); this.props.toast && this.props.toast(`${x.name} time zone set to ${x.tz}. Local times update across screens.`); done(); } };
     });
     // option lists always contain the value a tank currently holds, so a select never shows a different value than the data
     const known = new Set([...D.PRODUCTS, ...D.COMPONENTS].map(p => p.code));
@@ -187,10 +187,10 @@ class Component extends DCLogic {
         mocBd: k.moc > k.nominal ? 'var(--crit)' : 'var(--line)', roof: k.roof, material: k.material, dims: `Ø ${k.diam} m × ${k.height} m`,
         open, rot: open ? '180deg' : '0deg', cardBd: open ? 'var(--accLine)' : 'var(--line)', hbg: open ? 'var(--accSoft)' : 'var(--surf)', hhv: open ? 'var(--accSoft)' : 'var(--surf2)', hsh: `inset ${open ? 3 : 0}px 0 0 var(--acc)`,
         onToggle: () => this.setState({ openTank: open ? null : key }),
-        onCode: e => { const c = e.target.value; k.code = c; k.kind = D.prod(c).kind; done(); },
-        onNom: e => { const v = Math.max(500, +e.target.value || k.nominal); k.nominal = v; if (k.moc > v) k.moc = Math.round(v * 0.95 / 10) * 10; k.hla = Math.round(v * 0.925 / 10) * 10; done(); },
-        onMoc: e => { const v = Math.min(k.nominal, Math.max(0, +e.target.value || k.moc)); k.moc = v; done(); },
-        onRoof: e => { k.roof = e.target.value; done(); }, onMat: e => { k.material = e.target.value; done(); } };
+        onCode: e => { const c = e.target.value; D.act('tank.set', { term: k.term, tank: k.id, patch: { code: c, kind: D.prod(c).kind } }, ctx.user, { term: k.term }); done(); },
+        onNom: e => { const v = Math.max(500, +e.target.value || k.nominal); D.act('tank.set', { term: k.term, tank: k.id, patch: { nominal: v, moc: k.moc > v ? Math.round(v * 0.95 / 10) * 10 : k.moc, hla: Math.round(v * 0.925 / 10) * 10 } }, ctx.user, { term: k.term }); done(); },
+        onMoc: e => { const v = Math.min(k.nominal, Math.max(0, +e.target.value || k.moc)); D.act('tank.set', { term: k.term, tank: k.id, patch: { moc: v } }, ctx.user, { term: k.term }); done(); },
+        onRoof: e => { D.act('tank.set', { term: k.term, tank: k.id, patch: { roof: e.target.value } }, ctx.user, { term: k.term }); done(); }, onMat: e => { D.act('tank.set', { term: k.term, tank: k.id, patch: { material: e.target.value } }, ctx.user, { term: k.term }); done(); } };
     });
     // column minimums fit the longest values; the sticky first column keeps context when a narrow window scrolls the table sideways
     const mcols = 'minmax(170px,1.7fr) 80px 48px repeat(5,minmax(66px,.7fr)) minmax(180px,2.4fr)';

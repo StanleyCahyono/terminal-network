@@ -75,6 +75,11 @@ export function App({ D, ses, onSignOut }) {
   useEffect(() => { const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (!mq) return; const f = e => setSys(e.matches ? 'dark' : 'light'); mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f); return () => { mq.removeEventListener ? mq.removeEventListener('change', f) : mq.removeListener(f); }; }, []);
   const setPref = (k, v) => setPrefs(p => { const n = { ...p, [k]: v }; try { localStorage.setItem('tnops:app', JSON.stringify(n)); } catch (e) {} return n; });
 
+  // ── shared actions (sync.js): replay this run's journal and share with other tabs and devices ──
+  const [syncTxt, setSyncTxt] = useState('This phone only');
+  useEffect(() => { let off = () => {}, off2 = () => {};
+    import('../sync.js?v=1').then(S => { off = S.onSync(() => setSyncTxt(S.describeStatus())); off2 = D.onAction((a, src) => { setRev(r => r + 1); if (src === 'remote' || src === 'tab') showToast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(D).then(() => setSyncTxt(S.describeStatus())); }).catch(() => {});
+    return () => { off(); off2(); }; }, []);
   // ── live data: advance the network every 3 s and when the app returns to the foreground ──
   const seen = useRef(null);
   const step = useCallback(() => {
@@ -163,7 +168,7 @@ export function App({ D, ses, onSignOut }) {
   const onTop = useCallback(f => { topListeners.current.add(f); return () => topListeners.current.delete(f); }, []);
 
   const role = { ...(ROLES[ses.role] || ROLES.viewer), name: ses.name };
-  const app = { D, rev, now: D.NOW, push, pop, switchTab, goTab, sheet: openSheet, closeSheet, toast: showToast, prefs, setPref, role, roleId: ses.role, perm: role.perm, monitor: ses.role === 'exec', user: ses, signOut: onSignOut, events, theme, reduced, onTop, refresh: step,
+  const app = { D, rev, syncTxt, now: D.NOW, push, pop, switchTab, goTab, sheet: openSheet, closeSheet, toast: showToast, prefs, setPref, role, roleId: ses.role, perm: role.perm, monitor: ses.role === 'exec', user: ses, signOut: onSignOut, events, theme, reduced, onTop, refresh: step,
     install: installEvt ? async () => { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); setInstallEvt(null); if (r && r.outcome === 'accepted') showToast('Installed on your home screen'); } : null, ios: IOS, standalone: STANDALONE() };
 
   // ── edge-swipe back (iOS-style; the browser's own gesture handles this outside the installed app) ──

@@ -772,7 +772,7 @@ class Component extends DCLogic {
     E('Transfer commenced', tr.start, tr.marine ? 'Vessel pumps started' : 'Pump started', 'done');
     (tr.pauses || []).forEach(([a, b, why]) => { E('Paused', a, why, 'warn'); if (b != null) E('Resumed', b, 'Flow re-established', 'done'); });
     if (meterLost) E('Meter data lost', lostAt, `${tr.meter} communication lost — flow and completion estimate unavailable`, 'warn');
-    (s.logs[tr.id] || []).forEach(l => E(l.label, l.at, l.note, 'done'));
+    (tr.notes || []).forEach(l => E('Operator note', l.at, `${l.text} · ${l.who}`, 'done'));
     if (tr.state === 'Completed') { E('Completion', tr.end, 'Vessel pumps stopped · line drained', 'done'); E('Reconciliation', tr.end + 95, 'Final figures agreed · ship/shore difference −0.11 %', 'done'); }
     else { E('Completion', etaMin || null, etaMin ? 'Estimated at current flow' : 'Estimate unavailable', 'future'); E('Reconciliation', null, 'After completion: meter ticket, tank closing gauge, vessel ullage', 'future'); }
     const done = ev.filter(e => e.time != null && e.kind !== 'future' && e.time <= D.NOW).sort((a, b) => a.time - b.time);
@@ -827,7 +827,7 @@ class Component extends DCLogic {
       basisTable: colW >= 430, basisStack: colW < 430, basisCols: 'minmax(0,1.6fr) repeat(3,minmax(72px,1fr))',
       reconTable: colW >= 520 && recon.length > 0, reconStack: colW < 520 && recon.length > 0, reconCols: 'minmax(0,1.8fr) repeat(4,minmax(72px,.8fr))',
       toggleLoss: () => this.upd({ loss: { ...s.loss, [tr.id]: !lossSim } }), lossLabel: lossSim ? 'Restore meter signal' : 'Simulate meter signal loss',
-      logEvent: () => { const at = ctx.now; this.setState({ logs: { ...s.logs, [tr.id]: [...(s.logs[tr.id] || []), { label: 'Operator note', at, note: `Logged by ${ctx.user}` }] } }); this.props.toast && this.props.toast(`Event logged on ${tr.id} by ${ctx.user}.`); },
+      logEvent: () => { D.act('transfer.note', { id: tr.id, text: 'Operator check logged' }, ctx.user, { term: tr.term }); this.forceUpdate(); this.props.toast && this.props.toast(`Event logged on ${tr.id} by ${ctx.user}.`); },
       noAct: !canAct, actOp: canAct ? 1 : 0.5, actCur: canAct ? 'pointer' : 'not-allowed', actIcon: canAct ? I.plus : I.lock, logLabel: 'Log event', actTitle: canAct ? 'Add an operator event to the timeline' : (tr.active ? `Requires operator role · current: ${ctx.roleLabel}` : 'Transfer is not active'),
       berthRange: `${D.tm(X0, tz, { date: true })} → ${D.tm(X1, tz, { date: true })} · next 60 h`, bLanes, noBerths: !(t.marine || []).length, hasBerths: !!(t.marine || []).length, bTicks, nowX: pos(D.NOW), goSchedule: () => this.props.go('schedule'),
     };

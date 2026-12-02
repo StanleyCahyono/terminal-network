@@ -554,7 +554,7 @@ class Component extends DCLogic {
     const base = { ready: true, rootRef: this.rootRef, mainRef: this.mainRef, L, I, t, noBlend: false, hasBlend: true, batches, listShown: open, listToggle, showToggle: L.stack && list.length > 0, toggleList: () => this.setState({ listOpen: !s.listOpen }),
       blendCfg: `${t.blend.mode} blending · ${t.blend.products.map(c => D.prod(c).label).join(', ')}`,
       noAct: !canAct, actOp: canAct ? 1 : 0.5, actTitle: canAct ? '' : `Planning requires an operator or supervisor role · current: ${ctx.roleLabel}`, newIcon: canAct ? I.plus : I.lock,
-      newBatch: () => { let n = 9 + D.BLENDS.filter(x => x.term === t.id).length; while (D.BLENDS.some(x => x.id === mkId(n))) n++; const code = t.blend.products[0]; const R = recipe(t, code); const dst = t.tanks.find(k => k.code === code && k.status !== 'Out of service'); const comps = R.comps.map(([c, pct]) => { const src = t.tanks.find(k => k.code === c); return { c, tank: src ? src.id : '', qty: Math.round(4860 * pct / 100) }; }); const nbt = { id: mkId(n), term: t.id, code, mode: t.blend.mode, state: 'Draft', target: 4860, dst: dst ? dst.id : '', comps, rate: 548, created: `${ctx.user} · ${D.tm(ctx.now, tz)}` }; D.BLENDS.push(nbt); this.select(t.id, nbt.id); this.props.toast && this.props.toast(`${nbt.id} created as Draft.`); } };
+      newBatch: () => { let n = 9 + D.BLENDS.filter(x => x.term === t.id).length; while (D.BLENDS.some(x => x.id === mkId(n))) n++; const code = t.blend.products[0]; const R = recipe(t, code); const dst = t.tanks.find(k => k.code === code && k.status !== 'Out of service'); const comps = R.comps.map(([c, pct]) => { const src = t.tanks.find(k => k.code === c); return { c, tank: src ? src.id : '', qty: Math.round(4860 * pct / 100) }; }); const nbt = { id: mkId(n), term: t.id, code, mode: t.blend.mode, state: 'Draft', target: 4860, dst: dst ? dst.id : '', comps, rate: 548, created: `${ctx.user} · ${D.tm(ctx.now, tz)}` }; D.act('blend.create', { blend: nbt }, ctx.user, { term: t.id }); this.select(t.id, nbt.id); this.props.toast && this.props.toast(`${nbt.id} created as Draft.`); } };
     if (!b) return { ...base, hasB: false, noB: true, emptyText: `Batches appear here once they are planned or scheduled. ${canAct ? 'Use Create batch to plan one.' : base.actTitle + '.'}`, b: {}, steps: [], view: {}, stepInd: {}, stepCap: {}, hdKey: 'h|none', viewKey: 'v|none' };
     const p = D.prod(b.code);
     const stepIdx = { Draft: 3, Scheduled: 4, 'In progress': 5, 'Awaiting test results': 6, 'On hold': 6, Released: 7 }[b.state] ?? 3;
@@ -647,8 +647,8 @@ class Component extends DCLogic {
         onDst: e => this.setPlan(b, { dst: e.target.value }), onRate: e => this.setPlan(b, { rate: Math.max(50, +e.target.value || 50) }), onStart: e => this.setPlan(b, { startKey: e.target.value }),
         setTargetToTotal: () => this.setPlan(b, { target: total }),
         scaleToTarget: () => { const f = pl.target / (total || 1); const comps = pl.comps.map(c => ({ ...c, qty: Math.round(c.qty * f) })); const diff = pl.target - comps.reduce((a, c) => a + c.qty, 0); if (comps.length) comps[0].qty += diff; this.setPlan(b, { comps }); },
-        saveDraft: () => { Object.assign(b, { code: pl.code, target: pl.target, dst: pl.dst, comps: pl.comps.map(c => ({ ...c })), rate: pl.rate }); this.props.toast && this.props.toast(`${b.id} draft saved.`); },
-        schedule: () => { Object.assign(b, { code: pl.code, target: total, dst: pl.dst, comps: pl.comps.map(c => ({ ...c })), rate: pl.rate, start, end, state: 'Scheduled' }); this.props.toast && this.props.toast(`${b.id} scheduled ${D.tm(start, tz, { date: true })}.`); this.bump(); this.forceUpdate(); },
+        saveDraft: () => { D.act('blend.patch', { id: b.id, patch: { code: pl.code, target: pl.target, dst: pl.dst, comps: pl.comps.map(c => ({ ...c })), rate: pl.rate } }, ctx.user, { term: t.id, label: `Saved draft ${b.id}` }); this.props.toast && this.props.toast(`${b.id} draft saved.`); },
+        schedule: () => { D.act('blend.patch', { id: b.id, patch: { code: pl.code, target: total, dst: pl.dst, comps: pl.comps.map(c => ({ ...c })), rate: pl.rate, start, end, state: 'Scheduled' } }, ctx.user, { term: t.id, label: `Scheduled blend ${b.id}` }); this.props.toast && this.props.toast(`${b.id} scheduled ${D.tm(start, tz, { date: true })}.`); this.bump(); this.forceUpdate(); },
         cantSchedule: !canAct || fails > 0, schedOp: !canAct || fails > 0 ? 0.4 : 1, schedTitle: fails ? 'Resolve blocking feasibility checks first' : (warns ? 'Warnings will be recorded with the schedule' : 'Schedule batch'),
       };
     }
@@ -659,9 +659,9 @@ class Component extends DCLogic {
           const cap = +t.blenders > 1 ? Math.floor(+t.blenders) : 1;
           const running = D.BLENDS.filter(x => x.term === t.id && x.state === 'In progress' && x.id !== b.id);
           if (running.length >= cap) { this.props.toast && this.props.toast(cap > 1 ? `All ${cap} blenders busy (${running.map(x => x.id).join(', ')}). Start the next batch after one completes.` : `Blend skid busy with ${running[0].id}. Start the next batch after it completes.`); return; }
-          b.state = 'In progress'; b.start = D.NOW; b.comps.forEach(c => { c.done = 0; c.flow = Math.round(b.rate * c.qty / b.target); }); this.bump(); this.forceUpdate();
+          D.act('blend.patch', { id: b.id, patch: { state: 'In progress', start: D.NOW, comps: b.comps.map(c => ({ ...c, done: 0, flow: Math.round(b.rate * c.qty / b.target) })) } }, ctx.user, { term: t.id, label: `Started blend ${b.id}` }); this.bump(); this.forceUpdate();
         },
-        backToDraft: () => { b.state = 'Draft'; this.bump(); this.forceUpdate(); } };
+        backToDraft: () => { D.act('blend.patch', { id: b.id, patch: { state: 'Draft' } }, ctx.user, { term: t.id, label: `Blend ${b.id} back to draft` }); this.bump(); this.forceUpdate(); } };
     }
     if (view.monitor) {
       const R = recipe(t, b.code), comps = b.comps.length ? b.comps : [{ c: b.code, tank: '—', qty: b.target || 1 }];
@@ -711,7 +711,7 @@ class Component extends DCLogic {
     const blockText = b.state !== 'Awaiting test results' ? '' : !ctx.perm.release ? `Release requires the Quality officer role · current: ${ctx.roleLabel}` : blockers.length ? 'Release blocked: ' + blockers.join('; ') + '.' : '';
     return { ...out, decKey: 'd|' + b.id + '|' + b.state, rl: { sampleText: smp ? nb(`${smp.id} · ${smp.loc} · ${smp.lab}`) : 'No sample linked', tests, hasCerts: !!b.certs, certs, pathway: b.pathway || '', decision, decIcon: I.st[b.state === 'Released' ? 'ok' : b.state === 'On hold' ? 'hold' : 'pending'], decNote, canRelease: canRel, blocked: !!blockText, blockText,
       facts: [{ k: 'Quantity', v: D.fmt(b.target) + ' kL @ 15 °C', ff: 'var(--fnum)' }, { k: 'Components', v: nb(b.comps.map(c => `${D.prod(c.c).short} ${D.fmt(c.qty)} kL (${c.tank})`).join(' · ')), ff: 'var(--fsans)' }, { k: 'Destination', v: nb(b.dst), ff: 'var(--fnum)' }, { k: 'Blend window', v: b.start != null ? `${D.tm(b.start, tz, { date: true })} → ${b.end != null ? D.tm(b.end, tz, { date: true }) : '—'}` : '—', ff: 'var(--fnum)' }, { k: 'Mode', v: b.mode, ff: 'var(--fsans)' }] },
-      release: () => { b.state = 'Released'; const k = t.tanks.find(x => x.id === b.dst); if (k && k.batch === b.id) k.q = 'Released'; if (smp) { smp.decision = 'Released'; smp.by = { who: `${ctx.user} · Quality officer`, at: ctx.now }; } this.props.toast && this.props.toast(`${b.id} released by ${ctx.user}.`); this.bump(); this.forceUpdate(); },
+      release: () => { D.act('blend.release', { id: b.id }, `${ctx.user} · Quality officer`, { term: t.id }); this.props.toast && this.props.toast(`${b.id} released by ${ctx.user}.`); this.bump(); this.forceUpdate(); },
       openTrace: () => this.props.go('quality', { terminalId: t.id, focus: { type: 'batch', id: b.id } }) };
   }
 }

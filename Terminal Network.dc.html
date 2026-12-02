@@ -141,6 +141,24 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
 </style>
 </helmet>
 <div class="tn-root" data-theme="{{ theme }}" data-motion="{{ motion }}" data-contrast="{{ contrast }}" data-gfx="{{ gfxLevel }}" style="display:flex;background:var(--bg);color:var(--ink);position:relative">
+  <sc-if value="{{ logOpen }}" hint-placeholder-val="{{ false }}">
+    <div class="tn-fade" onClick="{{ closeLog }}" style="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35)"></div>
+    <aside class="tn-slide" role="dialog" aria-modal="true" aria-label="Activity log" style="position:fixed;top:0;right:0;bottom:0;z-index:71;width:{{ logW }};max-width:100%;background:var(--surf);border-left:1px solid var(--line);display:flex;flex-direction:column">
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:18px 18px 12px;border-bottom:1px solid var(--line)">
+        <div style="flex:1;min-width:0"><h2 style="margin:0;font-size:18px;font-weight:500">Activity log</h2><div style="font-size:12px;color:var(--ink3);margin-top:4px">{{ syncText }}</div></div>
+        <button onClick="{{ closeLog }}" aria-label="Close activity log" style="width:34px;height:34px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);display:grid;place-items:center">{{ I.close }}</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding:6px 18px 24px">
+        <sc-if value="{{ logEmpty }}" hint-placeholder-val="{{ false }}"><p style="font-size:13px;color:var(--ink3);line-height:1.5">Nothing yet this run. Releases, holds, blend plans, transfer notes and configuration changes appear here with who made them and when, on every device that shares this log.</p></sc-if>
+        <sc-for list="{{ logRows }}" as="r" hint-placeholder-count="4">
+          <div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line2)">
+            <div style="flex:none;width:52px;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;padding-top:1px">{{ r.time }}</div>
+            <div style="flex:1;min-width:0"><div style="font-size:13px;line-height:1.4;overflow-wrap:anywhere">{{ r.label }}</div><div style="font-size:11.5px;color:var(--ink3);margin-top:2px">{{ r.who }} · {{ r.where }}</div></div>
+          </div>
+        </sc-for>
+      </div>
+    </aside>
+  </sc-if>
   <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
     <nav aria-label="Primary" style="width:{{ railW }};flex:none;background:var(--rail);color:var(--railInk);border-right:1px solid var(--railLine);display:flex;flex-direction:column;overflow:hidden;transition:width var(--t-slow) var(--ease-io)">
       <div style="height:64px;flex:none;display:flex;align-items:center;gap:12px;padding:0 22px;min-width:0">
@@ -341,6 +359,10 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
                 <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Graphics</span><span style="font-size:11px;color:var(--ink3)">{{ gfxLabel }}</span></span>
                 <span style="flex:none;font-size:11px;color:var(--ink3)">Change</span>
               </button>
+              <button onClick="{{ openLog }}" aria-label="Activity log: {{ syncText }}" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
+                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Activity log</span><span style="font-size:11px;color:var(--ink3)">{{ syncText }}</span></span>
+                <span style="flex:none;font-size:11px;color:var(--ink3)">Open</span>
+              </button>
               <button onClick="{{ signOut }}" class="tn-sh-seg" style="height:38px;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Sign out</button>
             </div>
           </sc-if>
@@ -444,6 +466,8 @@ class Component extends DCLogic {
     Promise.all([import(new URL('./data.js?v=16', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
+      // shared actions (sync.js): replay this run's journal, share with other tabs and devices, and tell people what others did
+      import(new URL('./sync.js?v=1', document.baseURI).href).then(S => { this.SY = S; S.onSync(() => this.bump()); m.onAction((a, src) => { this.bump(); if (src === 'remote' || src === 'tab') this.toast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(m); }).then(() => this.bump()).catch(e => console.error(e));
     });
     this.onResize = () => this.setState({ vw: window.innerWidth });
     window.addEventListener('resize', this.onResize);
@@ -466,6 +490,7 @@ class Component extends DCLogic {
     this.onKey = e => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); if (this.searchRef.current) this.searchRef.current.focus(); else this.openSearch(); }
       if (e.key === 'Escape') {
+        if (this.state.logOpen) { this.setState({ logOpen: false }); return; }
         this.closeMenus();
       }
     };
@@ -535,7 +560,7 @@ class Component extends DCLogic {
 
   renderVals() {
     const s = this.state, D = this.D, I = this.I || { st: {} };
-    if (!s.ready) return { ready: false, gfxLevel: 'full', theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, toastOn: false };
+    if (!s.ready) return { ready: false, gfxLevel: 'full', logOpen: false, logRows: [], logEmpty: true, syncText: '', theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, toastOn: false };
     const t = D.term(s.terminalId);
     const mobile = s.vw < 760, tablet = s.vw < 1200;
     const railOpen = s.railOpen && !tablet;
@@ -652,6 +677,8 @@ class Component extends DCLogic {
       showUserText: tier >= 4, showUserChev: !mobile, userPad: mobile ? '0 3px' : tier >= 4 ? '0 8px 0 4px' : '0 6px 0 3px',
       userId: ses ? ses.user : '', roleSub: role.sub, signOut: () => { if (this.A) this.A.signOut(); location.replace('login.html'); },
       setLight: () => this.set({ theme: 'light' }), setDark: () => this.set({ theme: 'dark' }), lightOn: s.theme === 'light' ? 'true' : 'false', darkOn: s.theme === 'dark' ? 'true' : 'false', lightBd: s.theme === 'light' ? 'var(--ink)' : 'var(--line)', darkBd: s.theme === 'dark' ? 'var(--ink)' : 'var(--line)', lightBg: s.theme === 'light' ? 'var(--surf2)' : 'transparent', darkBg: s.theme === 'dark' ? 'var(--surf2)' : 'transparent',
+      syncText: this.SY ? this.SY.describeStatus() : 'This browser only', openLog: () => this.setState({ logOpen: true, userOpen: false }), closeLog: () => this.setState({ logOpen: false }), logOpen: !!s.logOpen, logW: mobile ? '100%' : '420px',
+      logEmpty: !(D.JOURNAL && D.JOURNAL.length), logRows: (D.JOURNAL || []).slice().reverse().slice(0, 200).map(a => { const tt = a.term && D.term(a.term); return { time: D.tm(a.at, tt ? tt.tz : 'WIB', { tz: false }), label: a.label, who: a.who, where: tt ? tt.short || tt.name : 'Network' }; }),
       cycleGfx: () => this.set({ gfx: s.gfx === 'auto' ? 'light' : s.gfx === 'light' ? 'full' : 'auto' }), gfxLabel: s.gfx === 'auto' ? `Auto · ${gfx === 'light' ? 'light' : 'full'} (${this.G ? this.G.autoReason() : 'detecting'})` : s.gfx === 'light' ? 'Light · no blur, glow or shadows' : 'Full · every effect',
       toggleContrast: () => this.set({ contrast: s.contrast === 'high' ? 'normal' : 'high' }), contrastLabel: s.contrast === 'high' ? 'On · stronger lines and text' : 'Off', contrastAria: s.contrast === 'high' ? 'true' : 'false', cBd: s.contrast === 'high' ? 'var(--ink)' : 'var(--ink4)', cBg: s.contrast === 'high' ? 'var(--ink)' : 'transparent', cKnob: s.contrast === 'high' ? 'var(--surf)' : 'var(--ink3)', cX: s.contrast === 'high' ? '14px' : '0px',
       toggleMotion: () => this.set({ motion: s.motion === 'on' ? 'off' : 'on' }), motionLabel: s.motion === 'off' ? 'On · animations off' : 'Off · follows system setting', motionOffAria: s.motion === 'off' ? 'true' : 'false',
