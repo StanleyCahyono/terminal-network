@@ -84,12 +84,15 @@
             
           </div>
           <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:9px 14px;border-top:1px solid var(--line);background:var(--surf);font-size:12px;color:var(--ink2)">
-            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:4px;background:var(--acc)"></span>Selected route</span>
-            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:3px;background:var(--ink)"></span>Active movement</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:4px;border-radius:2px;background:var(--acc)"></span>Selected route</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1f9fb0,#9cc05a,#a68f45)"></span>Live movement, in its product colour</span>
             <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;border-top:3px dashed var(--warn)"></span>Paused</span>
             <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:2px;background:var(--ink4)"></span>Idle line</span>
-            <span style="display:flex;align-items:center;gap:7px"><span style="width:12px;height:14px;border:1px solid var(--ink2);background:repeating-linear-gradient(135deg,rgba(0,0,0,.3) 0 2px,transparent 2px 5px)"></span>Hatched liquid = awaiting release or on hold</span>
-            <span style="display:flex;align-items:center;gap:7px"><span style="width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-right:6px solid var(--ink3)"></span>High-level alarm</span>
+            <span style="display:flex;align-items:center;gap:7px"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 1v10l12-10v10z" fill="var(--ink2)" stroke="var(--ink2)" stroke-linejoin="round"/></svg>Valve open (outlined when closed)</span>
+            <span style="display:flex;align-items:center;gap:7px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--ink3)"/><path d="M7 3v8M3.5 5l7 4M3.5 9l7-4" stroke="var(--ok)" stroke-width="1.4" stroke-linecap="round"/></svg>Pump running</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:12px;height:14px;border:1px solid var(--ink2);border-radius:2px;background:repeating-linear-gradient(135deg,rgba(0,0,0,.3) 0 2px,transparent 2px 5px)"></span>Hatched = awaiting release or on hold</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-right:6px solid var(--ink3)"></span>High level<span style="display:inline-block;width:8px;height:2px;background:var(--crit);margin-left:4px"></span>High-high switch</span>
+            <span style="display:flex;align-items:center;gap:7px;color:var(--ink3)">Zoom in for instruments, closed valves and line sizes</span>
             
           </div>
         </section>
@@ -354,7 +357,7 @@ class Component extends DCLogic {
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=8', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidMount() { import(new URL('./schematic.js?v=9', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   componentWillUnmount() { window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
