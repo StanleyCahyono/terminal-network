@@ -117,3 +117,16 @@ test('network map draws in 3D and presents the network full screen', async ({ pa
   await expect(page.getByRole('button', { name: 'Leave presentation' })).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+test('what if: a ready-made scenario and an added event change the 72-hour picture', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'whatif', terminalId: 'PLM', scope: 'terminal' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, '.wf');
+  await page.getByRole('button', { name: /gantry down 6 h/ }).click();
+  await expect(page.getByText('kL of truck demand unmet')).toBeVisible();
+  await expect(page.locator('.wf-tbl tbody tr').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.selectOption('#wf-type', 'demand'); await page.selectOption('#wf-term', 'all');
+  await page.getByRole('button', { name: '150 %' }).click(); await page.getByRole('button', { name: 'Add to scenario' }).click();
+  await expect(page.locator('.wf-ev')).toHaveCount(1);
+  await expect(page.locator('.wf-tbl tbody tr')).not.toHaveCount(0);
+  expect(errs).toEqual([]);
+});

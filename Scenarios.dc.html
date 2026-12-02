@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div ref="{{ boxRef }}" style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<div class="tn-rise" style="padding:{{ pad }};min-width:0;max-width:1680px">{{ body }}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const saved = p.d ? p.d.ui.load('wif', { events: [], sel: null }) : { events: [], sel: null };
+    this.state = { events: Array.isArray(saved.events) ? saved.events : [], sel: saved.sel, w: 0, form: { type: 'shipDelay', term: p.ctx && p.ctx.terminalId || 'PLM', tr: 'all', berth: null, hours: 12, pct: 130, code: '' } };
+    this.boxRef = React.createRef();
+  }
+  componentDidMount() {
+    import(new URL('./scenarios.js?v=1', document.baseURI).href).then(m => { this.SV = m; if (!document.getElementById('wf-css')) { const st = document.createElement('style'); st.id = 'wf-css'; st.textContent = m.SC_CSS; document.head.appendChild(st); } this.forceUpdate(); }).catch(e => console.error(e));
+    const el = this.boxRef.current; if (el && typeof ResizeObserver !== 'undefined') { this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (Math.abs(w - this.state.w) > 2) this.setState({ w }); }); this.ro.observe(el); }
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  save() { this.props.d.ui.save('wif', { events: this.state.events, sel: this.state.sel }); }
+  renderVals() {
+    const D = this.props.d, ctx = this.props.ctx;
+    if (!D || !ctx || !this.SV) return { ready: false, boxRef: this.boxRef };
+    const s = this.state, mobile = !!ctx.mobile, vw = s.w || (ctx.vw || 1280) - 72, pad = mobile ? 16 : vw >= 1200 ? 40 : 24;
+    const chartW = mobile ? vw - pad * 2 - 38 : Math.min(820, vw - pad * 2 - 380 - 28 - 38);
+    const body = this.SV.scenarioView(React.createElement, D, { events: s.events, sel: s.sel, form: s.form, mobile: mobile || vw < 980, width: chartW,
+      setEvents: ev => this.setState({ events: ev, sel: null }, () => this.save()), setSel: k => this.setState({ sel: k }, () => this.save()), setForm: p => this.setState({ form: { ...s.form, ...p } }) });
+    return { ready: true, boxRef: this.boxRef, body, pad: mobile ? '20px 16px 48px' : `32px ${pad}px 64px` };
+  }
+}
+</script>
+</body>
+</html>

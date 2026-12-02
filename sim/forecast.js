@@ -29,12 +29,14 @@ export function sellable(t, code) { return t.tanks.filter(k => k.code === code).
 // hourly 72 h projection of sellable stock. Releases: a receipt or blend becomes sellable RELEASE_LAG after it ends (with the tank's
 // held stock); a tank awaiting results releases when the laboratory reports (2 to 6 h); a tank on hold stays out. Demand follows the day.
 export function projection(t, code, o = {}) {
-  const H = o.hours || 72, delays = o.delays || {}, dd = demandDay(t, code), start = sellable(t, code), endM = NOW + H * 60;
+  // what-if hooks (sim/scenario.js): o.demandMult scales demand, o.extraDelay(tr, start) delays a receipt in minutes, and
+  // o.noDemand(minute) marks hours when trucks cannot load (that demand goes unmet instead of drawing stock)
+  const H = o.hours || 72, delays = o.delays || {}, dd = demandDay(t, code) * (o.demandMult || 1), start = sellable(t, code), endM = NOW + H * 60;
   const rels = [], byTank = {};
   TRANSFERS.filter(tr => tr.term === t.id && tr.code === code && RECEIPT(tr) && ['In progress', 'Paused', 'Scheduled', 'Delayed'].includes(tr.state)).forEach(tr => {
     const delay = delays[tr.id] || 0, rate = tr.state === 'In progress' && tr.flow ? tr.flow : tr.flow0 || (tr.marine ? 1200 : 300);
     const left = tr.state === 'In progress' || tr.state === 'Paused' ? Math.max(0, tr.planned - (tr.qty || tr.recv || 0)) : tr.planned;
-    const s0 = (tr.state === 'In progress' ? NOW : Math.max(NOW, tr.start)) + delay + (tr.state === 'Paused' ? 120 : 0), s1 = s0 + left / rate * 60;
+    const b0 = (tr.state === 'In progress' ? NOW : Math.max(NOW, tr.start)) + delay + (tr.state === 'Paused' ? 120 : 0), s0 = b0 + (o.extraDelay ? o.extraDelay(tr, b0) || 0 : 0), s1 = s0 + left / rate * 60;
     const e = { at: s1 + (tr.marine || tr.type === 'Pipeline receipt' ? RELEASE_LAG : 60), from: s0, kl: left, label: tr.vessel || tr.type, id: tr.id, kind: tr.marine ? 'ship' : tr.type === 'Road receipt' ? 'road' : 'pipe', delayable: tr.marine && tr.state !== 'In progress', live: tr.state === 'In progress' };
     rels.push(e); if (tr.dst && (e.live || tr.state === 'Paused') && !byTank[tr.dst]) byTank[tr.dst] = e;
   });
@@ -47,12 +49,12 @@ export function projection(t, code, o = {}) {
     if (k.q === 'Awaiting test results') rels.push({ at: NOW + 60 * (2 + seeded(`lab:${t.id}:${k.id}:${k.batch || ''}`)() * 4), from: NOW, kl: st.held, label: `${k.id} laboratory release`, id: 'lab-' + k.id, kind: 'lab' });
     else rels.push({ at: Infinity, from: NOW, kl: st.held, label: `${k.id} on quality hold`, id: 'hold-' + k.id, kind: 'hold' }); });
   // stockoutH: first hour sellable stock runs dry after having some; heldH: with nothing sellable now, the hour stock first becomes sellable
-  const pts = []; let out = null, low = null, dem = 0, pos = start > 0, heldH = null;
-  for (let h = 0; h <= H; h++) { const m = NOW + h * 60; if (h) dem += dd / 24 * DIURNAL[Math.floor(clockMin(m - 60, t.tz) / 60) % 24];
+  const pts = []; let out = null, low = null, dem = 0, pos = start > 0, heldH = null, unmet = 0;
+  for (let h = 0; h <= H; h++) { const m = NOW + h * 60; if (h) { const dh = dd / 24 * DIURNAL[Math.floor(clockMin(m - 60, t.tz) / 60) % 24]; if (o.noDemand && o.noDemand(m)) unmet += dh; else dem += dh; }
     let v = start - dem; rels.forEach(e => { if (!e.draw && e.at <= m) v += e.kl; }); draws.forEach(d => { v -= d.kl * Math.max(0, Math.min(1, (m - d.a) / Math.max(1, d.b - d.a))); });
     pts.push({ h, v }); if (!pos && v > 0) { pos = true; if (start <= 0 && heldH == null) heldH = h; } if (out == null && pos && v <= 0) out = h; if (low == null && pos && v < dd) low = h; }
   const events = rels.map(e => ({ ...e, kl: Math.round(e.kl), h: (e.from - NOW) / 60, rel: isFinite(e.at) && e.at <= endM ? (e.at - NOW) / 60 : null, relAt: isFinite(e.at) ? e.at : null })).sort((a, b) => (a.relAt ?? 1e12) - (b.relAt ?? 1e12));
-  return { code, demand: dd, start, days: out != null ? Math.min(start / dd, out / 24) : start / dd, pts, events, stockoutH: out, lowH: low, safety: dd, heldNow: start <= 0, heldH };
+  return { code, demand: dd, start, days: out != null ? Math.min(start / dd, out / 24) : start / dd, pts, events, stockoutH: out, lowH: low, safety: dd, heldNow: start <= 0, heldH, unmet: Math.round(unmet) };
 }
 export function stockCover(t) { return coverProducts(t).map(code => { const p = projection(t, code); return { code, prod: prod(code), sellable: p.start, demand: p.demand, days: p.days, stockoutH: p.stockoutH, lowH: p.lowH, heldNow: p.heldNow, heldH: p.heldH }; }); }
 
