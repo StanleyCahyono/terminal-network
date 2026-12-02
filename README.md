@@ -216,6 +216,16 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 
 It behaves like a native app: each tab keeps its own history, screens slide in and out, the phone's back button and an edge swipe go back, sheets drag down to close, and lists refresh with a pull. Add it to the home screen (Share → Add to Home Screen on iPhone, Install on Android) and it opens full screen and works offline.
 
+## Safety data sheets
+
+Every product, component, base oil, additive, grease material and finished lubricant has a safety data sheet summary (`sds.js`).
+- **What it shows:** GHS pictograms, signal word and hazard statements, first aid, fire, spill response, protection and exposure, handling and storage, properties, transport (UN number, class, packing group) and disposal. At the top it shows where the product is held right now.
+- **Where to open it, in the console:** the tank inspector, a transfer's header, a quality sample, the superhub's product and tank panels, or search. Search for "MSDS fame" or "sds diesel"; a query that asks for a safety sheet lists the sheets first.
+- **Where to open it, in the app:** the Safety row on tank, transfer, sample and superhub tank screens.
+- **Print:** the sheet prints on its own.
+
+The content is a typical GHS classification for each type of product: gasoline, diesel and its biodiesel blend, jet fuel, HEFA, FAME, base oils, zinc and zinc-free additive packages, lithium hydroxide and so on. It is not a supplier's sheet, and every sheet says to use the supplier's SDS for decisions.
+
 ## Shared actions
 
 To share actions between every device, use a free Supabase project (or any PostgREST endpoint with the same API):

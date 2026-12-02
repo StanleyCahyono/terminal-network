@@ -202,7 +202,7 @@
           <div style="display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);align-items:center;min-width:0">
             <span style="display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap;color:{{ x.stFg }}">{{ x.stIcon }}{{ x.state }}</span>
             <span style="font-family:var(--fid);font-size:12.5px;white-space:nowrap">{{ x.id }}</span>
-            <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ x.color }}"></span>{{ x.prod }}</span>
+            <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:{{ x.color }}"></span>{{ x.prod }}<sc-if value="{{ x.hasSds }}" hint-placeholder-val="{{ false }}"><button onClick="{{ x.openSds }}" style="border:0;background:transparent;color:var(--acc);font-size:12.5px;padding:0 0 0 4px;cursor:pointer" style-hover="text-decoration:underline">Safety data sheet</button></sc-if></span>
             <span style="white-space:nowrap">Batch <span style="font-family:var(--fid);font-size:12.5px">{{ x.batch }}</span></span>
             <span style="min-width:0">{{ x.where }}</span>
           </div>
@@ -813,7 +813,7 @@ class Component extends DCLogic {
     const routeListOn = narrow;
     return {
       ...base,
-      x: { can3d: this.can3d(tr), open3d: () => this.open3D(tr.id), title: tr.marine ? `${tr.vessel} · ${tr.voyage}` : `${tr.type} · ${tr.src} → ${tr.dst}`, id: tr.id, state: tr.state, stIcon: I.st[D.statKind(tr.state)], stFg: tone(tr.state), prod: p.label, color: p.color, batch: tr.batch || '—', where: tr.marine ? `${tr.berth} · ${tr.comp} → ${tr.dst}` : `${tr.src} → ${tr.dst}`,
+      x: { hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(tr.code), can3d: this.can3d(tr), open3d: () => this.open3D(tr.id), title: tr.marine ? `${tr.vessel} · ${tr.voyage}` : `${tr.type} · ${tr.src} → ${tr.dst}`, id: tr.id, state: tr.state, stIcon: I.st[D.statKind(tr.state)], stFg: tone(tr.state), prod: p.label, color: p.color, batch: tr.batch || '—', where: tr.marine ? `${tr.berth} · ${tr.comp} → ${tr.dst}` : `${tr.src} → ${tr.dst}`,
         frLabel, frSub, frFg, frBg, frBd, frIcon, canSim: false,
         routeText: tr.marine ? `Vessel cargo compartment → marine connection → shore manifold → receiving tank` : `${tr.src} → ${tr.dst}`,
         planned: D.fmt(tr.planned), recv: D.fmt(tr.recv), remaining: D.fmt(tr.remaining), recvWord: tr.type.includes('dispatch') ? 'Dispatched' : 'Received', pctText: `${(tr.recv / tr.planned * 100).toFixed(1)} % of planned`,
