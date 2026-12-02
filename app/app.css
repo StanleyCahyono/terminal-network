@@ -471,3 +471,13 @@ input, textarea { caret-color: var(--acc); }
 .statusline { display: flex; align-items: center; gap: 8px; padding: 0 calc(var(--gut) + 2px); margin-top: -2px; font-size: 15px; color: var(--ink2); }
 .statusline i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 [data-motion="off"] .fl-dots, [data-motion="off"] .fl-loop svg { animation: none; }
+
+/* site plan (shared renderer with the console): flow pulses, pump impellers and entry motion */
+@keyframes tnflow { to { stroke-dashoffset: -24; } }
+@keyframes tnfade { from { opacity: 0; } to { opacity: 1; } }
+.siteplan svg { display: block; width: 100%; height: auto; }
+[data-motion="off"] .siteplan * { animation: none !important; }
+
+/* High contrast (Settings): stronger secondary text and hairlines */
+[data-theme="dark"][data-contrast="high"] { --ink2: #e6e9ec; --ink3: #c0c6ce; --ink4: #8c939b; --line: #545b64; }
+[data-theme="light"][data-contrast="high"] { --ink2: #1f2226; --ink3: #3a3d42; --ink4: #5c5f64; --line: #9aa0a7; }

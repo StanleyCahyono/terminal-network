@@ -72,12 +72,12 @@ export const prod = c => ALL[c] || { code: c, label: c, short: c, color: '#888',
 
 // ── Terminals ──────────────────────────────────────────────────────────
 const TDEF = [
-  { id: 'PLM', name: 'Integrated Terminal Jakarta', short: 'IT Jakarta', area: 'Plumpang, Jakarta Utara', tz: 'WIB', lat: -6.1262, lon: 106.8968, kind: 'Fuel terminal', marine: ['Jetty 1', 'Jetty 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 8, pipeOut: null, hydrant: false, upd: 0.3, spec: 'R92:30,R92:30,R92:30,R92:30|R90:30,R90:30,R90:30,R98:10|B0:30,B0:30,B40:30,B40:30|B40:30,R95:15,R95:15,FAME:10' },
-  { id: 'SBY', name: 'Integrated Terminal Surabaya', short: 'IT Surabaya', area: 'Tanjung Perak, Surabaya, Jawa Timur', tz: 'WIB', lat: -7.2046, lon: 112.7322, kind: 'Fuel terminal', marine: ['Berth 1', 'Berth 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 6, upd: 0.5, spec: 'R92:25,R92:25,R92:25|R90:25,R90:25,R90:25,R98:5|B40:25,B40:25,B40:25|B0:20,FAME:8,R95:10,R95:10' },
-  { id: 'UPG', name: 'Integrated Terminal Makassar', short: 'IT Makassar', area: 'Makassar, Sulawesi Selatan', tz: 'WITA', lat: -5.113, lon: 119.4124, kind: 'Fuel terminal', marine: ['Berth 1'], blend: { mode: 'Inline', products: ['B40'] }, truck: 4, upd: 0.8, spec: 'R92:15,R92:15,R92:15|R90:15,R90:15,J2:5|B40:20,B40:20,B40:20,B0:10|FAME:6' },
-  { id: 'BIK', name: 'Fuel Terminal Biak', short: 'FT Biak', area: 'Biak Numfor, Papua', tz: 'WIT', lat: -1.1868, lon: 136.0845, kind: 'Fuel terminal', marine: ['Berth 1'], truck: 2, upd: 1.2, status: 'Restricted', blend: { mode: 'Inline', products: ['B40'] }, spec: 'R92:5,R92:5,R90:5|B40:5,B40:5,J2:3,B0:5,FAME:3' },
-  { id: 'BOY', name: 'Fuel Terminal Boyolali', short: 'FT Boyolali', area: 'Boyolali, Jawa Tengah', tz: 'WIB', lat: -7.512, lon: 110.656, kind: 'Fuel terminal', marine: null, pipeIn: 'Pipeline receipt', blend: { mode: 'Inline', products: ['B40'] }, truck: 6, upd: 0.4, spec: 'R92:10,R92:10,R92:10,R90:10|R90:10,B40:10,B40:10,B40:10,B0:8,FAME:5' },
-  { id: 'SMB', name: 'Fuel Terminal Pulau Sambu', short: 'FT Pulau Sambu', area: 'Pulau Sambu, Batam, Kepulauan Riau', tz: 'WIB', lat: 1.1617, lon: 103.8951, kind: 'Strategic storage', marine: ['Berth 1', 'Berth 2'], truck: 0, shipOut: true, blend: { mode: 'Inline', products: ['B40'] }, upd: 0.6, spec: 'R92:35,R92:35,R92:35,R92:35|R90:35,R90:35,R95:20,R95:20|B0:35,B0:35,B0:35,B40:35|FAME:12' },
+  { id: 'PLM', name: 'Integrated Terminal Jakarta', short: 'IT Jakarta', area: 'Plumpang, Jakarta Utara', tz: 'WIB', lat: -6.1352, lon: 106.8997, kind: 'Fuel terminal', marine: ['Jetty 1', 'Jetty 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 8, pipeOut: null, hydrant: false, upd: 0.3, spec: 'R92:30,R92:30,R92:30,R92:30|R90:30,R90:30,R90:30,R98:10|B0:30,B0:30,B40:30,B40:30|B40:30,R95:15,R95:15,FAME:10' },
+  { id: 'SBY', name: 'Integrated Terminal Surabaya', short: 'IT Surabaya', area: 'Tanjung Perak, Surabaya, Jawa Timur', tz: 'WIB', lat: -7.2116, lon: 112.7304, kind: 'Fuel terminal', marine: ['Berth 1', 'Berth 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 6, upd: 0.5, spec: 'R92:25,R92:25,R92:25|R90:25,R90:25,R90:25,R98:5|B40:25,B40:25,B40:25|B0:20,FAME:8,R95:10,R95:10' },
+  { id: 'UPG', name: 'Integrated Terminal Makassar', short: 'IT Makassar', area: 'Makassar, Sulawesi Selatan', tz: 'WITA', lat: -5.1137, lon: 119.4116, kind: 'Fuel terminal', marine: ['Berth 1'], blend: { mode: 'Inline', products: ['B40'] }, truck: 4, upd: 0.8, spec: 'R92:15,R92:15,R92:15|R90:15,R90:15,J2:5|B40:20,B40:20,B40:20,B0:10|FAME:6' },
+  { id: 'BIK', name: 'Fuel Terminal Biak', short: 'FT Biak', area: 'Biak Numfor, Papua', tz: 'WIT', lat: -1.1811, lon: 136.0723, kind: 'Fuel terminal', marine: ['Berth 1'], truck: 2, upd: 1.2, status: 'Restricted', blend: { mode: 'Inline', products: ['B40'] }, spec: 'R92:5,R92:5,R90:5|B40:5,B40:5,J2:3,B0:5,FAME:3' },
+  { id: 'BOY', name: 'Fuel Terminal Boyolali', short: 'FT Boyolali', area: 'Boyolali, Jawa Tengah', tz: 'WIB', lat: -7.5336, lon: 110.669, kind: 'Fuel terminal', marine: null, pipeIn: 'Pipeline receipt', blend: { mode: 'Inline', products: ['B40'] }, truck: 6, upd: 0.4, spec: 'R92:10,R92:10,R92:10,R90:10|R90:10,B40:10,B40:10,B40:10,B0:8,FAME:5' },
+  { id: 'SMB', name: 'Fuel Terminal Pulau Sambu', short: 'FT Pulau Sambu', area: 'Pulau Sambu, Batam, Kepulauan Riau', tz: 'WIB', lat: 1.1613, lon: 103.898, kind: 'Strategic storage', marine: ['Berth 1', 'Berth 2'], truck: 0, shipOut: true, blend: { mode: 'Inline', products: ['B40'] }, upd: 0.6, spec: 'R92:35,R92:35,R92:35,R92:35|R90:35,R90:35,R95:20,R95:20|B0:35,B0:35,B0:35,B40:35|FAME:12' },
   { id: 'PLJ', name: 'Integrated Terminal Palembang', short: 'IT Palembang', area: 'Palembang, Sumatera Selatan', tz: 'WIB', lat: -3.0003, lon: 104.8262, kind: 'Fuel terminal', marine: ['River berth 1'], blend: { mode: 'Batch', products: ['R92', 'R95', 'R98'] }, truck: 6, upd: 0.7, spec: 'R90:20,R90:20,R92:20,R98:5|R92:20,R92:20,R95:10,R95:10|HOMC:10,NAP:10,B40:15,B40:15' },
   { id: 'PNJ', name: 'Integrated Terminal Panjang', short: 'IT Panjang', area: 'Panjang, Bandar Lampung, Lampung', tz: 'WIB', lat: -5.4679, lon: 105.3197, kind: 'Fuel terminal', marine: ['Berth 1'], blend: { mode: 'Inline', products: ['B40'] }, truck: 4, upd: 0.5, spec: 'R92:15,R92:15,R92:15|R90:15,R90:15,B0:10|B40:20,B40:20,B40:20|FAME:6' },
   { id: 'JUA', name: 'Aviation Fuel Terminal Juanda', short: 'AFT Juanda', area: 'Sidoarjo, Jawa Timur', tz: 'WIB', lat: -7.3798, lon: 112.7873, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline from IT Surabaya', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.4, spec: 'J2:3,J2:3|J2:3,J2:3,J53:3,HEFA:2' },
@@ -835,6 +835,7 @@ export function icons(h) {
     schedule: svg([p('M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3M5 9h2M9 9h2M5 11.2h2')]),
     inventory: svg([p('M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3')]),
     insights: svg([p('M2.5 13.5h11M4.5 11V8.5M7.5 11V5M10.5 11V7M13 11V3')]),
+    reports: svg([p('M4 1.5h5.5l3 3v10H4zM9.5 1.5v3h3M6.2 12V9.5M8.2 12V7.5M10.2 12V10')]),
     maint: svg([p('M10.4 2.3a3.1 3.1 0 0 0-3 4L2.9 10.8a1.5 1.5 0 0 0 2.1 2.1l4.6-4.6a3.1 3.1 0 0 0 4-3l-1.9 1.9-1.9-.4-.4-1.9z')]),
     docs: svg([p('M4 1.5h5.5l3 3v10H4zM9.5 1.5v3h3M6 8h4.5M6 10.5h4.5')]),
     admin: svg([c(8, 5, 2.7), p('M2.8 14c.7-2.6 2.7-4.1 5.2-4.1s4.5 1.5 5.2 4.1')]),
@@ -1302,4 +1303,35 @@ export function hydrantDetail(t) {
   const all = aprons.flatMap(a => a.stands), fuelling = all.filter(s => s.fuel);
   return { airport: A, flow, press: rd('HYD', 'Hydrant pressure'), code, prod: prod(code), aprons, stands: all, fuelling, occupied: all.filter(s => s.occupied).length, dispUsed: fuelling.length,
     refuelling: all.filter(s => s.state === 'Refueller fuelling').length, fws1: rd('FWS-1', 'Differential pressure'), fws2: rd('FWS-2', 'Differential pressure'), mf: rd('MF-1', 'Differential pressure'), trs };
+}
+
+// ── Daily history (reports and trends beyond 24 h) ──
+// One record per local day for the last N days, ending today with the live figures. Past days are seeded per terminal and
+// day, so they are stable for the whole day and the same on every device; closing stock is walked back from today's stock.
+export function dailyHistory(t, days = 30) {
+  const sm = tsum(t, []), today = dayNo(NOW, t.tz), cap = sm.cap || 1, lg = lossGain(t), demand = coverProducts(t).reduce((a, c) => a + demandDay(t, c), 0);
+  const tp = truckPerformance(t), dem = demurrage(t.id), rows = [];
+  let close = sm.inv;
+  for (let i = 0; i < days; i++) {
+    const d = today - i, r = seeded(`hist:${t.id}:${d}`), wk = local((d * 1440) - zone(t.tz) - BASE + 720, t.tz).getUTCDay(), wkF = wk === 0 ? 0.78 : wk === 6 ? 0.9 : 1;
+    const dis = Math.round(demand * wkF * (0.86 + r() * 0.26)), base = demand * (0.84 + r() * 0.2), pipe = t.pipeIn && !/Road/.test(t.pipeIn);
+    // receipts average the demand: ships arrive in lumps, pipelines run steadily, road tankers top up the rest
+    const shipIn = t.marine ? (r() < 0.45 ? Math.round(base * 0.85 / 0.45 * (0.8 + r() * 0.4)) : 0) : 0;
+    const pipeIn = pipe ? Math.round(base * (t.marine ? 0 : 0.92) * (0.9 + r() * 0.2)) : 0, roadIn = Math.round(base * (t.marine ? 0.15 : pipe ? 0.08 : 1) * (0.85 + r() * 0.3));
+    let ship2 = shipIn, dis2 = dis, rec = shipIn + pipeIn + roadIn;
+    const lgPct = (lg.series.find(x => x.day === d) || { v: 0 }).v, lgKl = Math.round((rec + dis) * lgPct / 100);
+    let open = close - rec + dis - lgKl;
+    // keep the walk back inside a realistic band: a heavier receipt (or dispatch) day explains where the stock came from
+    if (open > cap * 0.88) { const x = open - cap * 0.88; ship2 += x; rec += x; open -= x; } else if (open < cap * 0.3) { const x = cap * 0.3 - open; dis2 += x; open += x; }
+    ship2 = Math.round(ship2); dis2 = Math.round(dis2); rec = Math.round(rec);
+    rows.push({ day: d, date: tm((d * 1440) - zone(t.tz) - BASE + 720, t.tz, { date: true, tz: false }).replace(/ \d\d:\d\d$/, ''), open: Math.round(open), rec, dis: dis2, close: Math.round(close), lgKl, lgPct,
+      shipIn: ship2, pipeIn, roadIn, ships: shipIn ? 1 + (r() < 0.25 ? 1 : 0) : 0, trucks: t.truck ? Math.round(Math.min(dis2 * 0.8 / 24, t.truck * 1440 / 30 * 0.88) * (0.9 + r() * 0.2)) : 0,
+      tat: tp ? Math.round(tp.tat * (0.88 + r() * 0.24)) : null, demurrage: i === 0 ? Math.round(dem.reduce((a, x) => a + x.accrued, 0)) : (t.marine && r() < 0.18 ? Math.round(4000 + r() * 22000) : 0), fill: Math.max(0, Math.min(1, close / cap)) });
+    close = open;
+  }
+  return rows.reverse();
+}
+export function networkHistory(days = 30, ids) {
+  const ts = TERMINALS.filter(t => !t.superhub && (!ids || ids.includes(t.id))), per = ts.map(t => dailyHistory(t, days));
+  return per[0].map((_, i) => { const row = { day: per[0][i].day, date: per[0][i].date }; ['open', 'rec', 'dis', 'close', 'lgKl', 'shipIn', 'pipeIn', 'roadIn', 'ships', 'trucks', 'demurrage'].forEach(k => { row[k] = per.reduce((a, h) => a + (h[i][k] || 0), 0); }); row.lgPct = row.rec + row.dis ? row.lgKl / (row.rec + row.dis) * 100 : 0; return row; });
 }

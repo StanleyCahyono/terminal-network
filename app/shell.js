@@ -30,7 +30,7 @@ const same = (a, b) => a && b && a.s === b.s && (a.p || []).join('\u0001') === (
 
 function loadPrefs() {
   let p = {}, sh = {}; try { p = JSON.parse(localStorage.getItem('tnops:app')) || {}; } catch (e) {} try { sh = JSON.parse(localStorage.getItem('tnops:shell')) || {}; } catch (e) {}
-  return { theme: p.theme || 'dark', motion: p.motion || 'system', banners: p.banners !== false, role: ROLES[p.role] ? p.role : ROLES[sh.role] ? sh.role : 'supervisor', installSeen: !!p.installSeen };
+  return { theme: p.theme || 'dark', motion: p.motion || 'system', banners: p.banners !== false, contrast: p.contrast === 'high' ? 'high' : 'normal', role: ROLES[p.role] ? p.role : ROLES[sh.role] ? sh.role : 'supervisor', installSeen: !!p.installSeen };
 }
 
 export function App({ D, ses, onSignOut }) {
@@ -65,9 +65,9 @@ export function App({ D, ses, onSignOut }) {
   const theme = prefs.theme === 'system' ? sys : prefs.theme;
   const reduced = prefs.motion === 'off' || (prefs.motion === 'system' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useLayoutEffect(() => {
-    const de = document.documentElement; de.dataset.theme = theme; de.dataset.motion = reduced ? 'off' : 'on';
+    const de = document.documentElement; de.dataset.theme = theme; de.dataset.motion = reduced ? 'off' : 'on'; de.dataset.contrast = prefs.contrast || 'normal';
     document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', theme === 'dark' ? '#000000' : '#f4f4f4'));
-  }, [theme, reduced]);
+  }, [theme, reduced, prefs.contrast]);
   useEffect(() => { const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (!mq) return; const f = e => setSys(e.matches ? 'dark' : 'light'); mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f); return () => { mq.removeEventListener ? mq.removeEventListener('change', f) : mq.removeListener(f); }; }, []);
   const setPref = (k, v) => setPrefs(p => { const n = { ...p, [k]: v }; try { localStorage.setItem('tnops:app', JSON.stringify(n)); } catch (e) {} return n; });
 

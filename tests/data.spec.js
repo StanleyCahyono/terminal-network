@@ -14,7 +14,7 @@ const { execFileSync } = require('child_process');
 const runSig = offsetMs => execFileSync(process.execPath, ['--input-type=module', '-e', `
   globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
   const real = Date.now; Date.now = () => real() + ${offsetMs};
-  const D = await import(${JSON.stringify(DATA)}); D.tick(D.NOW + 120);
+  const D = await import(${JSON.stringify(DATA)}); D.tick(Math.ceil(D.NOW / 60) * 60 + 120);
   console.log(D.TRANSFERS.filter(x => x.term === 'PLM' && x.vessel).map(x => x.id + x.vessel + x.planned).join('|') + D.term('BOY').tanks.map(k => Math.round(k.vol)).join(','));`]).toString().trim();
 test('every run is its own day; the same run is identical everywhere', async () => {
   const a = runSig(0), b = runSig(0), c = runSig(12 * 3600e3);
@@ -35,4 +35,15 @@ test('airports carry their real aprons and the hydrant serves only hydrant apron
 test('the product surfaces no alarms', async () => {
   const D = await load(0, 'al');
   for (const t of D.TERMINALS) expect(D.tsum(t, []).ex.length).toBe(0);
+});
+test('true site layouts place every modelled tank on the plan without overlaps', async () => {
+  const D = await load(0, 'site');
+  const S = await import(pathToFileURL(path.resolve(__dirname, '..', 'schematic.js')).href), { SITES } = await import(pathToFileURL(path.resolve(__dirname, '..', 'sites.js')).href);
+  for (const id of Object.keys(SITES)) {
+    const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
+    expect(L.real, id).toBeTruthy();
+    expect(A.length, id).toBe(t.tanks.length);
+    for (const a of A) { expect(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0, `${id} ${a.k.id}`).toBe(true); expect(a.cy + a.r <= 404 || a.cy - a.r >= 474, `${id} ${a.k.id} clear of the rack`).toBe(true); }
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) expect(Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy), `${id} ${A[i].k.id}/${A[j].k.id}`).toBeGreaterThan(A[i].r + A[j].r);
+  }
 });

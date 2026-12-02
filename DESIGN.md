@@ -84,6 +84,7 @@ An operator overview mimic in the console's world, following the ISA-101 discipl
 - **Site plan (default) and Process views.** The site plan is a top-down map:
   - **Tanks** are drawn to their real diameter on one scale per terminal. Each roof is drawn by type (floating deck and pontoon with the rolling ladder, cone-roof spokes and vent, dome highlight). Fill is a ring in the product colour from twelve o'clock, dashed while held for quality, with the high-level and high-high marks on the ring; the live % is a light numeral in the centre.
   - **Bunds** are grid cells sized for fire spacing, with a double wall, low intermediate walls and stair crossings. A perimeter road hugs them, and roads run between bunds.
+  - **True layouts** (six terminals with OpenStreetMap data in `sites.js`): tanks at their mapped positions and diameters, bund walls as the convex hull of their shells plus the fire gap, unmodelled real tanks as faint dashed circles, the real site boundary as a dashed line, and a north arrow rotated to true north. Small tanks have a 13px radius floor.
   - **The central road** carries the pipe rack (the process headers), with sleepers shown on zoom.
   - **Around the farm:** a dashed site fence, the truck queue, weighbridge and gate, and building footprints packed into free land (control room, laboratory, fire station with its water tanks, workshop, substation, admin and car park). A north arrow and a 50 m scale bar complete it.
   - **Shared with the process view:** live flows, selection and every piece of equipment.
