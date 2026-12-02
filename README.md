@@ -106,6 +106,8 @@ Demand rates, charter terms, demurrage rates, loss history and turn-away counts 
 
 ## Terminal workspace and the 3D bay view
 
+The schematic has two views, switched above it. **Site plan** (the default) is a top-down map of the terminal: tanks drawn to their real diameter with a fill ring, bunds, roads and the pipe rack, buildings, the truck queue and gate, a north arrow and a scale bar. **Process** is the control-room mimic drawn from the side. Both show the same live movements, valves, pumps and equipment, and both open the same inspector. Zoom in to reveal instruments, closed valves and line sizes.
+
 Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
 
 - **Truck gantry**: every bay with the truck in it, drawn side-on with its compartments filling in the product colour, the percentage loaded, minutes to departure and the plate. The header counts bays loading, trucks per hour, kL per hour, trucks today and the queue. An isolated bay shows its fault.
