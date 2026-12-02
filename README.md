@@ -26,7 +26,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `Blending.dc.html` | Blend planner, monitor and release |
 | `Quality.dc.html` | Samples, results and traceability |
 | `Inventory.dc.html` | Inventory reconciliation |
-| `Scheduling.dc.html` | Scheduling board and conflicts |
+| `Scheduling.dc.html` | Ship schedule (berth timeline, laytime, demurrage, berth conflicts), scheduling board with the Maintenance lane, and conflicts |
 | `Configuration.dc.html` | Terminal capabilities and tank register |
 | `Superhub.dc.html` | Workspace of the lubricant superhub (site plan, plant tabs, detail drawer) |
 | `superhub-ui.js` | Views of the superhub workspace |
@@ -37,7 +37,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
-| `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, road receipts, berths, inline blender |
+| `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
 | `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
 | `tools/password.html` | Makes an `accounts.js` line for a new person or a new password |
@@ -57,6 +57,8 @@ The console runs on the real date and time (WIB, WITA and WIT per terminal). The
   - every terminal's blend skid schedules and runs new batches.
 - Completed receipts and blends are sampled, lab results arrive a few hours later, and batches are released (or held if a test fails).
 - Vessel pump trips occasionally pause a discharge, and loading arm faults take a gantry bay out of service for a while. These show as events and in each movement's state; the product has no alarm screens.
+- A ship due alongside waits at anchorage while another ship still occupies its berth, and berths half an hour after that ship is expected to finish.
+- **Planned maintenance.** Each run plans its own work orders (seeded, so every device has the same plan). Larger terminals get one or two tank work orders: some tanks are already drained and under internal inspection, others are planned over the next days. Every terminal gets one to three pump work orders, one pump at a time. Plumpang's T-15 inspection and P-03 seal replacement are part of the plan. A tank under a work order is *Out of service* until it returns, and no receipt, dispatch or blend uses it, nor any new one in the six hours before it goes out. A pump under a work order is out of service: new movements run on another pump, and running ones change over to one. A tank's work order starts only once its last movement has finished. The work order number, scope and return time show wherever the tank's or pump's status is shown (tank table, tank and pump inspector, schematic).
 - Shifts, "Today", the scheduling horizon and chart time axes follow the real calendar.
 
 What people do (releasing or holding a batch, planning or starting a blend, logging a transfer note, changing configuration) is recorded as an action in a journal (`sim/actions.js`), with who did it and when. `sync.js` shares the journal:
@@ -120,6 +122,16 @@ The Network page opens with a 3D map of the network (Three.js, `netmap3d.js`):
 
 **Transfers → All terminals** lists every running, paused and scheduled transfer across the network on one live board. It shows progress, quantities, flow, finish or start time and state. You can filter it by state or type and sort it by terminal, finish time, progress or flow. Click a row to open that transfer, or that blend on the Blending screen. A run plays out the same however often the page refreshes, and reopening within 24 hours continues the same run. The header shows **Live** and the time of the last update. Values move in real time but are simulated, not plant telemetry.
 
+## Scheduling
+
+**Ship schedule** (top of Scheduling) is a timeline of every berth over four days, from yesterday to the day after tomorrow. It shows the shell's terminal, or all marine terminals at once from the **Show** menu (an airport depot opens on the network view). One row per berth, grouped by terminal in the network view.
+- **Bars:** each bar is a ship's time alongside, from berthing to completion: actual, live estimate or plan. The dotted lead-in is its wait at anchorage. A bar is shaded in the product colour, darker for the part already done. Planned ships are outlined, delayed and paused ones outlined in amber, and completed ones grey.
+- **Laytime:** the hairline under each bar is laytime. It shows the allowance the ship will use in grey and the part used so far darker. Past the end of laytime (the tick), demurrage shows in amber, solid up to now and dashed after. The bar's text gives laytime used against allowed, or demurrage accrued and its hourly rate once laytime is over. Totals for ships alongside, at anchor and demurrage accrued sit in the header. Figures are the same as in Insights, from `demurrage()` and `berthOccupancy()`.
+- **Berth conflicts:** two calls whose time alongside overlaps at one berth are stacked in the row, with the overlap hatched in amber. An amber warning above the chart says which ships, for how long, and what to do (hold the later ship at anchor until the berth frees, or move it). Select a warning to bring its overlap into view.
+- **Navigation:** select a ship to open its transfer. On a phone the chart scrolls sideways inside its card.
+
+The **scheduling board** below it has a **Maintenance** lane for every terminal with that terminal's work orders. Select one to see the work order number, equipment, scope, status, when it goes out and when it returns.
+
 ## Insights
 
 **Insights** (second item in the navigation) answers the questions a terminal manager asks every morning, for all fuel terminals at once, from the live simulation:
@@ -170,6 +182,7 @@ Terminals, apron and stand naming, hydrant coverage, dispenser fleets and supply
 Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
 
 - **Truck gantry**: every bay with the truck in it, drawn side-on with its compartments filling in the product colour, the percentage loaded, minutes to departure and the plate. The header counts bays loading, trucks per hour, kL per hour, trucks today and the queue. An isolated bay shows its fault.
+- **Truck journey**: the trip through the terminal as six stages: gate, weighbridge in, queue, bay, weighbridge out and exit. Each stage shows the trucks in it now and its average minutes, and the total is the turnaround (the same figure as Insights). One bar splits the turnaround by stage, amber for waiting and blue for loading. Bay and queue are the gantry's own trucks. The other stages hold the trucks that entered them within their average time at the gantry's live rate. Select a stage to list its trucks (plate, product, minutes in the stage, and when a queued truck gets a bay). Beside the list are trucks loaded per hour over the last 24 hours.
 - **Road receipts**: the unloading bays (FAME and HEFA by road tanker, and road-fed products at road-fed terminals) with each tanker draining, the queue and the level of the tank being filled.
 - **Berths**: the ship at each berth with its discharge rate, quantity and completion time.
 - **Inline blender**: while a blend runs, the bio share (for example FAME in B40) against the recipe and its tolerance, with both component flows and the batch progress.

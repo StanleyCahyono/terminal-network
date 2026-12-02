@@ -2,10 +2,10 @@
 // transfer note, editing configuration) is a small, serialisable record applied through act(). The journal is what sync.js
 // stores, shares between tabs and devices, and replays on load, and what the activity log (audit trail) shows.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { ANCHOR, NOW } from './clock.js?v=1';
-import { prod, tank, term } from './catalog.js?v=1';
-import { TRANSFERS } from './state.js?v=1';
-import { BLENDS, EXCEPTIONS, SAMPLES } from './records.js?v=1';
+import { ANCHOR, NOW } from './clock.js?v=2';
+import { prod, tank, term } from './catalog.js?v=2';
+import { TRANSFERS } from './state.js?v=2';
+import { BLENDS, EXCEPTIONS, SAMPLES } from './records.js?v=2';
 
 export const JOURNAL = [];
 const subs = new Set();

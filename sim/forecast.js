@@ -1,11 +1,11 @@
 // Insights: stock cover and stock-out forecast, demurrage, losses and gains, truck turnaround.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { DIURNAL, NOW, clockMin, day, dayNo, seeded, tm } from './clock.js?v=1';
-import { prod, term } from './catalog.js?v=1';
-import { TRANSFERS, stock } from './state.js?v=1';
-import { BLENDS, EXCEPTIONS, recipeFor } from './records.js?v=1';
-import { busy } from './engine.js?v=1';
-import { bayDetail, berthDetail, gantryBoard } from './bays.js?v=1';
+import { DIURNAL, NOW, clockMin, day, dayNo, dur, seeded, tm } from './clock.js?v=2';
+import { TERMINALS, prod, term } from './catalog.js?v=2';
+import { TRANSFERS, stock } from './state.js?v=2';
+import { BLENDS, EXCEPTIONS, recipeFor } from './records.js?v=2';
+import { busy } from './engine.js?v=2';
+import { bayDetail, berthDetail, gantryBoard, plate } from './bays.js?v=2';
 // ── Insights: stock cover and stock-out forecast, demurrage, losses and gains, truck turnaround ─────────────────
 // All derived from the live simulation and seeded where the simulation has no history, so every device agrees.
 // Demand rates, laytime terms, demurrage rates, loss history and rejection counts are assumptions for the simulation.
@@ -58,6 +58,14 @@ export function projection(t, code, o = {}) {
 }
 export function stockCover(t) { return coverProducts(t).map(code => { const p = projection(t, code); return { code, prod: prod(code), sellable: p.start, demand: p.demand, days: p.days, stockoutH: p.stockoutH, lowH: p.lowH, heldNow: p.heldNow, heldH: p.heldH }; }); }
 
+// charter terms of one call (all parcels of a vessel at a terminal): demurrage rate a day from the ship's size, notice of readiness
+// (six hours after arrival, or berthing if earlier) and the laytime allowed in hours
+export function callTerms(trs) {
+  const tr = trs.find(x => x.state === 'In progress') || trs[0], t = term(tr.term), r = seeded('dem:' + tr.vessel), b = berthDetail({ ...tr, marine: true }) || { ship: { dwt: 12000 } }, dwt = b.ship.dwt;
+  const qty = trs.reduce((a, x) => a + x.planned, 0), arrive = Math.min(...trs.map(x => x.arrive != null ? x.arrive : x.start));
+  const rate = Math.round((9000 + dwt * 0.62) * (0.88 + r() * 0.24) / 100) * 100, nor = Math.min(arrive + 360, ...trs.map(x => x.start != null ? x.start : 1e9)), allowed = Math.round(14 + qty / 2600 + r() * 4);
+  return { tr, t, dwt, qty, arrive, rate, nor, allowed };
+}
 // ships at anchor or alongside (all parcels of one call grouped): laytime (from 6 h after notice of readiness, or berthing if earlier) used against allowed,
 // demurrage accrued and projected
 export function demurrage(filterTerm) {
@@ -65,9 +73,7 @@ export function demurrage(filterTerm) {
   TRANSFERS.filter(tr => tr.marine && tr.arrive != null && tr.arrive <= NOW && (!filterTerm || tr.term === filterTerm) && ['In progress', 'Paused', 'Scheduled', 'Delayed'].includes(tr.state)).forEach(tr => {
     const k = tr.term + '|' + tr.vessel, c = calls.get(k) || { trs: [] }; c.trs.push(tr); calls.set(k, c); });
   return [...calls.values()].map(({ trs }) => {
-    const tr = trs.find(x => x.state === 'In progress') || trs[0], t = term(tr.term), r = seeded('dem:' + tr.vessel), b = berthDetail({ ...tr, marine: true }) || { ship: { dwt: 12000 } }, dwt = b.ship.dwt;
-    const qty = trs.reduce((a, x) => a + x.planned, 0), arrive = Math.min(...trs.map(x => x.arrive));
-    const rate = Math.round((9000 + dwt * 0.62) * (0.88 + r() * 0.24) / 100) * 100, nor = Math.min(arrive + 360, ...trs.map(x => x.start != null ? x.start : 1e9)), allowed = Math.round(14 + qty / 2600 + r() * 4);
+    const { tr, t, qty, arrive, rate, nor, allowed } = callTerms(trs);
     const ends = trs.map(x => x.etaMin || (x.state === 'In progress' ? NOW + Math.max(0, x.planned - (x.qty || 0)) / Math.max(200, x.flow || 1200) * 60 : Math.max(NOW, x.start) + x.planned / 1200 * 60));
     const used = Math.max(0, (NOW - nor) / 60), projUsed = Math.max(used, (Math.max(...ends) + 120 - nor) / 60), alongside = trs.some(x => x.state === 'In progress' || x.state === 'Paused');
     // why a ship at anchor is waiting: an open exception that names it, the berth taken by another ship, or its booked berthing window
@@ -104,11 +110,84 @@ export function lossGain(t) {
 export function truckPerformance(t) {
   const g = gantryBoard(t); if (!g) return null;
   const trs = TRANSFERS.filter(x => x.term === t.id && x.active && x.node === 'gantry'), dets = trs.map(tr => bayDetail(tr));
-  const wait = dets.length ? dets.reduce((a, d) => a + d.avgWait, 0) / dets.length : 0;
-  const busy = Math.max(1, g.bays.filter(b => !b.idle && b.phase !== 'Isolated').length), load = g.trucksH > 0.5 ? Math.max(18, Math.min(55, busy * 60 / g.trucksH - 5)) : 30;
+  // wait: the queue is first in, first out at a steady rate, so every truck in one line spends about as long in it as the last
+  // to join has still to wait; averaged over the trucks queuing now. Load: the bay cycle of the trucks at the bays now.
+  const qs = dets.flatMap(d => { const w = d.queue.reduce((a, q) => Math.max(a, q.wait), 0); return d.queue.map(() => w + 3); }), cyc = g.bays.filter(b => !b.idle && b.cycle && b.phase !== 'Isolated').map(b => b.cycle);
+  const wait = qs.length ? qs.reduce((a, x) => a + x, 0) / qs.length : 0;
+  const busy = Math.max(1, g.bays.filter(b => !b.idle && b.phase !== 'Isolated').length), load = cyc.length ? cyc.reduce((a, x) => a + x, 0) / cyc.length : g.trucksH > 0.5 ? Math.max(18, Math.min(55, busy * 60 / g.trucksH - 5)) : 30;
   const gate = Math.round(6 + seeded('gate:' + t.id)() * 8), hourly = g.hourly;
   const util = Math.min(1, hourly.reduce((a, x) => a + x.n, 0) * (load + 5) / (t.truck * 1440)), day = dayNo(NOW, t.tz);
   const rr = seeded(`rej:${t.id}:${day}`), hrs = clockMin(NOW, t.tz) / 1440, reasons = [['Seal number mismatch', 0.9], ['Overfill probe or earthing fault', 0.7], ['Loading order not valid', 0.6], ['Driver induction expired', 0.4]].map(([k, w]) => ({ k, n: Math.floor(rr() * 3 * w * (0.4 + hrs)) }));
   const loaded = g.today, pending = g.queue + Math.round(rr() * t.truck * 2), issued = loaded + pending + reasons.reduce((a, x) => a + x.n, 0);
-  return { tat: Math.round(wait + load + gate), wait: Math.round(wait), load: Math.round(load), gate, util, busyNow: g.busy, trucksH: g.trucksH, today: loaded, queue: g.queue, hourly, rejects: reasons, rejected: reasons.reduce((a, x) => a + x.n, 0), dos: { issued, loaded, pending } };
+  return { tat: Math.round(wait) + Math.round(load) + gate, wait: Math.round(wait), load: Math.round(load), gate, util, busyNow: g.busy, trucksH: g.trucksH, today: loaded, queue: g.queue, hourly, rejects: reasons, rejected: reasons.reduce((a, x) => a + x.n, 0), dos: { issued, loaded, pending } };
+}
+
+// ── Ship schedule: every berth as a timeline of calls, with laytime, demurrage and berth conflicts ─────────────────
+// One bar per ship transfer at a berth (discharges and loadings): arrival at anchorage, alongside from start to completion
+// (actual, live estimate or planned), laytime allowed against used, demurrage accrued live. Two calls whose time alongside
+// overlaps at the same berth are a berth conflict, unless both are already history.
+export const CALL_LIVE = ['In progress', 'Paused', 'Scheduled', 'Delayed'];
+export function berthEnd(tr) {
+  if (tr.state === 'Completed') return tr.end != null ? tr.end : tr.start;
+  const left = Math.max(0, tr.planned - (tr.qty || tr.recv || 0)), rate0 = tr.flow0 || Math.round(tr.planned / 10) || 1000;
+  if (tr.state === 'In progress') return tr.etaMin != null ? tr.etaMin : NOW + left / Math.max(100, tr.lastFlow || rate0) * 60; // meter offline: from tank gauging
+  if (tr.state === 'Paused') return Math.max(NOW, tr.resumeAt != null ? tr.resumeAt : NOW + 60) + left / rate0 * 60;
+  return Math.max(tr.start, NOW) + tr.planned / rate0 * 60;
+}
+export function shipSchedule(o = {}) {
+  const from = o.from != null ? o.from : NOW - 1440, to = o.to != null ? o.to : NOW + 4320;
+  const dem = new Map(); demurrage(o.term).forEach(d => d.ids.forEach(id => dem.set(id, d)));
+  const groups = [], conflicts = [];
+  TERMINALS.filter(t => t.marine && t.marine.length && !t.superhub && (!o.term || t.id === o.term)).forEach(t => {
+    const occ = berthOccupancy(t), berths = t.marine.map(name => {
+      const bars = TRANSFERS.filter(tr => tr.term === t.id && tr.berth === name && tr.vessel && !tr.ext && (tr.state === 'Completed' || CALL_LIVE.includes(tr.state))).map(tr => {
+        const start = tr.state === 'Delayed' || tr.state === 'Scheduled' ? Math.max(tr.start, NOW) : tr.start, end = Math.max(start + 30, berthEnd(tr)), arrive = Math.min(tr.arrive != null ? tr.arrive : start, start);
+        const d = dem.get(tr.id), c = callTerms([tr]), nor = d ? d.nor : c.nor, allowed = d ? d.allowed : c.allowed, rate = d ? d.rate : c.rate;
+        const usedEnd = d ? nor + d.projUsed * 60 : end + 120, used = d ? d.used : tr.state === 'Completed' ? (usedEnd - nor) / 60 : Math.max(0, (NOW - nor) / 60), projUsed = Math.max(used, (usedEnd - nor) / 60);
+        return { id: tr.id, term: t.id, tz: t.tz, berth: name, vessel: tr.vessel, voyage: tr.voyage, code: tr.code, kind: tr.marine ? 'Discharge' : 'Loading', state: tr.state, arrive, start, end, qty: tr.planned, done: tr.recv || 0, pct: tr.planned ? Math.min(1, (tr.recv || 0) / tr.planned) : 0,
+          paused: (tr.pauses || []).map(([a, b]) => [a, b == null ? Math.min(NOW, end) : b]), reason: d && d.waiting ? d.reason : tr.state === 'Delayed' ? 'Delayed' : null,
+          laytime: { nor, allowed, expiry: nor + allowed * 60, used, projUsed, usedEnd, rate, perHour: rate / 24, accrued: Math.max(0, used - allowed) * rate / 24, projected: Math.max(0, projUsed - allowed) * rate / 24, over: used > allowed, willOver: projUsed > allowed },
+          conflict: null };
+      }).filter(b => b.end > from && b.arrive < to).sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1));
+      for (let i = 0; i < bars.length; i++) for (let j = i + 1; j < bars.length; j++) {
+        const a = bars[i], b = bars[j], lo = Math.max(a.start, b.start), hi = Math.min(a.end, b.end);
+        if (hi - lo < 1 || Math.max(a.end, b.end) <= NOW || (a.state === 'Completed' && b.state === 'Completed')) continue;
+        const along = x => x.state === 'In progress' || x.state === 'Paused', both = along(a) && along(b), free = a.end + 60;
+        const cf = { id: `${a.id}|${b.id}`, term: t.id, tName: t.name, short: t.short || t.name, tz: t.tz, berth: name, a: a.id, b: b.id, va: a.vessel, vb: b.vessel, from: lo, to: hi, mins: Math.round(hi - lo),
+          text: both ? `${a.vessel} and ${b.vessel} are both booked alongside ${name} until ${tm(hi, t.tz)}.` : `${b.vessel} is planned alongside ${name} from ${tm(b.start, t.tz, { date: true })}, before ${a.vessel} finishes at ${tm(a.end, t.tz, { date: true })}.`,
+          fix: `Hold ${b.vessel} at anchor until ${tm(free, t.tz, { date: true })}${b.state === 'Scheduled' || b.state === 'Delayed' ? ` (${dur(free - b.start)} later than planned)` : ''}, or move it to another berth.` };
+        conflicts.push(cf); a.conflict = a.conflict || cf.id; b.conflict = b.conflict || cf.id;
+      }
+      return { name, bars, occ: occ ? (occ.berths.find(x => x.name === name) || {}).pct || 0 : 0 };
+    });
+    groups.push({ term: t.id, tName: t.name, short: t.short || t.name, tz: t.tz, berths, occ: occ ? occ.pct : 0 });
+  });
+  const live = [...new Map([...dem.values()].filter(d => !term(d.term).superhub).map(d => [d.id, d])).values()];
+  return { from, to, groups, conflicts, totals: { alongside: live.filter(d => !d.waiting).length, anchor: live.filter(d => d.waiting).length, accrued: live.reduce((a, d) => a + d.accrued, 0), perHour: live.filter(d => d.over).reduce((a, d) => a + d.perHour, 0), projected: live.reduce((a, d) => a + d.projected, 0), over: live.filter(d => d.over).length } };
+}
+
+// ── Truck journey: gate → weighbridge in → queue → bay → weighbridge out → exit ─────────────────
+// Bay and queue are the gantry model's own trucks. The other stages hold the trucks that entered them within their average
+// time at the gantry's live rate (one truck every 60 / trucks-an-hour minutes, Little's law), seeded by stage and arrival
+// number, so every device sees the same plates. The stage times split the turnaround that truckPerformance (Insights) reports.
+export const JOURNEY = [['gate', 'Gate', 'Documents and safety check'], ['wbIn', 'Weighbridge in', 'Tare weight'], ['queue', 'Queue', 'Waiting for a bay'], ['bay', 'Bay', 'Loading'], ['wbOut', 'Weighbridge out', 'Gross weight and seals'], ['exit', 'Exit', 'Delivery note, gate out']];
+export function truckJourney(t) {
+  const g = gantryBoard(t), p = truckPerformance(t); if (!g || !p) return null;
+  const trs = TRANSFERS.filter(x => x.term === t.id && x.node === 'gantry' && x.state === 'In progress'), lam = g.trucksH;
+  const gIn = Math.round(p.gate * 0.35), wIn = Math.round(p.gate * 0.2), wOut = Math.round(p.gate * 0.25), avg = { gate: gIn, wbIn: wIn, queue: p.wait, bay: p.load, wbOut: wOut, exit: p.gate - gIn - wIn - wOut };
+  const fl = trs.reduce((a, x) => a + (x.flow || 0), 0) || 1, codeAt = v => { let acc = 0; for (const x of trs) { acc += (x.flow || 0) / fl; if (v < acc) return x.code; } return trs.length ? trs[trs.length - 1].code : null; };
+  const flowStage = key => { // trucks that entered this stage within its average time
+    if (!(lam > 0.05) || !trs.length) return [];
+    const h = 60 / lam, off = seeded(`${t.id}:jo:${key}`)(), m = avg[key], out = [];
+    for (let k = Math.floor(NOW / h - off); out.length < 30 && (k + off) * h > NOW - m; k--) { const rq = seeded(`${t.id}:j:${key}:${k}`); out.push({ plate: plate(t, rq), code: codeAt(rq()), mins: Math.max(0, Math.round(NOW - (k + off) * h)) }); }
+    return out;
+  };
+  // queue: first in, first out, so the front truck has waited longest and the time waited plus the time still to wait is about
+  // the same for every truck in one line (truckPerformance averages that); bay: time since the truck pulled in
+  const queue = [], bay = [];
+  trs.forEach(tr => { const d = bayDetail(tr), wmax = d.queue.reduce((a, q) => Math.max(a, q.wait), 0); d.queue.forEach(q => queue.push({ plate: q.plate, code: tr.code, mins: Math.max(1, Math.round(wmax + 3 - q.wait)), next: q.wait })); });
+  g.bays.forEach(b => { if (!b.idle && b.truck && b.phase !== 'Isolated') bay.push({ plate: b.truck.plate, code: b.code, mins: b.inBay || 0, bay: b.bay, phase: b.phase }); });
+  const list = { queue, bay };
+  const stages = JOURNEY.map(([key, label, sub]) => { const ts = (list[key] || flowStage(key)).sort((a, b) => b.mins - a.mins); return { key, label, sub, n: ts.length, avg: avg[key], trucks: ts }; });
+  return { stages, total: stages.reduce((a, s) => a + s.avg, 0), tat: p.tat, inside: stages.reduce((a, s) => a + s.n, 0), trucksH: lam, today: g.today, hourly: g.hourly };
 }

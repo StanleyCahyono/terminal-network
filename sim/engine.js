@@ -1,11 +1,11 @@
 // The live simulation: generators, slot stepping and tick().
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
 import * as SH from '../superhub.js';
-import { ANCHOR, BASE, LATE, NOW, REF, at, day, diurnal, dur, fmt, hash, hhmm, local, pad, rng, setNow, setSnapshot, tm } from './clock.js?v=1';
-import { TERMINALS, prod, tank, term } from './catalog.js?v=1';
-import { TRANSFERS, derive, mark, srcsOf, stock } from './state.js?v=1';
-import { BLENDS, EXCEPTIONS, SAMPLES, SCHEDULE, TRACE, recipeFor } from './records.js?v=1';
-import { LOG } from './summary.js?v=1';
+import { ANCHOR, BASE, LATE, NOW, REF, at, day, diurnal, dur, fmt, grid, hash, hhmm, local, pad, rng, setNow, setSnapshot, tm } from './clock.js?v=2';
+import { TERMINALS, prod, tank, term } from './catalog.js?v=2';
+import { TRANSFERS, derive, mark, srcsOf, stock } from './state.js?v=2';
+import { BLENDS, EXCEPTIONS, MAINT, SAMPLES, SCHEDULE, TRACE, activeWO, pumpCount, recipeFor, woNote } from './records.js?v=2';
+import { LOG } from './summary.js?v=2';
 // ── Live clock (simulation only; no equipment is controlled) ───────────
 // The network runs in 5-minute slots. Product moves continuously; at every slot boundary new activity is
 // generated: vessels, truck loading, pipeline and hydrant runs, blends, lab results, releases and the odd
@@ -24,7 +24,10 @@ export const RON = { R90: 90, R92: 92, R95: 95, R98: 98 };
 export const LIVE = ['Scheduled', 'Delayed', 'In progress', 'Paused'];
 export const QUEUE = []; // follow-ups due later: samples after a receipt or blend
 export const busy = (t, id) => TRANSFERS.some(tr => tr.term === t.id && LIVE.includes(tr.state) && (tr.dst === id || srcsOf(tr).some(([x]) => x === id))) || BLENDS.some(b => b.term === t.id && (b.state === 'Scheduled' || b.state === 'In progress') && (b.dst === id || b.comps.some(c => c.tank === id)));
-export const free = (t, k) => k.status === 'Idle' && k.q === 'Released' && !busy(t, k.id);
+// a tank is free for new work when idle and released, and not being isolated for a work order (no new movements in the 6 h before it starts)
+export const free = (t, k) => k.status === 'Idle' && k.q === 'Released' && !busy(t, k.id) && !(k.wo && k.wo.state === 'Planned' && k.wo.start - 360 <= NOW);
+// the pump a new movement runs on: the preferred one, or the first pump in service when that one is out for a work order
+export const dutyPump = (t, pref) => { if (!activeWO(t.id, pref)) return pref; for (let i = 1; i <= pumpCount(t); i++) if (!activeWO(t.id, 'P-0' + i)) return 'P-0' + i; return pref; };
 export const room = k => k.hla - k.vol - 300;
 export const spare = k => stock(k).avail - 300;
 export const fill = t => { let v = 0, c = 0; t.tanks.forEach(k => { if (k.kind === 'product') { v += k.vol; c += k.nominal; } }); return c ? v / c : 0; };
@@ -44,7 +47,7 @@ export function begin(tr, ev) {
 }
 export function blendTransfer(b) {
   const done = b.comps.reduce((a, c) => a + (c.done || 0), 0), t = term(b.term);
-  const tr = { id: b.id, term: b.term, type: b.mode + ' blend', code: b.code, src: b.comps.map(c => c.tank).join(' + '), srcs: b.comps.map(c => [c.tank, c.qty / b.target]), dst: b.dst, pump: 'P-0' + (t.kind.startsWith('Aviation') ? 2 : t.tanks.length > 10 ? 4 : 3), planned: b.target, recv: Math.round(done), qty: done, flow: b.rate, flow0: b.rate, start: b.start, pauses: [], state: 'In progress', gen: b.gen };
+  const tr = { id: b.id, term: b.term, type: b.mode + ' blend', code: b.code, src: b.comps.map(c => c.tank).join(' + '), srcs: b.comps.map(c => [c.tank, c.qty / b.target]), dst: b.dst, pump: dutyPump(t, 'P-0' + pumpCount(t)), planned: b.target, recv: Math.round(done), qty: done, flow: b.rate, flow0: b.rate, start: b.start, pauses: [], state: 'In progress', gen: b.gen };
   const k = t.tanks.find(x => x.id === b.dst); if (k) { k.batch = b.id; k.q = 'Awaiting test results'; }
   TRANSFERS.push(tr); derive(tr); mark(tr);
 }
@@ -121,7 +124,7 @@ export function genVessel(t, s, r, berth, after) {
   const base = { id: trfId(t, s), term: t.id, vessel, voyage: 'V.' + between(r, 1000, 9999), berth, arm: 'MLA-' + bi, meter: 'FM-0' + bi, comp: pick(r, COTS), arrive, start, state: 'Scheduled', flow: null };
   if (t.shipOut && fill(t) > 0.55 && r() < 0.6) { // strategic storage also loads vessels out
     const k = t.tanks.filter(x => x.kind === 'product' && free(t, x) && spare(x) >= 6000).sort((a, b) => spare(b) - spare(a))[0]; if (!k) return;
-    add({ ...base, type: 'Ship loading', code: k.code, src: k.id, dst: `${berth} · ${vessel}`, node: 'ship', pump: 'P-01', planned: Math.min(Math.round(spare(k)), between(r, 8000, 20000)), flow0: between(r, 1200, 2000, 10), batch: k.batch });
+    add({ ...base, type: 'Ship loading', code: k.code, src: k.id, dst: `${berth} · ${vessel}`, node: 'ship', pump: dutyPump(t, 'P-01'), planned: Math.min(Math.round(spare(k)), between(r, 8000, 20000)), flow0: between(r, 1200, 2000, 10), batch: k.batch });
     return;
   }
   const ks = t.tanks.filter(k => k.code !== 'FAME' && free(t, k) && room(k) >= Math.max(800, k.nominal * 0.3)).sort((a, b) => room(b) / b.nominal - room(a) / a.nominal);
@@ -140,13 +143,13 @@ export function genTruck(t, s, r) {
   const a = starts.length ? (t.busy ? starts[Math.floor(r() * starts.length)] : starts[0]) : 0;
   const planned = Math.floor(Math.min(between(r, 240, 720), spare(k)) / truck) * truck; // a run of trucks off one tank, so tanks rotate between loading and receiving
   if (!a || planned < truck * 6) return;
-  add({ id: trfId(t, s), term: t.id, type: 'Truck dispatch', truck, code: k.code, src: k.id, dst: n === 1 ? `Gantry bay ${a}` : `Gantry bays ${a}–${a + n - 1}`, node: 'gantry', pump: pick(r, ['P-01', 'P-02']), planned, flow: flow0, flow0, start: s, state: 'In progress' });
+  add({ id: trfId(t, s), term: t.id, type: 'Truck dispatch', truck, code: k.code, src: k.id, dst: n === 1 ? `Gantry bay ${a}` : `Gantry bays ${a}–${a + n - 1}`, node: 'gantry', pump: dutyPump(t, pick(r, ['P-01', 'P-02'])), planned, flow: flow0, flow0, start: s, state: 'In progress' });
 }
 export function genFeed(t, s, r, node) { // hydrant or outbound pipeline, run back to back, rotating across tanks
   const k = pick(r, t.tanks.filter(x => x.kind === 'product' && free(t, x) && spare(x) >= 600).sort((a, b) => spare(b) - spare(a)).slice(0, 3)); if (!k) return;
   const size = Math.min(1, t.tanks.reduce((a, x) => a + x.nominal, 0) / 30000); // small airport depots draw less
   const flow0 = node === 'hydrant' ? Math.round(between(r, 150, 420) * size) : between(r, 280, 420);
-  add({ id: trfId(t, s), term: t.id, type: node === 'hydrant' ? 'Hydrant dispatch' : 'Pipeline dispatch', code: k.code, src: k.id, dst: node === 'hydrant' ? 'Hydrant network' : t.pipeOut, node, pump: node === 'hydrant' ? 'P-01' : 'P-02', planned: Math.min(Math.round(spare(k)), between(r, 800, 2500)), flow: flow0, flow0, start: s, state: 'In progress' });
+  add({ id: trfId(t, s), term: t.id, type: node === 'hydrant' ? 'Hydrant dispatch' : 'Pipeline dispatch', code: k.code, src: k.id, dst: node === 'hydrant' ? 'Hydrant network' : t.pipeOut, node, pump: dutyPump(t, node === 'hydrant' ? 'P-01' : 'P-02'), planned: Math.min(Math.round(spare(k)), between(r, 800, 2500)), flow: flow0, flow0, start: s, state: 'In progress' });
 }
 export function genInflow(t, s, r, type, comp) { // pipeline or road receipt into the emptiest tank; comp: bio components by road
   const k = t.tanks.filter(x => (comp ? x.code === comp : x.kind === 'product') && free(t, x) && room(x) >= (comp ? 400 : Math.max(300, x.nominal * 0.25))).sort((a, b) => a.vol / a.nominal - b.vol / b.nominal)[0]; if (!k) return;
@@ -186,6 +189,70 @@ export function bayFault(t, s, r, ev) { // a loading arm fault isolates one gant
   EXCEPTIONS.unshift(e); ev.push(`${t.name} gantry bay ${bay} out of service · loading arm repair.`);
   QUEUE.push({ at: s + between(r, 30, 120, 5), run: at => { if (e.status === 'Resolved') return; e.status = 'Resolved'; e.ack = e.ack || { by: 'Maintenance technician', at: s + 5 }; e.res = { by: 'Maintenance technician', at, note: 'Loading arm repaired; bay returned to service.' }; } });
 }
+// ── Maintenance: work orders that take tanks and pumps out of service ───
+// Planned once per run (seeded from the run, so every device has the same plan): one or two tanks per larger terminal,
+// some already drained and under inspection, the rest planned over the next days, and one to three pump work orders in
+// sequence (never two pumps out at once). The story's PLM T-15 inspection and P-03 seal replacement are work orders too.
+export const TANK_DRAINED = ['Internal inspection (API 653)', 'Floor scan and coating repair', 'Internal inspection and sludge removal'];
+export const TANK_SCOPES = ['Roof seal replacement', 'Radar gauge and high-level switch proof test', 'Shell nozzle and valve overhaul', 'External inspection and CP survey'];
+export const PUMP_SCOPES = ['Mechanical seal replacement', 'Bearing replacement and alignment', 'Vibration analysis and coupling check', 'Motor insulation test and overhaul', 'Impeller and wear-ring inspection'];
+const woState = w => w.end <= NOW ? 'Completed' : w.start <= NOW ? 'In progress' : 'Planned';
+export function planMaint() {
+  const yy = ymd(REF).slice(0, 2);
+  TERMINALS.forEach(t => {
+    if (t.superhub) return;
+    const r = R('wo|' + t.id), hour = m => grid(m, 60, t.tz); let n = 1000 + Math.floor(r() * 8000);
+    const mk = (kind, asset, scope, start, end) => { n += 1 + Math.floor(r() * 37); const w = { id: `WO-${t.id}-${yy}-${n}`, term: t.id, kind, asset, scope, start, end }; w.state = woState(w); MAINT.push(w); return w; };
+    // tanks: never one the story uses, and never the last two in service for a product
+    const ref = new Set(), scan = o => (JSON.stringify(o).match(/T-\d\d/g) || []).forEach(x => ref.add(x));
+    [TRANSFERS, BLENDS, SAMPLES, EXCEPTIONS].forEach(L => L.filter(x => x.term === t.id).forEach(scan)); if (SCHEDULE[t.id]) scan(SCHEDULE[t.id]);
+    if (t.id === 'PLM') for (let i = 1; i <= 16; i++) ref.add('T-' + pad(i));
+    const tankWO = (k, w) => { k.wo = w; if (w.state === 'In progress') Object.assign(k, { status: 'Out of service', reserved: 0 }); k.note = woNote(w); };
+    let want = t.tanks.length >= 8 ? (r() < 0.5 ? 2 : 1) : t.tanks.length >= 5 ? (r() < 0.6 ? 1 : 0) : 0;
+    if (t.id === 'PLM') { tankWO(tank('PLM', 'T-15'), mk('tank', 'T-15', 'Internal inspection (API 653)', -2880, 7200)); want--; }
+    for (let i = 0; i < want; i++) {
+      const ks = t.tanks.filter(k => k.kind === 'product' && k.status === 'Idle' && k.q === 'Released' && !k.alarm && !k.wo && !ref.has(k.id) && !busy(t, k.id) && t.tanks.filter(x => x.code === k.code && x.status !== 'Out of service' && !x.wo).length >= 3);
+      const k = pick(r, ks); if (!k) break;
+      if (i === 0 && r() < 0.6) { // drained and under inspection now
+        const w = mk('tank', k.id, pick(r, TANK_DRAINED), hour(REF - between(r, 1440, 5760, 60)), hour(REF + between(r, 600, 5040, 60)));
+        Object.assign(k, { vol: Math.round(k.heel * (0.15 + r() * 0.35)), batch: null, water: null }); tankWO(k, w);
+      } else { const s0 = hour(REF + between(r, 360, 4320, 60)); tankWO(k, mk('tank', k.id, pick(r, TANK_SCOPES), s0, s0 + between(r, 480, 2160, 60))); }
+    }
+    // pumps: one at a time, a pump busy at the start of the run is planned for later
+    const np = pumpCount(t), inUse = id => TRANSFERS.some(tr => tr.term === t.id && tr.active && tr.pump === id), fixed = [];
+    if (t.id === 'PLM') fixed.push(mk('pump', 'P-03', 'Mechanical seal replacement', 1740, 2100));
+    let cur = REF - between(r, 360, 1800, 60);
+    for (let i = 0, m = 1 + Math.floor(r() * 3); i < m; i++) { // a different pump each time
+      const left = Array.from({ length: np }, (_, k) => 'P-0' + (k + 1)).filter(id => !fixed.some(f => f.asset === id)); if (!left.length) break;
+      const p = pick(r, left), d = between(r, 240, 960, 60);
+      let s0 = hour(cur); if (s0 <= REF && inUse(p)) s0 = hour(REF + between(r, 180, 720, 60));
+      fixed.forEach(f => { if (s0 < f.end + 120 && s0 + d > f.start - 120) s0 = hour(f.end + 240); });
+      fixed.push(mk('pump', p, pick(r, PUMP_SCOPES), s0, s0 + d)); cur = s0 + d + between(r, 240, 1440, 60);
+    }
+  });
+}
+// slot boundary: work orders start when their equipment is free and hand it back when done
+export function stepMaint(s, ev) {
+  MAINT.forEach(w => {
+    const t = term(w.term), k = w.kind === 'tank' ? t.tanks.find(x => x.id === w.asset) : null;
+    if (w.state === 'Planned' && w.start <= s) {
+      if (k && (k.status !== 'Idle' || busy(t, k.id))) return; // isolation waits until the tank's last movement ends
+      if (s > w.start) { const d = w.end - w.start; if (w.planned0 == null) w.planned0 = w.start; w.start = s; w.end = s + d; }
+      w.state = 'In progress';
+      if (k) { k.status = 'Out of service'; k.wo = w; k.reserved = 0; }
+      else TRANSFERS.forEach(tr => { if (tr.term === t.id && tr.pump === w.asset && !tr.ext && (tr.active || tr.state === 'Scheduled')) tr.pump = dutyPump(t, w.asset); }); // duty changed over to a pump in service
+      ev.push(`${t.name} ${w.asset} out of service · ${w.id} ${w.scope.toLowerCase()}.`);
+    }
+    if (w.state === 'In progress' && w.end <= s) {
+      w.state = 'Completed';
+      if (k && k.status === 'Out of service') k.status = 'Idle';
+      ev.push(`${t.name} ${w.asset} back in service · ${w.id} completed.`);
+    }
+    if (k && w.state !== 'In progress') { const nx = MAINT.filter(x => x.term === w.term && x.asset === w.asset && x.state !== 'Completed').sort((a, b) => a.start - b.start)[0]; k.wo = nx || null; if (nx) k.note = woNote(nx); else if (k.wo == null && /^WO-/.test(k.note || '')) delete k.note; }
+    else if (k) k.note = woNote(w);
+  });
+}
+
 // story alarms that clear on their own: swell at Biak eases, the Sambu meter comes back
 export const CLEARS = [
   ['EX-3107', REF + 300, 'D. Rumbewas', 'Swell below berthing limit; Berth 1 reopened.'],
@@ -196,6 +263,7 @@ export const prune = (a, old) => { for (let i = a.length - 1; i >= 0; i--) if (o
 // slot boundary: follow-ups, quality, alarms and new activity
 export function generate(s, ev) {
   QUEUE.sort((a, b) => a.at - b.at); while (QUEUE.length && QUEUE[0].at <= s) QUEUE.shift().run(s);
+  stepMaint(s, ev);
   CLEARS.forEach(([id, at, by, note, fix]) => { const e = EXCEPTIONS.find(x => x.id === id); if (e && e.status !== 'Resolved' && s >= at) { e.status = 'Resolved'; e.ack = e.ack || { by, at }; e.res = { by, at: s, note }; if (fix) fix(); } });
   TRANSFERS.forEach(tr => {
     if (tr.ext) return; // superhub records are run by the superhub
@@ -205,6 +273,15 @@ export function generate(s, ev) {
     }
     if (tr.state === 'Paused' && tr.resumeAt == null) tr.resumeAt = Math.max(s + 30, (tr.pauses.find(p => p[1] == null) || [s])[0] + between(R('rs' + tr.id), 150, 300, 5));
     if (tr.marine && tr.state === 'In progress' && tr.meterLost == null) { const r = R(`trip|${tr.id}|${s}`); if (r() < 0.004) trip(tr, s, r, ev); }
+  });
+  // a ship due alongside in the next slot waits at anchorage while another ship still occupies its berth (a berth conflict on
+  // the ship schedule until then): its start moves to half an hour after the other ship's expected completion
+  TRANSFERS.forEach(tr => {
+    if (tr.ext || tr.state !== 'Scheduled' || !tr.berth || !tr.vessel || tr.start > s + SLOT) return;
+    const occ = TRANSFERS.find(x => x !== tr && !x.ext && x.term === tr.term && x.berth === tr.berth && x.vessel && (x.state === 'In progress' || x.state === 'Paused')); if (!occ) return;
+    const left = Math.max(0, occ.planned - (occ.qty || 0)), end = occ.etaMin != null ? occ.etaMin : Math.max(s, occ.resumeAt ?? s + 60) + left / Math.max(100, occ.flow0 || occ.lastFlow || occ.planned / 10) * 60;
+    const t = term(tr.term); if (tr.heldBy !== occ.id) ev.push(`${tr.vessel} holding at anchorage · ${tr.berth} at ${t.name} occupied by ${occ.vessel} until about ${tm(end, t.tz)}.`);
+    tr.heldBy = occ.id; tr.start = Math.max(s + 2 * SLOT, Math.ceil((end + 30) / SLOT) * SLOT);
   });
   SAMPLES.forEach(smp => {
     if (smp.decision !== 'Pending') return;
@@ -317,4 +394,5 @@ export const HUB = SH.createSuperhub({
 });
 LATE.HUB = HUB;
 TERMINALS.forEach(t => t.tanks.forEach(k => { k.temp0 = k.temp; }));
+planMaint(); // this run's maintenance plan, before the clock catches up
 tick(); // catch up from the reference moment to the real clock

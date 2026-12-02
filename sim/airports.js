@@ -1,9 +1,9 @@
 // Airports served by the aviation fuel terminals.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { NOW, hashStr, seeded } from './clock.js?v=1';
-import { prod } from './catalog.js?v=1';
-import { TRANSFERS } from './state.js?v=1';
-import { equipment } from './records.js?v=1';
+import { NOW, hashStr, seeded } from './clock.js?v=2';
+import { prod } from './catalog.js?v=2';
+import { TRANSFERS } from './state.js?v=2';
+import { equipment } from './records.js?v=2';
 // ── Airports served by the aviation fuel terminals ──
 // Terminals, aprons, stand naming and which aprons the hydrant serves follow public sources (operator and Pertamina
 // statements, AIP extracts, press); stand counts marked est. are estimates. Uplifts, registrations and timing are simulated.

@@ -1,10 +1,10 @@
 // Bay detail: trucks at the gantry and unloading bays, ships at the berths.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { DIURNAL, NOW, clockMin, day, dayNo, hashStr, pad, seeded } from './clock.js?v=1';
-import { prod, term } from './catalog.js?v=1';
-import { TRANSFERS, vcf } from './state.js?v=1';
-import { EXCEPTIONS } from './records.js?v=1';
-import { fill, seq } from './engine.js?v=1';
+import { DIURNAL, NOW, clockMin, day, dayNo, hashStr, pad, seeded } from './clock.js?v=2';
+import { prod, term } from './catalog.js?v=2';
+import { TRANSFERS, vcf } from './state.js?v=2';
+import { EXCEPTIONS } from './records.js?v=2';
+import { fill, seq } from './engine.js?v=2';
 // ── Bay detail: the trucks at each gantry or unloading bay, and the ships at the berths ─────────────────
 // Derived from the live transfer and seeded by its id, so every device shows the same truck at the same bay
 // at the same moment. Plates, transporters, suppliers and destinations are made up for the simulation.
@@ -47,7 +47,7 @@ export function baySlot(tr, t, bay, idx, nb) {
   const minsLeft = phase === 'Loading' || phase === 'Unloading' ? Math.round((1 - frac) * fill) + disc : phase.startsWith('Earth') ? Math.round(conn - ph + fill + disc) : phase === 'Pulling in' ? Math.round(cycle - ph) : Math.max(1, Math.round(cycle - ph));
   return {
     bay, label: unload ? `U${bay}` : `Bay ${bay}`, arm: unload ? `UH-${pad(bay)}` : `LA-${pad(bay)}`, meter: unload ? `FM-U${bay}` : `FM-G${pad(bay)}`, bcu: unload ? null : `BCU-${pad(bay)}`,
-    phase, frac, fault: fault ? fault.what : null, stopped, seq: seq + 1,
+    phase, frac, fault: fault ? fault.what : null, stopped, seq: seq + 1, inBay: Math.max(0, Math.round(ph)), cycle,
     truck: { plate: plate(t, r), size, comps: comp, active, haulier: unload ? sup[0] : HAULIERS[Math.floor(r() * HAULIERS.length)], origin: unload ? sup[1] : null,
       order: unload ? `PO ${2600 + Math.floor(r() * 99)}-${10000 + Math.floor(r() * 89999)}` : `LO ${2612}-${10000 + Math.floor(r() * 89999)}`,
       dest: unload ? `Tank ${tr.dst}` : `SPBU ${SPBU[t.id] || '31'}.${100 + Math.floor(r() * 899)}.${pad(Math.floor(r() * 99))}`,
