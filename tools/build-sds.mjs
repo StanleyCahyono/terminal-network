@@ -3,7 +3,7 @@
 // Optional: node tools/build-sds.mjs R92 MSX-15W40   builds only those codes.
 // Uses the Chromium that Playwright drives (A4, header and "Page X of N" footer on every page).
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -19,13 +19,14 @@ const { sdsFor, sdsPdf } = await import(url('sds.js'));
 const only = process.argv.slice(2), codes = sdsDocCodes(D, ALL).filter(c => !only.length || only.includes(c));
 const out = join(root, 'sds'); mkdirSync(out, { recursive: true });
 const date = process.env.SDS_DATE || new Date().toISOString().slice(0, 10);
+const logo = 'data:image/png;base64,' + readFileSync(join(root, 'assets/logo-sds.png')).toString('base64'); // the red flame, on every page
 const browser = await chromium.launch();
 const ctx = await browser.newContext();
 let done = 0;
 async function worker(list) {
   const page = await ctx.newPage();
   for (const code of list) {
-    const html = sdsDocHtml(code, D, { date }), ch = sdsDocChrome(code, D);
+    const html = sdsDocHtml(code, D, { date }), ch = sdsDocChrome(code, D, { logo });
     await page.setContent(html, { waitUntil: 'load' });
     const file = join(root, sdsPdf(code).split('/').map(decodeURIComponent).join('/'));
     await page.pdf({ path: file, format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: ch.header, footerTemplate: ch.footer, margin: { top: '30mm', bottom: '20mm', left: '16mm', right: '16mm' }, preferCSSPageSize: false });
