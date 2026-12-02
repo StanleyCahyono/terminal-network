@@ -3,6 +3,7 @@
 // line-up, pumps that turn while they run, and each live movement flowing in its product colour.
 // Every label is fitted with real text measurement, so labels never collide; elements carry stable keys so selection,
 // hover and live updates transition smoothly instead of being re-created.
+import { SITES } from './sites.js';
 const MONO = "'Hanken Grotesk', sans-serif", SANS = "'Hanken Grotesk', sans-serif";
 const PAL = {
   light: { bg: '#e9ebed', land: '#f3f4f5', fence: '#b7bcc2', road: '#e1e3e6', roadLine: '#c3c7cc', grid: '#d9dbde', bund: '#e8e9eb', bundBd: '#cfd1d5', water: '#dfe7ec', wave: '#c6d3db', waterBd: '#b9c6cf', quay: '#d9dadd', pipe: '#b3b8be', head: '#9aa0a7', act: '#2f353b', sel: '#3e6ae1', selSoft: 'rgba(62,106,225,.13)', selSoft0: 'rgba(62,106,225,0)', pause: '#c27a00', txt: '#171a20', txt2: '#3a3d42', mute: '#5c5e62', faint: '#868a90', shell: '#ffffff', shellBd: '#6b7077', shellA: '#e3e5e8', shellB: '#ffffff', shellC: '#d3d6da', deck: '#c9ccd1', liquidA: 0.82, eq: '#ffffff', eqBd: '#6b7077', run: '#171a20', warn: '#c27a00', crit: '#cf3b2e', ok: '#1f9d55', hatch: 'rgba(23,26,32,.26)', hullFill: '#f6f6f7', ringTrack: '#dcdfe2', building: '#e6e8eb', bayLine: '#d4d6d9', truck: '#5c5e62', pulse: '#ffffff', waterLvl: '#5a7d99' },
@@ -157,6 +158,7 @@ export function layout(D, t, opt = {}) {
 // one scale (px per metre) fits the widest row, so tank sizes compare truthfully across the terminal.
 const ROADW = 24, RACK0 = 404, RACK1 = 474, PROW = [{ y0: 66, y1: RACK0 - 14 }, { y0: RACK1 + 14, y1: UY - 66 }];
 function planGeometry(D, t, L, rowsB) {
+  if (SITES[t.id]) return planReal(D, t, L, rowsB, SITES[t.id]);
   const geo = rowsB.map(row => row.map(b => { const ks = b.tanks.map(id => t.tanks.find(z => z.id === id)), n = ks.length, cols = n <= 2 ? n : Math.ceil(n / 2), rows = n <= 2 ? 1 : 2, dm = Math.max(...ks.map(k => k.diam)), cell = dm * 1.55, mg = dm * 0.32;
     return { b, ks, n, cols, rows, cell, mg, wm: cols * cell + 2 * mg, hm: rows * cell + 2 * mg }; }));
   let sc = Infinity;
@@ -181,6 +183,102 @@ function planGeometry(D, t, L, rowsB) {
     });
   });
   L.tanks = tanks;
+}
+
+// ── true site layout: the terminal's real tanks (positions and diameters from OpenStreetMap, see sites.js) ──
+// The real farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut (or, for a long strip,
+// folded in two), at one scale in metres. Modelled tanks take the largest real tanks, bund by bund from left to right;
+// real tanks the model does not carry are drawn faintly. Where the map has fewer tanks than the model, the rest are
+// placed on a fire-spaced grid beside the mapped ones and counted as approximate.
+const hull = P => { const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1)); };
+const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+function planReal(D, t, L, rowsB, S) {
+  const need = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0)), nSim = need[0] + need[1];
+  const ds = t.tanks.map(k => k.diam).sort((a, b) => a - b), medD = ds[ds.length >> 1];
+  let cand = S.t.map(([x, y, d], i) => ({ x, y, d, i, est: false }));
+  if (cand.length < nSim) {
+    const P = S.o.length > 2 ? S.o : null, pts = cand.length ? cand : (P || [[0, 0]]).map(([x, y]) => ({ x, y }));
+    const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length, sp = medD * 1.75, grid = [];
+    const xs = (P || pts.map(p => [p.x, p.y])).map(p => p[0]), ys = (P || pts.map(p => [p.x, p.y])).map(p => p[1]);
+    const gx0 = Math.min(...xs) - (P ? 0 : sp * 4), gx1 = Math.max(...xs) + (P ? 0 : sp * 4), gy0 = Math.min(...ys) - (P ? 0 : sp * 4), gy1 = Math.max(...ys) + (P ? 0 : sp * 4);
+    for (let r = 0, y = gy0 + sp / 2; y < gy1; y += sp * 0.87, r++) for (let x = gx0 + sp / 2 + (r % 2 ? sp / 2 : 0); x < gx1; x += sp) {
+      if (P && !inPoly(x, y, P)) continue;
+      if (P && P.some(([px, py]) => Math.hypot(px - x, py - y) < medD)) continue;
+      if (cand.some(c => Math.hypot(c.x - x, c.y - y) < c.d / 2 + medD * 1.1)) continue;
+      grid.push({ x, y, d: medD, est: true, k2: Math.hypot(x - mx, y - my) });
+    }
+    grid.sort((a, b) => a.k2 - b.k2); cand = cand.concat(grid.slice(0, nSim - cand.length));
+  }
+  const N = cand.length, fr = c => c.d / 2;
+  // two ways to make two rows: cut across (rows keep their true offset) or fold a long strip end to end
+  const option = fold => {
+    const srt = cand.slice().sort((a, b) => fold ? a.x - b.x : a.y - b.y), roomY = [RACK0 - 18 - 72, UY - 92 - (RACK1 + 18)];
+    const ext = (a, f) => a.length ? [Math.min(...a.map(c => c[f] - fr(c))), Math.max(...a.map(c => c[f] + fr(c)))] : [0, 0];
+    let best = null;
+    // the cut that gives the largest common scale, then the widest natural gap (a road between tank groups)
+    for (let k = need[0]; k <= N - need[1]; k++) {
+      const rows = [srt.slice(0, k), srt.slice(k)], xr = fold ? rows.map(r => ext(r, 'x')) : [ext(cand, 'x'), ext(cand, 'x')], yr = rows.map(r => ext(r, 'y'));
+      const sc = Math.min(4.2, ...xr.map(([a, b]) => (TX1 - TX0 - 24) / Math.max(1, b - a)), ...yr.map(([a, b], i) => roomY[i] / Math.max(1, b - a)));
+      const g = k > 0 && k < N ? (fold ? srt[k].x - srt[k - 1].x : (srt[k].y - fr(srt[k])) - (srt[k - 1].y + fr(srt[k - 1]))) : 0, sel = rows.map((r, i) => r.map(c => c.d).sort((a, b) => b - a).slice(0, need[i])).flat(), minD = Math.min(...sel), meanD = sel.reduce((a, d) => a + d, 0) / sel.length, score = sc * (meanD + minD) * (1 + Math.min(0.4, Math.max(0, g) / 150));
+      if (!best || score > best.score) best = { fold, rows, xr, yr, sc, score };
+    }
+    return best;
+  };
+  const A = option(false), B = option(true), O = B.sc > A.sc * 1.3 ? B : A, sc = O.sc;
+  const X = (c, ri) => (TX0 + TX1) / 2 + (c.x - (O.xr[ri][0] + O.xr[ri][1]) / 2) * sc;
+  const Y = (c, ri) => ri === 0 ? RACK0 - 18 + (c.y - O.yr[0][1]) * sc : RACK1 + 18 + (c.y - O.yr[1][0]) * sc;
+  const tanks = {}, extra = [], bunds = []; let enlarged = false;
+  O.rows.forEach((row, ri) => {
+    // the modelled tanks take a compact group of the larger real tanks (the model covers one operating block)
+    const n = need[ri], dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y); let pick = row.slice(), bestC = Infinity;
+    if (row.length > n) row.forEach(s0 => { const g = row.slice().sort((a, c) => dist(a, s0) - dist(c, s0)).slice(0, n), cost = g.reduce((a, c) => a + dist(c, s0), 0) / (n * medD) - g.reduce((a, c) => a + c.d, 0) / (n * medD) * 10 + g.filter(c => c.est).length * 0.5; if (cost < bestC) { bestC = cost; pick = g; } });
+    const taken = new Set(pick);
+    row.forEach(c => { if (!taken.has(c)) extra.push({ cx: X(c, ri), cy: Y(c, ri), r: c.d / 2 * sc, d: c.d, row: ri }); });
+    // bunds take compact clusters, left to right: the leftmost free tank and its nearest free neighbours
+    const free = pick.slice(), order = [];
+    rowsB[ri].forEach(b => { free.sort((a, c) => a.x - c.x); const seed = free[0], grp = free.slice().sort((a, c) => Math.hypot(a.x - seed.x, a.y - seed.y) - Math.hypot(c.x - seed.x, c.y - seed.y)).slice(0, b.tanks.length);
+      grp.sort((a, c) => a.x - c.x || a.y - c.y).forEach(c => { order.push(c); free.splice(free.indexOf(c), 1); }); });
+    const ks = rowsB[ri].flatMap(b => b.tanks.map(id => t.tanks.find(z => z.id === id)));
+    ks.forEach((k, i) => { const c = order[i], r = c.d / 2 * sc, cx = X(c, ri), cy = Y(c, ri); tanks[k.id] = { k, cx, cy, r, row: ri, dm: c.d, est: c.est, x0: cx - r, x1: cx + r, top: cy - r, base: cy + r, tw: 2 * r, th: 2 * r, slot: 2 * r + 10, s0: cx - r - 5 }; });
+    // legibility floor: a tank too small to read at this scale is drawn larger, and its neighbours are eased apart
+    // just enough to keep the fire gap (positions stay true to within a few metres)
+    const rowT = ks.map(k => tanks[k.id]), rowX = extra.filter(e => e.row === ri), items = rowT.concat(rowX), RMIN = 13;
+    rowT.forEach(a => { if (a.r < RMIN) { a.r = RMIN; enlarged = true; } });
+    for (let it = 0; it < 40; it++) { let moved = false;
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const p = items[i], q = items[j], need2 = p.r + q.r + (p.k && q.k ? 18 : 6); let dx = q.cx - p.cx, dy = q.cy - p.cy, dd = Math.hypot(dx, dy);
+        if (dd >= need2) continue; if (dd < 0.01) { dx = 1; dy = 0; dd = 1; } const m = (need2 - dd) / 2; p.cx -= dx / dd * m; p.cy -= dy / dd * m; q.cx += dx / dd * m; q.cy += dy / dd * m; moved = true; }
+      items.forEach(a => { a.cy = ri === 0 ? Math.min(a.cy, RACK0 - 18 - a.r) : Math.max(a.cy, RACK1 + 18 + a.r); });
+      if (!moved) break; }
+    rowT.forEach(a => Object.assign(a, { x0: a.cx - a.r, x1: a.cx + a.r, top: a.cy - a.r, base: a.cy + a.r, tw: 2 * a.r, th: 2 * a.r, slot: 2 * a.r + 10, s0: a.cx - a.r - 5 }));
+    rowsB[ri].forEach(b => {
+      const as = b.tanks.map(id => tanks[id]), pad = Math.max(7, 0.28 * Math.max(...as.map(a => a.dm)) * sc), ks2 = as.map(a => a.k);
+      let x0 = Math.min(...as.map(a => a.x0)) - pad, x1 = Math.max(...as.map(a => a.x1)) + pad, y0 = Math.min(...as.map(a => a.top)) - pad, y1 = Math.max(...as.map(a => a.base)) + pad;
+      if (ri === 0) y1 = Math.min(y1, RACK0 - 8); else y0 = Math.max(y0, RACK1 + 8);
+      // the bund wall follows its tanks: the convex hull of the shells plus the fire gap, kept off the rack road
+      const hp = []; as.forEach(a => { for (let j = 0; j < 20; j++) { const an = j / 20 * Math.PI * 2; hp.push([a.cx + Math.cos(an) * (a.r + pad), Math.max(ri === 1 ? RACK1 + 8 : -1e4, Math.min(ri === 0 ? RACK0 - 8 : 1e4, a.cy + Math.sin(an) * (a.r + pad)))]); } });
+      bunds.push({ id: b.id, hull: hull(hp), x: x0, y: y0, w: x1 - x0, h: y1 - y0, row: ri, cols: 1, rows: 1, cell: 0, mg: 0, codes: [...new Set(ks2.map(k => D.prod(k.code).short))], nom: ks2.reduce((a, k) => a + k.nominal, 0), n: ks2.length });
+    });
+  });
+  // each tank's line leaves on the rack side, or runs out beside the shell to the nearest clear lane between tanks
+  const obst = Object.values(tanks).map(a => ({ cx: a.cx, cy: a.cy, r: a.r, row: a.row })).concat(extra);
+  Object.values(tanks).forEach(a => {
+    const dir = a.row === 0 ? 1 : -1, b = bunds.find(z => z.id === t.bunds.find(bb => bb.tanks.includes(a.k.id)).id), edge = a.row === 0 ? b.y + b.h : b.y;
+    const blocked = x => obst.some(o => o.row === a.row && (o.cy - a.cy) * dir > 1 && Math.abs(o.cx - x) < o.r + 3);
+    const lanes = [0, 1, -1, 1.6, -1.6, 2.4, -2.4].map(f => f ? a.cx + Math.sign(f) * (a.r + 5 + (Math.abs(f) - 1) * 12) : a.cx);
+    const lane = lanes.find(x => !blocked(x)) ?? a.cx, side = lane !== a.cx;
+    Object.assign(a, { gapX: lane, far: side, nozX: side ? a.cx + Math.sign(lane - a.cx) * a.r : a.cx, nozY: side ? a.cy : a.cy + dir * a.r, edge });
+  });
+  // the site boundary, mapped with the same cut (drawn only when the cut is clean)
+  let outline = null;
+  if (!O.fold && S.o.length > 2 && O.yr[0][1] < O.yr[1][0]) {
+    const ya = O.yr[0][1], yb = O.yr[1][0];
+    outline = S.o.map(([x, y]) => { const sx = (TX0 + TX1) / 2 + (x - (O.xr[0][0] + O.xr[0][1]) / 2) * sc; const sy = y <= ya ? RACK0 - 18 + (y - ya) * sc : y >= yb ? RACK1 + 18 + (y - yb) * sc : RACK0 - 18 + (y - ya) / (yb - ya) * (RACK1 - RACK0 + 36); return [sx, sy]; });
+  }
+  const nEst = Object.values(tanks).filter(a => a.est).length;
+  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
 }
 
 export function route(L, tr) {
@@ -268,7 +366,11 @@ export function render(h, D, t, L, o) {
     rd('r-rack', M1X - 6, RACK0 + 2, M2X + 30 - M1X, RACK1 - RACK0 - 4);
     K.push(h('line', { key: 'r-cl', x1: M1X + 30, x2: M2X, y1: (RACK0 + RACK1) / 2 + 22, y2: (RACK0 + RACK1) / 2 + 22, stroke: C.roadLine, strokeWidth: 1, strokeDasharray: '10 8' }));
     L.farm = [fx, fy, fX + 16, fY + 16];
-    PB.forEach((b, i) => { const nx = (PB[i + 1] && PB[i + 1].row === b.row) ? PB[i + 1] : null; if (nx) rd('r-gap' + i, b.x + b.w + 4, b.row === 0 ? fy : RACK1 - 4, ROADW - 8, b.row === 0 ? RACK0 + 4 - fy : fY + 6 - RACK1); });
+    if (!L.real) PB.forEach((b, i) => { const nx = (PB[i + 1] && PB[i + 1].row === b.row) ? PB[i + 1] : null; if (nx) rd('r-gap' + i, b.x + b.w + 4, b.row === 0 ? fy : RACK1 - 4, ROADW - 8, b.row === 0 ? RACK0 + 4 - fy : fY + 6 - RACK1); });
+    // the real site boundary (OpenStreetMap), clipped to the farm, and the mapped tanks this model does not carry
+    if (L.real && L.real.outline) K.push(h('clipPath', { key: 'site-clip', id: 'scSite-' + t.id }, h('rect', { x: M1X - 20, y: 14, width: M2X - M1X + 60, height: UY - 34, rx: 18 })),
+      h('path', { key: 'site', d: 'M' + L.real.outline.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z', fill: 'none', stroke: C.fence, strokeWidth: 1.4, strokeDasharray: '7 4', clipPath: `url(#scSite-${t.id})` }, h('title', null, 'Site boundary · OpenStreetMap')));
+    if (L.real) L.real.extra.forEach((e, i) => K.push(h('g', { key: 'xt' + i }, h('circle', { cx: e.cx, cy: e.cy, r: e.r, fill: C.bund, stroke: C.faint, strokeWidth: 1, strokeDasharray: '3 2.5' }), h('title', null, `Mapped tank · Ø ${Math.round(e.d)} m · not in this model (additive, slop, water or another operator's)`))));
     // rack sleepers along the central road (fine detail)
     K.push(h('g', { key: 'sleepers', style: FINE }, ...Array.from({ length: Math.floor((M2X - M1X) / 16) }, (_, i) => h('line', { key: i, x1: M1X + 14 + i * 16, x2: M1X + 14 + i * 16, y1: RY - 8, y2: DY + 8, stroke: C.bundBd, strokeWidth: 0.8 }))));
   }
@@ -379,17 +481,22 @@ export function render(h, D, t, L, o) {
 
   const tanksArr = Object.values(L.tanks);
   cached('B', () => {
+  const bundTitles = [];
   if (plan) (L.planBunds || []).forEach(b => {
     // bund wall (double line for its thickness), low intermediate walls between tank pairs, stair crossings on the road side
-    K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4 }));
-    K.push(h('rect', { key: 'bundi-' + b.id, x: b.x + 3.5, y: b.y + 3.5, width: b.w - 7, height: b.h - 7, rx: 5, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.8 }));
+    if (b.hull) { const d = 'M' + b.hull.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z'; K.push(h('path', { key: 'bund-' + b.id, d, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4, strokeLinejoin: 'round' }), h('path', { key: 'bundi-' + b.id, d, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.8, transform: `translate(${b.x + b.w / 2} ${b.y + b.h / 2}) scale(${((b.w - 7) / b.w).toFixed(4)} ${((b.h - 7) / b.h).toFixed(4)}) translate(${-(b.x + b.w / 2)} ${-(b.y + b.h / 2)})` })); }
+    else { K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4 }));
+    K.push(h('rect', { key: 'bundi-' + b.id, x: b.x + 3.5, y: b.y + 3.5, width: b.w - 7, height: b.h - 7, rx: 5, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.8 })); }
     for (let c = 1; c < b.cols; c++) K.push(h('line', { key: 'bw-' + b.id + c, x1: b.x + b.mg + b.cell * c, x2: b.x + b.mg + b.cell * c, y1: b.y + 8, y2: b.y + b.h - 8, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
     if (b.rows === 2) K.push(h('line', { key: 'bh-' + b.id, x1: b.x + 8, x2: b.x + b.w - 8, y1: b.y + b.mg + b.cell, y2: b.y + b.mg + b.cell, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
-    const ey = b.row === 0 ? b.y + b.h : b.y; [0.2, 0.8].forEach((f, i) => K.push(h('rect', { key: 'st-' + b.id + i, x: b.x + b.w * f - 4, y: ey - 3, width: 8, height: 6, rx: 1.5, fill: C.land, stroke: C.bundBd, strokeWidth: 0.8 })));
-    const ty = b.row === 0 ? b.y - 9 : b.y + b.h + 17, title = `Bund ${b.id}`, w0 = textW(title, 12.5, 600);
-    K.push(T('bundt-' + b.id, b.x, ty, title, { fill: C.txt, fontWeight: 600, fontSize: 12.5 }));
-    const sub = pick([`${b.codes.join(' / ')} · ${b.n} tank${b.n === 1 ? '' : 's'} · ${D.fmt(b.nom)} kL`, `${b.codes.join(' / ')} · ${D.fmt(b.nom)} kL`, b.codes.join(' / ')], b.w - w0 - 10, [11.5]);
-    if (sub.s) K.push(T('bunds-' + b.id, b.x + w0 + 8, ty, sub.s, { fontSize: 11.5 }));
+    const ey = b.row === 0 ? b.y + b.h : b.y; if (!b.hull) [0.2, 0.8].forEach((f, i) => K.push(h('rect', { key: 'st-' + b.id + i, x: b.x + b.w * f - 4, y: ey - 3, width: 8, height: 6, rx: 1.5, fill: C.land, stroke: C.bundBd, strokeWidth: 0.8 })));
+    let ty = b.row === 0 ? b.y - 9 : b.y + b.h + 17, tx0 = b.x; const title = `Bund ${b.id}`, w0 = textW(title, 12.5, 600);
+    const sub = pick([`${b.codes.join(' / ')} · ${b.n} tank${b.n === 1 ? '' : 's'} · ${D.fmt(b.nom)} kL`, `${b.codes.join(' / ')} · ${D.fmt(b.nom)} kL`, b.codes.join(' / ')], Math.max(b.w, b.hull ? 260 : 0) - w0 - 10, [11.5]);
+    // titles of irregular (true layout) bunds step aside rather than overprint a neighbour's title or tanks
+    if (b.hull) { const wT = w0 + (sub.s ? 8 + textW(sub.s, 11.5) : 0), clash = (x, y) => bundTitles.some(q => x < q[2] && x + wT > q[0] && y - 13 < q[3] && y + 3 > q[1]) || tanksArr.some(a => x < a.x1 + 6 && x + wT > a.x0 - 6 && y - 13 < a.base + 4 && y + 3 > a.top - 22);
+      const tries = [[b.x, ty], [b.x + b.w - wT, ty], [b.x, ty + (b.row === 0 ? -16 : 16)], [b.x + b.w - wT, ty + (b.row === 0 ? -16 : 16)]], ok = tries.find(([x, y]) => !clash(x, y)) || tries[0]; [tx0, ty] = ok; bundTitles.push([tx0, ty - 13, tx0 + wT, ty + 3]); }
+    K.push(T('bundt-' + b.id, tx0, ty, title, { fill: C.txt, fontWeight: 600, fontSize: 12.5 }));
+    if (sub.s) K.push(T('bunds-' + b.id, tx0 + w0 + 8, ty, sub.s, { fontSize: 11.5 }));
   });
   else L.bunds.forEach(b => {
     K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 16, fill: C.bund, stroke: C.bundBd, strokeWidth: 1.2 }));
@@ -639,7 +746,9 @@ export function render(h, D, t, L, o) {
     });
     // north arrow and scale bar
     const nx = L.marine ? QUAY + 26 : 34, ny = L.marine ? 52 : UY - 70, m50 = 50 * (L.scale || 2);
-    K.push(h('g', { key: 'north' }, h('path', { d: `M${nx} ${ny - 16}l6 16l-6 -4l-6 4z`, fill: C.mute }), h('text', { x: nx, y: ny + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fontWeight: 600, fill: C.mute }, 'N'),
+    const nr = L.real ? Math.atan2(L.real.north[0], -L.real.north[1]) * 180 / Math.PI : 0;
+    if (L.real) K.push(T('site-note', nx - 6, L.marine ? ny + 36 : ny - 30, L.real.note, { fontSize: 11, fill: C.faint }));
+    K.push(h('g', { key: 'north' }, h('path', { d: `M${nx} ${ny - 16}l6 16l-6 -4l-6 4z`, fill: C.mute, transform: `rotate(${nr.toFixed(1)} ${nx} ${ny - 4})` }, h('title', null, 'True north')), h('text', { x: nx, y: ny + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fontWeight: 600, fill: C.mute }, 'N'),
       h('path', { d: `M${nx + 22} ${ny + 4}v-5M${nx + 22} ${ny + 4}h${m50}v-5M${nx + 22 + m50 / 2} ${ny + 4}v-3`, fill: 'none', stroke: C.mute, strokeWidth: 1.2 }), h('text', { x: nx + 22 + m50 / 2, y: ny + 18, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, '50 m')));
   }
   // ── live tags on the pipe runs: each route's own longest free segment, never on another tag or a box ──
@@ -783,5 +892,5 @@ function planTank(h, D, a, o, C, liveCol) {
   const ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);
   if (o.deep) E.push(h('text', { key: 'l2', x: cx, y: cy + R2 + 8.5, textAnchor: 'middle', fontFamily: SANS, fontSize: 6.2, fill: C.mute, style: FADE_IN }, `GSV ${D.fmt(k.vol * D.vcf(k.code, k.temp || 30))} kL · ${D.fmt(k.temp, 1)} °C · room ${D.fmt(ull)}`));
   return h('g', { key: 'ptank-' + k.term + '-' + k.id, style: { cursor: 'pointer', opacity: faded ? 0.35 : 1, transition: tx(['opacity']) }, onClick: ev => { ev.stopPropagation(); o.onTank(k.id); }, onMouseEnter: () => o.onHover(k.id), onMouseLeave: () => o.onHover(null), onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onTank(k.id); } }, role: 'button', tabIndex: 0, 'aria-pressed': sel, 'aria-label': `${k.id} ${p.label}, ${Math.round(st.fill * 100)}% full, ${D.fmt(k.vol)} kL, ${k.status}, ${k.q}` },
-    ...E, h('title', { key: 'title' }, `${k.id} · ${p.label} · ${D.fmt(k.vol)} kL (${Math.round(st.fill * 100)}%) · ${k.status} · ${k.q}\n${roof} · Ø ${k.diam} m × ${k.height} m\nUllage to the high-high switch (LSHH): ${D.fmt(ull)} kL`));
+    ...E, h('title', { key: 'title' }, `${k.id} · ${p.label} · ${D.fmt(k.vol)} kL (${Math.round(st.fill * 100)}%) · ${k.status} · ${k.q}\n${roof} · Ø ${a.dm || k.diam} m × ${k.height} m${a.est ? ' · position approximate' : a.dm ? ' · position from OpenStreetMap' : ''}\nUllage to the high-high switch (LSHH): ${D.fmt(ull)} kL`));
 }

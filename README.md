@@ -15,8 +15,11 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 
 | File | Purpose |
 | --- | --- |
-| `Terminal Network.dc.html` | Shell: navigation, top bar, alarm centre, roles |
+| `Terminal Network.dc.html` | Shell: navigation, top bar, roles, light/dark and high contrast |
 | `Network.dc.html` | Network overview and terminal registry |
+| `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export and print |
+| `sites.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary) used by the site plan |
+| `schematic.js` | The terminal schematic: site plan and process views, Present mode |
 | `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
 | `Terminal Workspace.dc.html` | Terminal schematic, tank table and inspector |
 | `Transfers.dc.html` | Ship-to-shore and other transfers |
@@ -50,15 +53,15 @@ The console runs on the real date and time (WIB, WITA and WIT per terminal). The
   - airport depots run hydrant supply and pipeline receipts, and FAME and HEFA arrive by road;
   - every terminal's blend skid schedules and runs new batches.
 - Completed receipts and blends are sampled, lab results arrive a few hours later, and batches are released (or held if a test fails).
-- Story alarms clear over time (the swell at FT Biak, the meter at FT Pulau Sambu). Vessel pump trips occasionally pause a discharge, and loading arm faults take a gantry bay out of service for a while.
+- Vessel pump trips occasionally pause a discharge, and loading arm faults take a gantry bay out of service for a while. These show as events and in each movement's state; the product has no alarm screens.
 - Shifts, "Today", the scheduling horizon and chart time axes follow the real calendar.
 
-What one person does (acknowledging or resolving an alarm, releasing or holding a batch) changes only their own browser: there is no server to share it, so other devices do not see it, and it is cleared at the next run. Sharing actions between devices needs a small backend, such as a hosted database.
+What one person does (releasing or holding a batch, operating a transfer) changes only their own browser: there is no server to share it, so other devices do not see it, and it is cleared at the next run. Sharing actions between devices needs a small backend, such as a hosted database.
 
 Every run is its own day:
 - **Fresh state:** tank levels, temperatures, water and densities are drawn fresh for each run.
 - **Varied story:** the starting movements vary in quantity, progress and rate, and the story's vessels take new names and voyages from a larger fleet.
-- **New identifiers:** transfer and alarm IDs move on, and batch and sample codes carry the run's real date.
+- **New identifiers:** transfer IDs move on, and batch and sample codes carry the run's real date.
 
 Every device still shows the same run at the same moment.
 
@@ -111,12 +114,22 @@ Demand rates, charter terms, demurrage rates, loss history and turn-away counts 
 
 ## Terminal workspace and the 3D bay view
 
-The schematic has two views, switched above it. **Site plan** (the default) is a top-down map of the terminal: tanks drawn to their real diameter with a fill ring, bunds, roads and the pipe rack, buildings, the truck queue and gate, a north arrow and a scale bar. **Process** is the control-room mimic drawn from the side. Both show the same live movements, valves, pumps and equipment, and both open the same inspector. Zoom goes from 40% (the whole site with room around it) to about 480%. **Present** takes the schematic full screen with large live figures: tank farm fill, stock, flow coming in and going out, live movements and open alarms. It then tours every area on its own (Space pauses, → moves to the next area, Esc leaves). Zoom in to reveal instruments, closed valves and line sizes. The area buttons (each berth, each row of bunds, the pump house and blending, the gantry or hydrant, utilities) fly the view to that area. At that zoom a detail layer appears:
+The schematic has two views, switched above it. **Site plan** (the default) is a top-down map of the terminal: tanks drawn to their real diameter with a fill ring, placed where they really stand (see below), bunds, roads and the pipe rack, buildings, the truck queue and gate, a north arrow and a scale bar. **Process** is the control-room mimic drawn from the side. Both show the same live movements, valves, pumps and equipment, and both open the same inspector. Zoom goes from 40% (the whole site with room around it) to about 480%. **Present** takes the schematic full screen with large live figures: tank farm fill, stock, flow coming in and going out, live movements and ships discharging, with one live sentence about the area in view (what is flowing, at what rate, and when it finishes). It then tours every area on its own (Space pauses, → moves to the next area, Esc leaves). **Save image** downloads the current view as a PNG at twice the screen resolution. Zoom in to reveal instruments, closed valves and line sizes. The area buttons (each berth, each row of bunds, the pump house and blending, the gantry or hydrant, utilities) fly the view to that area. At that zoom a detail layer appears:
 - **Jetty:** ESD stages, emergency release, ship and shore pressures, cargo temperature and density, and mooring loads.
 - **Gantry bays:** plate, delivered and preset litres, and the earth, overfill, vapour and deadman permissives.
 - **Pumps:** motor current and vibration.
 - **Tanks:** standard volume, temperature, density and room to the high-high switch.
 - **Filters:** pressure drop against the change limit.
+
+**True site layouts.** At IT Jakarta (Plumpang), IT Surabaya, IT Makassar, FT Biak, FT Boyolali and FT Pulau Sambu the site plan uses the real terminal, mapped from OpenStreetMap:
+- **Tanks** stand where the real tanks stand, at their real diameter, with true north on the arrow. The modelled tanks take a compact group of the larger real tanks; real tanks the model does not carry are drawn faintly.
+- **Cut and fold:** the farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut. A long strip such as Pulau Sambu is folded in two.
+- **Bund walls** follow their tanks, and the real site boundary is drawn where the cut allows.
+- **Where the map is incomplete** (Plumpang has 11 mapped tanks, Boyolali only its boundary), the remaining tanks are placed on a fire-spaced grid beside the mapped ones.
+- **Legibility:** tanks too small to read at the site's scale are drawn larger, and their neighbours eased apart.
+- **What the plan states:** a note on the plan says which of these apply.
+
+Other terminals keep the generated grid layout.
 
 At the aviation fuel terminals, the hydrant panel draws the real airport. Each apron is a row with one mark per stand (fuelling, aircraft on stand, or vacant), and the hydrant main branches only to the aprons it serves; the others are refueller aprons:
 - **Soekarno-Hatta:** Terminal 1, 2 and 3 aprons on the hydrant; remote and cargo aprons by refueller.
@@ -153,11 +166,10 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 - **On a computer:** press **Phone view** in the console's top bar, or open `…/terminal-network/app/`. The app opens in a phone-sized frame, with a link back to the desktop console.
 - **Install:** on Android use the install prompt; on iPhone use Share → Add to Home Screen (More → Add to Home Screen shows the steps).
 
-- **Overview**: alarm status, live transfers, ships, truck loading, insights (stock-outs, demurrage, truck turnaround), stock by product, a terminal carousel, the superhub's output against plan, and live activity.
+- **Overview**: live transfers, quality holds, ships, truck loading, insights (stock-outs, demurrage, truck turnaround), stock by product, a terminal carousel, the superhub's output against plan, and live activity.
 - **Terminals**: every site with its stock, tanks (level, high-level mark, receiving or dispatching), live and next transfers, berths, blends, samples and equipment. Each tank has a 24-hour level chart you can scrub with a finger.
 - **Transfers**: live, scheduled and finished transfers by type and terminal, each with progress, flow, finish time and route.
-- **Alarms**: open and resolved alarms by severity. Acknowledge and resolve them according to your role. A banner slides in when a new alarm is raised.
-- **More**: quality samples with results and release or hold, blending batches with their recipe, the superhub (areas, ships, tanks, blenders, lines, trucks, trains and ISO tanks), settings (light, dark or match the phone; motion; alarm banners) and your role.
+- **More**: quality samples with results and release or hold, blending batches with their recipe, the superhub (areas, ships, tanks, blenders, lines, trucks, trains and ISO tanks), settings (light, dark or match the phone; motion; high contrast) and your role. Each terminal also has its site plan, the same top-down map as the console, with zoom and tap-a-tank.
 
 It behaves like a native app: each tab keeps its own history, screens slide in and out, the phone's back button and an edge swipe go back, sheets drag down to close, and lists refresh with a pull. Add it to the home screen (Share → Add to Home Screen on iPhone, Install on Android) and it opens full screen and works offline.
 
@@ -169,11 +181,11 @@ Each account has one role, and the role decides what that person can do:
 
 | Role | Can |
 |---|---|
-| Shift supervisor | acknowledge and resolve alarms, operate transfers |
-| Terminal operator | acknowledge alarms, operate transfers |
-| Quality officer | acknowledge alarms, release or hold batches |
+| Shift supervisor | operate transfers and sign off the shift |
+| Terminal operator | operate transfers |
+| Quality officer | release or hold batches |
 | Configuration admin | edit terminal configuration in the console |
-| Executive management | monitor the whole network and the superhub: stock, transfers, quality, alarms and output, view only |
+| Executive management | monitor the whole network and the superhub: stock, transfers, quality and output, view only |
 | Viewer | view only |
 
 Starting accounts: `r.hakim` (shift supervisor), `a.nugroho` (operator), `s.wulandari` (quality officer), `t.prasetyo` (configuration admin), `management` (executive management) and `headoffice` (viewer). Their passwords were handed over separately and are not in this repository.
@@ -211,7 +223,7 @@ The site has:
 - filling lines run work orders by warehouse cover, with changeovers, breaks, jams and faults;
 - product and re-exported base oil leave by road, rail, feeder, coastal tanker and barge, seven days a week.
 
-Weather, grid outages and equipment faults raise alarms in the alarm centre. The run is deterministic: the plant is in the same state however often the page refreshes.
+Weather, grid outages and equipment faults show in the events list. The run is deterministic: the plant is in the same state however often the page refreshes.
 
 **Workspace.** The tabs are Site plan, Marine, Tank farms, Blending, Filling, Warehouse & gate, ISO & rail, Quality lab, Products and Events. Press any box on the site plan to open its details: a tank, blender, kettle, hopper, filling line, stacker crane, truck bay, ISO crane, ISO tank or yard slot, wash bay, rail track or crane, jetty or ship. Press a zone for a summary of that area, or any tile, row or equipment chip in the tabs. These include tank level history, batch steps and recipe, line OEE and work orders, lab results, truck and ISO-tank status, and product stock and cover.
 

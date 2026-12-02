@@ -93,7 +93,7 @@ button:not(:disabled):active,[role="button"]:active{transform:translateY(1px)}
 .sh-flow{animation:tnflow 1.4s linear infinite}
 .sh-blink{animation:tnpulse 1.2s ease-in-out infinite}
 .sh-tabs{scrollbar-width:thin}
-/* Shell chrome (rail, top bar, menus, alarm centre, toasts). Shell-only classes are prefixed tn-sh- */
+/* Shell chrome (rail, top bar, menus, toasts). Shell-only classes are prefixed tn-sh- */
 .tn-root{height:100vh;height:100dvh;overflow:hidden;overflow:clip}
 .tn-sh-main{overflow:hidden;overflow:clip}
 html:has(.tn-root[data-theme="dark"]),html:has(.tn-root[data-theme="dark"]) body{background:#0a0b0d}
@@ -372,11 +372,11 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
       </sc-if>
       <sc-if value="{{ showPage }}" hint-placeholder-val="{{ false }}">
         <div key="{{ pageKey }}" class="tn-sh-page" style="position:absolute;inset:0">
-          <sc-if value="{{ show.network }}" hint-placeholder-val="{{ false }}"><dc-import name="Network" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
+          <sc-if value="{{ show.network }}" hint-placeholder-val="{{ false }}"><dc-import name="Network" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.insights }}" hint-placeholder-val="{{ false }}"><dc-import name="Insights" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.reports }}" hint-placeholder-val="{{ false }}"><dc-import name="Reports" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
-          <sc-if value="{{ show.superhub }}" hint-placeholder-val="{{ false }}"><dc-import name="Superhub" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
-          <sc-if value="{{ show.terminal }}" hint-placeholder-val="{{ false }}"><dc-import name="Terminal Workspace" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" open-alarms="{{ openAlarms }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
+          <sc-if value="{{ show.superhub }}" hint-placeholder-val="{{ false }}"><dc-import name="Superhub" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
+          <sc-if value="{{ show.terminal }}" hint-placeholder-val="{{ false }}"><dc-import name="Terminal Workspace" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.transfers }}" hint-placeholder-val="{{ false }}"><dc-import name="Transfers" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.blending }}" hint-placeholder-val="{{ false }}"><dc-import name="Blending" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.quality }}" hint-placeholder-val="{{ false }}"><dc-import name="Quality" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
@@ -428,8 +428,8 @@ class Component extends DCLogic {
       ready: false, screen: s.screen || 'network', terminalId: s.terminalId || 'PLM', scope: s.scope || 'network',
       products: s.products || [], range: s.range || 'Today', shift: s.shift || null, role: s.role || p.role || 'supervisor',
       theme: (s.v >= 3 && s.theme === 'light') ? 'light' : 'dark', motion: s.motion || 'on', contrast: s.contrast === 'high' ? 'high' : 'normal', demo: p.demoState || 'normal', railOpen: s.railOpen ?? false,
-      scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, alarmsOpen: false, alarmsLeaving: false, searchOpen: false, searchExpanded: false, q: '', hi: 0,
-      alarmTab: 'active', alarmScope: 'network', resolving: null, resNote: '', focus: null, toast: null, toastOut: false, rev: 0, vw: window.innerWidth, switching: false, settling: false, tick: 0,
+      scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, searchOpen: false, searchExpanded: false, q: '', hi: 0,
+      focus: null, toast: null, toastOut: false, rev: 0, vw: window.innerWidth, switching: false, settling: false, tick: 0,
     };
     this.searchRef = React.createRef();
     this.mnavRef = React.createRef();
@@ -460,8 +460,7 @@ class Component extends DCLogic {
     this.onKey = e => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); if (this.searchRef.current) this.searchRef.current.focus(); else this.openSearch(); }
       if (e.key === 'Escape') {
-        if (this.state.resolving && e.target && e.target.tagName === 'TEXTAREA') { this.setState({ resolving: null }); return; }
-        if (this.state.alarmsOpen) this.closeAlarms(); else this.closeMenus();
+        this.closeMenus();
       }
     };
     window.addEventListener('keydown', this.onKey);
@@ -524,14 +523,6 @@ class Component extends DCLogic {
   holdToast = () => { this.toastHold = true; clearTimeout(this.tt); clearTimeout(this.tt2); if (this.state.toastOut) this.setState({ toastOut: false }); };
   releaseToast = () => { this.toastHold = false; clearTimeout(this.tt); this.tt = setTimeout(this.hideToast, 1800); };
   dismissToast = () => { this.toastHold = false; clearTimeout(this.tt); this.hideToast(); };
-  openAlarms = (scope) => { clearTimeout(this.at); this.setState({ alarmsOpen: true, alarmsLeaving: false, alarmScope: scope || 'network', alarmTab: 'active' }); };
-  closeAlarms = () => {
-    if (!this.state.alarmsOpen || this.state.alarmsLeaving) return;
-    clearTimeout(this.at);
-    if (this.reduced()) { this.setState({ alarmsOpen: false, resolving: null }); return; }
-    this.setState({ alarmsLeaving: true });
-    this.at = setTimeout(() => this.setState({ alarmsOpen: false, alarmsLeaving: false, resolving: null }), 170);
-  };
   openSearch = () => this.setState({ searchExpanded: true, scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false }, () => { const el = this.searchRef.current; if (el) el.focus(); });
   closeSearch = () => this.setState({ searchExpanded: false, searchOpen: false, q: '' });
   revealHi = () => { const el = document.querySelector('[data-sh-hi="true"]'); if (el) el.scrollIntoView({ block: 'nearest' }); };
@@ -539,16 +530,16 @@ class Component extends DCLogic {
 
   renderVals() {
     const s = this.state, D = this.D, I = this.I || { st: {} };
-    if (!s.ready) return { ready: false, theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, alarmsOpen: false, toastOn: false };
+    if (!s.ready) return { ready: false, theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, toastOn: false };
     const t = D.term(s.terminalId);
     const mobile = s.vw < 760, tablet = s.vw < 1200;
     const railOpen = s.railOpen && !tablet;
     const roles = {
-      operator: { label: 'Terminal operator', name: 'A. Nugroho', sub: 'Operate transfers and acknowledge alarms', perm: { act: true, ack: true, resolve: false, release: false, config: false } },
-      supervisor: { label: 'Shift supervisor', name: 'R. Hakim', sub: 'Operate, acknowledge and resolve exceptions', perm: { act: true, ack: true, resolve: true, release: false, config: false } },
+      operator: { label: 'Terminal operator', name: 'A. Nugroho', sub: 'Operate transfers and tank movements', perm: { act: true, ack: true, resolve: false, release: false, config: false } },
+      supervisor: { label: 'Shift supervisor', name: 'R. Hakim', sub: 'Operate and sign off the shift', perm: { act: true, ack: true, resolve: true, release: false, config: false } },
       quality: { label: 'Quality officer', name: 'S. Wulandari', sub: 'Record results and release batches', perm: { act: false, ack: true, resolve: false, release: true, config: false } },
       admin: { label: 'Configuration admin', name: 'T. Prasetyo', sub: 'Edit terminal configuration', perm: { act: false, ack: false, resolve: false, release: false, config: true } },
-      exec: { label: 'Executive management', name: 'Executive management', sub: 'Monitor stock, transfers, quality and alarms — view only', perm: { act: false, ack: false, resolve: false, release: false, config: false } },
+      exec: { label: 'Executive management', name: 'Executive management', sub: 'Monitor stock, transfers and quality — view only', perm: { act: false, ack: false, resolve: false, release: false, config: false } },
       viewer: { label: 'Viewer · read only', name: 'Head office', sub: 'View only — actions are disabled', perm: { act: false, ack: false, resolve: false, release: false, config: false } },
     };
     const ses = s.ses, roleId = ses ? ses.role : s.role, role = { ...(roles[roleId] || (ses ? roles.viewer : roles.supervisor)), ...(ses ? { name: ses.name } : {}) };
@@ -605,31 +596,6 @@ class Component extends DCLogic {
     if (disc) fresh = { full: ['Disconnected', `Last received ${D.tm(D.NOW - 22, tz)}`], short: ['Offline', `since ${D.tm(D.NOW - 22, tz, { tz: false })}`], fg: 'var(--critInk)', bg: 'var(--critSoft)', bd: 'var(--crit)', icon: I.unplug };
     const freshLines = tier >= 3 ? fresh.full : tier >= 1 ? fresh.short : [null, null];
 
-    // alarms
-    const exAll = D.EXCEPTIONS;
-    const open = exAll.filter(e => e.status !== 'Resolved');
-    const critN = open.filter(e => e.sev === 'critical').length, warnN = open.filter(e => e.sev === 'attention').length;
-    let list = exAll.filter(e => s.alarmTab === 'active' ? e.status !== 'Resolved' && !e.ack : s.alarmTab === 'ack' ? e.status !== 'Resolved' && e.ack : e.status === 'Resolved');
-    if (s.alarmScope === 'terminal') list = list.filter(e => e.term === s.terminalId);
-    list = list.slice().sort((a, b) => D.SEV[a.sev].rank - D.SEV[b.sev].rank || b.since - a.since);
-    const alarmList = list.map(e => {
-      const et = D.term(e.term);
-      const lockText = !perm.ack && !e.ack ? 'Acknowledge requires Operator role' : (!perm.resolve && !e.res ? 'Resolve requires Shift supervisor' : '');
-      return {
-        ...e, icon: I.st[e.sev], sevLabel: D.SEV[e.sev].label, sevFg: e.sev === 'critical' ? 'var(--critInk)' : e.sev === 'attention' ? 'var(--warnInk)' : 'var(--ink2)',
-        bg: e.sev === 'critical' && !e.ack ? 'var(--critSoft)' : 'transparent',
-        where: `${et.name} · ${e.asset}`, since: `${D.tm(e.since, et.tz, { date: true })} · ${D.dur(D.NOW - e.since)}`,
-        ackText: e.ack ? `${e.ack.by} · ${D.tm(e.ack.at, et.tz)}` : 'Not acknowledged', ackFg: e.ack ? 'var(--ink)' : 'var(--critInk)',
-        resText: e.res ? `${e.res.by} · ${D.tm(e.res.at, et.tz)} — ${e.res.note}` : 'Open', resFg: e.res ? 'var(--ink)' : 'var(--ink3)',
-        canAck: perm.ack && !e.ack && !e.res, canResolve: perm.resolve && !e.res && s.resolving !== e.id, locked: !!lockText && !e.res, lockText,
-        resolving: s.resolving === e.id, termShort: et.id,
-        onAck: () => { D.ackEx(e.id, role.name, D.NOW); this.toast(`${e.id} acknowledged by ${role.name}. Condition remains open until resolved.`); this.bump(); },
-        onResolve: () => this.setState({ resolving: e.id, resNote: '' }),
-        confirmResolve: () => { D.resolveEx(e.id, role.name, D.NOW, s.resNote); this.setState({ resolving: null }); this.toast(`${e.id} marked resolved.`); this.bump(); },
-        onOpen: () => this.go('terminal', { terminalId: e.term, focus: e.hub ? { type: 'asset', id: e.asset } : e.asset.startsWith('T-') ? { type: 'tank', id: e.asset.slice(0, 4) } : null }),
-      };
-    });
-    const tabs = [['active', 'Needs acknowledgement'], ['ack', 'Acknowledged'], ['resolved', 'Resolved']].map(([id, label]) => { const n = exAll.filter(e => id === 'active' ? e.status !== 'Resolved' && !e.ack : id === 'ack' ? e.status !== 'Resolved' && e.ack : e.status === 'Resolved').length; return { label: `${label} · ${n}`, onClick: () => this.setState({ alarmTab: id, resolving: null }), ...sel(s.alarmTab === id) }; });
 
     const banners = {
       stale: [I.st.attention, 'Stale data.', 'Last update 22 min ago. Values shown are the last received and must be confirmed in the field.', 'var(--warnSoft)', 'var(--warn)', 'var(--warnInk)'],
@@ -649,14 +615,14 @@ class Component extends DCLogic {
     // the lubricant superhub has its own specialised workspace; its blending and quality views open there too
     show.superhub = !!(t && t.superhub && (show.terminal || show.blending || (show.quality && s.scope === 'terminal'))); if (show.superhub) { show.terminal = false; show.blending = false; show.quality = false; }
 
-    // toast placement: centred over the working area (clear of the rail and an open alarm centre); full width at the bottom on phones
+    // toast placement: centred over the working area (clear of the rail); full width at the bottom on phones
     const tw = s.toast;
-    const toastWrapStyle = 'position:fixed;z-index:60;display:flex;justify-content:center;pointer-events:none;' + (mobile ? 'left:12px;right:12px;bottom:12px' : `left:${railPx + 16}px;right:${(s.alarmsOpen ? 460 : 0) + 16}px;bottom:20px`);
+    const toastWrapStyle = 'position:fixed;z-index:60;display:flex;justify-content:center;pointer-events:none;' + (mobile ? 'left:12px;right:12px;bottom:12px' : `left:${railPx + 16}px;right:16px;bottom:20px`);
 
     const userInitials = role.name.split(/[ .]+/).filter(Boolean).map(x => x[0]).slice(0, 2).join('');
     const menuMaxH = 'min(560px, calc(100vh - 64px))';
     return {
-      ready: true, I, theme: s.theme, motion: s.motion, contrast: s.contrast || 'normal', ctx, D, go: this.go, setCtx: this.setCtx, toast: this.toast, openAlarms: this.openAlarms,
+      ready: true, I, theme: s.theme, motion: s.motion, contrast: s.contrast || 'normal', ctx, D, go: this.go, setCtx: this.setCtx, toast: this.toast,
       showRail: !mobile, railOpen, railClosed: !railOpen, railW: railOpen ? '224px' : '72px', showRailToggle: !tablet, toggleRail: () => this.set({ railOpen: !railOpen }), railToggleIcon: railOpen ? I.collapse : I.expand, railToggleLabel: railOpen ? 'Collapse navigation' : 'Expand navigation', railExp: railOpen ? 'true' : 'false',
       navItems, navSecondary, showMobileNav: mobile, mnavRef: this.mnavRef,
       hdrPad: pad + 'px', hdrGap: mobile ? '6px' : tier <= 2 ? '8px' : '10px', menuMaxH, menuW300: 'min(300px, calc(100vw - 20px))', menuW280: 'min(280px, calc(100vw - 20px))',
@@ -675,11 +641,6 @@ class Component extends DCLogic {
       shiftOptions: shifts.map(([id, sub]) => ({ label: 'Shift ' + id, sub, onClick: () => this.set({ shift: id, range: 'Current shift' }), ...sel(shift === id) })),
       showProdFilter: !tablet, prodOpen: s.prodOpen, prodExp: s.prodOpen ? 'true' : 'false', toggleProd: () => this.setState({ prodOpen: !s.prodOpen, scopeOpen: false, rangeOpen: false, userOpen: false, searchExpanded: false }), prodOptions, prodLabel, prodTitle: s.products.length ? 'Product filter: ' + s.products.map(c => D.prod(c).label).join(', ') : 'Product filter: all products', clearProd: () => this.set({ products: [] }), prodBd: s.products.length ? 'var(--ink)' : 'var(--line)', prodBg: s.products.length ? 'var(--surf2)' : 'var(--surf)',
       freshL1: freshLines[0], freshL2: freshLines[1], freshFg: fresh.fg, freshBg: fresh.bg, freshBd: fresh.bd, freshIcon: fresh.icon, freshPad: mobile ? '0' : '10px', freshMinW: mobile ? '34px' : '0', freshTitle: `${fresh.full[0]} · ${fresh.full[1]} · terminal local time ${localNow}`,
-      critN, warnN, hasCrit: critN > 0, alarmBtnBg: critN ? 'var(--critSoft)' : 'var(--surf2)', bellGap: mobile ? '5px' : '7px', bellPad: mobile ? '8px' : '10px', alarmTitle: `Alarm centre · ${critN} critical, ${warnN} attention`,
-      toggleAlarms: () => { if (s.alarmsOpen && !s.alarmsLeaving) this.closeAlarms(); else { clearTimeout(this.at); this.setState({ alarmsOpen: true, alarmsLeaving: false, resolving: null }); } }, closeAlarms: this.closeAlarms,
-      alarmsOpen: s.alarmsOpen, alarmsExp: s.alarmsOpen ? 'true' : 'false', drawerW: mobile ? '100%' : '460px', drawerCls: s.alarmsLeaving ? 'tn-sh-drawerout' : 'tn-slide', backdropCls: s.alarmsLeaving ? 'tn-sh-fadeout' : 'tn-fade',
-      alarmTabs: tabs, alarmList, alarmEmpty: !alarmList.length, alarmListKey: s.alarmTab + '|' + s.alarmScope, toggleAlarmScope: () => this.setState({ alarmScope: s.alarmScope === 'network' ? 'terminal' : 'network', resolving: null }), alarmScopeLabel: s.alarmScope === 'network' ? 'All terminals' : 'Only ' + t.id,
-      resNote: s.resNote, onResNote: e => this.setState({ resNote: e.target.value }), resDisabled: !s.resNote.trim(), resOpacity: s.resNote.trim() ? 1 : 0.4, resCursor: s.resNote.trim() ? 'pointer' : 'not-allowed', cancelResolve: () => this.setState({ resolving: null }), inputFs: mobile ? '16px' : '13px',
       userOpen: s.userOpen, userExp: s.userOpen ? 'true' : 'false', toggleUser: () => this.setState({ userOpen: !s.userOpen, scopeOpen: false, rangeOpen: false, prodOpen: false, searchExpanded: false }), userName: role.name, roleLabel: role.label, userInitials, userAria: `${role.name} · ${role.label}`,
       showPhoneText: tier >= 3, phonePad: tier >= 3 ? '10px' : '8px',
       showUserText: tier >= 4, showUserChev: !mobile, userPad: mobile ? '0 3px' : tier >= 4 ? '0 8px 0 4px' : '0 6px 0 3px',

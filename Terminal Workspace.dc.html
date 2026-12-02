@@ -386,7 +386,7 @@ class Component extends DCLogic {
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=19', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidMount() { import(new URL('./schematic.js?v=20', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   componentWillUnmount() { clearInterval(this.tour); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
@@ -630,7 +630,7 @@ class Component extends DCLogic {
       cols: '62px minmax(110px,1.25fr) minmax(120px,1.5fr) minmax(110px,1.15fr) minmax(64px,0.8fr) minmax(72px,0.8fr) minmax(86px,0.75fr) minmax(60px,0.75fr) minmax(90px,0.8fr) minmax(90px,0.85fr) minmax(70px,0.7fr) minmax(72px,0.75fr) minmax(130px,1.5fr)', heads, rows, tableEmpty: !rows.length, tankCount: `${rows.length} of ${t.tanks.length}`,
       tot: { vol: D.fmt(tsumRow.vol), usable: D.fmt(tsumRow.usable), reserved: D.fmt(tsumRow.reserved), held: D.fmt(tsumRow.held), avail: D.fmt(tsumRow.avail), rx: D.fmt(tsumRow.rx) },
       showInspector: hasSel || s.sumOpen, inspW: mobile ? '100%' : '400px', inspPos: 'absolute', inspSh: 'var(--shadow)',
-      mode, tk, eq, trd, exList, noEx: !exList.length, byProd, openAlarmsTerm: () => this.props.openAlarms && this.props.openAlarms('terminal'),
+      mode, tk, eq, trd, exList, noEx: !exList.length, byProd,
     };
   }
 }

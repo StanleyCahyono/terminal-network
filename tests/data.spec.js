@@ -36,3 +36,14 @@ test('the product surfaces no alarms', async () => {
   const D = await load(0, 'al');
   for (const t of D.TERMINALS) expect(D.tsum(t, []).ex.length).toBe(0);
 });
+test('true site layouts place every modelled tank on the plan without overlaps', async () => {
+  const D = await load(0, 'site');
+  const S = await import(pathToFileURL(path.resolve(__dirname, '..', 'schematic.js')).href), { SITES } = await import(pathToFileURL(path.resolve(__dirname, '..', 'sites.js')).href);
+  for (const id of Object.keys(SITES)) {
+    const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
+    expect(L.real, id).toBeTruthy();
+    expect(A.length, id).toBe(t.tanks.length);
+    for (const a of A) { expect(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0, `${id} ${a.k.id}`).toBe(true); expect(a.cy + a.r <= 404 || a.cy - a.r >= 474, `${id} ${a.k.id} clear of the rack`).toBe(true); }
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) expect(Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy), `${id} ${A[i].k.id}/${A[j].k.id}`).toBeGreaterThan(A[i].r + A[j].r);
+  }
+});
