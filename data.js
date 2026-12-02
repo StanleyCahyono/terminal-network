@@ -12,3 +12,4 @@ export { baysOf, bayDetail, gantryHourly, gantryBoard, unloadBoard, berthDetail 
 export { RELEASE_LAG, coverProducts, demandDay, sellable, projection, stockCover, demurrage, berthOccupancy, LG_TOL, R1_TOL, billOfLading, lossGain, truckPerformance } from './sim/forecast.js?v=1';
 export { AIRPORTS, hydrantDetail } from './sim/airports.js?v=1';
 export { dailyHistory, networkHistory } from './sim/history.js?v=1';
+export { SCENARIO_TYPES, scenarioPresets, describeEvent, runScenario } from './sim/scenario.js?v=1';
