@@ -74,6 +74,16 @@ Three.js scene in a full-screen overlay, the Tesla configurator idiom: dark stud
 
 A management page on the same tokens. The headline strip is unboxed: a 2px top rule in the state colour, a 30px light numeral and one plain sentence. The stock-cover grid uses cells on `--surf2` with 8px radius, and only risk tints them (`--critSoft`, `--warnSoft`). The number and a word carry the meaning, with a legend under the grid. Charts follow the dataviz rules: one series in the product colour, recessive grid, a dashed one-day-of-demand line, a crosshair tooltip, and stock-out hours shaded in `--critSoft`. Laytime bars show used time solid, projected time hatched and the allowance as a tick. Loss and gain sparklines are bars from zero inside a shaded tolerance band, with red only outside it. Truck turnaround uses amber for waiting, blue for loading and grey for the gate. The hourly heatmap runs from `--surf2` to `--acc` in one hue. Layout reflows with container queries at 1180, 980 and 680 px.
 
+## Terminal schematic (schematic.js)
+
+An operator overview mimic in the console's world, following the ISA-101 discipline: a graphite field with a faint dot grid, grey for anything normal, and colour only for product identity and state.
+- **Layout:** the plant reads left to right as product moves. Jetty, pipeline or road comes first, then metering and the receipt manifold, then two rows of bunds around the double-walled receipt and dispatch headers, then the dispatch manifold, the pump house and the outlets. Utilities run along the bottom.
+- **Tanks:** upright cylinders with their real roof (cone, dome, internal or external floating deck riding the level, rolling ladder), a radar gauge, and a high-level mark plus a separate high-high switch mark that turns red when reached. The liquid is shaded across the cylinder.
+- **Live state:** a bow-tie valve on every nozzle, filled in the product colour when on a live route. Each movement flows in its product colour with a soft glow and an arrowhead into its destination; the selected one is blue with a halo. Pumps turn while running.
+- **Areas:** jetty head with dolphins, mooring lines and a marine loading arm bank; meter skids with a prover; pig traps and an inlet station; a gantry with batch controllers, vapour recovery and additive injection; a blend skid with ratio control. Aviation terminals get filter water separators, a microfilter and the hydrant loop with pit valves.
+- **Progressive detail:** the fitted view stays calm. Instruments, closed valves, line sizes, piles and bund internals fade in from 130% zoom.
+- **Numerals:** tank fill is a large light numeral, with the rest of each tag quiet.
+
 ## Preserved
 
 Red flame logo (`assets/logo.png`, app icons). All layouts, functions,
