@@ -173,7 +173,7 @@ export function App({ D, ses, onSignOut }) {
 
   const role = { ...(ROLES[ses.role] || ROLES.viewer), name: ses.name };
   // safety data sheets (../sds.js): opened from any product as a sheet
-  const openSds = useCallback((code, term) => { import('../sds.js?v=1').then(X => { if (!document.getElementById('sds-css')) { const st = document.createElement('style'); st.id = 'sds-css'; st.textContent = X.SDS_CSS; document.head.appendChild(st); } openSheet({ title: 'Safety data sheet', body: () => h('div', { style: { padding: '4px 4px 24px' } }, X.sdsView(h, D, code, { term })) }); }).catch(() => showToast('Safety data sheet not available offline yet', 'info')); }, []);
+  const openSds = useCallback((code, term) => { import('../sds.js?v=2').then(X => { if (!document.getElementById('sds-css')) { const st = document.createElement('style'); st.id = 'sds-css'; st.textContent = X.SDS_CSS; document.head.appendChild(st); } openSheet({ title: 'Safety data sheet', body: () => h('div', { style: { padding: '4px 4px 24px' } }, X.sdsView(h, D, code, { term, pdf: '../' })) }); }).catch(() => showToast('Safety data sheet not available offline yet', 'info')); }, []);
   const app = { D, rev, syncTxt, openSds, now: D.NOW, push, pop, switchTab, goTab, sheet: openSheet, closeSheet, toast: showToast, prefs, setPref, role, roleId: ses.role, perm: role.perm, monitor: ses.role === 'exec', user: ses, signOut: onSignOut, events, theme, reduced, onTop, refresh: step,
     install: installEvt ? async () => { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); setInstallEvt(null); if (r && r.outcome === 'accepted') showToast('Installed on your home screen'); } : null, ios: IOS, standalone: STANDALONE() };
 

@@ -234,6 +234,12 @@ test('a tank opens its safety data sheet, and search finds safety data sheets', 
   const d = page.getByRole('dialog', { name: /Safety data sheet/ });
   await expect(d.getByText('Danger')).toBeVisible(); await expect(d.getByText('UN 1203 · Class 3 · PG II')).toBeVisible();
   await expect(d.getByText('H224')).toBeVisible(); await expect(d.getByRole('img', { name: 'Flammable (GHS02)' })).toBeVisible();
+  // the full sheet downloads as a real PDF (it used to print the dark page, which came out black)
+  const dl = d.getByRole('link', { name: 'Download PDF' }); await expect(dl).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), dl.click()]);
+  expect(file.suggestedFilename()).toMatch(/^SDS .+\.pdf$/);
+  const bytes = require('fs').readFileSync(await file.path()); expect(bytes.subarray(0, 5).toString()).toBe('%PDF-'); expect(bytes.length).toBeGreaterThan(20000);
+  await expect(d.getByRole('link', { name: /Open full sheet/ })).toHaveAttribute('target', '_blank');
   await page.keyboard.press('Escape'); await expect(d).toHaveCount(0);
   // search: a base oil's sheet opens over the current screen
   await page.locator('input[type="search"], input[placeholder^="Search"]').first().fill('msds fame');

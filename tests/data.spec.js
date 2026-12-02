@@ -70,3 +70,16 @@ test('the split simulation keeps its public API', () => {
   const keys = inNode(`return Object.keys(D).length;`);
   expect(keys).toBe(97); // 82 from the split, the what-if API (4), the action journal (7) and the operations models (4)
 });
+test('every product in the catalogue has a full 16-section safety data sheet PDF', () => {
+  const r = inNode(`return { codes: sdsDocCodes(D, ALL), all: Object.keys(ALL).length, files: sdsDocCodes(D, ALL).map(c => S.sdsPdf(c)),
+    html: ['R92', 'B40', 'MSX-15W40', 'GLC-N2', 'LIOH', 'DI-HDD', 'PAO-6', 'SLOP'].map(c => sdsDocHtml(c, D, { date: '2026-01-01' })) };`,
+    { mods: `const { sdsDocHtml, sdsDocCodes } = await import(${url('sds-doc.js')}), S = await import(${url('sds.js')}), { ALL } = await import(${url('sim/catalog.js')} + '?v=2');` });
+  expect(r.codes.length).toBe(r.all);
+  const fs = require('fs'), missing = r.files.filter(f => { try { return fs.readFileSync(path.resolve(__dirname, '..', decodeURIComponent(f))).subarray(0, 5).toString() !== '%PDF-'; } catch (e) { return true; } });
+  expect(missing, 'run node tools/build-sds.mjs').toEqual([]);
+  for (const h of r.html) {
+    for (let n = 1; n <= 16; n++) expect(h).toContain(`Section ${n}:`);
+    expect(h).not.toMatch(/undefined|\[object|>null</); expect(h).not.toMatch(/<img/i); // no logos or images, only drawn pictograms
+    expect(h).toContain('not the manufacturer');
+  }
+});

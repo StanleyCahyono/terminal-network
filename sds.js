@@ -3,7 +3,7 @@
 // organised like the 16-section SDS; it is not a supplier's sheet, and the view says so. Shared by the console and the app.
 // sdsFor(code, D) → data; sdsView(h, D, code, o) → React element; SDS_CSS → styles (light, dark, print).
 
-const H = {
+export const H = {
   H224: 'Extremely flammable liquid and vapour', H225: 'Highly flammable liquid and vapour', H226: 'Flammable liquid and vapour',
   H302: 'Harmful if swallowed', H304: 'May be fatal if swallowed and enters airways', H314: 'Causes severe skin burns and eye damage',
   H315: 'Causes skin irritation', H317: 'May cause an allergic skin reaction', H318: 'Causes serious eye damage', H319: 'Causes serious eye irritation',
@@ -12,7 +12,7 @@ const H = {
   H411: 'Toxic to aquatic life with long lasting effects', H412: 'Harmful to aquatic life with long lasting effects', H413: 'May cause long lasting harmful effects to aquatic life',
 };
 // pictogram ids: flame (GHS02), corrosion (GHS05), exclamation (GHS07), health (GHS08), environment (GHS09)
-const PIC_NAME = { flame: 'Flammable (GHS02)', corrosion: 'Corrosive (GHS05)', exclamation: 'Harmful or irritant (GHS07)', health: 'Serious health hazard (GHS08)', environment: 'Hazardous to the aquatic environment (GHS09)' };
+export const PIC_NAME = { flame: 'Flammable (GHS02)', corrosion: 'Corrosive (GHS05)', exclamation: 'Harmful or irritant (GHS07)', health: 'Serious health hazard (GHS08)', environment: 'Hazardous to the aquatic environment (GHS09)' };
 
 const FIRE_FUEL = { media: 'Foam (AFFF or alcohol-resistant), dry chemical powder, CO₂. Water spray only to cool tanks and exposed equipment.', avoid: 'A direct water jet: it spreads burning product.', special: 'Vapour is heavier than air, travels along the ground and can flash back from a distant ignition source. Containers exposed to fire can rupture.' };
 const FIRE_OIL = { media: 'Foam, dry chemical powder, CO₂, water spray or fog.', avoid: 'A direct water jet onto hot or burning oil.', special: 'Burns with thick smoke containing carbon monoxide and oxides of sulphur and phosphorus. Hot oil and mist are combustible.' };
@@ -200,7 +200,7 @@ export function sdsFor(code, D) {
 // GHS pictograms: a red diamond with a black symbol (drawn, not glyphs)
 // each symbol is a list of [element, attributes] drawn in black (and white for cut-outs) inside the red-bordered diamond
 const K = '#111', W = '#fff';
-const SYM = {
+export const SYM = {
   flame: [['path', { d: 'M24 33.5c-5 0-8.2-3.1-8.2-7.3 0-3.7 2.6-5.7 3.9-9.4 1.8 2.6 1.9 4.6 1.1 6.6 2.2-1.3 3.7-4.4 3-9.4 4.4 3.1 8.4 7.4 8.4 12.2 0 4.2-3.2 7.3-8.2 7.3z', fill: K }], ['rect', { x: 14, y: 35.5, width: 20, height: 2.2, rx: .4, fill: K }]],
   exclamation: [['path', { d: 'M21.8 11.5h4.4l-.7 15.5h-3z', fill: K }], ['circle', { cx: 24, cy: 31.6, r: 2.3, fill: K }]],
   health: [['circle', { cx: 24, cy: 13.6, r: 3.3, fill: K }], ['path', { d: 'M15 35.5c0-9 3.6-15.3 9-15.3s9 6.3 9 15.3z', fill: K }],
@@ -244,9 +244,9 @@ export const SDS_CSS = `
 .sds-sec{padding-top:18px;border-top:1px solid var(--line)}
 .sds-note{font-size:12px;color:var(--ink3);line-height:1.5}
 .sds-acts{display:flex;gap:8px;flex-wrap:wrap}
-.sds-btn{all:unset;cursor:pointer;height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:12.5px;color:var(--ink)}
-.sds-btn:hover{background:var(--surf2)}.sds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media print{body *{visibility:hidden!important}.sds-print,.sds-print *{visibility:visible!important}.sds-print{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;padding:24px!important;background:#fff!important;color:#000!important;overflow:visible!important}.sds-print .sds-acts{display:none!important}.sds-print .sds-sub,.sds-print .sds-note,.sds-print dt,.sds-print .sds-props td:first-child{color:#444!important}}
+.sds-btn{all:unset;cursor:pointer;text-decoration:none!important;height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:12.5px;color:var(--ink)}
+.sds-btn:hover{background:var(--surf2)}.sds-btn-p{background:var(--ink);color:var(--surf);border-color:var(--ink)}.sds-btn-p:hover{background:var(--ink);opacity:.88}.sds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media print{html,body{background:#fff!important}body *{visibility:hidden!important}.sds-print,.sds-print *{visibility:visible!important}.sds-print{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;padding:24px!important;background:#fff!important;color:#000!important;overflow:visible!important}.sds-print .sds-acts{display:none!important}.sds-print .sds-sub,.sds-print .sds-note,.sds-print dt,.sds-print .sds-props td:first-child{color:#444!important}}
 `;
 
 const PROP_ROWS = [['flash', 'Flash point'], ['boil', 'Boiling range'], ['dens', 'Density'], ['visc', 'Viscosity'], ['vp', 'Vapour pressure'], ['auto', 'Auto-ignition'], ['lfl', 'Flammable limits'], ['freeze', 'Freezing point'], ['cloud', 'Cloud point'], ['drop', 'Dropping point']];
@@ -268,7 +268,10 @@ export function sdsView(h, D, code, o = {}) {
         h('div', null, h('div', { className: 'sds-word', 'data-s': S.signal || 'none' }, S.signal || 'Not classified as hazardous'),
           h('div', { className: 'sds-un' }, S.un ? `${S.un} · Class ${S.cls} · PG ${S.pg}` : 'Not dangerous goods for transport'))),
       where ? h('div', { className: 'sds-held' }, 'Held now: ', where) : null,
-      o.actions ? h('div', { className: 'sds-acts' }, ...o.actions) : null),
+      o.pdf != null || o.actions ? h('div', { className: 'sds-acts' },
+        ...(o.pdf != null ? [h('a', { key: 'dl', className: 'sds-btn sds-btn-p', href: sdsPdf(code, o.pdf), download: `SDS ${code}.pdf` }, 'Download PDF'),
+          h('a', { key: 'op', className: 'sds-btn', href: sdsPdf(code, o.pdf), target: '_blank', rel: 'noopener' }, 'Open full sheet (16 sections)')] : []),
+        ...(o.actions || [])) : null),
     S.h.length ? sec('Hazards', h('dl', { className: 'sds-h' }, ...S.h.flatMap(c => [h('dt', { key: c + 't' }, c), h('dd', { key: c + 'd' }, H[c])]))) : sec('Hazards', h('p', { className: 'sds-note', style: { margin: 0 } }, 'Not classified as hazardous under GHS. Good industrial hygiene still applies.')),
     ...(S.notes.length ? [h('div', { className: 'sds-note', key: 'notes' }, ...S.notes.map((n, i) => h('p', { key: i, style: { margin: '0 0 4px' } }, n)))] : []),
     sec('First aid', rows([['Inhaled', S.aid.inhaled], ['Skin', S.aid.skin], ['Eyes', S.aid.eyes], ['Swallowed', S.aid.swallowed]])),
@@ -279,7 +282,10 @@ export function sdsView(h, D, code, o = {}) {
     sec('Properties', h('table', { className: 'sds-props' }, h('tbody', null, ...PROP_ROWS.filter(([k]) => S.props[k]).map(([k, l]) => h('tr', { key: k }, h('td', null, l), h('td', null, S.props[k])))))),
     sec('Transport', rows([['UN number', S.un || '—'], ['Shipping name', S.ship], ['Class', S.cls || '—'], ['Packing group', S.pg || '—'], ['Marine pollutant', S.mp ? 'Yes' : 'No']])),
     sec('Environment and disposal', h('p', { style: { margin: '0 0 6px' } }, S.eco), h('p', { className: 'sds-note', style: { margin: 0 } }, DISP)),
-    h('p', { className: 'sds-note', style: { margin: 0 } }, 'Typical GHS classification for this type of product, for quick reference on shift. It is not the supplier’s safety data sheet: use that sheet for decisions, training and emergencies.'));
+    h('p', { className: 'sds-note', style: { margin: 0 } }, 'Typical GHS classification for this type of product, for quick reference on shift. The full 16-section sheet is in the PDF. Neither is the supplier’s safety data sheet: use that sheet for decisions, training and emergencies.'));
 }
+// the full 16-section sheet for a product, as a PDF next to the site (built by tools/build-sds.mjs from sds-doc.js)
+// base: the path from the page to the site root ('' for the console, '../' for the app)
+export const sdsPdf = (code, base = '') => `${base}sds/${encodeURIComponent(code)}.pdf`;
 // products in the network, for search: one entry per code that has a summary
 export function sdsCodes(D) { const s = new Set(); D.TERMINALS.forEach(t => t.tanks.forEach(k => s.add(k.code))); return [...s].filter(c => sdsFor(c, D)); }
