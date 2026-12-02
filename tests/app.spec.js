@@ -93,3 +93,11 @@ test('the sign-in page turns away a wrong password and keeps people out of the c
   await page.fill('#u', 'management'); await page.fill('#p', 'not-the-password'); await page.click('#go');
   await expect(page.getByText(/not right|Too many attempts/)).toBeVisible({ timeout: 15000 });
 });
+test('the app opens a tank\'s safety data sheet', async ({ page, context }) => {
+  await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
+  await page.goto('/app/#/terminals/terminal~PLM/tank~PLM~T-09');
+  await page.getByText('Safety data sheet', { exact: true }).click();
+  await expect(page.getByText('UN 1202 · Class 3 · PG III')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText('H226', { exact: true })).toBeVisible();
+  expect(errs).toEqual([]);
+});

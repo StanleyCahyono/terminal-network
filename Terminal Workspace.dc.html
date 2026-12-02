@@ -253,6 +253,13 @@
             <button onClick="{{ clearSel }}" aria-label="Close tank details" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:rgba(255,255,255,.12)">{{ I.close }}</button>
           </div>
           <div key="{{ tk.kb }}" class="tn-pop" style="flex:1;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:18px">
+            <sc-if value="{{ tk.hasSds }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ tk.openSds }}" title="Hazards, first aid, fire, spill response and transport for {{ tk.sdsName }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;color:var(--ink);text-align:left;min-width:0" style-hover="background:var(--surf2)">
+                <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3L45 24 24 45 3 24z" fill="none" stroke="var(--crit)" stroke-width="3.4" stroke-linejoin="round"/><path d="M22 13h4l-.6 15h-2.8zM24 31a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z" fill="currentColor"/></svg>
+                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.3;flex:1"><span style="font-size:13px">Safety data sheet</span><span style="font-size:11.5px;color:var(--ink3)">{{ tk.sdsName }} · {{ tk.sdsSignal }}</span></span>
+                <span style="font-size:11.5px;color:var(--ink3)">Open</span>
+              </button>
+            </sc-if>
             <div style="display:flex;flex-direction:column;gap:8px">
               <div style="font-size:12.5px;color:var(--ink3)">Capacity and stock</div>
               <div style="display:flex;height:14px;border:1px solid var(--line)">
@@ -620,7 +627,7 @@ class Component extends DCLogic {
       const sample = D.SAMPLES.find(x => x.term === t.id && x.batch === k.batch);
       const recv = act && act.dst === k.id, disp = act && act.dst !== k.id;
       const sen = (name, tag, state) => ({ name, tag, state, icon: I.st[state === 'OK' || state === 'Open' || state === 'Closed' ? (state === 'Open' ? 'active' : 'ok') : state === 'Fault' ? 'attention' : 'idle'], fg: state === 'Fault' ? 'var(--warnInk)' : 'var(--ink2)' });
-      tk = {
+      tk = { hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(k.code), sdsName: D.prod(k.code).label, sdsSignal: /^(R9|B0|B40|J|NAP|HOMC|HEFA)/.test(k.code) ? 'Flammable liquid' : 'Hazards and handling',
         kh: 'tkh-' + t.id + k.id, kb: 'tkb-' + t.id + k.id, id: k.id, prod: p.label, sw: p.sw, swBd: p.kind === 'component' ? p.color : 'transparent', status: k.status, stIcon: I.st[D.statKind(k.status)], bund: k.bund, kindLabel: k.kind === 'component' ? 'Blend component' : 'Finished product',
         bar, cap, meas, measAt: `Updated ${D.tm(D.NOW, tz)}`,
         batch: k.batch || '—', q: k.q, qIcon: I.st[k.q === 'Released' ? 'ok' : k.q === 'On hold' ? 'hold' : 'pending'], sample: sample ? `${sample.id} · ${sample.status}` : 'No open sample',

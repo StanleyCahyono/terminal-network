@@ -159,6 +159,15 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
       </div>
     </aside>
   </sc-if>
+  <sc-if value="{{ sdsOpen }}" hint-placeholder-val="{{ false }}">
+    <div class="tn-fade" onClick="{{ closeSds }}" style="position:fixed;inset:0;z-index:72;background:rgba(0,0,0,.35)"></div>
+    <aside class="tn-slide" role="dialog" aria-modal="true" aria-label="{{ sdsLabel }}" style="position:fixed;top:0;right:0;bottom:0;z-index:73;width:{{ sdsW }};max-width:100%;background:var(--surf);border-left:1px solid var(--line);display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:flex-end;padding:12px 14px 0">
+        <button onClick="{{ closeSds }}" aria-label="Close safety data sheet" style="width:34px;height:34px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);display:grid;place-items:center">{{ I.close }}</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding:4px 22px 28px">{{ sdsEl }}</div>
+    </aside>
+  </sc-if>
   <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
     <nav aria-label="Primary" style="width:{{ railW }};flex:none;background:var(--rail);color:var(--railInk);border-right:1px solid var(--railLine);display:flex;flex-direction:column;overflow:hidden;transition:width var(--t-slow) var(--ease-io)">
       <div style="height:64px;flex:none;display:flex;align-items:center;gap:12px;padding:0 22px;min-width:0">
@@ -465,6 +474,7 @@ class Component extends DCLogic {
     import(new URL('./gfx.js?v=1', document.baseURI).href).then(g => { this.G = g; const css = document.createElement('style'); css.textContent = g.GFX_CSS; document.head.appendChild(css); this.forceUpdate(); g.watch(() => this.forceUpdate()); });
     Promise.all([import(new URL('./data.js?v=17', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
+      import(new URL('./sds.js?v=1', document.baseURI).href).then(X => { this.SDS = X; if (!document.getElementById('sds-css')) { const st = document.createElement('style'); st.id = 'sds-css'; st.textContent = X.SDS_CSS; document.head.appendChild(st); } this.idx = [...(this.idx || []), ...X.sdsCodes(m).map(c => ({ type: 'Safety data sheet', label: m.prod(c).label, sub: `${c} · SDS (MSDS) · hazards, first aid, fire, spill, transport`, go: ['sds', c] }))]; this.bump(); }).catch(e => console.error(e));
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
       // shared actions (sync.js): replay this run's journal, share with other tabs and devices, and tell people what others did
       import(new URL('./sync.js?v=1', document.baseURI).href).then(S => { this.SY = S; S.onSync(() => this.bump()); m.onAction((a, src) => { this.bump(); if (src === 'remote' || src === 'tab') this.toast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(m); }).then(() => this.bump()).catch(e => console.error(e));
@@ -490,6 +500,7 @@ class Component extends DCLogic {
     this.onKey = e => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); if (this.searchRef.current) this.searchRef.current.focus(); else this.openSearch(); }
       if (e.key === 'Escape') {
+        if (this.state.sds) { this.setState({ sds: null }); return; }
         if (this.state.logOpen) { this.setState({ logOpen: false }); return; }
         this.closeMenus();
       }
@@ -519,7 +530,9 @@ class Component extends DCLogic {
   }
   set(patch) { this.persist(patch); this.setState(patch); }
   closeMenus = () => this.setState({ scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, searchOpen: false, searchExpanded: false });
+  openSds = code => this.setState({ sds: code, userOpen: false, logOpen: false });
   go = (screen, patch = {}) => {
+    if (screen === 'sds') { this.openSds(patch); return; } // a safety data sheet from search opens over the current screen
     const p = { ...patch };
     if (p.focus) p.focus = { ...p.focus, n: Date.now() };
     const termChange = !!p.terminalId && p.terminalId !== this.state.terminalId;
@@ -560,7 +573,7 @@ class Component extends DCLogic {
 
   renderVals() {
     const s = this.state, D = this.D, I = this.I || { st: {} };
-    if (!s.ready) return { ready: false, gfxLevel: 'full', logOpen: false, logRows: [], logEmpty: true, syncText: '', theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, toastOn: false };
+    if (!s.ready) return { ready: false, gfxLevel: 'full', sdsOpen: false, logOpen: false, logRows: [], logEmpty: true, syncText: '', theme: s.theme, motion: s.motion, I: { st: { attention: '', critical: '' }, chevD: '', bell: '', signal: '', search: '', clock: '', filter: '', close: '' }, showRail: s.vw >= 760, railW: '72px', railOpen: false, railClosed: true, navItems: [], navSecondary: [], showRailToggle: false, hdrGap: '10px', hdrPad: s.vw < 760 ? '10px' : '14px', banner: false, showMobileNav: false, show: {}, showSkeleton: true, showPage: false, skelTextVis: 'visible', loadingText: 'Connecting…', anyMenu: false, toastOn: false };
     const t = D.term(s.terminalId);
     const mobile = s.vw < 760, tablet = s.vw < 1200;
     const railOpen = s.railOpen && !tablet;
@@ -579,7 +592,7 @@ class Component extends DCLogic {
     const upd = (s.scope === 'network' && s.screen === 'network') ? 0.4 : t.upd;
     const stale = s.demo === 'stale' || (upd > 10 && s.scope === 'terminal');
     const gfx = this.G ? this.G.resolve(s.gfx) : 'full'; if (document.documentElement.dataset.gfx !== gfx) document.documentElement.dataset.gfx = gfx;
-    const ctx = { gfx, contrast: s.contrast || 'normal', screen: s.screen, terminalId: s.terminalId, scope: s.scope, products: s.products, range: s.range, shift, role: roleId, roleLabel: role.label, user: role.name, perm, demo: s.demo, stale, focus: s.focus, vw: s.vw, mobile, tablet, theme: s.theme, rev: s.rev, bump: this.bump, I, now: D.NOW };
+    const ctx = { openSds: this.openSds, gfx, contrast: s.contrast || 'normal', screen: s.screen, terminalId: s.terminalId, scope: s.scope, products: s.products, range: s.range, shift, role: roleId, roleLabel: role.label, user: role.name, perm, demo: s.demo, stale, focus: s.focus, vw: s.vw, mobile, tablet, theme: s.theme, rev: s.rev, bump: this.bump, I, now: D.NOW };
 
     // Top bar density: chosen from the width the bar actually gets (viewport minus the rail), so nothing is ever pushed off-screen.
     // 4 = everything; 3 = range shows its short label, user shows initials; 2 = no scope kicker, compact freshness; 1 = search behind a button; 0 = phone.
@@ -601,7 +614,10 @@ class Component extends DCLogic {
     // search
     const q = s.q.trim().toLowerCase();
     let results = [];
-    if (q.length) { results = this.idx.filter(r => (r.label + ' ' + r.sub + ' ' + r.type).toLowerCase().includes(q)).slice(0, 10); }
+    // every word must match; a query that asks for a safety sheet (sds, msds, safety) puts those first
+    if (q.length) { const words = q.split(/\s+/).filter(Boolean), wantSds = words.some(w => /^(m?sds|safety|hazard)/.test(w));
+      results = this.idx.filter(r => { const hay = (r.label + ' ' + r.sub + ' ' + r.type).toLowerCase(); return words.every(w => hay.includes(w)); })
+        .map((r, i) => ({ r, i, k: wantSds && r.type === 'Safety data sheet' ? 0 : 1 })).sort((a, b) => a.k - b.k || a.i - b.i).slice(0, 10).map(x => x.r); }
     results = results.map((r, i) => ({ ...r, bg: i === s.hi ? 'var(--surf2)' : 'transparent', edge: i === s.hi ? 'var(--acc)' : 'transparent', sel: i === s.hi ? 'true' : 'false', title: `${r.type} · ${r.label} · ${r.sub}`, onClick: () => this.go(r.go[0], r.go[1]), onHover: () => { if (this.state.hi !== i) this.setState({ hi: i }); } }));
     this.results = results;
     const searchCompact = tier <= 1, searchOverlay = searchCompact && s.searchExpanded;
@@ -677,6 +693,8 @@ class Component extends DCLogic {
       showUserText: tier >= 4, showUserChev: !mobile, userPad: mobile ? '0 3px' : tier >= 4 ? '0 8px 0 4px' : '0 6px 0 3px',
       userId: ses ? ses.user : '', roleSub: role.sub, signOut: () => { if (this.A) this.A.signOut(); location.replace('login.html'); },
       setLight: () => this.set({ theme: 'light' }), setDark: () => this.set({ theme: 'dark' }), lightOn: s.theme === 'light' ? 'true' : 'false', darkOn: s.theme === 'dark' ? 'true' : 'false', lightBd: s.theme === 'light' ? 'var(--ink)' : 'var(--line)', darkBd: s.theme === 'dark' ? 'var(--ink)' : 'var(--line)', lightBg: s.theme === 'light' ? 'var(--surf2)' : 'transparent', darkBg: s.theme === 'dark' ? 'var(--surf2)' : 'transparent',
+      sdsOpen: !!(s.sds && this.SDS), sdsW: mobile ? '100%' : '520px', closeSds: () => this.setState({ sds: null }), sdsLabel: s.sds ? `Safety data sheet · ${D.prod(s.sds).label}` : 'Safety data sheet',
+      sdsEl: s.sds && this.SDS ? this.SDS.sdsView(React.createElement, D, s.sds, { term: s.scope === 'terminal' ? s.terminalId : null, printable: true, actions: [React.createElement('button', { key: 'p', type: 'button', className: 'sds-btn', onClick: () => window.print() }, 'Print')] }) : null,
       syncText: this.SY ? this.SY.describeStatus() : 'This browser only', openLog: () => this.setState({ logOpen: true, userOpen: false }), closeLog: () => this.setState({ logOpen: false }), logOpen: !!s.logOpen, logW: mobile ? '100%' : '420px',
       logEmpty: !(D.JOURNAL && D.JOURNAL.length), logRows: (D.JOURNAL || []).slice().reverse().slice(0, 200).map(a => { const tt = a.term && D.term(a.term); return { time: D.tm(a.at, tt ? tt.tz : 'WIB', { tz: false }), label: a.label, who: a.who, where: tt ? tt.short || tt.name : 'Network' }; }),
       cycleGfx: () => this.set({ gfx: s.gfx === 'auto' ? 'light' : s.gfx === 'light' ? 'full' : 'auto' }), gfxLabel: s.gfx === 'auto' ? `Auto · ${gfx === 'light' ? 'light' : 'full'} (${this.G ? this.G.autoReason() : 'detecting'})` : s.gfx === 'light' ? 'Light · no blur, glow or shadows' : 'Full · every effect',

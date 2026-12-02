@@ -229,6 +229,10 @@ function EquipSheet({ x }) {
 }
 
 // ── Tank ──
+// opens the product's safety data sheet (../sds.js) as a sheet
+function SdsRow({ app, code, term }) {
+  return h(Section, { title: 'Safety', small: true }, h(Group, null, h(Row, { icon: 'warn', iconBg: 'var(--crit)', title: 'Safety data sheet', sub: `${plabel(code)} · hazards, first aid, fire, spill, transport`, onPress: () => app.openSds(code, term) })));
+}
 function Tank({ p, app }) {
   const D = app.D, t = D.term(p[0]), k = t && t.tanks.find(x => x.id === p[1]);
   if (!k) return h(Screen, { title: 'Tank' }, h(Empty, { icon: 'info', title: 'Tank not found' }));
@@ -245,6 +249,7 @@ function Tank({ p, app }) {
     h(Section, { title: 'Last 24 hours', small: true }, h('div', { className: 'card', style: { padding: '12px 10px 6px' } }, h(TrendChart, { pts: hist.map(x => ({ t: x.t, v: x.v })), color: swatch(k.code), unit: 'kL', tz, refs: [{ v: k.hla, label: 'High level', color: 'var(--crit)' }], y0: 0, y1: k.nominal }))),
     h(Section, { title: 'Quality', small: true }, h(Group, null, h(Row, { icon: 'shield', iconBg: qt === 'ok' ? 'var(--ok)' : qt === 'warn' ? 'var(--warn)' : 'var(--ink4)', title: k.q, sub: `Batch ${k.batch || '—'}` }), smp ? h(SampleRow, { app, x: smp }) : null)),
     wos.length ? h(Section, { title: 'Maintenance', small: true }, h(Group, null, ...wos.map(w => h(WORow, { key: w.id, app, t, w, asset: false })))) : null,
+    h(SdsRow, { app, code: k.code, term: t.id }),
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Nominal capacity', kL(k.nominal)], ['Max operating (MOC)', kL(k.moc)], ['High-level alarm', kL(k.hla)], ['Heel', kL(k.heel)], ['Level', `${fmt(st.level / 1000, 2)} m of ${fmt(k.height, 1)} m`], ['Temperature', k.temp != null ? `${fmt(k.temp, 1)} °C${k.tempSrc && k.tempSrc !== 'measured' ? ' · ' + k.tempSrc : ''}` : null], ['Density @ 15 °C', k.dens15 ? `${fmt(k.dens15, 1)} kg/m³` : null], ['Water', k.water != null ? `${fmt(k.water)} mm` : null], ['Roof', k.roof], ['Shell', k.material], ['Coating', k.coating], ['Diameter', k.diam ? `${fmt(k.diam, 1)} m` : null]] })));
 }
 
@@ -294,6 +299,7 @@ function Transfer({ p, app }) {
       h(Step, { icon: r.from.icon, t: r.from.l, s: r.from.s || 'Source', on: tr.state !== 'Scheduled', done: tr.state === 'Completed', onPress: toTank(r.from.tank) }),
       ...r.via.map((x, i) => h(Step, { key: i, icon: /MLA|arm|hose/i.test(x) ? 'ship' : /FM|meter/i.test(x) ? 'gauge' : 'bolt', t: x, s: /MLA|arm/i.test(x) ? 'Loading arm' : /hose/i.test(x) ? 'Hose' : /FM|meter/i.test(x) ? 'Meter' : 'Pump', on: tr.state === 'In progress', done: tr.state === 'Completed' })),
       h(Step, { icon: r.to.icon, t: r.to.l, s: r.to.s || 'Destination', on: tr.state === 'In progress', done: tr.state === 'Completed', onPress: toTank(r.to.tank) }))),
+    h(SdsRow, { app, code: tr.code, term: tr.term }),
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Terminal', T.name], ['Product', P.label], ['Type', tr.type], tr.batch ? ['Batch', tr.batch, { mono: true }] : null, tr.vessel ? ['Vessel', `${tr.vessel}${tr.voyage ? ' · ' + tr.voyage : ''}`] : null, tr.berth ? ['Berth', tr.berth] : null, tr.comp ? ['Compartments', tr.comp] : null, ['Start', when(tr.start, tz)], tr.arrive != null && tr.marine ? ['Arrived', when(tr.arrive, tz)] : null, tr.temp ? ['Temperature', `${fmt(tr.temp, 1)} °C`] : null, tr.dens ? ['Density @ 15 °C', `${fmt(tr.dens, 1)} kg/m³`] : null, tr.press ? ['Line pressure', `${fmt(tr.press, 1)} bar`] : null] })),
     tr.pauses && tr.pauses.length ? h(Section, { title: 'Pauses', small: true }, h(Group, null, ...tr.pauses.map((x, i) => h(Row, { key: i, icon: 'pause', iconBg: 'var(--warn)', title: x[2], sub: `${when(x[0], tz)}${x[1] ? ' – ' + hm(x[1], tz) + ' · ' + durS(x[1] - x[0]) : ' · ongoing'}` })))) : null,
     h(Section, null, h(Group, null, h(Row, { icon: 'tank', iconBg: 'var(--ink3)', title: T.name, sub: 'Open the terminal', onPress: () => app.push(T.superhub ? 'hub' : 'terminal', T.superhub ? [] : [T.id]) }))));
@@ -385,6 +391,7 @@ function Sample({ p, app }) {
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split' }, h(Ring, { v: passed / Math.max(1, x.tests.length), size: 72, w: 7, color: x.status === 'Failed' ? 'var(--crit)' : x.status === 'Passed' ? 'var(--ok)' : 'var(--acc)', label: `${passed} of ${x.tests.length} tests passed` }, h('b', { className: 'num', style: { fontSize: 17 } }, `${passed}/${x.tests.length}`)),
       h('div', { style: { minWidth: 0 } }, h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } }, h(Pill, { t: toneOf(x.status) }, `Tests: ${x.status === 'Pending' ? 'in progress' : x.status.toLowerCase()}`), h(Pill, { t: x.decision === 'Pending' ? 'idle' : toneOf(x.decision) }, `Decision: ${x.decision.toLowerCase()}`)), h('div', { className: 'row-s', style: { marginTop: 8 } }, `Sampled ${when(x.at, tz)} · ${x.lab}`), x.by ? h('div', { className: 'row-s' }, `Decided by ${x.by.who} · ${when(x.by.at, tz)}`) : null)))),
     h(Section, { title: 'Results', small: true }, h(Group, null, ...x.tests.map((t, i) => h(Row, { key: i, lead: h('span', { style: { color: t.status === 'Passed' ? 'var(--ok)' : t.status === 'Failed' ? 'var(--crit)' : 'var(--ink4)' } }, ic(t.status === 'Passed' ? 'check' : t.status === 'Failed' ? 'close' : 'clock', 20, { w: 2.4 })), title: t.prop, sub: `${t.method} · spec ${t.spec}`, value: t.result == null ? null : `${typeof t.result === 'number' ? fmt(t.result, t.result % 1 ? 1 : 0) : t.result}${t.unit ? ' ' + t.unit : ''}`, valueSub: t.result == null ? null : t.status, plainValue: t.result == null ? 'Pending' : null })))),
+    h(SdsRow, { app, code: x.code, term: x.term }),
     h(Section, { title: 'Batch', small: true }, h(Group, null, h(Row, { icon: 'tag', iconSoft: true, title: x.batch, sub: 'Batch under test', mono: true }), k ? h(Row, { icon: 'tank', iconBg: swatch(k.code), title: `${k.id} · ${plabel(k.code)}`, sub: `${pct(D.stock(k).fill)} full · ${k.q}`, onPress: () => app.push('tank', [T.id, k.id]) }) : null)));
 }
 
