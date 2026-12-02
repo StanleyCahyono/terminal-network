@@ -1,5 +1,6 @@
 // Fictional demonstration data for the terminal network prototype. NOT live telemetry.
 import * as SH from './superhub.js';
+import { siteFit, tankCapacity, shellHeight, calibration } from './site-fit.js';
 // Times are scenario minutes. Minute REF is the moment the data below describes; it is pinned to the
 // real clock when the console opens, and tick() runs transfers, blends and tank levels forward in real time.
 const REF = 860;
@@ -112,6 +113,18 @@ const PLM_OVR = {
 };
 
 if (SH.TERMINAL) TDEF.push(SH.TERMINAL);
+function mkTank(t, id, bundId, code, nominal, r) {
+  const p = prod(code), dm = dims(nominal), moc = Math.round(nominal * (0.946 + r() * 0.008));
+  return {
+    id, term: t.id, bund: bundId, code, kind: p.kind, nominal, moc, hla: r10(nominal * 0.925), heel: r10(nominal * 0.035),
+    vol: Math.round(moc * (0.28 + r() * 0.58)), diam: dm.d, height: dm.h, roof: roofFor(code), material: 'Carbon steel shell', coating: 'Internal epoxy lining',
+    status: 'Idle', q: 'Released', reserved: 0, alarm: null,
+    temp: +(29.4 + r() * 2.6).toFixed(1), tempSrc: 'measured',
+    dens15: +(p.dens + (r() - 0.5) * 3).toFixed(1),
+    water: r() < 0.82 ? Math.round(r() * 18) : null,
+    batch: `${t.id}-${p.short.replace(/[^A-Z0-9.]/gi, '')}-2609-${pad(10 + Math.floor(r() * 80))}`,
+  };
+}
 export const TERMINALS = TDEF.map(t => {
   if (t.tanks) return { ...t, status: t.status || 'Operating' }; // the superhub brings its own bunds and tanks
   const r = rng(hash(t.id + '|' + ANCHOR)), rv = rng(hash('ovr|' + t.id + '|' + ANCHOR));
@@ -120,23 +133,41 @@ export const TERMINALS = TDEF.map(t => {
     const bund = { id: String.fromCharCode(65 + bi), tanks: [] };
     b.split(',').forEach(s => {
       const [code, k] = s.split(':'); n++;
-      const id = 'T-' + pad(n), p = prod(code), nominal = +k * 1000, dm = dims(nominal);
-      const moc = Math.round(nominal * (0.946 + r() * 0.008));
-      const tank = {
-        id, term: t.id, bund: bund.id, code, kind: p.kind, nominal, moc, hla: r10(nominal * 0.925), heel: r10(nominal * 0.035),
-        vol: Math.round(moc * (0.28 + r() * 0.58)), diam: dm.d, height: dm.h, roof: roofFor(code), material: 'Carbon steel shell', coating: 'Internal epoxy lining',
-        status: 'Idle', q: 'Released', reserved: 0, alarm: null,
-        temp: +(29.4 + r() * 2.6).toFixed(1), tempSrc: 'measured',
-        dens15: +(p.dens + (r() - 0.5) * 3).toFixed(1),
-        water: r() < 0.82 ? Math.round(r() * 18) : null,
-        batch: `${t.id}-${p.short.replace(/[^A-Z0-9.]/gi, '')}-2609-${pad(10 + Math.floor(r() * 80))}`,
-      };
+      const id = 'T-' + pad(n), tank = mkTank(t, id, bund.id, code, +k * 1000, r);
       if (t.id === 'PLM' && PLM_OVR[id]) { Object.assign(tank, PLM_OVR[id]); if (!['T-13', 'T-15'].includes(id)) tank.vol = Math.round(Math.max(tank.heel + 900, Math.min(tank.hla - 700, tank.vol * (0.72 + rv() * 0.5)))); }
       tanks.push(tank); bund.tanks.push(id);
     });
     bunds.push(bund);
   });
   return { ...t, status: t.status || 'Operating', bunds, tanks };
+});
+// terminals mapped from OpenStreetMap (site-fit.js): each modelled tank is sized from the real tank it stands on (a rough
+// figure from its diameter and a typical shell height, scaled to the published site capacity where there is one), and the
+// gantry has the real filling sheds' bay count. Stock keeps its fill fraction; trucks load at a rate the storage supports.
+TERMINALS.forEach(t => {
+  const F = siteFit(t); if (!F) return;
+  const cal = calibration(F.S);
+  // every other mapped tank is modelled too: it joins the nearest bund on its side of the rack and stores what its nearest
+  // modelled neighbour stores (the spec's tanks keep their ids, so the story still reads the same)
+  if (F.extra.length) {
+    const r = rng(hash('more|' + t.id + '|' + ANCHOR)), assign = { ...F.assign }, base = Object.entries(F.assign).map(([id, a]) => ({ k: t.tanks.find(z => z.id === id), ...a }));
+    let n = t.tanks.length;
+    F.extra.slice().sort((a, b) => a.ri - b.ri || a.c.x - b.c.x).forEach(({ c, ri }) => {
+      const near = base.filter(b => b.ri === ri).sort((a, b) => Math.hypot(a.c.x - c.x, a.c.y - c.y) - Math.hypot(b.c.x - c.x, b.c.y - c.y))[0] || base[0];
+      const bund = t.bunds.find(b => b.id === near.k.bund), code = near.k.code === 'FAME' && c.d > 30 ? 'B40' : near.k.code;
+      const k = mkTank(t, 'T-' + pad(++n), bund.id, code, tankCapacity(c.d, cal), r);
+      t.tanks.push(k); bund.tanks.push(k.id); assign[k.id] = { c, ri };
+    });
+    t.fit = { ...F, assign, extra: [] };
+  }
+  const A = (t.fit || F).assign;
+  t.tanks.forEach(k => { k.diam0 = k.diam; const c = A[k.id].c; if (c.est) return;
+    const nom = tankCapacity(c.d, cal), f = nom / k.nominal;
+    Object.assign(k, { moc: Math.round(k.moc * f), hla: r10(nom * 0.925), heel: r10(nom * 0.035), vol: Math.round(k.vol * f), reserved: Math.round((k.reserved || 0) * f), nominal: nom, diam: c.d, height: shellHeight(c.d), sized: 'From the mapped diameter' }); });
+  if (F.S.g && F.S.g.length) { t.truck = F.S.g.reduce((a, g) => a + g[5], 0); t.sheds = F.S.g.length; }
+  const cap = t.tanks.reduce((a, k) => a + k.nominal, 0);
+  t.busy = Math.max(1, Math.min(t.truck, Math.round(cap / 10 / 3000))); // about 10 days of cover at ~3,000 kL a day per loading bay
+  t.truckRate = Math.min(1, cap / 30000);                                // small depots load slower trucks
 });
 export const term = id => TERMINALS.find(t => t.id === id);
 export const tank = (tid, kid) => (term(tid) || { tanks: [] }).tanks.find(k => k.id === kid);
@@ -203,6 +234,10 @@ function mark(tr) {
   if (dst) { dst.status = blend ? 'Blending' : (tr.state === 'Paused' ? 'Receiving · paused' : 'Receiving'); dst.activity = { ref: tr.id, kind: 'receipt' }; }
   srcsOf(tr).forEach(([sid]) => { const k = t.tanks.find(x => x.id === sid); if (k) { k.status = blend ? 'Blending' : 'Dispatching'; k.activity = { ref: tr.id, kind: 'dispatch' }; } });
 }
+// a story parcel bigger than its (resized) real tank is cut to fit, flow and timing kept
+TRANSFERS.forEach(tr => { const t = term(tr.term), k = t && t.tanks.find(x => x.id === tr.dst); if (!k || !k.sized) return;
+  const lim = k.moc * 0.8 - k.heel; if (!(tr.planned > lim)) return; const g = lim / tr.planned;
+  ['planned', 'recv'].forEach(f => { if (tr[f] != null) tr[f] = Math.round(tr[f] * g); }); });
 TRANSFERS.forEach(tr => {
   if (tr.recv == null) tr.recv = tr.truck ? Math.floor(tr.flow * Math.max(0, NOW - tr.start) / 60 / tr.truck) * tr.truck : Math.round(tr.flow * Math.max(0, NOW - tr.start) / 60);
   tr.qty = tr.truck ? tr.flow * Math.max(0, NOW - tr.start) / 60 : tr.recv; // quantity moved; for trucks recv counts completed loads only
@@ -633,8 +668,10 @@ function genTruck(t, s, r) {
   TRANSFERS.filter(x => x.term === t.id && x.active && x.node === 'gantry').forEach(x => (x.dst.match(/\d+(?:\s*[–-]\s*\d+)?/g) || []).forEach(g => { const [a, b] = g.split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) used.add(i); }));
   EXCEPTIONS.forEach(e => { const m = e.term === t.id && e.status !== 'Resolved' && /Gantry bay (\d+)/.exec(e.asset); if (m) used.add(+m[1]); });
   const k = pick(r, t.tanks.filter(x => x.kind === 'product' && free(t, x) && spare(x) >= 1500).sort((a, b) => spare(b) - spare(a)).slice(0, 4)); if (!k) return;
-  const truck = /^B/.test(k.code) ? 32 : t.truck <= 4 ? 16 : 24, flow0 = between(r, 80, 170), n = flow0 > 135 ? 2 : 1;
-  let a = 0; for (let i = 1; i + n - 1 <= t.truck && !a; i++) { let ok = true; for (let j = i; j < i + n; j++) if (used.has(j)) ok = false; if (ok) a = i; }
+  const truck = /^B/.test(k.code) ? 32 : t.truck <= 4 ? 16 : 24, flow0 = Math.max(20, Math.round(between(r, 80, 170) * (t.truckRate ?? 1))), n = flow0 > 135 ? 2 : 1;
+  // any free bay (or pair of bays) along the shed, not always the first ones
+  const starts = []; for (let i = 1; i + n - 1 <= t.truck; i++) { let ok = true; for (let j = i; j < i + n; j++) if (used.has(j)) ok = false; if (ok) starts.push(i); }
+  const a = starts.length ? (t.busy ? starts[Math.floor(r() * starts.length)] : starts[0]) : 0;
   const planned = Math.floor(Math.min(between(r, 240, 720), spare(k)) / truck) * truck; // a run of trucks off one tank, so tanks rotate between loading and receiving
   if (!a || planned < truck * 6) return;
   add({ id: trfId(t, s), term: t.id, type: 'Truck dispatch', truck, code: k.code, src: k.id, dst: n === 1 ? `Gantry bay ${a}` : `Gantry bays ${a}–${a + n - 1}`, node: 'gantry', pump: pick(r, ['P-01', 'P-02']), planned, flow: flow0, flow0, start: s, state: 'In progress' });
@@ -716,7 +753,7 @@ function generate(s, ev) {
       const on = TRANSFERS.filter(x => x.term === t.id && x.berth === berth && LIVE.includes(x.state));
       if (on.length < 3 && r() < [0.75, 0.4, 0.2][on.length]) genVessel(t, s, r, berth, on.length ? Math.max(...on.map(x => x.etaMin || x.start + 480)) + 30 : s);
     });
-    if (t.truck) for (let i = 0; i < 3; i++) if (running(x => x.node === 'gantry') < t.truck && r() < 0.85) genTruck(t, s, r); // every gantry bay loading, round the clock
+    if (t.truck) for (let i = 0; i < 3; i++) if (running(x => x.node === 'gantry') < (t.busy ?? t.truck) && r() < 0.85) genTruck(t, s, r); // bays loading round the clock, as many as the storage supports
     if (t.hydrant && running(x => x.node === 'hydrant') < (t.tanks.length >= 7 ? 3 : 2) && r() < 0.75) genFeed(t, s, r, 'hydrant');
     if (t.pipeOut && running(x => x.node === 'pipeout') < 2 && r() < 0.75) genFeed(t, s, r, 'pipeout');
     if (t.pipeIn) { const type = /^Road/.test(t.pipeIn) ? 'Road receipt' : 'Pipeline receipt'; if (running(x => x.type === type && !['FAME', 'HEFA'].includes(x.code)) < (t.tanks.length >= 7 ? 3 : 2) && r() < 0.6) genInflow(t, s, r, type, false); }

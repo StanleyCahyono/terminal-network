@@ -1,6 +1,6 @@
 // Schematic geometry: where every tank, bund, pump, outlet and berth sits in the process and site plan views,
 // and the polyline each live movement follows.
-import { SITES } from './sites.js?v=1';
+import { siteFit } from './site-fit.js';
 import { pick, W, H, RY, DY, TX0, TX1, M1X, M2X, PCX, SUCX, OX, OW, UY, ROADX, hashS, ROADW, RACK0, RACK1, PROW } from './sch-base.js?v=1';
 
 export function layout(D, t, opt = {}) {
@@ -80,7 +80,7 @@ export function layout(D, t, opt = {}) {
 // Each bund holds a grid of cells sized for its largest tank with fire spacing (about half a diameter shell to shell);
 // one scale (px per metre) fits the widest row, so tank sizes compare truthfully across the terminal.
 function planGeometry(D, t, L, rowsB) {
-  if (SITES[t.id]) return planReal(D, t, L, rowsB, SITES[t.id]);
+  const F = siteFit(t); if (F) return planReal(D, t, L, rowsB, F);
   const geo = rowsB.map(row => row.map(b => { const ks = b.tanks.map(id => t.tanks.find(z => z.id === id)), n = ks.length, cols = n <= 2 ? n : Math.ceil(n / 2), rows = n <= 2 ? 1 : 2, dm = Math.max(...ks.map(k => k.diam)), cell = dm * 1.55, mg = dm * 0.32;
     return { b, ks, n, cols, rows, cell, mg, wm: cols * cell + 2 * mg, hm: rows * cell + 2 * mg }; }));
   let sc = Infinity;
@@ -107,64 +107,20 @@ function planGeometry(D, t, L, rowsB) {
   L.tanks = tanks;
 }
 
-// ── true site layout: the terminal's real tanks (positions and diameters from OpenStreetMap, see sites.js) ──
-// The real farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut (or, for a long strip,
-// folded in two), at one scale in metres. Modelled tanks take the largest real tanks, bund by bund from left to right;
-// real tanks the model does not carry are drawn faintly. Where the map has fewer tanks than the model, the rest are
-// placed on a fire-spaced grid beside the mapped ones and counted as approximate.
+// ── true site layout: draw the fit from site-fit.js (tanks where the real tanks stand), with bunds, lanes and boundary ──
 const hull = P => { const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
   for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
   for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
   return lo.slice(0, -1).concat(up.slice(0, -1)); };
-const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-function planReal(D, t, L, rowsB, S) {
-  const need = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0)), nSim = need[0] + need[1];
-  const ds = t.tanks.map(k => k.diam).sort((a, b) => a - b), medD = ds[ds.length >> 1];
-  let cand = S.t.map(([x, y, d], i) => ({ x, y, d, i, est: false }));
-  if (cand.length < nSim) {
-    const P = S.o.length > 2 ? S.o : null, pts = cand.length ? cand : (P || [[0, 0]]).map(([x, y]) => ({ x, y }));
-    const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length, sp = medD * 1.75, grid = [];
-    const xs = (P || pts.map(p => [p.x, p.y])).map(p => p[0]), ys = (P || pts.map(p => [p.x, p.y])).map(p => p[1]);
-    const gx0 = Math.min(...xs) - (P ? 0 : sp * 4), gx1 = Math.max(...xs) + (P ? 0 : sp * 4), gy0 = Math.min(...ys) - (P ? 0 : sp * 4), gy1 = Math.max(...ys) + (P ? 0 : sp * 4);
-    for (let r = 0, y = gy0 + sp / 2; y < gy1; y += sp * 0.87, r++) for (let x = gx0 + sp / 2 + (r % 2 ? sp / 2 : 0); x < gx1; x += sp) {
-      if (P && !inPoly(x, y, P)) continue;
-      if (P && P.some(([px, py]) => Math.hypot(px - x, py - y) < medD)) continue;
-      if (cand.some(c => Math.hypot(c.x - x, c.y - y) < c.d / 2 + medD * 1.1)) continue;
-      grid.push({ x, y, d: medD, est: true, k2: Math.hypot(x - mx, y - my) });
-    }
-    grid.sort((a, b) => a.k2 - b.k2); cand = cand.concat(grid.slice(0, nSim - cand.length));
-  }
-  const N = cand.length, fr = c => c.d / 2;
-  // two ways to make two rows: cut across (rows keep their true offset) or fold a long strip end to end
-  const option = fold => {
-    const srt = cand.slice().sort((a, b) => fold ? a.x - b.x : a.y - b.y), roomY = [RACK0 - 18 - 72, UY - 92 - (RACK1 + 18)];
-    const ext = (a, f) => a.length ? [Math.min(...a.map(c => c[f] - fr(c))), Math.max(...a.map(c => c[f] + fr(c)))] : [0, 0];
-    let best = null;
-    // the cut that gives the largest common scale, then the widest natural gap (a road between tank groups)
-    for (let k = need[0]; k <= N - need[1]; k++) {
-      const rows = [srt.slice(0, k), srt.slice(k)], xr = fold ? rows.map(r => ext(r, 'x')) : [ext(cand, 'x'), ext(cand, 'x')], yr = rows.map(r => ext(r, 'y'));
-      const sc = Math.min(4.2, ...xr.map(([a, b]) => (TX1 - TX0 - 24) / Math.max(1, b - a)), ...yr.map(([a, b], i) => roomY[i] / Math.max(1, b - a)));
-      const g = k > 0 && k < N ? (fold ? srt[k].x - srt[k - 1].x : (srt[k].y - fr(srt[k])) - (srt[k - 1].y + fr(srt[k - 1]))) : 0, sel = rows.map((r, i) => r.map(c => c.d).sort((a, b) => b - a).slice(0, need[i])).flat(), minD = Math.min(...sel), meanD = sel.reduce((a, d) => a + d, 0) / sel.length, score = sc * (meanD + minD) * (1 + Math.min(0.4, Math.max(0, g) / 150));
-      if (!best || score > best.score) best = { fold, rows, xr, yr, sc, score };
-    }
-    return best;
-  };
-  const A = option(false), B = option(true), O = B.sc > A.sc * 1.3 ? B : A, sc = O.sc;
+function planReal(D, t, L, rowsB, F) {
+  const { S, O, sc, assign } = F;
   const X = (c, ri) => (TX0 + TX1) / 2 + (c.x - (O.xr[ri][0] + O.xr[ri][1]) / 2) * sc;
   const Y = (c, ri) => ri === 0 ? RACK0 - 18 + (c.y - O.yr[0][1]) * sc : RACK1 + 18 + (c.y - O.yr[1][0]) * sc;
-  const tanks = {}, extra = [], bunds = []; let enlarged = false;
-  O.rows.forEach((row, ri) => {
-    // the modelled tanks take a compact group of the larger real tanks (the model covers one operating block)
-    const n = need[ri], dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y); let pick = row.slice(), bestC = Infinity;
-    if (row.length > n) row.forEach(s0 => { const g = row.slice().sort((a, c) => dist(a, s0) - dist(c, s0)).slice(0, n), cost = g.reduce((a, c) => a + dist(c, s0), 0) / (n * medD) - g.reduce((a, c) => a + c.d, 0) / (n * medD) * 10 + g.filter(c => c.est).length * 0.5; if (cost < bestC) { bestC = cost; pick = g; } });
-    const taken = new Set(pick);
-    row.forEach(c => { if (!taken.has(c)) extra.push({ cx: X(c, ri), cy: Y(c, ri), r: c.d / 2 * sc, d: c.d, row: ri }); });
-    // bunds take compact clusters, left to right: the leftmost free tank and its nearest free neighbours
-    const free = pick.slice(), order = [];
-    rowsB[ri].forEach(b => { free.sort((a, c) => a.x - c.x); const seed = free[0], grp = free.slice().sort((a, c) => Math.hypot(a.x - seed.x, a.y - seed.y) - Math.hypot(c.x - seed.x, c.y - seed.y)).slice(0, b.tanks.length);
-      grp.sort((a, c) => a.x - c.x || a.y - c.y).forEach(c => { order.push(c); free.splice(free.indexOf(c), 1); }); });
+  const tanks = {}, extra = F.extra.map(({ c, ri }) => ({ cx: X(c, ri), cy: Y(c, ri), r: c.d / 2 * sc, d: c.d, row: ri })), bunds = []; let enlarged = false;
+  [0, 1].forEach(ri => {
     const ks = rowsB[ri].flatMap(b => b.tanks.map(id => t.tanks.find(z => z.id === id)));
-    ks.forEach((k, i) => { const c = order[i], r = c.d / 2 * sc, cx = X(c, ri), cy = Y(c, ri); tanks[k.id] = { k, cx, cy, r, row: ri, dm: c.d, est: c.est, x0: cx - r, x1: cx + r, top: cy - r, base: cy + r, tw: 2 * r, th: 2 * r, slot: 2 * r + 10, s0: cx - r - 5 }; });
+    // an approximate (unmapped) position is drawn at the tank's own size; a mapped one at the real diameter
+    ks.forEach(k => { const c = assign[k.id].c, d = c.est ? k.diam : c.d, r = d / 2 * sc, cx = X(c, ri), cy = Y(c, ri); tanks[k.id] = { k, cx, cy, r, row: ri, dm: d, est: c.est, x0: cx - r, x1: cx + r, top: cy - r, base: cy + r, tw: 2 * r, th: 2 * r, slot: 2 * r + 10, s0: cx - r - 5 }; });
     // legibility floor: a tank too small to read at this scale is drawn larger, and its neighbours are eased apart
     // just enough to keep the fire gap (positions stay true to within a few metres)
     const rowT = ks.map(k => tanks[k.id]), rowX = extra.filter(e => e.row === ri), items = rowT.concat(rowX), RMIN = 13;
@@ -200,7 +156,8 @@ function planReal(D, t, L, rowsB, S) {
     outline = S.o.map(([x, y]) => { const sx = (TX0 + TX1) / 2 + (x - (O.xr[0][0] + O.xr[0][1]) / 2) * sc; const sy = y <= ya ? RACK0 - 18 + (y - ya) * sc : y >= yb ? RACK1 + 18 + (y - yb) * sc : RACK0 - 18 + (y - ya) / (yb - ya) * (RACK1 - RACK0 + 36); return [sx, sy]; });
   }
   const nEst = Object.values(tanks).filter(a => a.est).length;
-  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
+  if (S.g && S.g.length && L.top && L.top.kind === 'gantry' && !L.bot) L.top.h = 330; // room to draw the real sheds
+  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
 }
 
 export function route(L, tr) {

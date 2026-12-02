@@ -6,6 +6,7 @@ const pct = v => Math.round(Math.max(0, Math.min(1, v || 0)) * 100);
 const st = phase => !phase ? 'idle' : phase === 'Isolated' ? 'fault' : /Loading|Unloading/.test(phase) ? 'run' : /Stopped/.test(phase) ? 'warn' : 'busy';
 
 // side view of a road tanker: cab on the right, compartments fill from the bottom in the product colour
+const idleRanges = ns => { const out = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j > i ? `${ns[i]}–${ns[j]}` : String(ns[i])); i = j; } return 'Bays ' + out.join(', '); };
 function truckSvg(h, comps, color, active, flowing, key) {
   const n = comps.length, x0 = 4, x1 = 92, cw = (x1 - x0) / n;
   const kids = [
@@ -41,7 +42,9 @@ function gantryPanel(h, D, t, onOpen) {
   return h('section', { key: 'gantry', className: 'op-panel op-wide', 'aria-label': 'Truck loading gantry' },
     h('header', { className: 'op-ph' }, h('h3', null, 'Truck gantry'), h('div', { className: 'op-stats' },
       h('span', null, h('b', null, g.loading), ` of ${t.truck} loading`), h('span', null, h('b', null, D.fmt(g.trucksH, 1)), ' trucks/h'), h('span', null, h('b', null, D.fmt(g.kLh)), ' kL/h'), h('span', null, h('b', null, D.fmt(g.today)), ' today'), h('span', { 'data-warn': g.queue > t.truck * 4 ? 'true' : 'false' }, h('b', null, g.queue), ' waiting at the gantry'))),
-    h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b, onOpen, false))));
+    // a long shed lists the bays in use, then the idle ones on one line
+    t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b, onOpen, false)), h('div', { key: 'idle', className: 'op-tile', style: { opacity: 1, cursor: 'default', justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${g.bays.filter(b => b.idle).length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(g.bays.filter(b => b.idle).map(b => b.bay)))))
+      : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b, onOpen, false))));
 }
 function unloadPanel(h, D, t, onOpen) {
   const u = D.unloadBoard && D.unloadBoard(t); if (!u) return null;
