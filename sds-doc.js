@@ -1,7 +1,7 @@
 // The full safety data sheet for one product: 16 sections in the GHS order, in English, as a printable HTML
 // document, issued for internal reference use only, with the site's red flame logo in the page header. tools/build-sds.mjs renders it to sds/<code>.pdf for every product (Chromium, A4, header and page numbers).
 // The content is the typical classification for the product type, filled in per product (grade, viscosity, density,
-// family, composition). It is a reference compiled for this demonstration, not the manufacturer's sheet, and says so.
+// family, composition). It is for reference in Terminal Network, not the manufacturer's sheet, and says so.
 import { sdsFor, H, PIC_NAME, SYM } from './sds.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -513,7 +513,7 @@ export function sdsDocHtml(code, D, o = {}) {
     row('Product identifier', p.label || code), row('Product code', code),
     row('Other means of identification', X.synonyms || p.fam || '—'), row('Product type', S.type + (p.fam && S.key === 'lube' ? ` (${p.fam})` : '')),
     row('Recommended use', X.use), row('Restrictions on use', T.restrict),
-    row('Details of the supplier', [SDS_ISSUE + '. Reference sheet compiled for the Terminal Network operations demonstration.', 'Not issued by the manufacturer or supplier: obtain the supplier’s safety data sheet before use.']),
+    row('Details of the supplier', [SDS_ISSUE + '. For reference in Terminal Network.', 'Not issued by the manufacturer or supplier: obtain the supplier’s safety data sheet before use.']),
     row('Emergency telephone number', ['Site emergency control room (terminal internal line)', 'Indonesia: emergency 112 · fire 113 · ambulance 118 / 119']),
   ]);
 
