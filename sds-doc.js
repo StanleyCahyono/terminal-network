@@ -1,5 +1,5 @@
-// The full safety data sheet for one product: 16 sections in the GHS order, in English, without logos, as a printable HTML
-// document. tools/build-sds.mjs renders it to sds/<code>.pdf for every product (Chromium, A4, header and page numbers).
+// The full safety data sheet for one product: 16 sections in the GHS order, in English, as a printable HTML
+// document, issued for internal reference use only, with the site's red flame logo in the page header. tools/build-sds.mjs renders it to sds/<code>.pdf for every product (Chromium, A4, header and page numbers).
 // The content is the typical classification for the product type, filled in per product (grade, viscosity, density,
 // family, composition). It is a reference compiled for this demonstration, not the manufacturer's sheet, and says so.
 import { sdsFor, H, PIC_NAME, SYM } from './sds.js';
@@ -515,7 +515,7 @@ export function sdsDocHtml(code, D, o = {}) {
     row('Product identifier', p.label || code), row('Product code', code),
     row('Other means of identification', X.synonyms || p.fam || '—'), row('Product type', S.type + (p.fam && S.key === 'lube' ? ` (${p.fam})` : '')),
     row('Recommended use', X.use), row('Restrictions on use', T.restrict),
-    row('Details of the supplier', ['Reference sheet compiled for the Terminal Network operations demonstration.', 'Not issued by the manufacturer or supplier: obtain the supplier’s safety data sheet before use.']),
+    row('Details of the supplier', [SDS_ISSUE + '. Reference sheet compiled for the Terminal Network operations demonstration.', 'Not issued by the manufacturer or supplier: obtain the supplier’s safety data sheet before use.']),
     row('Emergency telephone number', ['Site emergency control room (terminal internal line)', 'Indonesia: emergency 112 · fire 113 · ambulance 118 / 119']),
   ]);
 
@@ -672,17 +672,20 @@ export function sdsDocHtml(code, D, o = {}) {
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Safety data sheet · ${esc(p.label || code)}</title><style>${SDS_DOC_CSS}</style></head><body>
 <div class="title"><h1>${esc(p.label || code)}</h1><div class="meta">${esc(S.type)} · Product code ${esc(code)} · Prepared ${esc(date)}</div></div>
-<div class="notice">Reference safety data sheet showing the typical GHS classification for this type of product, compiled for the Terminal Network demonstration. It is not the manufacturer’s or supplier’s safety data sheet: use theirs for decisions, training and emergencies.</div>
+<div class="notice"><b>${SDS_ISSUE}.</b> Reference safety data sheet showing the typical GHS classification for this type of product, compiled for the Terminal Network demonstration. It is not the manufacturer’s or supplier’s safety data sheet: use theirs for decisions, training and emergencies.</div>
 ${[s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16].join('\n')}
 <div class="disc"><h2>Disclaimer</h2><p>This information is based on present knowledge and typical data for this type of product and is intended to describe its safety, health and environmental hazards. It is not a guarantee of any specific property of the product. The user is responsible for all risks of use. This document must not be altered except with formal approval.</p></div>
 </body></html>`;
 }
 // header and footer for each printed page (Chromium page templates: own inline styles; pageNumber and totalPages filled in)
-export function sdsDocChrome(code, D) {
+// o.logo: the site's red flame logo as a data URL (tools/build-sds.mjs reads assets/logo-sds.png), shown on every page
+export const SDS_ISSUE = 'Issued for internal reference use only';
+export function sdsDocChrome(code, D, o = {}) {
   const p = D.prod(code), name = esc(p.label || code);
+  const logo = o.logo ? `<img src="${o.logo}" alt="" style="height:30px;width:auto;display:block;margin-right:9px">` : '';
   return {
-    header: `<div style="width:100%;margin:0 16mm;padding:0 0 4px;border-bottom:1.2px solid #222;font:8pt Carlito,Arial,sans-serif;color:#111;display:flex;justify-content:space-between;align-items:flex-end"><div><div style="font-size:11.5pt;font-weight:700;letter-spacing:.02em">SAFETY DATA SHEET</div><div style="font-size:8.5pt;font-weight:700">${name}</div></div><div style="text-align:right;color:#444">Product code ${esc(code)}<br>Reference sheet · not issued by the manufacturer</div></div>`,
-    footer: `<div style="width:100%;margin:0 16mm;padding-top:4px;border-top:1px solid #222;font:8pt Carlito,Arial,sans-serif;color:#222;display:flex;justify-content:space-between"><span><b>Page <span class="pageNumber"></span> of <span class="totalPages"></span></b> &nbsp;|&nbsp; ${name}</span><span>Terminal Network · HSE reference</span></div>`,
+    header: `<div style="width:100%;margin:0 16mm;padding:0 0 4px;border-bottom:1.2px solid #222;font:8pt Carlito,Arial,sans-serif;color:#111;display:flex;justify-content:space-between;align-items:flex-end"><div style="display:flex;align-items:flex-end">${logo}<div><div style="font-size:11.5pt;font-weight:700;letter-spacing:.02em">SAFETY DATA SHEET</div><div style="font-size:8.5pt;font-weight:700">${name}</div></div></div><div style="text-align:right;color:#333">Product code ${esc(code)}<br><b style="color:#b00012">${SDS_ISSUE}</b></div></div>`,
+    footer: `<div style="width:100%;margin:0 16mm;padding-top:4px;border-top:1px solid #222;font:8pt Carlito,Arial,sans-serif;color:#222;display:flex;justify-content:space-between"><span><b>Page <span class="pageNumber"></span> of <span class="totalPages"></span></b> &nbsp;|&nbsp; ${name}</span><span>${SDS_ISSUE}</span></div>`,
   };
 }
 // every product, component, base oil, additive and raw material with a sheet (ALL is the catalogue from sim/catalog.js)
