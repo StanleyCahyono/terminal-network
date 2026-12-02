@@ -226,3 +226,18 @@ test('sign out returns to the sign-in page, and Phone view opens the app', async
   expect(await page.evaluate(() => localStorage.getItem('tnops:session'))).toBeNull();
   expect(errs).toEqual([]);
 });
+test('a tank opens its safety data sheet, and search finds safety data sheets', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
+  await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-01 "]').click();
+  await page.getByRole('button', { name: /^Safety data sheet/ }).click();
+  const d = page.getByRole('dialog', { name: /Safety data sheet/ });
+  await expect(d.getByText('Danger')).toBeVisible(); await expect(d.getByText('UN 1203 · Class 3 · PG II')).toBeVisible();
+  await expect(d.getByText('H224')).toBeVisible(); await expect(d.getByRole('img', { name: 'Flammable (GHS02)' })).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(d).toHaveCount(0);
+  // search: a base oil's sheet opens over the current screen
+  await page.locator('input[type="search"], input[placeholder^="Search"]').first().fill('msds fame');
+  await page.getByText('Safety data sheet', { exact: true }).first().click();
+  await expect(page.getByRole('dialog', { name: /Safety data sheet/ }).getByText('Not classified as hazardous', { exact: true })).toBeVisible();
+  expect(errs).toEqual([]);
+});
