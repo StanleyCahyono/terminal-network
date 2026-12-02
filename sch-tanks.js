@@ -91,7 +91,7 @@ export function planTank(h, D, a, o, C, liveCol) {
   }
   if (!efr) { const n = 12; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; E.push(h('line', { key: 'sp' + i, x1: cx + Math.cos(an) * r * 0.2, y1: cy + Math.sin(an) * r * 0.2, x2: cx + Math.cos(an) * (r - 1.5), y2: cy + Math.sin(an) * (r - 1.5), stroke: C.shellBd, strokeWidth: 0.5, opacity: dome ? 0.25 : 0.45 })); } E.push(h('circle', { key: 'vent', cx, cy, r: Math.max(1.8, r * 0.08), fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 })); }
   E.push(h('path', { key: 'spec', d: `M${cx - r * 0.72} ${cy - r * 0.42}A${r * 0.84} ${r * 0.84} 0 0 1 ${cx + r * 0.12} ${cy - r * 0.83}`, fill: 'none', stroke: '#ffffff', strokeOpacity: 0.22, strokeWidth: 1.6, strokeLinecap: 'round' }));
-  if (liveCol) E.push(h('circle', { key: 'glow', cx, cy, r: R2, fill: 'none', stroke: liveCol, strokeWidth: 9, opacity: 0.22, filter: 'url(#scBloom)' }));
+  if (liveCol && !o.lite) E.push(h('circle', { key: 'glow', cx, cy, r: R2, fill: 'none', stroke: liveCol, strokeWidth: 9, opacity: 0.22, filter: 'url(#scBloom)' }));
   // fill ring: track, then the live arc from twelve o'clock; hatched (dashed) while held for quality
   E.push(h('circle', { key: 'track', cx, cy, r: R2, fill: 'none', stroke: C.ringTrack, strokeWidth: 3 }));
   if (!oos && fill > 0) { const f = Math.min(0.9999, fill), an = -Math.PI / 2 + f * Math.PI * 2, x2 = cx + Math.cos(an) * R2, y2 = cy + Math.sin(an) * R2;

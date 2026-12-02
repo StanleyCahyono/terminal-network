@@ -142,10 +142,10 @@ function Terminals({ app }) {
 // ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan ──
 function SitePlan({ app, t }) {
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false);
-  useEffect(() => { let on = true; import('../schematic.js?v=24').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=25').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   const svg = useMemo(() => { if (!S) return null; const L = S.layout(D, t, { plan: true }), active = D.TRANSFERS.filter(x => x.term === t.id && x.active);
-    return S.render(h, D, t, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
-      onTank: id => app.push('tank', [t.id, id]), onEq: () => {}, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, t.id]);
+    return S.render(h, D, t, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
+      onTank: id => app.push('tank', [t.id, id]), onEq: () => {}, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id]);
   return h(Section, { title: 'Site plan', small: true, action: zoom ? 'Fit' : 'Zoom', onAction: () => setZoom(!zoom) },
     h('div', { className: 'card siteplan', style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
       svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…')),
@@ -239,7 +239,7 @@ function Transfer({ p, app }) {
   const toTank = id => id && T.tanks.some(k => k.id === id) ? () => app.push(T.superhub ? 'hubItem' : 'tank', T.superhub ? ['tank', id] : [T.id, id]) : undefined;
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
-  const open3d = () => import('../bay3d.js?v=15').then(m => m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off' })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open3d = () => import('../bay3d.js?v=16').then(m => m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off' })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Screen, { title: `${plabel(tr.code)} · ${tl}`, navTitle: tr.id, large: true, sub: `${T.name} · ${tr.id}` },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split', style: { gap: 18 } },
       h(Ring, { v: f, size: 104, w: 9, color: t === 'warn' ? 'var(--warn)' : t === 'ok' ? 'var(--ok)' : P.color || 'var(--acc)', label: `${pct(f)} done` }, h('b', { className: 'num', style: { fontSize: 23, letterSpacing: '-.02em' } }, pct(f)), h('span', { style: { fontSize: 11.5, color: 'var(--ink3)' } }, tr.state === 'Completed' ? 'complete' : 'done')),
@@ -420,6 +420,7 @@ function Settings({ app }) {
     h(Section, { title: 'Appearance', small: true }, h('div', { className: 'grp' }, opt('theme', 'system', 'Match the phone', `Now ${app.theme}`), opt('theme', 'light', 'Light'), opt('theme', 'dark', 'Dark'))),
     h(Section, { title: 'Motion', small: true, foot: 'Reduced motion swaps slides and springs for quick fades.' }, h('div', { className: 'grp' }, opt('motion', 'system', 'Match the phone'), opt('motion', 'on', 'Full motion'), opt('motion', 'off', 'Reduced motion'))),
     h(Section, { title: 'Accessibility', small: true, foot: 'High contrast strengthens secondary text, hairlines and the site plan for bright rooms and sunlight.' }, h('div', { className: 'grp' }, h('button', { className: 'opt', role: 'switch', 'aria-checked': pr.contrast === 'high' ? 'true' : 'false', onClick: () => { haptic(5); app.setPref('contrast', pr.contrast === 'high' ? 'normal' : 'high'); } }, h('span', null, 'High contrast'), h(Switch, { on: pr.contrast === 'high' })))),
+    h(Section, { title: 'Graphics', small: true, foot: 'Light drops blur, glows, shadows and animated flow pulses for smoother screens on older phones and light graphics cards. Auto chooses for this device.' }, h('div', { className: 'grp' }, opt('gfx', 'auto', 'Auto', `Now ${document.documentElement.dataset.gfx || 'full'}`), opt('gfx', 'full', 'Full'), opt('gfx', 'light', 'Light'))),
     h(Section, { title: 'Account', small: true, foot: `Signed in as ${app.user.user} · ${app.user.roleLabel}` }, h(Group, null, h(Row, { icon: 'user', iconBg: 'var(--acc)', title: app.user.name, sub: 'Account details and sign out', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }) }))));
 }
 export function Switch({ on }) { return h('span', { className: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-hidden': true, style: { marginLeft: 'auto' } }, h('i')); }
