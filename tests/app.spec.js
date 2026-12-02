@@ -99,5 +99,9 @@ test('the app opens a tank\'s safety data sheet', async ({ page, context }) => {
   await page.getByText('Safety data sheet', { exact: true }).click();
   await expect(page.getByText('UN 1202 · Class 3 · PG III')).toBeVisible({ timeout: 10000 });
   await expect(page.getByText('H226', { exact: true })).toBeVisible();
+  const href = await page.getByRole('link', { name: 'Download PDF' }).getAttribute('href');
+  expect(href).toMatch(/^\.\.\/sds\/.+\.pdf$/);
+  const res = await page.request.get(new URL(href, page.url()).href);
+  expect(res.status()).toBe(200); expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(errs).toEqual([]);
 });

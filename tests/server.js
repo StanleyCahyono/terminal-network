@@ -1,7 +1,7 @@
 // Static file server for the tests (and for local preview): serves the repository root, folders resolve to index.html.
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), PORT = +(process.env.PORT || 4173);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.ico': 'image/x-icon' };
 http.createServer((req, res) => {
   let u = decodeURIComponent(req.url.split('?')[0]), f = path.join(ROOT, u);
   if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }

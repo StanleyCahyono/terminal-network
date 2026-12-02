@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test",
     "serve": "node tests/server.js",
-    "sweep": "node tools/console-sweep.cjs"
+    "sweep": "node tools/console-sweep.cjs",
+    "sds": "node tools/build-sds.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

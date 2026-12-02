@@ -1,0 +1,1560 @@
+{
+ "date": "2026-12-02",
+ "count": 222,
+ "sheets": [
+  {
+   "code": "R92",
+   "name": "RON 92",
+   "type": "Motor gasoline",
+   "signal": "Danger",
+   "file": "sds/R92.pdf"
+  },
+  {
+   "code": "R95",
+   "name": "RON 95",
+   "type": "Motor gasoline",
+   "signal": "Danger",
+   "file": "sds/R95.pdf"
+  },
+  {
+   "code": "R98",
+   "name": "RON 98",
+   "type": "Motor gasoline",
+   "signal": "Danger",
+   "file": "sds/R98.pdf"
+  },
+  {
+   "code": "R90",
+   "name": "RON 90",
+   "type": "Motor gasoline",
+   "signal": "Danger",
+   "file": "sds/R90.pdf"
+  },
+  {
+   "code": "B40",
+   "name": "Diesel B40",
+   "type": "Diesel fuel",
+   "signal": "Danger",
+   "file": "sds/B40.pdf"
+  },
+  {
+   "code": "B0",
+   "name": "Diesel B0",
+   "type": "Diesel fuel",
+   "signal": "Danger",
+   "file": "sds/B0.pdf"
+  },
+  {
+   "code": "J2",
+   "name": "Jet A-1 (2% biofuel)",
+   "type": "Aviation turbine fuel",
+   "signal": "Danger",
+   "file": "sds/J2.pdf"
+  },
+  {
+   "code": "J53",
+   "name": "Jet A-1 (5.3% Biofuel)",
+   "type": "Aviation turbine fuel",
+   "signal": "Danger",
+   "file": "sds/J53.pdf"
+  },
+  {
+   "code": "FAME",
+   "name": "FAME (B100)",
+   "type": "Fatty acid methyl ester (biodiesel, B100)",
+   "signal": null,
+   "file": "sds/FAME.pdf"
+  },
+  {
+   "code": "HOMC",
+   "name": "HOMC high-octane component",
+   "type": "High-octane gasoline component",
+   "signal": "Danger",
+   "file": "sds/HOMC.pdf"
+  },
+  {
+   "code": "NAP",
+   "name": "Light naphtha",
+   "type": "Light naphtha (gasoline component)",
+   "signal": "Danger",
+   "file": "sds/NAP.pdf"
+  },
+  {
+   "code": "HEFA",
+   "name": "HEFA-SPK synthetic component",
+   "type": "Synthetic paraffinic kerosene (HEFA-SPK)",
+   "signal": "Danger",
+   "file": "sds/HEFA.pdf"
+  },
+  {
+   "code": "JFC",
+   "name": "Jet fuel, conventional",
+   "type": "Aviation turbine fuel",
+   "signal": "Danger",
+   "file": "sds/JFC.pdf"
+  },
+  {
+   "code": "MSU-10W40",
+   "name": "Meditran Syn Ultimate SAE 10W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSU-10W40.pdf"
+  },
+  {
+   "code": "MSZ-10W40",
+   "name": "Meditran SZ SAE 10W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSZ-10W40.pdf"
+  },
+  {
+   "code": "MLE-15W40",
+   "name": "Meditran LE Ultimate SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MLE-15W40.pdf"
+  },
+  {
+   "code": "MGL-15W40",
+   "name": "Meditran SX Ultra GLE SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MGL-15W40.pdf"
+  },
+  {
+   "code": "MXU-15W40",
+   "name": "Meditran SX Ultra SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MXU-15W40.pdf"
+  },
+  {
+   "code": "MXP-15W40",
+   "name": "Meditran SX Plus SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MXP-15W40.pdf"
+  },
+  {
+   "code": "MSX-15W40",
+   "name": "Meditran SX SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSX-15W40.pdf"
+  },
+  {
+   "code": "MS2-20W50",
+   "name": "Meditran SX SAE 20W-50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MS2-20W50.pdf"
+  },
+  {
+   "code": "MDH-15W40",
+   "name": "Meditran SX DH-1 SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDH-15W40.pdf"
+  },
+  {
+   "code": "MSC-15W40",
+   "name": "Meditran SC SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSC-15W40.pdf"
+  },
+  {
+   "code": "MDS-10W",
+   "name": "Meditran S Series · SAE 10W",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDS-10W.pdf"
+  },
+  {
+   "code": "MDS-30",
+   "name": "Meditran S Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDS-30.pdf"
+  },
+  {
+   "code": "MDS-40",
+   "name": "Meditran S Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDS-40.pdf"
+  },
+  {
+   "code": "MDS-50",
+   "name": "Meditran S Series · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDS-50.pdf"
+  },
+  {
+   "code": "MSB-30",
+   "name": "Mesran B Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSB-30.pdf"
+  },
+  {
+   "code": "MSB-40",
+   "name": "Mesran B Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSB-40.pdf"
+  },
+  {
+   "code": "MSB-50",
+   "name": "Mesran B Series · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSB-50.pdf"
+  },
+  {
+   "code": "MDT-30",
+   "name": "Meditran Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDT-30.pdf"
+  },
+  {
+   "code": "MDT-40",
+   "name": "Meditran Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDT-40.pdf"
+  },
+  {
+   "code": "MDT-50",
+   "name": "Meditran Series · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDT-50.pdf"
+  },
+  {
+   "code": "SMX-15W40",
+   "name": "Meditran SMX SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SMX-15W40.pdf"
+  },
+  {
+   "code": "SM4-40",
+   "name": "Meditran SMX SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SM4-40.pdf"
+  },
+  {
+   "code": "MDP-30",
+   "name": "Meditran P Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDP-30.pdf"
+  },
+  {
+   "code": "MDP-40",
+   "name": "Meditran P Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MDP-40.pdf"
+  },
+  {
+   "code": "MR7-30",
+   "name": "Medripal 7 SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MR7-30.pdf"
+  },
+  {
+   "code": "MR8-40",
+   "name": "Medripal 8 SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MR8-40.pdf"
+  },
+  {
+   "code": "M11-30",
+   "name": "Medripal 11 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M11-30.pdf"
+  },
+  {
+   "code": "M11-40",
+   "name": "Medripal 11 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M11-40.pdf"
+  },
+  {
+   "code": "M12-30",
+   "name": "Medripal 12 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M12-30.pdf"
+  },
+  {
+   "code": "M12-40",
+   "name": "Medripal 12 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M12-40.pdf"
+  },
+  {
+   "code": "M12-50",
+   "name": "Medripal 12 Series · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M12-50.pdf"
+  },
+  {
+   "code": "M20-30",
+   "name": "Medripal 20 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M20-30.pdf"
+  },
+  {
+   "code": "M20-40",
+   "name": "Medripal 20 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M20-40.pdf"
+  },
+  {
+   "code": "M30-30",
+   "name": "Medripal 30 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M30-30.pdf"
+  },
+  {
+   "code": "M30-40",
+   "name": "Medripal 30 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M30-40.pdf"
+  },
+  {
+   "code": "M40-30",
+   "name": "Medripal 40 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M40-30.pdf"
+  },
+  {
+   "code": "M40-40",
+   "name": "Medripal 40 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M40-40.pdf"
+  },
+  {
+   "code": "M50-40",
+   "name": "Medripal 50 SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M50-40.pdf"
+  },
+  {
+   "code": "M54-50",
+   "name": "Medripal 5040 · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M54-50.pdf"
+  },
+  {
+   "code": "M70-50",
+   "name": "Medripal 70 SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M70-50.pdf"
+  },
+  {
+   "code": "M1H-50",
+   "name": "Medripal 100 SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/M1H-50.pdf"
+  },
+  {
+   "code": "SL8-30",
+   "name": "Salyx 8 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SL8-30.pdf"
+  },
+  {
+   "code": "SL8-40",
+   "name": "Salyx 8 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SL8-40.pdf"
+  },
+  {
+   "code": "S12-30",
+   "name": "Salyx 12 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S12-30.pdf"
+  },
+  {
+   "code": "S12-40",
+   "name": "Salyx 12 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S12-40.pdf"
+  },
+  {
+   "code": "S15-30",
+   "name": "Salyx 15 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S15-30.pdf"
+  },
+  {
+   "code": "S15-40",
+   "name": "Salyx 15 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S15-40.pdf"
+  },
+  {
+   "code": "S20-30",
+   "name": "Salyx 20 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S20-30.pdf"
+  },
+  {
+   "code": "S20-40",
+   "name": "Salyx 20 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S20-40.pdf"
+  },
+  {
+   "code": "S30-30",
+   "name": "Salyx 30 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S30-30.pdf"
+  },
+  {
+   "code": "S30-40",
+   "name": "Salyx 30 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S30-40.pdf"
+  },
+  {
+   "code": "S40-40",
+   "name": "Salyx 40 SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S40-40.pdf"
+  },
+  {
+   "code": "S50-30",
+   "name": "Salyx 50 Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S50-30.pdf"
+  },
+  {
+   "code": "S50-40",
+   "name": "Salyx 50 Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S50-40.pdf"
+  },
+  {
+   "code": "S70-50",
+   "name": "Salyx 70 SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/S70-50.pdf"
+  },
+  {
+   "code": "DG7-40",
+   "name": "Diloka Gen 7 SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/DG7-40.pdf"
+  },
+  {
+   "code": "D44-40",
+   "name": "Diloka 448X SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/D44-40.pdf"
+  },
+  {
+   "code": "SHP-20",
+   "name": "Sebana HP · SAE 20",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SHP-20.pdf"
+  },
+  {
+   "code": "STB-100",
+   "name": "Steelo B Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/STB-100.pdf"
+  },
+  {
+   "code": "STB-220",
+   "name": "Steelo B Series · ISO VG 220",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/STB-220.pdf"
+  },
+  {
+   "code": "STB-320",
+   "name": "Steelo B Series · ISO VG 320",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/STB-320.pdf"
+  },
+  {
+   "code": "STB-460",
+   "name": "Steelo B Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/STB-460.pdf"
+  },
+  {
+   "code": "SBP-32",
+   "name": "Sebana P Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBP-32.pdf"
+  },
+  {
+   "code": "SBP-68",
+   "name": "Sebana P Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBP-68.pdf"
+  },
+  {
+   "code": "SBP-150",
+   "name": "Sebana P Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBP-150.pdf"
+  },
+  {
+   "code": "SBP-460",
+   "name": "Sebana P Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBP-460.pdf"
+  },
+  {
+   "code": "SBN-G90",
+   "name": "Sebana Series · Grade 90",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBN-G90.pdf"
+  },
+  {
+   "code": "SBN-G120",
+   "name": "Sebana Series · Grade 120",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBN-G120.pdf"
+  },
+  {
+   "code": "SBN-G170",
+   "name": "Sebana Series · Grade 170",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBN-G170.pdf"
+  },
+  {
+   "code": "SBN-G300",
+   "name": "Sebana Series · Grade 300",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SBN-G300.pdf"
+  },
+  {
+   "code": "MRS-30",
+   "name": "Medripal Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRS-30.pdf"
+  },
+  {
+   "code": "MRS-40",
+   "name": "Medripal Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRS-40.pdf"
+  },
+  {
+   "code": "GND-460",
+   "name": "Gandar 800 · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GND-460.pdf"
+  },
+  {
+   "code": "SLP-460",
+   "name": "Silinap Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SLP-460.pdf"
+  },
+  {
+   "code": "SLP-1000",
+   "name": "Silinap Series · ISO VG 1000",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SLP-1000.pdf"
+  },
+  {
+   "code": "SLP-1500",
+   "name": "Silinap Series · ISO VG 1500",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/SLP-1500.pdf"
+  },
+  {
+   "code": "GSH-N2",
+   "name": "Grease Pertamina Super HDX-2 · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GSH-N2.pdf"
+  },
+  {
+   "code": "GHD-N2",
+   "name": "Grease Pertamina HDX-2 · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GHD-N2.pdf"
+  },
+  {
+   "code": "GOG-N1",
+   "name": "Grease Pertamina OGHD · NLGI 1",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GOG-N1.pdf"
+  },
+  {
+   "code": "GEM-N2",
+   "name": "Grease Pertamina EM Series · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GEM-N2.pdf"
+  },
+  {
+   "code": "GEM-N3",
+   "name": "Grease Pertamina EM Series · NLGI 3",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GEM-N3.pdf"
+  },
+  {
+   "code": "GLC-N2",
+   "name": "Grease Pertamina LI-CX Series · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GLC-N2.pdf"
+  },
+  {
+   "code": "GLC-N3",
+   "name": "Grease Pertamina LI-CX Series · NLGI 3",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GLC-N3.pdf"
+  },
+  {
+   "code": "GSE-N2",
+   "name": "Grease Pertamina Super EPX-2 · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GSE-N2.pdf"
+  },
+  {
+   "code": "GEP-N1",
+   "name": "Grease Pertamina EPX-NL Series · NLGI 1",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GEP-N1.pdf"
+  },
+  {
+   "code": "GEP-N2",
+   "name": "Grease Pertamina EPX-NL Series · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GEP-N2.pdf"
+  },
+  {
+   "code": "GEP-N3",
+   "name": "Grease Pertamina EPX-NL Series · NLGI 3",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GEP-N3.pdf"
+  },
+  {
+   "code": "GXN-N2",
+   "name": "Grease Pertamina X-NL Series · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GXN-N2.pdf"
+  },
+  {
+   "code": "GXN-N3",
+   "name": "Grease Pertamina X-NL Series · NLGI 3",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GXN-N3.pdf"
+  },
+  {
+   "code": "GSG-N2",
+   "name": "Grease Pertamina SGX-NL · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GSG-N2.pdf"
+  },
+  {
+   "code": "GWR-N2",
+   "name": "Grease Pertamina WR-NL · NLGI 2",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GWR-N2.pdf"
+  },
+  {
+   "code": "GTM-N0",
+   "name": "Grease Pertamina TMG · NLGI 0",
+   "type": "Lubricating grease",
+   "signal": null,
+   "file": "sds/GTM-N0.pdf"
+  },
+  {
+   "code": "NLL-30",
+   "name": "NG Lube LL Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NLL-30.pdf"
+  },
+  {
+   "code": "NLL-40",
+   "name": "NG Lube LL Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NLL-40.pdf"
+  },
+  {
+   "code": "NGL-30",
+   "name": "NG Lube Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGL-30.pdf"
+  },
+  {
+   "code": "NGL-40",
+   "name": "NG Lube Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGL-40.pdf"
+  },
+  {
+   "code": "NGA-30",
+   "name": "NG Lube Ashless Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGA-30.pdf"
+  },
+  {
+   "code": "NGA-40",
+   "name": "NG Lube Ashless Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGA-40.pdf"
+  },
+  {
+   "code": "NGH-30",
+   "name": "NG Lube HSG Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGH-30.pdf"
+  },
+  {
+   "code": "NGH-40",
+   "name": "NG Lube HSG Series · SAE 40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/NGH-40.pdf"
+  },
+  {
+   "code": "MGO-15W40",
+   "name": "Meditran Geo SAE 15W-40",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MGO-15W40.pdf"
+  },
+  {
+   "code": "TFD-60",
+   "name": "Translik FD-1 SAE 60",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TFD-60.pdf"
+  },
+  {
+   "code": "THD-10W",
+   "name": "Translik HD Series · SAE 10W",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THD-10W.pdf"
+  },
+  {
+   "code": "THD-30",
+   "name": "Translik HD Series · SAE 30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THD-30.pdf"
+  },
+  {
+   "code": "THD-50",
+   "name": "Translik HD Series · SAE 50",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THD-50.pdf"
+  },
+  {
+   "code": "THD-60",
+   "name": "Translik HD Series · SAE 60",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THD-60.pdf"
+  },
+  {
+   "code": "PTO-10W30",
+   "name": "Pertamina Tractor Oil SAE 10W-30",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/PTO-10W30.pdf"
+  },
+  {
+   "code": "GPG-100",
+   "name": "GC Lube PGL Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPG-100.pdf"
+  },
+  {
+   "code": "GPG-150",
+   "name": "GC Lube PGL Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPG-150.pdf"
+  },
+  {
+   "code": "GPG-220",
+   "name": "GC Lube PGL Series · ISO VG 220",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPG-220.pdf"
+  },
+  {
+   "code": "GSY-46",
+   "name": "GC Lube Syn Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GSY-46.pdf"
+  },
+  {
+   "code": "GSY-68",
+   "name": "GC Lube Syn Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GSY-68.pdf"
+  },
+  {
+   "code": "GSY-100",
+   "name": "GC Lube Syn Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GSY-100.pdf"
+  },
+  {
+   "code": "GSY-150",
+   "name": "GC Lube Syn Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GSY-150.pdf"
+  },
+  {
+   "code": "GPO-32",
+   "name": "GC Lube Syn PO Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPO-32.pdf"
+  },
+  {
+   "code": "GPO-46",
+   "name": "GC Lube Syn PO Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPO-46.pdf"
+  },
+  {
+   "code": "GPO-68",
+   "name": "GC Lube Syn PO Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GPO-68.pdf"
+  },
+  {
+   "code": "GCM-68",
+   "name": "GC Lube M Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GCM-68.pdf"
+  },
+  {
+   "code": "GCM-100",
+   "name": "GC Lube M Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GCM-100.pdf"
+  },
+  {
+   "code": "GCM-150",
+   "name": "GC Lube M Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/GCM-150.pdf"
+  },
+  {
+   "code": "FGH-46",
+   "name": "Pertamina FG-HO 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FGH-46.pdf"
+  },
+  {
+   "code": "THE-32",
+   "name": "Turalik HE Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THE-32.pdf"
+  },
+  {
+   "code": "THE-46",
+   "name": "Turalik HE Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THE-46.pdf"
+  },
+  {
+   "code": "THE-68",
+   "name": "Turalik HE Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/THE-68.pdf"
+  },
+  {
+   "code": "TCT-32",
+   "name": "Turalik CXT Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCT-32.pdf"
+  },
+  {
+   "code": "TCT-46",
+   "name": "Turalik CXT Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCT-46.pdf"
+  },
+  {
+   "code": "TCT-68",
+   "name": "Turalik CXT Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCT-68.pdf"
+  },
+  {
+   "code": "TCT-100",
+   "name": "Turalik CXT Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCT-100.pdf"
+  },
+  {
+   "code": "TRT-32",
+   "name": "Turalik T Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TRT-32.pdf"
+  },
+  {
+   "code": "TRT-46",
+   "name": "Turalik T Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TRT-46.pdf"
+  },
+  {
+   "code": "TRT-68",
+   "name": "Turalik T Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TRT-68.pdf"
+  },
+  {
+   "code": "TCX-46",
+   "name": "Turalik CX Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCX-46.pdf"
+  },
+  {
+   "code": "TCX-68",
+   "name": "Turalik CX Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCX-68.pdf"
+  },
+  {
+   "code": "TCX-100",
+   "name": "Turalik CX Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TCX-100.pdf"
+  },
+  {
+   "code": "TXT-32",
+   "name": "Turalik XT Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TXT-32.pdf"
+  },
+  {
+   "code": "TXT-46",
+   "name": "Turalik XT Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TXT-46.pdf"
+  },
+  {
+   "code": "TXT-68",
+   "name": "Turalik XT Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TXT-68.pdf"
+  },
+  {
+   "code": "TUR-32",
+   "name": "Turalik Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TUR-32.pdf"
+  },
+  {
+   "code": "TUR-46",
+   "name": "Turalik Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TUR-46.pdf"
+  },
+  {
+   "code": "TUR-68",
+   "name": "Turalik Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TUR-68.pdf"
+  },
+  {
+   "code": "TUR-100",
+   "name": "Turalik Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TUR-100.pdf"
+  },
+  {
+   "code": "TXR-32",
+   "name": "Termo XT 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TXR-32.pdf"
+  },
+  {
+   "code": "TRM-32",
+   "name": "Termo Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TRM-32.pdf"
+  },
+  {
+   "code": "TRM-100",
+   "name": "Termo Series · ISO VG 100",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TRM-100.pdf"
+  },
+  {
+   "code": "MSH-320",
+   "name": "Masri Syn HD Series · ISO VG 320",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSH-320.pdf"
+  },
+  {
+   "code": "MSH-680",
+   "name": "Masri Syn HD Series · ISO VG 680",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSH-680.pdf"
+  },
+  {
+   "code": "FGG-150",
+   "name": "Pertamina FG-GO Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FGG-150.pdf"
+  },
+  {
+   "code": "FGG-220",
+   "name": "Pertamina FG-GO Series · ISO VG 220",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FGG-220.pdf"
+  },
+  {
+   "code": "FGG-320",
+   "name": "Pertamina FG-GO Series · ISO VG 320",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FGG-320.pdf"
+  },
+  {
+   "code": "FGG-460",
+   "name": "Pertamina FG-GO Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FGG-460.pdf"
+  },
+  {
+   "code": "MFL-150",
+   "name": "Masri FLG Series · ISO VG 150",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MFL-150.pdf"
+  },
+  {
+   "code": "MFL-220",
+   "name": "Masri FLG Series · ISO VG 220",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MFL-220.pdf"
+  },
+  {
+   "code": "MFL-320",
+   "name": "Masri FLG Series · ISO VG 320",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MFL-320.pdf"
+  },
+  {
+   "code": "MFL-460",
+   "name": "Masri FLG Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MFL-460.pdf"
+  },
+  {
+   "code": "MRG-220",
+   "name": "Masri RG Series · ISO VG 220",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRG-220.pdf"
+  },
+  {
+   "code": "MRG-320",
+   "name": "Masri RG Series · ISO VG 320",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRG-320.pdf"
+  },
+  {
+   "code": "MRG-460",
+   "name": "Masri RG Series · ISO VG 460",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRG-460.pdf"
+  },
+  {
+   "code": "MRG-680",
+   "name": "Masri RG Series · ISO VG 680",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MRG-680.pdf"
+  },
+  {
+   "code": "MSG-G2",
+   "name": "Masri SMG Series · Grade 2",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSG-G2.pdf"
+  },
+  {
+   "code": "MSG-G3",
+   "name": "Masri SMG Series · Grade 3",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSG-G3.pdf"
+  },
+  {
+   "code": "MSG-G5",
+   "name": "Masri SMG Series · Grade 5",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSG-G5.pdf"
+  },
+  {
+   "code": "MSG-G6",
+   "name": "Masri SMG Series · Grade 6",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MSG-G6.pdf"
+  },
+  {
+   "code": "MTX-G5",
+   "name": "Masri TXG 5",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/MTX-G5.pdf"
+  },
+  {
+   "code": "TBX-32",
+   "name": "Turbolube XT Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBX-32.pdf"
+  },
+  {
+   "code": "TBX-46",
+   "name": "Turbolube XT Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBX-46.pdf"
+  },
+  {
+   "code": "TBX-68",
+   "name": "Turbolube XT Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBX-68.pdf"
+  },
+  {
+   "code": "TBL-32",
+   "name": "Turbolube Series · ISO VG 32",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBL-32.pdf"
+  },
+  {
+   "code": "TBL-46",
+   "name": "Turbolube Series · ISO VG 46",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBL-46.pdf"
+  },
+  {
+   "code": "TBL-68",
+   "name": "Turbolube Series · ISO VG 68",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/TBL-68.pdf"
+  },
+  {
+   "code": "G1-SN150",
+   "name": "Group I base oil SN150",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G1-SN150.pdf"
+  },
+  {
+   "code": "G1-SN500",
+   "name": "Group I base oil SN500",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G1-SN500.pdf"
+  },
+  {
+   "code": "G1-BS150",
+   "name": "Group I bright stock BS150",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G1-BS150.pdf"
+  },
+  {
+   "code": "G2-150N",
+   "name": "Group II base oil 150N",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G2-150N.pdf"
+  },
+  {
+   "code": "G2-600N",
+   "name": "Group II base oil 600N",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G2-600N.pdf"
+  },
+  {
+   "code": "G3-4",
+   "name": "Group III base oil 4 cSt",
+   "type": "Base oil (highly refined)",
+   "signal": "Danger",
+   "file": "sds/G3-4.pdf"
+  },
+  {
+   "code": "G3-6",
+   "name": "Group III base oil 6 cSt",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/G3-6.pdf"
+  },
+  {
+   "code": "PAO-6",
+   "name": "Polyalphaolefin PAO 6",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/PAO-6.pdf"
+  },
+  {
+   "code": "PAO-40",
+   "name": "Polyalphaolefin PAO 40",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/PAO-40.pdf"
+  },
+  {
+   "code": "EST-DE",
+   "name": "Synthetic diester",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/EST-DE.pdf"
+  },
+  {
+   "code": "PAG",
+   "name": "Polyalkylene glycol base",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/PAG.pdf"
+  },
+  {
+   "code": "WO-H1",
+   "name": "White oil, food grade (H1)",
+   "type": "Base oil (highly refined)",
+   "signal": null,
+   "file": "sds/WO-H1.pdf"
+  },
+  {
+   "code": "DI-HDD",
+   "name": "Heavy-duty diesel engine oil DI package",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-HDD.pdf"
+  },
+  {
+   "code": "DI-RR",
+   "name": "Railroad engine oil package, zinc-free",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-RR.pdf"
+  },
+  {
+   "code": "DI-MAR",
+   "name": "Marine engine oil package (overbased)",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-MAR.pdf"
+  },
+  {
+   "code": "DI-GEO",
+   "name": "Gas engine oil package, low ash",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-GEO.pdf"
+  },
+  {
+   "code": "DI-DTF",
+   "name": "Drivetrain fluid package",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-DTF.pdf"
+  },
+  {
+   "code": "DI-HAW",
+   "name": "Anti-wear hydraulic package (ZDDP)",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-HAW.pdf"
+  },
+  {
+   "code": "DI-HZF",
+   "name": "Zinc-free anti-wear hydraulic package",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-HZF.pdf"
+  },
+  {
+   "code": "DI-FG",
+   "name": "Food-grade additive package (H1)",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/DI-FG.pdf"
+  },
+  {
+   "code": "DI-CMP",
+   "name": "Compressor oil package",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-CMP.pdf"
+  },
+  {
+   "code": "DI-TUR",
+   "name": "Turbine oil package (R&O)",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-TUR.pdf"
+  },
+  {
+   "code": "DI-CIR",
+   "name": "Circulating & bearing oil package",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/DI-CIR.pdf"
+  },
+  {
+   "code": "DI-IGO",
+   "name": "Industrial gear EP package",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-IGO.pdf"
+  },
+  {
+   "code": "AO-HTO",
+   "name": "Heat-transfer oil antioxidant",
+   "type": "Lubricant additive package (zinc-free)",
+   "signal": "Warning",
+   "file": "sds/AO-HTO.pdf"
+  },
+  {
+   "code": "DI-GRS",
+   "name": "Grease EP / anti-wear package",
+   "type": "Lubricant additive package (contains zinc dialkyldithiophosphate)",
+   "signal": "Danger",
+   "file": "sds/DI-GRS.pdf"
+  },
+  {
+   "code": "VII-OCP",
+   "name": "OCP viscosity modifier concentrate",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/VII-OCP.pdf"
+  },
+  {
+   "code": "VII-PMA",
+   "name": "PMA viscosity modifier",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/VII-PMA.pdf"
+  },
+  {
+   "code": "PPD-PMA",
+   "name": "PMA pour-point depressant",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/PPD-PMA.pdf"
+  },
+  {
+   "code": "AF-SIL",
+   "name": "Silicone antifoam (dilution)",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/AF-SIL.pdf"
+  },
+  {
+   "code": "AF-ACR",
+   "name": "Acrylate antifoam",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/AF-ACR.pdf"
+  },
+  {
+   "code": "TCK-PIB",
+   "name": "Polyisobutylene tackifier",
+   "type": "Lubricant additive (in mineral oil carrier)",
+   "signal": null,
+   "file": "sds/TCK-PIB.pdf"
+  },
+  {
+   "code": "LIOH",
+   "name": "Lithium hydroxide monohydrate",
+   "type": "Lithium hydroxide monohydrate (grease raw material)",
+   "signal": "Danger",
+   "file": "sds/LIOH.pdf"
+  },
+  {
+   "code": "12HSA",
+   "name": "12-hydroxystearic acid",
+   "type": "Grease raw material",
+   "signal": null,
+   "file": "sds/12HSA.pdf"
+  },
+  {
+   "code": "AZA",
+   "name": "Azelaic acid",
+   "type": "Grease raw material",
+   "signal": "Warning",
+   "file": "sds/AZA.pdf"
+  },
+  {
+   "code": "CASUL",
+   "name": "Overbased calcium sulfonate",
+   "type": "Grease raw material",
+   "signal": null,
+   "file": "sds/CASUL.pdf"
+  },
+  {
+   "code": "MOS2",
+   "name": "Molybdenum disulphide",
+   "type": "Grease raw material",
+   "signal": null,
+   "file": "sds/MOS2.pdf"
+  },
+  {
+   "code": "SLOP",
+   "name": "Slop oil (mixed, to re-refiner)",
+   "type": "Slop oil (mixed petroleum)",
+   "signal": "Danger",
+   "file": "sds/SLOP.pdf"
+  },
+  {
+   "code": "FLUSH",
+   "name": "Line flushing oil",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/FLUSH.pdf"
+  },
+  {
+   "code": "REWORK",
+   "name": "Rework product",
+   "type": "Finished lubricant",
+   "signal": null,
+   "file": "sds/REWORK.pdf"
+  }
+ ]
+}
