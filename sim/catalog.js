@@ -2,7 +2,7 @@
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
 import * as SH from '../superhub.js';
 import { siteFit, calibration, tankCapacity, shellHeight } from '../site-fit.js';
-import { ANCHOR, day, hash, pad, rng } from './clock.js?v=1';
+import { ANCHOR, day, hash, pad, rng } from './clock.js?v=2';
 // ── Products & components ─────────────────────────────────────────────
 export const PRODUCTS = [
   { code: 'R92', label: 'RON 92', short: 'R92', fam: 'Gasoline', color: 'oklch(0.64 0.10 200)', dens: 735.0 },

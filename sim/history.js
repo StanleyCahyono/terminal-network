@@ -1,9 +1,9 @@
 // Daily history for reports and trends beyond 24 hours.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { BASE, NOW, dayNo, local, seeded, tm, zone } from './clock.js?v=1';
-import { TERMINALS } from './catalog.js?v=1';
-import { tsum } from './summary.js?v=1';
-import { coverProducts, demandDay, demurrage, lossGain, truckPerformance } from './forecast.js?v=1';
+import { BASE, NOW, dayNo, local, seeded, tm, zone } from './clock.js?v=2';
+import { TERMINALS } from './catalog.js?v=2';
+import { tsum } from './summary.js?v=2';
+import { coverProducts, demandDay, demurrage, lossGain, truckPerformance } from './forecast.js?v=2';
 // ── Daily history (reports and trends beyond 24 h) ──
 // One record per local day for the last N days, ending today with the live figures. Past days are seeded per terminal and
 // day, so they are stable for the whole day and the same on every device; closing stock is walked back from today's stock.

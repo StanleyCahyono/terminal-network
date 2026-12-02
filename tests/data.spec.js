@@ -68,5 +68,5 @@ test('every mapped tank is modelled and sized from its real diameter; gantries h
 });
 test('the split simulation keeps its public API', () => {
   const keys = inNode(`return Object.keys(D).length;`);
-  expect(keys).toBe(93); // 82 from the split, the what-if API (4) and the action journal (7)
+  expect(keys).toBe(97); // 82 from the split, the what-if API (4), the action journal (7) and the operations models (4)
 });

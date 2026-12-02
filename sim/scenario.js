@@ -7,10 +7,10 @@
 //   { type: 'pipelineOut', term, hours }                            pipeline receipts stop for the next hours
 //   { type: 'demand', term: id or 'all', pct, code? }               demand at pct % of normal (for one product or all)
 // Nothing here changes the live simulation: it only re-runs projection() with hooks.
-import { NOW } from './clock.js?v=1';
-import { TERMINALS, prod, term } from './catalog.js?v=1';
-import { TRANSFERS } from './state.js?v=1';
-import { coverProducts, projection } from './forecast.js?v=1';
+import { NOW } from './clock.js?v=2';
+import { TERMINALS, prod, term } from './catalog.js?v=2';
+import { TRANSFERS } from './state.js?v=2';
+import { coverProducts, projection } from './forecast.js?v=2';
 
 export const SCENARIO_TYPES = [
   { type: 'shipDelay', label: 'Ship arrives late', unit: 'h late', hours: [6, 12, 24, 48] },

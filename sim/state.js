@@ -1,7 +1,7 @@
 // Transfers and tank stock.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { ANCHOR, LATE, NOW, REF, diurnal, fmt, grid, hash, rng } from './clock.js?v=1';
-import { prod, tank, term } from './catalog.js?v=1';
+import { ANCHOR, LATE, NOW, REF, diurnal, fmt, grid, hash, rng } from './clock.js?v=2';
+import { prod, tank, term } from './catalog.js?v=2';
 // ── Transfers ──────────────────────────────────────────────────────────
 export const TRANSFERS = [
   { id: 'TRF-PLM-26-0418', term: 'PLM', type: 'Ship-to-shore', code: 'R92', vessel: 'MT Sanggar Lestari', voyage: 'V.2614', berth: 'Jetty 2', arm: 'MLA-2', meter: 'FM-02', comp: 'COT 3P / 3S', dst: 'T-04', planned: 18463, recv: 11847, flow: 1446, start: 305, arrive: -150, pauses: [[580, 635, 'Vessel cargo pump trip (vessel side)']], state: 'In progress', press: 6.8, temp: 31.4, dens: 735.2, batch: 'PLM-R92-2610-021', vesselPress: 9.2, vesselTemp: 31.6 },

@@ -1,9 +1,9 @@
 // Terminal summaries, search index and operator actions.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { LATE, NOW, at } from './clock.js?v=1';
-import { TERMINALS, prod, term } from './catalog.js?v=1';
-import { TRANSFERS, stock, volAt } from './state.js?v=1';
-import { BLENDS, EXCEPTIONS, SAMPLES, SCHEDULE, SEV, scheduleFor } from './records.js?v=1';
+import { LATE, NOW, at } from './clock.js?v=2';
+import { TERMINALS, prod, term } from './catalog.js?v=2';
+import { TRANSFERS, stock, volAt } from './state.js?v=2';
+import { BLENDS, EXCEPTIONS, MAINT, SAMPLES, SCHEDULE, SEV, scheduleFor } from './records.js?v=2';
 // ── Summaries ──────────────────────────────────────────────────────────
 export function tsum(t, prods) {
   const has = c => !prods || !prods.length || prods.includes(c);
@@ -45,6 +45,8 @@ export function searchIndex() {
   TERMINALS.forEach(t => { out.push({ type: 'Terminal', label: t.name, sub: `${t.area} · ${t.tz}`, go: ['terminal', { terminalId: t.id }] }); t.tanks.forEach(k => out.push({ type: 'Tank', label: `${k.id} · ${prod(k.code).label}`, sub: t.name, go: ['terminal', { terminalId: t.id, focus: { type: 'tank', id: k.id } }] })); });
   TRANSFERS.forEach(tr => { out.push({ type: tr.type.includes('blend') ? 'Batch' : 'Transfer', label: tr.id, sub: `${tr.type} · ${prod(tr.code).label} · ${term(tr.term).name}`, go: tr.type.includes('blend') ? ['blending', { terminalId: tr.term, focus: { type: 'blend', id: tr.id } }] : ['transfers', { terminalId: tr.term, focus: { type: 'transfer', id: tr.id } }] }); if (tr.vessel) out.push({ type: 'Vessel', label: tr.vessel, sub: `${tr.voyage} · ${tr.berth} · ${term(tr.term).name}`, go: ['transfers', { terminalId: tr.term, focus: { type: 'transfer', id: tr.id } }] }); });
   BLENDS.forEach(b => { if (!out.find(o => o.label === b.id)) out.push({ type: 'Batch', label: b.id, sub: `${b.state} · ${prod(b.code).label} · ${term(b.term).name}`, go: ['blending', { terminalId: b.term, focus: { type: 'blend', id: b.id } }] }); });
+  // maintenance work orders open the asset in the terminal workspace
+  MAINT.forEach(w => out.push({ type: 'Work order', label: w.id, sub: `${w.asset} · ${w.scope} · ${w.state} · ${term(w.term).name}`, go: ['terminal', { terminalId: w.term, focus: w.kind === 'tank' ? { type: 'tank', id: w.asset } : null }] }));
   SAMPLES.forEach(s => out.push({ type: 'Sample', label: s.id, sub: `${s.batch} · ${s.status}`, go: ['quality', { terminalId: s.term, focus: { type: 'sample', id: s.id } }] }));
   if (LATE.HUB.id && LATE.HUB.state.ready) { // superhub equipment and products open their detail panel in the superhub workspace
     const t = term(LATE.HUB.id), S = LATE.HUB.state, add = (type, id, label) => out.push({ type, label, sub: t.name, go: ['terminal', { terminalId: t.id, focus: { type: 'asset', id } }] });

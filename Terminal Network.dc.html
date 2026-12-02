@@ -463,7 +463,7 @@ class Component extends DCLogic {
   }
   componentDidMount() {
     import(new URL('./gfx.js?v=1', document.baseURI).href).then(g => { this.G = g; const css = document.createElement('style'); css.textContent = g.GFX_CSS; document.head.appendChild(css); this.forceUpdate(); g.watch(() => this.forceUpdate()); });
-    Promise.all([import(new URL('./data.js?v=16', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
+    Promise.all([import(new URL('./data.js?v=17', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
       // shared actions (sync.js): replay this run's journal, share with other tabs and devices, and tell people what others did
