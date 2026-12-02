@@ -14,7 +14,7 @@ const { execFileSync } = require('child_process');
 const runSig = offsetMs => execFileSync(process.execPath, ['--input-type=module', '-e', `
   globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
   const real = Date.now; Date.now = () => real() + ${offsetMs};
-  const D = await import(${JSON.stringify(DATA)}); D.tick(D.NOW + 120);
+  const D = await import(${JSON.stringify(DATA)}); D.tick(Math.ceil(D.NOW / 60) * 60 + 120);
   console.log(D.TRANSFERS.filter(x => x.term === 'PLM' && x.vessel).map(x => x.id + x.vessel + x.planned).join('|') + D.term('BOY').tanks.map(k => Math.round(k.vol)).join(','));`]).toString().trim();
 test('every run is its own day; the same run is identical everywhere', async () => {
   const a = runSig(0), b = runSig(0), c = runSig(12 * 3600e3);

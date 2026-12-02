@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div ref="{{ boxRef }}" style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<div class="tn-rise" style="padding:{{ pad }};min-width:0;max-width:1680px">{{ body }}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const saved = p.d ? p.d.ui.load('rep', { days: 30, net: null }) : { days: 30, net: null };
+    this.state = { days: saved.days, net: saved.net, w: 0 };
+    this.boxRef = React.createRef();
+  }
+  componentDidMount() {
+    import(new URL('./reports.js?v=1', document.baseURI).href).then(m => { this.RP = m; this.forceUpdate(); }).catch(e => console.error(e));
+    const el = this.boxRef.current; if (el && typeof ResizeObserver !== 'undefined') { this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (Math.abs(w - this.state.w) > 2) this.setState({ w }); }); this.ro.observe(el); }
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  upd(p) { this.setState(p, () => this.props.d.ui.save('rep', { days: this.state.days, net: this.state.net })); }
+  renderVals() {
+    const D = this.props.d, ctx = this.props.ctx;
+    if (!D || !ctx || !this.RP) return { ready: false, boxRef: this.boxRef };
+    const s = this.state, mobile = !!ctx.mobile, t = D.term(ctx.terminalId), canTerm = !!(t && !t.superhub), net = s.net == null ? (ctx.scope === 'network' || !canTerm) : (s.net || !canTerm);
+    const pad = mobile ? 16 : (ctx.vw || 1280) >= 1280 ? 40 : 24, w = (s.w || (ctx.vw || 1280) - 72) - pad * 2 - 34;
+    const key = D.NOW + '|' + ctx.rev + '|' + s.days + '|' + net + '|' + ctx.terminalId + '|' + Math.round(w / 40);
+    if (this.key !== key) { this.key = key; this.body = this.RP.reportView(React.createElement, D, { days: s.days, terminalId: net ? null : t.id, canTerm, termLabel: canTerm ? (t.short || t.name) : 'Terminal', chartW: w, toast: this.props.toast,
+      setDays: d => this.upd({ days: d }), setNet: v => this.upd({ net: v }), onTerm: id => { this.props.go('reports', { terminalId: id, scope: 'terminal' }); this.upd({ net: false }); } }); }
+    return { ready: true, boxRef: this.boxRef, body: this.body, pad: mobile ? '20px 16px 48px' : `32px ${pad}px 64px` };
+  }
+}
+</script>
+</body>
+</html>

@@ -7,6 +7,8 @@ const MONO = "'Hanken Grotesk', sans-serif", SANS = "'Hanken Grotesk', sans-seri
 const PAL = {
   light: { bg: '#e9ebed', land: '#f3f4f5', fence: '#b7bcc2', road: '#e1e3e6', roadLine: '#c3c7cc', grid: '#d9dbde', bund: '#e8e9eb', bundBd: '#cfd1d5', water: '#dfe7ec', wave: '#c6d3db', waterBd: '#b9c6cf', quay: '#d9dadd', pipe: '#b3b8be', head: '#9aa0a7', act: '#2f353b', sel: '#3e6ae1', selSoft: 'rgba(62,106,225,.13)', selSoft0: 'rgba(62,106,225,0)', pause: '#c27a00', txt: '#171a20', txt2: '#3a3d42', mute: '#5c5e62', faint: '#868a90', shell: '#ffffff', shellBd: '#6b7077', shellA: '#e3e5e8', shellB: '#ffffff', shellC: '#d3d6da', deck: '#c9ccd1', liquidA: 0.82, eq: '#ffffff', eqBd: '#6b7077', run: '#171a20', warn: '#c27a00', crit: '#cf3b2e', ok: '#1f9d55', hatch: 'rgba(23,26,32,.26)', hullFill: '#f6f6f7', ringTrack: '#dcdfe2', building: '#e6e8eb', bayLine: '#d4d6d9', truck: '#5c5e62', pulse: '#ffffff', waterLvl: '#5a7d99' },
   dark: { bg: '#0b0d0f', land: '#111316', fence: '#2c3238', road: '#181b1f', roadLine: '#2b3036', grid: '#1d2024', bund: '#16191c', bundBd: '#2a2f35', water: '#0c1419', wave: '#16232c', waterBd: '#22323d', quay: '#1f2327', pipe: '#3a4047', head: '#4d555d', act: '#f4f5f6', sel: '#5f87f2', selSoft: 'rgba(95,135,242,.2)', selSoft0: 'rgba(95,135,242,0)', pause: '#f2a43a', txt: '#f4f5f6', txt2: '#c3c7cd', mute: '#8c929a', faint: '#5f666e', shell: '#1c1f23', shellBd: '#7d848c', shellA: '#14171a', shellB: '#2a2e33', shellC: '#101214', deck: '#3a3f45', liquidA: 0.9, eq: '#17191c', eqBd: '#5d646c', run: '#f4f5f6', warn: '#f2a43a', crit: '#f0473d', ok: '#34c274', hatch: 'rgba(0,0,0,.5)', hullFill: '#1a1d21', ringTrack: '#23272c', building: '#1a1d21', bayLine: '#262a2f', truck: '#8c929a', pulse: '#ffffff', waterLvl: '#5b88aa' },
+  darkHC: { mute: '#c0c6ce', faint: '#9aa1a9', pipe: '#6a727b', head: '#8a929b', bundBd: '#4c535b', shellBd: '#b4bac2', eqBd: '#9aa1a9', grid: '#262a2f', fence: '#4a5159', roadLine: '#454c54' },
+  lightHC: { mute: '#3a3d42', faint: '#55585d', pipe: '#7d838a', head: '#62686f', bundBd: '#9aa0a7', shellBd: '#3f4449', eqBd: '#3f4449', grid: '#c9ccd0', fence: '#8b9198', roadLine: '#a9aeb4' }
 };
 // Motion: the shell's shared timing (with fallbacks). [data-motion="off"] and reduced motion switch all of it off.
 const EASE = 'var(--ease-out, cubic-bezier(.2,.7,.2,1))', T_MED = 'var(--t-med, .2s)', T_FAST = 'var(--t-fast, .12s)', T_SLOW = 'var(--t-slow, .32s)';
@@ -74,6 +76,7 @@ const UY = 830, UH = 48;                   // utilities band
 const ROADX = 300;
 const wave2 = (id, m) => 1 + 0.12 * Math.sin(m / 9 + (hashS(id) % 97));
 let NOW_ = 0;
+const STATIC = new Map();
 const hashS = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 export function layout(D, t, opt = {}) {
@@ -214,13 +217,17 @@ const STATE_OK = /Running|Loading|Discharging/;
 
 export function render(h, D, t, L, o) {
   NOW_ = D.NOW;
-  const dark = o.theme === 'dark', C = PAL[dark ? 'dark' : 'light'];
+  const dark = o.theme === 'dark', C = o.contrast === 'high' ? { ...PAL[dark ? 'dark' : 'light'], ...PAL[dark ? 'darkHC' : 'lightHC'] } : PAL[dark ? 'dark' : 'light'];
   // progressive detail: the fitted overview stays calm; instruments, closed valves, line sizes and bund internals fade in on zoom
   const plan = !!o.plan, zoom = W / Math.max(1, o.view.w), fine = zoom >= 1.3, deep = zoom >= 1.6; o = { ...o, deep };
   const DEEP = { opacity: deep ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: 'none' };
   const micro = (key, x, y, str, st = {}) => h('text', { key, x, y, fontFamily: SANS, fontSize: 7.2, fill: C.mute, ...st }, str);
   const FINE = { opacity: fine ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: fine ? 'auto' : 'none' };
-  const K = [], late = [], top = [];
+  const MAIN = [], late = [], top = []; let K = MAIN;
+  // static layers (ground, roads, bunds, idle pipework, buildings) are built once per terminal, view mode and zoom band and
+  // reused as the same React elements on every live update, so React skips them instead of diffing thousands of nodes
+  const ck = [t.id, plan, dark, o.contrast === 'high', fine, deep, o.focus.size > 0, o.present ? 1 : 0].join('|'), SC = STATIC.get(ck) || {}; if (!STATIC.has(ck)) { if (STATIC.size > 40) STATIC.clear(); STATIC.set(ck, SC); }
+  const cached = (part, build) => { if (!SC[part]) { const keep = K; K = []; build(); SC[part] = h('g', { key: 'st-' + part }, ...K); K = keep; } K.push(SC[part]); };
   const T = (key, x, y, s, st = {}) => h('text', { key, x, y, fontFamily: SANS, fontSize: 12, fill: C.mute, ...st }, s);
   const dim = o.focus.size > 0;
   const pipe = (key, pp, w = 1.6, col = C.pipe) => K.push(h('path', { key, d: rpath(pp), fill: 'none', stroke: col, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round', style: { opacity: dim ? 0.55 : 1, transition: tx(['opacity']) } }));
@@ -246,7 +253,8 @@ export function render(h, D, t, L, o) {
     h('linearGradient', { id: 'scLiq', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: '#000', stopOpacity: dark ? 0.42 : 0.26 }), h('stop', { offset: 0.38, stopColor: '#fff', stopOpacity: dark ? 0.1 : 0.16 }), h('stop', { offset: 0.5, stopColor: '#fff', stopOpacity: 0 }), h('stop', { offset: 1, stopColor: '#000', stopOpacity: dark ? 0.5 : 0.3 })),
     h('radialGradient', { id: 'scHalo' }, h('stop', { offset: 0, stopColor: C.sel, stopOpacity: dark ? 0.09 : 0.06 }), h('stop', { offset: 0.6, stopColor: C.sel, stopOpacity: dark ? 0.03 : 0.02 }), h('stop', { offset: 1, stopColor: C.sel, stopOpacity: 0 })),
     h('filter', { id: 'scBloom', x: '-20%', y: '-20%', width: '140%', height: '140%' }, h('feGaussianBlur', { stdDeviation: 3 })),
-    h('style', null, '@keyframes scSpin{to{transform:rotate(360deg)}}.sc-imp{transform-box:fill-box;transform-origin:center;animation:scSpin 1.6s linear infinite}@keyframes scIn{from{opacity:0;transform:translateY(6px) scale(.9)}}.sc-in{transform-box:fill-box;transform-origin:center;animation:scIn .8s cubic-bezier(.2,.7,.2,1) backwards}@keyframes scDraw{from{stroke-dashoffset:1}}.sc-draw{animation:scDraw 1.4s cubic-bezier(.4,0,.2,1) backwards}@keyframes scBlink{50%{opacity:.25}}.sc-blink{animation:scBlink 1.6s ease-in-out infinite}')));
+    h('style', null, '@keyframes scSpin{to{transform:rotate(360deg)}}.sc-imp{transform-box:fill-box;transform-origin:center;animation:scSpin 1.6s linear infinite}@keyframes scIn{from{opacity:0;transform:translateY(6px) scale(.9)}}.sc-in{transform-box:fill-box;transform-origin:center;animation:scIn .8s cubic-bezier(.2,.7,.2,1) backwards}@keyframes scDraw{from{stroke-dashoffset:1}}.sc-draw{animation:scDraw 1.4s cubic-bezier(.4,0,.2,1) backwards}@keyframes scBlink{50%{opacity:.25}}.sc-blink{animation:scBlink 1.6s ease-in-out infinite}g[role=button]{outline:none}g[role=button]:focus-visible{filter:drop-shadow(0 0 2px ' + C.sel + ') drop-shadow(0 0 5px ' + C.sel + ')}')));
+  cached('A', () => {
   K.push(h('rect', { key: 'bg', x: -2400, y: -1400, width: W + 4800, height: H + 2800, fill: C.bg }));
   if (!plan) K.push(h('rect', { key: 'grid', x: -2400, y: -1400, width: W + 4800, height: H + 2800, fill: 'url(#scDots)' }));
   else {
@@ -270,6 +278,7 @@ export function render(h, D, t, L, o) {
   K.push(h('rect', { key: 'ub', x: 16, y: UY, width: W - 32, height: UH, rx: 14, fill: C.bund, stroke: C.bundBd }));
   K.push(T('ubt', 30, UY - 9, 'Utilities and safety', { fontSize: 11.5, fill: C.mute, fontWeight: 500 }));
 
+  });
   // ── inlet zone ──
   if (L.marine) {
     K.push(h('rect', { key: 'water', x: -2400, y: -1400, width: WATER + 2400, height: H + 2800, fill: C.water }));
@@ -365,6 +374,11 @@ export function render(h, D, t, L, o) {
   }
 
   // ── bunds: concrete wall with its inner face, a sump and drain valve, title outside ──
+  // ── which tank valves are open: every tank on a live route ──
+  const live = new Map(); o.active.forEach(tr => { if (tr.state !== 'In progress') return; const c = D.prod(tr.code).color; (tr.srcs || [[tr.src]]).forEach(([s]) => s && live.set(s, c)); if (tr.dst && L.tanks[tr.dst]) live.set(tr.dst, c); });
+
+  const tanksArr = Object.values(L.tanks);
+  cached('B', () => {
   if (plan) (L.planBunds || []).forEach(b => {
     // bund wall (double line for its thickness), low intermediate walls between tank pairs, stair crossings on the road side
     K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4 }));
@@ -389,11 +403,7 @@ export function render(h, D, t, L, o) {
     if (sub.s) K.push(T('bunds-' + b.id, b.x + w0 + 8, ty, sub.s, { fontSize: 11.5 }));
   });
 
-  // ── which tank valves are open: every tank on a live route ──
-  const live = new Map(); o.active.forEach(tr => { if (tr.state !== 'In progress') return; const c = D.prod(tr.code).color; (tr.srcs || [[tr.src]]).forEach(([s]) => s && live.set(s, c)); if (tr.dst && L.tanks[tr.dst]) live.set(tr.dst, c); });
-
   // ── pipework ──
-  const tanksArr = Object.values(L.tanks);
   tanksArr.forEach(a => pipe('tp-' + a.k.id, [[a.nozX, a.nozY], [a.gapX, a.nozY], [a.gapX, a.row === 0 ? DY : RY]]));
   if (L.marine) {
     L.berths.forEach((b, bi) => pipe('bp-' + bi, [[150, b.y], [312, b.y], [312, RY], [M1X, RY]], 2));
@@ -407,6 +417,7 @@ export function render(h, D, t, L, o) {
   if (L.blend) { const bb = L.blendBox, pb = L.pr.find(p => p.out === 'blend'); if (pb) pipe('pb-' + pb.id, [[PCX + 14, pb.py], [1272, pb.py], [1272, bb.y + bb.h / 2], [bb.x + bb.w, bb.y + bb.h / 2]]); pipe('blend-ret', [[bb.x, bb.y + bb.h / 2], [M2X + 8, bb.y + bb.h / 2], [M2X + 8, RY]]); }
   K.push(T('hdr-rt', M1X + 30, RY - 10, plan ? (fine ? 'Pipe rack · receipt header 16"' : 'Pipe rack') : fine ? 'Receipt header · 16"' : 'Receipt header', { fontSize: 11, fill: C.faint }));
   K.push(T('hdr-dt', M1X + 30, DY + 20, fine ? 'Dispatch header · 14"' : plan ? '' : 'Dispatch header', { fontSize: 11, fill: C.faint }));
+  });
   // tank inlet / outlet valves (MOV) on each nozzle
   tanksArr.forEach(a => { const col = live.get(a.k.id), vx = plan ? a.gapX : (a.nozX + a.gapX) / 2, vy = plan ? (a.row === 0 ? a.edge + 9 : a.edge - 9) : a.nozY; K.push(h('g', { key: 'movg-' + a.k.id, style: col ? { opacity: 1 } : FINE }, valve('mov', vx, vy, !!col, col || C.act, plan))); });
 
@@ -611,6 +622,7 @@ export function render(h, D, t, L, o) {
         if (i < nq) K.push(h('g', { key: 'lq' + i }, h('rect', { x: cx2 + 2, y: cy2 + 2, width: 26, height: 16, rx: 5, fill: C.bund, stroke: C.shellBd, strokeWidth: 0.8 }), h('rect', { x: cx2 + 29, y: cy2 + 3, width: 7, height: 14, rx: 2, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 }))); }
       K.push(h('g', { key: 'gate' }, h('rect', { x: OX + OW - 54, y: qy + 98, width: 54, height: 22, rx: 5, fill: C.eq, stroke: C.eqBd }), h('text', { x: OX + OW - 27, y: qy + 113, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, 'Gate'),
         h('rect', { x: OX, y: qy + 98, width: 120, height: 22, rx: 5, fill: 'none', stroke: C.eqBd, strokeDasharray: '3 2' }), h('text', { x: OX + 60, y: qy + 113, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, 'Weighbridge'))); }
+    cached('C', () => {
     const occ = [L.farm, [M1X - 30, RACK0 - 40, M2X + 40, RACK1 + 40], [1170, 300, W, UY], [OX - 30, 20, W, 560]];
     if (L.marine) { occ.push([0, 0, 336, UY]); } else occ.push([0, RY - 130, 270, RY + 170]);
     occ.push(L.marine ? [QUAY, 20, QUAY + 150, 80] : [20, UY - 100, 230, UY - 40], [0, 0, 150, 36]);
@@ -624,6 +636,7 @@ export function render(h, D, t, L, o) {
       if (kind === 'park') for (let i = 0; i < 6; i++) kids.push(h('line', { key: 'pk' + i, x1: x + 64 + i * 11, x2: x + 64 + i * 11, y1: y + 22, y2: y + hh - 6, stroke: C.roadLine, strokeWidth: 0.8 }));
       kids.push(h('text', { key: 't', x: x + 9, y: y + 17, fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: C.txt2 }, clip(name, (kind ? w - 70 : w - 14) + (kind === 'park' ? 50 : 0), 11, 500)), h('title', { key: 'ti' }, `${name} · ${note}`));
       K.push(h('g', { key: 'bld' + bi }, ...kids)); });
+    });
     // north arrow and scale bar
     const nx = L.marine ? QUAY + 26 : 34, ny = L.marine ? 52 : UY - 70, m50 = 50 * (L.scale || 2);
     K.push(h('g', { key: 'north' }, h('path', { d: `M${nx} ${ny - 16}l6 16l-6 -4l-6 4z`, fill: C.mute }), h('text', { x: nx, y: ny + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fontWeight: 600, fill: C.mute }, 'N'),

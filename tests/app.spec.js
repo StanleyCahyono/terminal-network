@@ -8,3 +8,8 @@ test('app screens open without errors', async ({ page, context }) => {
   expect(errs).toEqual([]);
   await expect(page.getByRole('button', { name: /^Alarms/ })).toHaveCount(0);
 });
+
+test('terminal screen shows the site plan', async ({ page, context }) => {
+  await H.vendorReact(context); await H.signIn(page); await page.goto('/app/#/terminals/terminal~PLM');
+  await expect(page.locator('.siteplan svg')).toBeVisible({ timeout: 15000 });
+});

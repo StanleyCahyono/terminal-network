@@ -139,6 +139,19 @@ function Terminals({ app }) {
     })) : h(Empty, { icon: 'search', title: 'No terminals found', text: 'Try another name or clear the filter.' })));
 }
 
+// ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan ──
+function SitePlan({ app, t }) {
+  const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false);
+  useEffect(() => { let on = true; import('../schematic.js?v=19').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  const svg = useMemo(() => { if (!S) return null; const L = S.layout(D, t, { plan: true }), active = D.TRANSFERS.filter(x => x.term === t.id && x.active);
+    return S.render(h, D, t, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
+      onTank: id => app.push('tank', [t.id, id]), onEq: () => {}, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, t.id]);
+  return h(Section, { title: 'Site plan', small: true, action: zoom ? 'Fit' : 'Zoom', onAction: () => setZoom(!zoom) },
+    h('div', { className: 'card siteplan', style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
+      svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…')),
+    h('div', { className: 'row-s', style: { padding: '8px var(--gut) 0' } }, 'Tap a tank to open it. Live movements glow in their product colour.'));
+}
+
 // ── Terminal ──
 function Terminal({ p, app }) {
   const D = app.D, t = D.term(p[0]);
@@ -157,6 +170,7 @@ function Terminal({ p, app }) {
       h(StackBar, { parts: Object.entries(s.byProd || {}).sort((a, b) => b[1] - a[1]).map(([c, v]) => ({ v, c: swatch(c) })) }),
       h('div', { className: 'figs', style: { marginTop: 14 } }, h(Fig, { l: 'Available to dispatch', v: fmt(s.avail), u: 'kL' }), h(Fig, { l: 'Room to receive', v: fmt(s.rx), u: 'kL' }), h(Fig, { l: 'On quality hold', v: fmt(s.held), u: 'kL' }), h(Fig, { l: 'Reserved', v: fmt(s.rsv), u: 'kL' })),
       h('div', { className: 'row-s', style: { marginTop: 14 } }, D.caps(t).join(' · ')))),
+    h(SitePlan, { app, t }),
     h(Section, { title: `Tanks · ${t.tanks.length}`, action: tv === 'grid' ? 'List' : 'Grid', onAction: () => setTv(tv === 'grid' ? 'list' : 'grid') },
       tv === 'grid' ? h('div', { className: 'tiles' }, ...t.tanks.map(k => { const st = D.stock(k), P = prod(k.code), hold = k.q === 'On hold';
         return h(Press, { key: k.id, className: 'tile press', onPress: () => app.push('tank', [t.id, k.id]), label: `${k.id} ${P.label} ${pct(st.fill)}` },
@@ -386,7 +400,7 @@ function More({ app }) {
       h(Row, { icon: 'flask', iconBg: '#c97a12', title: 'Blending', sub: 'Batches across the network', value: act ? String(act) : null, valueSub: act ? 'active' : null, onPress: () => app.push('blending') }),
       h(Row, { icon: 'factory', iconBg: '#1f8a8a', title: 'Maiza Lubrika', sub: 'Lubricant superhub, Kendal', value: S && S.kpi ? pct(S.kpi.out.pct) : null, valueSub: 'of plan', onPress: () => app.push('hub') }))),
     h(Section, { title: 'App', small: true }, h(Group, null,
-      h(Row, { icon: 'sliders', iconBg: '#6b737c', title: 'Settings', sub: 'Appearance, motion and alerts', onPress: () => app.push('settings') }),
+      h(Row, { icon: 'sliders', iconBg: '#6b737c', title: 'Settings', sub: 'Appearance, motion and contrast', onPress: () => app.push('settings') }),
       app.install ? h(Row, { icon: 'install', iconBg: 'var(--acc)', title: 'Install the app', sub: 'Add to your home screen', onPress: () => app.install() }) : app.ios && !app.standalone ? h(Row, { icon: 'install', iconBg: 'var(--acc)', title: 'Add to Home Screen', sub: 'Run it full screen on your iPhone', onPress: () => app.sheet({ title: 'Install on iPhone', body: IosInstall }) }) : null,
       h(Row, { icon: 'monitor', iconBg: '#3b4450', title: 'Desktop console', sub: 'The full operations console', onPress: () => window.open('../Terminal%20Network.dc.html?console', '_blank'), chevron: false, right: h('span', { style: { color: 'var(--ink4)' } }, ic('ext', 18, { w: 2 })) }))),
     h(Section, { small: true, foot: `Terminal Network · live data refreshed every 3 seconds · ${D.SNAPSHOT}` }));
@@ -405,7 +419,7 @@ function Settings({ app }) {
   return h(Screen, { title: 'Settings', large: true },
     h(Section, { title: 'Appearance', small: true }, h('div', { className: 'grp' }, opt('theme', 'system', 'Match the phone', `Now ${app.theme}`), opt('theme', 'light', 'Light'), opt('theme', 'dark', 'Dark'))),
     h(Section, { title: 'Motion', small: true, foot: 'Reduced motion swaps slides and springs for quick fades.' }, h('div', { className: 'grp' }, opt('motion', 'system', 'Match the phone'), opt('motion', 'on', 'Full motion'), opt('motion', 'off', 'Reduced motion'))),
-    h(Section, { title: 'Alerts', small: true, foot: 'A banner slides in when a new alarm is raised anywhere in the network.' }, h('div', { className: 'grp' }, h('button', { className: 'opt', role: 'switch', 'aria-checked': pr.banners ? 'true' : 'false', onClick: () => { haptic(5); app.setPref('banners', !pr.banners); } }, h('span', null, 'Alarm banners'), h(Switch, { on: pr.banners })))),
+    h(Section, { title: 'Accessibility', small: true, foot: 'High contrast strengthens secondary text, hairlines and the site plan for bright rooms and sunlight.' }, h('div', { className: 'grp' }, h('button', { className: 'opt', role: 'switch', 'aria-checked': pr.contrast === 'high' ? 'true' : 'false', onClick: () => { haptic(5); app.setPref('contrast', pr.contrast === 'high' ? 'normal' : 'high'); } }, h('span', null, 'High contrast'), h(Switch, { on: pr.contrast === 'high' })))),
     h(Section, { title: 'Account', small: true, foot: `Signed in as ${app.user.user} · ${app.user.roleLabel}` }, h(Group, null, h(Row, { icon: 'user', iconBg: 'var(--acc)', title: app.user.name, sub: 'Account details and sign out', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }) }))));
 }
 export function Switch({ on }) { return h('span', { className: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-hidden': true, style: { marginLeft: 'auto' } }, h('i')); }
