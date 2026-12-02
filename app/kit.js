@@ -81,7 +81,7 @@ export const tn = (v, dp = 0) => v == null || !isFinite(v) ? '—' : D.fmt(v, dp
 export const pct = (v, dp = 0) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(dp) + NB + '%';
 export const big = v => { if (v == null || !isFinite(v)) return '—'; const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(a >= 1e7 ? 1 : 2) + 'M' : a >= 1e4 ? Math.round(v / 1000) + 'k' : D.fmt(v); }; // abbreviated only from 10,000
 const p2 = n => String(n).padStart(2, '0');
-export const hm = (m, tz = 'WIB') => { if (m == null || !isFinite(m)) return '—'; const c = Math.round(D.clockMin(Math.round(m), tz)) % 1440; return p2(Math.floor(c / 60)) + ':' + p2(c % 60); }; // clock time only
+export const hm = (m, tz = 'WIB') => { if (m == null || !isFinite(m)) return '—'; const c = Math.floor(D.clockMin(Math.floor(m + 1e-6), tz) + 1e-6) % 1440; return p2(Math.floor(c / 60)) + ':' + p2(c % 60); }; // clock time only
 export const when = (m, tz = 'WIB') => m == null || !isFinite(m) ? '—' : D.tm(m, tz, { tz: false }) + (tz !== 'WIB' ? ' ' + tz : ''); // clock time, with the date when not today
 export const today = () => { try { return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' }).format(new Date()); } catch (e) { return D.tm(D.NOW, 'WIB', { date: true }).slice(0, 6); } };
 export const ago = m => { if (m == null) return '—'; const d = Math.max(0, D.NOW - m); return d < 1 ? 'now' : d < 60 ? Math.round(d) + ' min ago' : d < 1440 ? Math.floor(d / 60) + ' h ' + (Math.round(d % 60) ? Math.round(d % 60) + ' min ' : '') + 'ago' : Math.floor(d / 1440) + ' d ago'; };

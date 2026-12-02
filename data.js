@@ -22,9 +22,11 @@ export let SNAPSHOT = '';
 const zone = tz => OFF[tz] ?? OFF.WIB;
 const local = (m, tz) => new Date((BASE + m + zone(tz)) * 60000); // read with getUTC* for local clock fields
 const dayNo = (m, tz) => Math.floor((BASE + m + zone(tz)) / 1440);
-const hhmm = (m, tz = 'WIB') => { const d = local(Math.round(m), tz); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
-const sameDay = (m, tz = 'WIB') => dayNo(Math.round(m), tz) === dayNo(NOW, tz);
-function day(m, tz = 'WIB', year = false) { const d = local(Math.round(m), tz); return pad(d.getUTCDate()) + ' ' + MON[d.getUTCMonth()] + (year ? ' ' + d.getUTCFullYear() : ''); }
+// clock fields truncate to the whole minute, like any clock: 06:39:50 reads 06:39 (rounding showed the next minute 30 s early)
+const wholeMin = m => Math.floor(m + 1e-6);
+const hhmm = (m, tz = 'WIB') => { const d = local(wholeMin(m), tz); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
+const sameDay = (m, tz = 'WIB') => dayNo(wholeMin(m), tz) === dayNo(wholeMin(NOW), tz);
+function day(m, tz = 'WIB', year = false) { const d = local(wholeMin(m), tz); return pad(d.getUTCDate()) + ' ' + MON[d.getUTCMonth()] + (year ? ' ' + d.getUTCFullYear() : ''); }
 export function tm(min, tz = 'WIB', o = {}) {
   if (min == null || !isFinite(min)) return null;
   const pre = (o.date || !sameDay(min, tz)) ? day(min, tz) + ' ' : '';

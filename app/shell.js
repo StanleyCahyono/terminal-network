@@ -86,12 +86,13 @@ export function App({ D, ses, onSignOut }) {
   useEffect(() => {
     seen.current = new Set(D.EXCEPTIONS.map(e => e.id));
     const t = setInterval(step, 3000);
+    let mt; const onMinute = () => { mt = setTimeout(() => { step(); onMinute(); }, 60000 - Date.now() % 60000 + 40); }; onMinute(); // turn the clock over on the minute
     const vis = () => { if (document.visibilityState === 'visible') step(); };
     document.addEventListener('visibilitychange', vis);
     const bip = e => { e.preventDefault(); setInstallEvt(e); };
     window.addEventListener('beforeinstallprompt', bip);
     const noop = () => {}; document.addEventListener('touchstart', noop, { passive: true }); // lets :active work on iOS
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeinstallprompt', bip); document.removeEventListener('touchstart', noop); };
+    return () => { clearInterval(t); clearTimeout(mt); document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeinstallprompt', bip); document.removeEventListener('touchstart', noop); };
   }, []);
   // alarm banners, one at a time
   useEffect(() => {
