@@ -69,6 +69,11 @@
                 <button onClick="{{ m.onClick }}" aria-pressed="{{ m.on }}" style="height:28px;padding:0 12px;border:0;border-right:1px solid var(--line);background:{{ m.bg }};color:{{ m.fg }};font-size:12.5px;white-space:nowrap;--tabHov:{{ m.hov }}" style-hover="background:var(--tabHov)">{{ m.label }}</button>
               </sc-for>
             </div>
+            <div role="group" aria-label="Areas" style="display:flex;flex-wrap:wrap;gap:2px">
+              <sc-for list="{{ areas }}" as="a" hint-placeholder-count="5">
+                <button onClick="{{ a.onClick }}" aria-pressed="{{ a.on }}" style="height:28px;padding:0 10px;border:0;border-radius:99px;background:{{ a.bg }};color:{{ a.fg }};font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">{{ a.label }}</button>
+              </sc-for>
+            </div>
             <span style="font-size:12.5px;color:var(--ink3)">Show on tags</span>
             <div role="group" aria-label="Tag content" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
               <sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
@@ -362,15 +367,15 @@ class Component extends DCLogic {
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=10', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidMount() { import(new URL('./schematic.js?v=12', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   componentWillUnmount() { window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
   cur() { return (this.state.sel || {})[this.props.ctx.terminalId] || {}; }
   // the 3D bay view: gantry, road-tanker unloading or jetty of a live transfer
-  can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && tr.state !== 'Completed'; }
+  can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.node === 'hydrant' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && tr.state !== 'Completed'; }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
-    import(new URL('./bay3d.js?v=10', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./bay3d.js?v=11', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   select(patch) { const tid = this.props.ctx.terminalId; if (patch.tank) setTimeout(() => this.revealTank(patch.tank), 0); this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
   upd(p) { this.setState(p, () => { const { hl, ht, scale, zv, hov, panning, ...rest } = this.state; this.props.d.ui.save('tw', rest); }); }
 
@@ -542,6 +547,7 @@ class Component extends DCLogic {
       splitBg: s.view !== 'table' ? 'var(--ink)' : 'var(--surf)', splitFg: s.view !== 'table' ? 'var(--surf)' : 'var(--ink)', tableBg: s.view === 'table' ? 'var(--ink)' : 'var(--surf)', tableFg: s.view === 'table' ? 'var(--surf)' : 'var(--ink)',
       showSchematic, wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
       svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
+      areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => { this.setState({ area: a.id }); if (!a.box || !this.S) return this.animView({ x: 0, y: 0, w: this.S.W }); const S = this.S, [x0, y0, x1, y1] = a.box, w = Math.max(320, Math.max(x1 - x0, (y1 - y0) * S.W / S.H) * 1.06), hh = w * S.H / S.W; this.animView({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w }); } }; }),
       lays: [['plan', 'Site plan'], ['process', 'Process']].map(([id, label]) => { const on = (s.lay || 'plan') === id; return { label, on: on ? 'true' : 'false', onClick: () => this.upd({ lay: id }), bg: on ? 'var(--ink)' : 'transparent', fg: on ? 'var(--surf)' : 'var(--ink)', hov: on ? 'var(--ink)' : 'var(--surf2)' }; }),
       modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
       zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: (this.S && this.S.W) || 1540 }),

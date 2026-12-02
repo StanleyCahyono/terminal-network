@@ -414,9 +414,9 @@ class Component extends DCLogic {
     this.rootRef = React.createRef();
   }
   componentDidMount() { this.watch(); this.applyFocus(false); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); }
-  can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && ['In progress', 'Paused'].includes(tr.state); }
+  can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.node === 'hydrant' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && ['In progress', 'Paused'].includes(tr.state); }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root');
-    import(new URL('./bay3d.js?v=10', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./bay3d.js?v=11', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   componentDidUpdate() { this.watch(); this.applyFocus(true); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); this.ro = null; this.roEl = null; clearTimeout(this.xfT); }
   // page width drives the layout (board table / compact table / cards, one or two columns), whatever the nav rail does
@@ -605,7 +605,7 @@ class Component extends DCLogic {
         flow: moving ? D.fmt(x.flow) : '—', flowKl: moving ? `${D.fmt(x.flow)} kL/h` : '', when, whenSub, whenLine: `${when} · ${whenSub}`, state: x.state, icon: I.st[D.statKind(x.state)], stFg: warn ? 'var(--warnInk)' : 'var(--ink)',
         tip: `${t.name} · ${x.vessel ? x.vessel + ' · ' : ''}${x.type} · ${x.id} · ${route}${!x.marine && (x.node === 'gantry' || x.type === 'Road receipt') && ['In progress', 'Paused'].includes(x.state) ? ' · open 3D view' : ''}`, anim: anim('tnrise', '--t-med', Math.min(i, 12) * 16 + 'ms'), banim: anim('tngrow', '--t-slow', Math.min(i, 12) * 16 + 'ms'), ganim: anim('tnfade', '--t-med', Math.min(i, 12) * 16 + 'ms'),
         strip: x.type === 'Road receipt' && this.can3d(x) && this.OP ? this.OP.bayStrip(React.createElement, D, x, (id, bay) => this.open3D(id, bay)) : null,
-        has3d: !x.marine && this.can3d(x), live3d: (() => { if (x.marine || !this.can3d(x) || !D.bayDetail) return ''; const bd = D.bayDetail(x); return bd.slots.map(b => `${b.label}: ${b.phase === 'Isolated' ? 'isolated' : b.truck.plate + ', ' + Math.round(b.frac * 100) + '%'}`).join(' · ') + (bd.queue.length ? ` · ${bd.queue.length} waiting` : ''); })(),
+        has3d: !x.marine && this.can3d(x), live3d: (() => { if (x.marine || !this.can3d(x) || !D.bayDetail) return ''; if (x.node === 'hydrant') { const hd = D.hydrantDetail && D.hydrantDetail(D.term(x.term)); return hd ? hd.stands.filter(st => st.fuel).map(st => `${st.id} ${st.reg}: fuelling ${D.fmt(st.rate)} L/min`).join(' · ') || 'No stand fuelling now' : ''; } const bd = D.bayDetail(x); if (!bd) return ''; return bd.slots.map(b => `${b.label}: ${b.phase === 'Isolated' ? 'isolated' : b.truck.plate + ', ' + Math.round(b.frac * 100) + '%'}`).join(' · ') + (bd.queue.length ? ` · ${bd.queue.length} waiting` : ''); })(),
         onClick: () => (!x.marine && this.can3d(x)) ? this.open3D(x.id) : this.props.go(blend ? 'blending' : 'transfers', { terminalId: x.term, focus: { type: blend ? 'blend' : 'transfer', id: x.id } }) };
     });
     const moving = live.filter(x => x.state === 'In progress'), isTank = x => D.term(x.term).tanks.some(k => k.id === x.dst);

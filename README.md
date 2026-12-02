@@ -55,7 +55,12 @@ The console runs on the real date and time (WIB, WITA and WIT per terminal). The
 
 What one person does (acknowledging or resolving an alarm, releasing or holding a batch) changes only their own browser: there is no server to share it, so other devices do not see it, and it is cleared at the next run. Sharing actions between devices needs a small backend, such as a hosted database.
 
-The starting story is unchanged.
+Every run is its own day:
+- **Fresh state:** tank levels, temperatures, water and densities are drawn fresh for each run.
+- **Varied story:** the starting movements vary in quantity, progress and rate, and the story's vessels take new names and voyages from a larger fleet.
+- **New identifiers:** transfer and alarm IDs move on, and batch and sample codes carry the run's real date.
+
+Every device still shows the same run at the same moment.
 
 ## Terminal names
 
@@ -106,7 +111,14 @@ Demand rates, charter terms, demurrage rates, loss history and turn-away counts 
 
 ## Terminal workspace and the 3D bay view
 
-The schematic has two views, switched above it. **Site plan** (the default) is a top-down map of the terminal: tanks drawn to their real diameter with a fill ring, bunds, roads and the pipe rack, buildings, the truck queue and gate, a north arrow and a scale bar. **Process** is the control-room mimic drawn from the side. Both show the same live movements, valves, pumps and equipment, and both open the same inspector. Zoom in to reveal instruments, closed valves and line sizes.
+The schematic has two views, switched above it. **Site plan** (the default) is a top-down map of the terminal: tanks drawn to their real diameter with a fill ring, bunds, roads and the pipe rack, buildings, the truck queue and gate, a north arrow and a scale bar. **Process** is the control-room mimic drawn from the side. Both show the same live movements, valves, pumps and equipment, and both open the same inspector. Zoom in to reveal instruments, closed valves and line sizes. The area buttons (each berth, each row of bunds, the pump house and blending, the gantry or hydrant, utilities) fly the view to that area. At that zoom a detail layer appears:
+- **Jetty:** ESD stages, emergency release, ship and shore pressures, cargo temperature and density, and mooring loads.
+- **Gantry bays:** plate, delivered and preset litres, and the earth, overfill, vapour and deadman permissives.
+- **Pumps:** motor current and vibration.
+- **Tanks:** standard volume, temperature, density and room to the high-high switch.
+- **Filters:** pressure drop against the change limit.
+
+Hydrant runs open a 3D apron view with aircraft on the stands, a hydrant dispenser on each fuelling stand, live uplift and flow, and the filter pressure drops.
 
 Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
 
