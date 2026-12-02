@@ -87,6 +87,7 @@ An operator overview mimic in the console's world, following the ISA-101 discipl
   - **The central road** carries the pipe rack (the process headers), with sleepers shown on zoom.
   - **Around the farm:** a dashed site fence, the truck queue, weighbridge and gate, and building footprints packed into free land (control room, laboratory, fire station with its water tanks, workshop, substation, admin and car park). A north arrow and a 50 m scale bar complete it.
   - **Shared with the process view:** live flows, selection and every piece of equipment.
+- **Cinematic finish:** a soft accent light pools over the tank farm, and tank rims catch a highlight. Tanks moving product glow in their colour. On first load the tanks fade in one by one and the live routes draw themselves. **Present** mode puts the schematic full screen with 38–40px light figures under top and bottom scrims (black in dark, #f4f4f4 in light) and glides between areas.
 - **Progressive detail:** the fitted view stays calm. Instruments, closed valves, line sizes, piles and bund internals fade in from 130% zoom.
 - **Numerals:** tank fill is a large light numeral, with the rest of each tag quiet.
 

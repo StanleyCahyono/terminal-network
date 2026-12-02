@@ -244,10 +244,11 @@ export function render(h, D, t, L, o) {
     h('linearGradient', { id: 'scShell', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: C.shellA }), h('stop', { offset: 0.42, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellC })),
     h('radialGradient', { id: 'scRoof', cx: 0.38, cy: 0.34, r: 0.75 }, h('stop', { offset: 0, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellA })),
     h('linearGradient', { id: 'scLiq', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: '#000', stopOpacity: dark ? 0.42 : 0.26 }), h('stop', { offset: 0.38, stopColor: '#fff', stopOpacity: dark ? 0.1 : 0.16 }), h('stop', { offset: 0.5, stopColor: '#fff', stopOpacity: 0 }), h('stop', { offset: 1, stopColor: '#000', stopOpacity: dark ? 0.5 : 0.3 })),
+    h('radialGradient', { id: 'scHalo' }, h('stop', { offset: 0, stopColor: C.sel, stopOpacity: dark ? 0.09 : 0.06 }), h('stop', { offset: 0.6, stopColor: C.sel, stopOpacity: dark ? 0.03 : 0.02 }), h('stop', { offset: 1, stopColor: C.sel, stopOpacity: 0 })),
     h('filter', { id: 'scBloom', x: '-20%', y: '-20%', width: '140%', height: '140%' }, h('feGaussianBlur', { stdDeviation: 3 })),
-    h('style', null, '@keyframes scSpin{to{transform:rotate(360deg)}}.sc-imp{transform-box:fill-box;transform-origin:center;animation:scSpin 1.6s linear infinite}@keyframes scBlink{50%{opacity:.25}}.sc-blink{animation:scBlink 1.6s ease-in-out infinite}')));
-  K.push(h('rect', { key: 'bg', x: -400, y: -200, width: W + 800, height: H + 400, fill: C.bg }));
-  if (!plan) K.push(h('rect', { key: 'grid', x: -400, y: -200, width: W + 800, height: H + 400, fill: 'url(#scDots)' }));
+    h('style', null, '@keyframes scSpin{to{transform:rotate(360deg)}}.sc-imp{transform-box:fill-box;transform-origin:center;animation:scSpin 1.6s linear infinite}@keyframes scIn{from{opacity:0;transform:translateY(6px) scale(.9)}}.sc-in{transform-box:fill-box;transform-origin:center;animation:scIn .8s cubic-bezier(.2,.7,.2,1) backwards}@keyframes scDraw{from{stroke-dashoffset:1}}.sc-draw{animation:scDraw 1.4s cubic-bezier(.4,0,.2,1) backwards}@keyframes scBlink{50%{opacity:.25}}.sc-blink{animation:scBlink 1.6s ease-in-out infinite}')));
+  K.push(h('rect', { key: 'bg', x: -2400, y: -1400, width: W + 4800, height: H + 2800, fill: C.bg }));
+  if (!plan) K.push(h('rect', { key: 'grid', x: -2400, y: -1400, width: W + 4800, height: H + 2800, fill: 'url(#scDots)' }));
   else {
     const fx0 = L.marine ? QUAY + 6 : 6;
     K.push(h('rect', { key: 'land', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: C.land }));
@@ -264,16 +265,17 @@ export function render(h, D, t, L, o) {
     K.push(h('g', { key: 'sleepers', style: FINE }, ...Array.from({ length: Math.floor((M2X - M1X) / 16) }, (_, i) => h('line', { key: i, x1: M1X + 14 + i * 16, x2: M1X + 14 + i * 16, y1: RY - 8, y2: DY + 8, stroke: C.bundBd, strokeWidth: 0.8 }))));
   }
 
+  K.push(h('ellipse', { key: 'halo', cx: (TX0 + TX1) / 2, cy: (RY + DY) / 2, rx: 620, ry: 470, fill: 'url(#scHalo)', style: { pointerEvents: 'none' } }));
   // ── utilities and safety band ──
   K.push(h('rect', { key: 'ub', x: 16, y: UY, width: W - 32, height: UH, rx: 14, fill: C.bund, stroke: C.bundBd }));
   K.push(T('ubt', 30, UY - 9, 'Utilities and safety', { fontSize: 11.5, fill: C.mute, fontWeight: 500 }));
 
   // ── inlet zone ──
   if (L.marine) {
-    K.push(h('rect', { key: 'water', x: -400, y: -200, width: WATER + 400, height: H + 400, fill: C.water }));
+    K.push(h('rect', { key: 'water', x: -2400, y: -1400, width: WATER + 2400, height: H + 2800, fill: C.water }));
     K.push(h('rect', { key: 'waves', x: 0, y: 0, width: WATER, height: UY - 12, fill: 'url(#scWaves)' }));
-    K.push(h('rect', { key: 'quay', x: WATER, y: -200, width: QUAY - WATER, height: H + 400, fill: C.quay }));
-    K.push(h('line', { key: 'quayline', x1: WATER, x2: WATER, y1: -200, y2: H + 200, stroke: C.waterBd, strokeWidth: 1 }));
+    K.push(h('rect', { key: 'quay', x: WATER, y: -1400, width: QUAY - WATER, height: H + 2800, fill: C.quay }));
+    K.push(h('line', { key: 'quayline', x1: WATER, x2: WATER, y1: -1400, y2: H + 1400, stroke: C.waterBd, strokeWidth: 1 }));
     K.push(T('basin', 14, 24, t.marine.some(n => /River/.test(n)) ? 'River berth' : 'Harbour basin', { fill: C.faint, fontSize: 11.5 }));
     L.berths.forEach((b, bi) => {
       const kb = 'b' + bi + '-', y0 = b.y - b.len / 2, y1 = b.y + b.len / 2, cx = 54, hw = 24;
@@ -352,9 +354,9 @@ export function render(h, D, t, L, o) {
       // inlet station: emergency shutdown valve, pressure and temperature transmitters on the incoming line
       const ptr = D.TRANSFERS.find(x => x.term === t.id && x.type === 'Pipeline receipt' && x.state === 'In progress');
       late.push(h('g', { key: 'sdv', style: FINE }, valve('v', 136, RY, true, C.act), h('rect', { x: 131, y: RY - 19, width: 10, height: 8, rx: 1.5, fill: C.eq, stroke: C.eqBd }), h('line', { x1: 136, x2: 136, y1: RY - 11, y2: RY - 5, stroke: C.eqBd }), h('text', { x: 136, y: RY + 22, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.faint }, 'SDV'), h('title', null, 'Inlet shutdown valve SDV-01 · open')));
-      [['PT', 160, pin != null ? `${D.fmt(pin, 1)} bar` : '—'], ['TT', 184, ptr && ptr.temp != null ? `${D.fmt(ptr.temp, 1)} °C` : '—']].forEach(([tag, x, v]) => late.push(h('g', { key: 'inst-' + tag, style: FINE },
+      [['PT', 160, pin != null ? `${D.fmt(pin, 1)} bar` : '—'], ['TT', 186, (() => { const tt = ptr ? (ptr.temp ?? (t.tanks.find(k => k.id === ptr.dst) || {}).temp) : null; return tt != null ? `${D.fmt(tt, 1)} °C` : '—'; })()]].forEach(([tag, x, v]) => late.push(h('g', { key: 'inst-' + tag, style: FINE },
         h('line', { x1: x, x2: x, y1: RY - 22, y2: RY - 2, stroke: C.eqBd, strokeWidth: 0.8, strokeDasharray: '2 2' }), h('circle', { cx: x, cy: RY - 31, r: 9, fill: C.eq, stroke: C.eqBd, strokeWidth: 1 }),
-        h('text', { x, y: RY - 28, textAnchor: 'middle', fontFamily: SANS, fontSize: 8.5, fontWeight: 600, fill: C.mute }, tag), h('text', { x, y: RY + 22, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, v))));
+        h('text', { x, y: RY - 28, textAnchor: 'middle', fontFamily: SANS, fontSize: 8.5, fontWeight: 600, fill: C.mute }, tag), h('text', { x, y: RY - 45, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.mute }, v))));
     }
 
     late.push(G('PL-IN', [h('rect', { key: 'b', x: 8, y: RY - 110, width: 150, height: 40, rx: 10, fill: C.eq, style: { stroke: sel ? C.sel : C.eqBd, strokeWidth: sel ? 2.2 : 1.2, transition: tx(['stroke'], ['stroke-width']) } }),
@@ -414,7 +416,7 @@ export function render(h, D, t, L, o) {
   const head = (pp, col, key) => { const n = pp.length; if (n < 2) return null; const [ax, ay] = pp[n - 2], [bx, by] = pp[n - 1], ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
     return h('path', { key, d: 'M-6 -4.5L2 0L-6 4.5Z', fill: col, transform: `translate(${bx - Math.cos(ang * Math.PI / 180) * 3},${by - Math.sin(ang * Math.PI / 180) * 3}) rotate(${ang})` }); };
   drawn.forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'mv-' + d.id, style: { opacity: dim && !d.sel ? 0.35 : 1, transition: tx(['opacity']) } }, d.paused ? null : h('path', { key: 'glow', d: dd, fill: 'none', stroke: d.col, strokeWidth: 10, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: dark ? 0.16 : 0.12, filter: 'url(#scBloom)' }), head(d.pp, d.paused ? C.pause : d.col, 'hd'),
-    h('path', { key: 'l', d: dd, fill: 'none', stroke: d.paused ? C.pause : d.col, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', strokeDasharray: d.paused ? '7 5' : undefined }),
+    h('path', { key: 'l', d: dd, fill: 'none', stroke: d.paused ? C.pause : d.col, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', ...(d.paused ? { strokeDasharray: '7 5' } : { pathLength: 1, strokeDasharray: 1, className: 'sc-draw', style: { animationDelay: '500ms' } }) }),
     d.paused ? null : h('path', { key: 'f', d: dd, fill: 'none', stroke: C.pulse, strokeWidth: 1.1, strokeLinecap: 'round', strokeDasharray: '1 11', opacity: 0.7, style: { animation: 'tnflow 1.1s linear infinite' } }))); });
   drawn.filter(d => d.sel).forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'sel-' + d.id, style: FADE_IN },
     h('path', { key: 'halo', d: dd, fill: 'none', stroke: C.selSoft, strokeWidth: 13, strokeLinecap: 'round', strokeLinejoin: 'round' }), head(d.pp, d.paused ? C.pause : C.sel, 'hd'),
@@ -650,10 +652,10 @@ export function render(h, D, t, L, o) {
       break; } });
 
   K.push(...late);
-  tanksArr.forEach(a => K.push((plan ? planTank : tank)(h, D, a, o, C, live.get(a.k.id))));
+  tanksArr.forEach((a, i) => K.push(h('g', { key: 'in-' + a.k.term + a.k.id, className: 'sc-in', style: { animationDelay: `${60 + i * 45}ms` } }, (plan ? planTank : tank)(h, D, a, o, C, live.get(a.k.id)))));
   K.push(...top);
   const vh = o.view.w * H / W;
-  return h('svg', { ref: o.svgRef, viewBox: `${o.view.x} ${o.view.y} ${o.view.w} ${vh}`, width: '100%', style: { display: 'block', aspectRatio: `${W} / ${H}`, background: C.bg, fontVariantNumeric: 'tabular-nums' }, role: 'group', 'aria-label': `Illustrative operational schematic of ${t.name}` }, ...K);
+  return h('svg', { ref: o.svgRef, viewBox: `${o.view.x} ${o.view.y} ${o.view.w} ${vh}`, width: '100%', style: o.present ? { display: 'block', width: '100%', height: '100%', background: C.bg, fontVariantNumeric: 'tabular-nums' } : { display: 'block', aspectRatio: `${W} / ${H}`, background: C.bg, fontVariantNumeric: 'tabular-nums' }, role: 'group', 'aria-label': `Illustrative operational schematic of ${t.name}` }, ...K);
 }
 
 // ── tank: an upright cylinder in elevation with its roof type, radar gauge, level, alarm marks and live tag ──
@@ -745,6 +747,8 @@ function planTank(h, D, a, o, C, liveCol) {
     if (efr) { E.push(h('circle', { key: 'pont', cx, cy, r: r * 0.7, fill: 'none', stroke: C.shellBd, strokeWidth: 0.6, strokeDasharray: '2 2' })); E.push(h('line', { key: 'ladder', x1: cx + r * 0.84, y1: cy, x2: cx + r * 0.2, y2: cy - r * 0.18, stroke: C.shellBd, strokeWidth: 1.1 })); }
   }
   if (!efr) { const n = 12; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; E.push(h('line', { key: 'sp' + i, x1: cx + Math.cos(an) * r * 0.2, y1: cy + Math.sin(an) * r * 0.2, x2: cx + Math.cos(an) * (r - 1.5), y2: cy + Math.sin(an) * (r - 1.5), stroke: C.shellBd, strokeWidth: 0.5, opacity: dome ? 0.25 : 0.45 })); } E.push(h('circle', { key: 'vent', cx, cy, r: Math.max(1.8, r * 0.08), fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 })); }
+  E.push(h('path', { key: 'spec', d: `M${cx - r * 0.72} ${cy - r * 0.42}A${r * 0.84} ${r * 0.84} 0 0 1 ${cx + r * 0.12} ${cy - r * 0.83}`, fill: 'none', stroke: '#ffffff', strokeOpacity: 0.22, strokeWidth: 1.6, strokeLinecap: 'round' }));
+  if (liveCol) E.push(h('circle', { key: 'glow', cx, cy, r: R2, fill: 'none', stroke: liveCol, strokeWidth: 9, opacity: 0.22, filter: 'url(#scBloom)' }));
   // fill ring: track, then the live arc from twelve o'clock; hatched (dashed) while held for quality
   E.push(h('circle', { key: 'track', cx, cy, r: R2, fill: 'none', stroke: C.ringTrack, strokeWidth: 3 }));
   if (!oos && fill > 0) { const f = Math.min(0.9999, fill), an = -Math.PI / 2 + f * Math.PI * 2, x2 = cx + Math.cos(an) * R2, y2 = cy + Math.sin(an) * R2;

@@ -45,7 +45,8 @@
   <div style="flex:1;min-height:0;display:flex;position:relative">
     <div style="flex:1;min-width:0;overflow:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px">
       <sc-if value="{{ showSchematic }}" hint-placeholder-val="{{ true }}">
-        <section aria-label="Terminal schematic" style="flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;color:var(--ink)">
+        <section ref="{{ secRef }}" aria-label="Terminal schematic" style="{{ secStyle }}">
+          <sc-if value="{{ chrome }}" hint-placeholder-val="{{ true }}">
           <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--surf)">
             <span style="font-size:12.5px;color:var(--ink3);margin-right:4px">Movements</span>
             <sc-if value="{{ noTransfers }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--ink3)">No active transfers at this terminal.</span></sc-if>
@@ -81,6 +82,7 @@
               </sc-for>
             </div>
             <div style="flex:1"></div>
+            <button onClick="{{ startPresent }}" title="Full screen presentation that tours the site (Esc to leave)" style="height:28px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
             <span style="font-size:12px;color:var(--ink3)">{{ zoomHint }}</span>
             <div role="group" aria-label="Zoom" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
               <button onClick="{{ zoomOut }}" disabled="{{ noZoomOut }}" aria-label="Zoom out" title="Zoom out" style="width:30px;height:28px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center;opacity:{{ zoomOutOp }}" style-enabled:hover="background:var(--surf2)">{{ I.minus }}</button>
@@ -89,10 +91,31 @@
               <button onClick="{{ zoomSel }}" disabled="{{ noSelZoom }}" title="Zoom to selected tank" style="height:28px;padding:0 10px;border:0;background:transparent;color:var(--ink);font-size:12px;white-space:nowrap;opacity:{{ selZoomOp }}" style-enabled:hover="background:var(--surf2)">Zoom to tank</button>
             </div>
           </div>
-          <div ref="{{ wrapRef }}" style="position:relative;overflow:hidden;width:100%;background:var(--surf2);cursor:{{ cursor }};touch-action:pan-y;user-select:none">
+          </sc-if>
+          <div ref="{{ wrapRef }}" style="{{ wrapStyle }};cursor:{{ cursor }};touch-action:pan-y;user-select:none">
             {{ svg }}
+            <sc-if value="{{ present }}" hint-placeholder-val="{{ false }}">
+              <div class="tn-fade" style="position:absolute;inset:0;pointer-events:none;background:{{ hudScrim }}"></div>
+              <div class="tn-rise" style="position:absolute;left:40px;top:34px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:60%">
+                <span style="font-size:40px;font-weight:300;letter-spacing:-.035em;line-height:1.05">{{ hud.name }}</span>
+                <span key="{{ hud.area }}" class="tn-fade" style="font-size:16px;color:var(--ink2)">{{ hud.area }} · {{ hud.time }}</span>
+              </div>
+              <div style="position:absolute;right:28px;top:28px;display:flex;gap:8px">
+                <button onClick="{{ nextArea }}" style="height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(20,22,25,.72);color:#f4f5f6;font-size:13px;backdrop-filter:blur(10px)">Next area</button>
+                <button onClick="{{ toggleTour }}" style="height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(20,22,25,.72);color:#f4f5f6;font-size:13px;backdrop-filter:blur(10px)">{{ tourLabel }}</button>
+                <button onClick="{{ stopPresent }}" aria-label="Leave presentation" style="height:36px;padding:0 16px;border:0;border-radius:99px;background:var(--ink);color:var(--surf);font-size:13px;font-weight:500">Leave · Esc</button>
+              </div>
+              <div class="tn-rise" style="position:absolute;left:40px;right:40px;bottom:34px;display:flex;align-items:flex-end;gap:44px;flex-wrap:wrap;pointer-events:none;animation-delay:120ms">
+                <sc-for list="{{ hud.figs }}" as="f" hint-placeholder-count="6">
+                  <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--ink3)">{{ f.l }}</span><span style="font-size:38px;font-weight:300;letter-spacing:-.035em;line-height:1;white-space:nowrap">{{ f.v }}<small style="font-size:15px;color:var(--ink3);letter-spacing:0;margin-left:4px">{{ f.u }}</small></span></div>
+                </sc-for>
+                <div style="flex:1"></div>
+                <div style="display:flex;gap:6px;align-items:center;padding-bottom:10px"><sc-for list="{{ hud.dots }}" as="d" hint-placeholder-count="6"><span style="display:block;height:6px;width:{{ d.w }};border-radius:3px;background:{{ d.bg }};transition:width .4s cubic-bezier(.2,.7,.2,1)"></span></sc-for></div>
+              </div>
+            </sc-if>
             
           </div>
+          <sc-if value="{{ chrome }}" hint-placeholder-val="{{ true }}">
           <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:9px 14px;border-top:1px solid var(--line);background:var(--surf);font-size:12px;color:var(--ink2)">
             <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:4px;border-radius:2px;background:var(--acc)"></span>Selected route</span>
             <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1f9fb0,#9cc05a,#a68f45)"></span>Live movement, in its product colour</span>
@@ -105,6 +128,7 @@
             <span style="display:flex;align-items:center;gap:7px;color:var(--ink3)">Zoom in for instruments, closed valves and line sizes</span>
             
           </div>
+          </sc-if>
         </section>
       </sc-if>
 
@@ -361,15 +385,15 @@ class Component extends DCLogic {
     super(p);
     const D = p.d;
     this.state = { ...(D ? D.ui.load('tw', { view: 'split', sort: 'id', dir: 1, sel: {}, lay: 'plan' }) : {}), hl: null, ht: null, scale: 1, zv: null, hov: null, mode: 'level', sumOpen: false, panning: false };
-    this.wrapRef = React.createRef();
+    this.wrapRef = React.createRef(); this.secRef = React.createRef();
     this.svgRef = React.createRef();
     // window listeners are bound once; they read the current canvas element, so re-showing the schematic never stacks stale handlers
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=13', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidMount() { import(new URL('./schematic.js?v=15', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
-  componentWillUnmount() { window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
+  componentWillUnmount() { clearInterval(this.tour); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
   cur() { return (this.state.sel || {})[this.props.ctx.terminalId] || {}; }
   // the 3D bay view: gantry, road-tanker unloading or jetty of a live transfer
@@ -383,23 +407,35 @@ class Component extends DCLogic {
   // viewBox straight onto the SVG (this.live) and React state is committed once at the end, so the motion stays smooth
   // however heavy the rest of the page is.
   view() { return this.live || this.state.zv || { x: 0, y: 0, w: (this.S && this.S.W) || 1540 }; }
-  clampView(v) { const S = this.S; const w = Math.max(320, Math.min(S.W, v.w)); const h = w * S.H / S.W; return { x: Math.max(-260, Math.min(S.W - w + 420, v.x)), y: Math.max(-80, Math.min(S.H - h + 80, v.y)), w }; }
+  maxW() { return this.S.W * 2.5; } // zoom out to 40 %
+  clampView(v) { const S = this.S; const w = Math.max(320, Math.min(this.maxW(), v.w)); const h = w * S.H / S.W; const x0 = Math.min(-260, (S.W - w) / 2 - 200), x1 = Math.max(S.W - w + 420, (S.W - w) / 2 + 200), y0 = Math.min(-80, (S.H - h) / 2 - 120), y1 = Math.max(S.H - h + 80, (S.H - h) / 2 + 120); return { x: Math.max(x0, Math.min(x1, v.x)), y: Math.max(y0, Math.min(y1, v.y)), w }; }
   paintView(v) { if (!this.S) return; const c = this.clampView(v); this.live = c; const svg = this.svgRef.current; if (svg) svg.setAttribute('viewBox', `${c.x} ${c.y} ${c.w} ${c.w * this.S.H / this.S.W}`); }
   stopAnim() { cancelAnimationFrame(this.raf); this.raf = 0; }
   setView(v) { const S = this.S; if (!S) return; this.stopAnim(); const c = this.clampView(v); this.live = null; this.setState({ zv: c.w >= S.W - 1 && Math.abs(c.x) < 1 && Math.abs(c.y) < 1 ? null : c }); }
   motionOff() { const el = this.wrapRef.current; return window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!(el && el.closest('[data-motion="off"]')); }
-  animView(target) {
+  animView(target, dur = 280) {
     this.stopAnim(); clearTimeout(this.wheelT);
     if (!this.S) return;
     const to = this.clampView(target), from = this.view();
     if (this.motionOff() || !this.svgRef.current) return this.setView(to);
     const t0 = performance.now();
-    const step = n => { const f = Math.min(1, Math.max(0, (n - t0) / 280)), e = 1 - Math.pow(1 - f, 3); if (f < 1) { this.paintView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e }); this.raf = requestAnimationFrame(step); } else this.setView(to); };
+    const step = n => { const f = Math.min(1, Math.max(0, (n - t0) / dur)), e = dur > 600 ? (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2) : 1 - Math.pow(1 - f, 3); if (f < 1) { this.paintView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e }); this.raf = requestAnimationFrame(step); } else this.setView(to); };
     this.raf = requestAnimationFrame(step);
   }
+  flyArea(a, slow) { this.setState({ area: a.id }); if (!this.S) return; const S = this.S; let to = { x: 0, y: 0, w: S.W }; if (a.box) { const [x0, y0, x1, y1] = a.box, w = Math.max(320, Math.max(x1 - x0, (y1 - y0) * S.W / S.H) * 1.06), hh = w * S.H / S.W; to = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w }; } this.animView(to, slow ? 1600 : 280); }
+  // presentation: the schematic full screen with large live figures, touring every area on its own
+  present(on) {
+    clearInterval(this.tour); this.tour = 0;
+    if (on) { this.setState({ present: true, tourOn: true, tourI: 0 }, () => { this.flyArea({ id: 'all', box: null }, true); this.tour = setInterval(() => this.tourNext(), 7000); });
+      try { const el = this.secRef.current || document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) {}
+      if (!this.onPresKey) { this.onPresKey = e => { if (!this.state.present) return; if (e.key === 'Escape') this.present(false); if (e.key === ' ') { e.preventDefault(); this.toggleTour(); } if (e.key === 'ArrowRight') this.tourNext(); }; window.addEventListener('keydown', this.onPresKey); this.onFs = () => { if (!document.fullscreenElement && this.state.present) this.present(false); }; document.addEventListener('fullscreenchange', this.onFs); } }
+    else { this.setState({ present: false }, () => this.animView({ x: 0, y: 0, w: this.S ? this.S.W : 1540 })); try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+  }
+  tourNext() { const list = [{ id: 'all', label: 'Whole site', box: null }, ...((this.L && this.L.areas) || [])], i = ((this.state.tourI || 0) + 1) % list.length; this.setState({ tourI: i }); this.flyArea(list[i], true); }
+  toggleTour() { if (this.tour) { clearInterval(this.tour); this.tour = 0; this.setState({ tourOn: false }); } else { this.tour = setInterval(() => this.tourNext(), 7000); this.setState({ tourOn: true }); } }
   zoomBy(f, fx = 0.5, fy = 0.5, anim) {
-    const S = this.S; if (!S) return; this.stopAnim(); const v = this.view(); const vh = v.w * S.H / S.W; const nw = Math.max(320, Math.min(S.W, v.w * f)); const nh = nw * S.H / S.W;
-    const to = nw >= S.W - 1 ? { x: 0, y: 0, w: S.W } : { x: v.x + fx * (v.w - nw), y: v.y + fy * (vh - nh), w: nw }; // zooming all the way out lands on "Fit"
+    const S = this.S; if (!S) return; this.stopAnim(); const v = this.view(); const vh = v.w * S.H / S.W; let nw = Math.max(320, Math.min(this.maxW(), v.w * f)); if (Math.abs(nw - S.W) < S.W * 0.04) nw = S.W; const nh = nw * S.H / S.W;
+    const to = nw === S.W ? { x: 0, y: 0, w: S.W } : nw > S.W ? { x: (S.W - nw) / 2, y: (S.H - nh) / 2, w: nw } : { x: v.x + fx * (v.w - nw), y: v.y + fy * (vh - nh), w: nw }; // passing 100 % snaps to Fit; below it the site stays centred
     if (anim) return this.animView(to);
     this.paintView(to); clearTimeout(this.wheelT); this.wheelT = setTimeout(() => this.setView(this.view()), 140);
   }
@@ -546,12 +582,19 @@ class Component extends DCLogic {
       kpi: mobile ? { disp: 'grid', cols: 'repeat(3,minmax(0,1fr))', flex: '1 1 100%', pad: '5px 8px', minW: '0', fs: '12px' } : { disp: 'flex', cols: 'none', flex: '0 1 auto', pad: '6px 12px', minW: '92px', fs: '12.5px' }, setSplit: () => this.upd({ view: 'split' }), setTable: () => this.upd({ view: 'table' }),
       splitBg: s.view !== 'table' ? 'var(--ink)' : 'var(--surf)', splitFg: s.view !== 'table' ? 'var(--surf)' : 'var(--ink)', tableBg: s.view === 'table' ? 'var(--ink)' : 'var(--surf)', tableFg: s.view === 'table' ? 'var(--surf)' : 'var(--ink)',
       showSchematic, wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
-      svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
-      areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => { this.setState({ area: a.id }); if (!a.box || !this.S) return this.animView({ x: 0, y: 0, w: this.S.W }); const S = this.S, [x0, y0, x1, y1] = a.box, w = Math.max(320, Math.max(x1 - x0, (y1 - y0) * S.W / S.H) * 1.06), hh = w * S.H / S.W; this.animView({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w }); } }; }),
+      secRef: this.secRef, chrome: !s.present, present: !!s.present, startPresent: () => this.present(true), stopPresent: () => this.present(false), toggleTour: () => this.toggleTour(), nextArea: () => this.tourNext(), tourLabel: s.tourOn ? 'Pause tour' : 'Resume tour',
+      secStyle: s.present ? 'position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden' : 'flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;color:var(--ink)',
+      hudScrim: ctx.theme === 'light' ? 'linear-gradient(180deg,rgba(244,244,244,.86) 0,rgba(244,244,244,0) 22%,rgba(244,244,244,0) 70%,rgba(244,244,244,.92) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.72) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 70%,rgba(0,0,0,.82) 100%),radial-gradient(130% 100% at 50% 45%,transparent 60%,rgba(0,0,0,.45) 100%)',
+      wrapStyle: s.present ? 'position:relative;overflow:hidden;width:100%;flex:1;background:var(--bg)' : 'position:relative;overflow:hidden;width:100%;background:var(--surf2)',
+      hud: (() => { const flows = active.filter(x => x.state === 'In progress'), inQ = flows.filter(x => x.marine || /receipt/i.test(x.type)).reduce((a2, x) => a2 + (x.flow || 0), 0), outQ = flows.filter(x => !(x.marine || /receipt|blend/i.test(x.type))).reduce((a2, x) => a2 + (x.flow || 0), 0), list = [{ label: 'Whole site' }, ...(L.areas || [])];
+        return { name: t.name, area: (list[s.tourI || 0] || list[0]).label, time: D.tm(ctx.now, tz), dots: list.map((a2, i) => ({ w: i === (s.tourI || 0) ? '22px' : '6px', bg: i === (s.tourI || 0) ? 'var(--ink)' : 'var(--ink4)' })),
+          figs: [{ v: Math.round(sm.inv / Math.max(1, sm.cap) * 100), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(inQ), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(outQ), u: 'kL/h', l: 'Going out' }, { v: String(active.length), u: '', l: 'Live movements' }, { v: String(exOpen.length), u: '', l: 'Open alarms' }] }; })(),
+      svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
+      areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => this.flyArea(a) }; }),
       lays: [['plan', 'Site plan'], ['process', 'Process']].map(([id, label]) => { const on = (s.lay || 'plan') === id; return { label, on: on ? 'true' : 'false', onClick: () => this.upd({ lay: id }), bg: on ? 'var(--ink)' : 'transparent', fg: on ? 'var(--surf)' : 'var(--ink)', hov: on ? 'var(--ink)' : 'var(--surf2)' }; }),
       modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
       zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: (this.S && this.S.W) || 1540 }),
-      noZoomIn: !!(s.zv && s.zv.w <= 321), zoomInOp: s.zv && s.zv.w <= 321 ? 0.35 : 1, noZoomOut: !s.zv, zoomOutOp: s.zv ? 1 : 0.35,
+      noZoomIn: !!(s.zv && s.zv.w <= 321), zoomInOp: s.zv && s.zv.w <= 321 ? 0.35 : 1, noZoomOut: !!(s.zv && this.S && s.zv.w >= this.maxW() - 1), zoomOutOp: s.zv && this.S && s.zv.w >= this.maxW() - 1 ? 0.35 : 1,
       zoomSel: () => { const a2 = selTank && L.tanks[selTank]; if (a2) this.animView({ x: a2.cx - 300, y: a2.top - 170, w: 640 }); }, noSelZoom: !selTank, selZoomOp: selTank ? 1 : 0.35,
       zoomHint: 'Drag to pan · Ctrl + scroll to zoom', zoomPct: s.zv ? Math.round(((this.S && this.S.W) || 1540) / s.zv.w * 100) + ' %' : 'Fit',
       toggleSummary: () => this.upd({ sumOpen: !s.sumOpen }), sumBg: s.sumOpen ? 'var(--surf2)' : 'transparent', sumPressed: s.sumOpen ? 'true' : 'false',
