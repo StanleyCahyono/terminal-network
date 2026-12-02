@@ -23,7 +23,7 @@ const Loading = () => h(Screen, { title: 'Maiza Lubrika' }, h(Empty, { icon: 'fa
 function Hub({ app }) {
   const D = app.D; if (!ready(D)) return h(Loading);
   const S = D.HUB.state, K = S.kpi, X = S.today, tz = 'WIB', plan = D.HUB.info.PLAN;
-  const alarms = D.EXCEPTIONS.filter(e => e.hub && e.status !== 'Resolved').sort((a, b) => (a.sev === 'critical' ? 0 : 1) - (b.sev === 'critical' ? 0 : 1) || b.since - a.since);
+  const alarms = []; // alarms are not shown in this product
   const trainsW = S.trains.filter(t => t.state === 'Working').length, op = K.out.pct;
   const sub = {
     marine: `${K.berths.busy} of 9 berths busy · ${K.berths.anchorage} at anchorage`, tanks: `Base oil ≥ ${Math.min(...K.base.map(b => b.days)).toFixed(1)} days · ${fmt(K.fin.rel)} t finished`,

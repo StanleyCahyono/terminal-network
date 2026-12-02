@@ -705,7 +705,7 @@ function tank(h, D, a, o, C, liveCol) {
   if (k.status === 'Blending') E.push(h('g', { key: 'mixer' }, h('line', { x1: x0 - 7, x2: x0, y1: base - 12, y2: base - 12, stroke: C.shellBd, strokeWidth: 1.4 }), h('g', { className: 'sc-imp' }, h('path', { d: `M${x0 - 10} ${base - 16}v8M${x0 - 14} ${base - 12}h8`, stroke: liveCol || C.mute, strokeWidth: 1.4, strokeLinecap: 'round' }))));
   // id + alarm + hold
   E.push(h('text', { key: 'id', x: cx, y: top - (efr ? 15 : 22), textAnchor: 'middle', fontFamily: SANS, fontSize: 12, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
-  const sev = k.alarm ? k.alarm.sev : null;
+  const sev = null; // alarms are not shown in this product
   if (sev) { const ax = cx + 27, ay = top - (efr ? 30 : 36); E.push(sev === 'critical' ? h('rect', { key: 'alarm', className: 'sc-blink', x: ax - 5, y: ay - 1, width: 10, height: 10, transform: `rotate(45 ${ax} ${ay + 4})`, fill: C.crit }) : h('path', { key: 'alarm', d: `M${ax} ${ay - 1}l6.5 11h-13z`, fill: C.warn })); }
   if (k.q === 'On hold') { const ax = cx - 36, ay = top - (efr ? 26 : 32); E.push(h('rect', { key: 'hold-i', x: ax, y: ay, width: 11, height: 11, rx: 2, fill: 'none', stroke: C.txt, strokeWidth: 1.2 }), h('path', { key: 'hold-b', d: `M${ax + 3.8} ${ay + 3}v5M${ax + 7.2} ${ay + 3}v5`, stroke: C.txt, strokeWidth: 1.4 })); }
   // tag: product, headline value, second line, status, each fitted into the slot
@@ -764,7 +764,7 @@ function planTank(h, D, a, o, C, liveCol) {
   E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN },
     h('text', { key: 'v', x: inside ? cx : cx + R2 + 6, y: inside ? cy + fs * 0.32 : cy + 4, textAnchor: inside ? 'middle' : 'start', fontFamily: SANS, fontSize: fs, fontWeight: 300, letterSpacing: '-0.03em', fill: C.txt, paintOrder: 'stroke', stroke: C.land, strokeWidth: 3, strokeOpacity: 0.6 }, big),
     inside && r >= 24 ? h('text', { key: 'p', x: cx, y: cy + fs * 0.32 + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 500, fill: C.mute }, p.short) : null));
-  const sev = k.alarm ? k.alarm.sev : null;
+  const sev = null; // alarms are not shown in this product
   if (sev) { const ax = cx + R2 * 0.75 + 6, ay = cy - R2 * 0.75 - 6; E.push(sev === 'critical' ? h('rect', { key: 'alarm', className: 'sc-blink', x: ax - 5, y: ay - 5, width: 10, height: 10, transform: `rotate(45 ${ax} ${ay})`, fill: C.crit }) : h('path', { key: 'alarm', d: `M${ax} ${ay - 6}l6.5 11h-13z`, fill: C.warn })); }
   if (k.q === 'On hold') E.push(h('g', { key: 'hold' }, h('rect', { x: cx - R2 * 0.75 - 12, y: cy - R2 * 0.75 - 11, width: 11, height: 11, rx: 2, fill: C.land, stroke: C.txt, strokeWidth: 1.2 }), h('path', { d: `M${cx - R2 * 0.75 - 8.2} ${cy - R2 * 0.75 - 8}v5M${cx - R2 * 0.75 - 4.8} ${cy - R2 * 0.75 - 8}v5`, stroke: C.txt, strokeWidth: 1.4 })));
   const ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);

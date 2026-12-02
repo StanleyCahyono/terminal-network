@@ -9,7 +9,6 @@ export const TABS = [
   { id: 'home', label: 'Overview', icon: 'overview', root: 'overview' },
   { id: 'terminals', label: 'Terminals', icon: 'tank', root: 'terminals' },
   { id: 'transfers', label: 'Transfers', icon: 'transfer', root: 'transfers' },
-  { id: 'alarms', label: 'Alarms', icon: 'bell', root: 'alarms' },
   { id: 'more', label: 'More', icon: 'more', root: 'more' },
 ];
 export const ROLES = {
@@ -80,7 +79,7 @@ export function App({ D, ses, onSignOut }) {
     const ev = D.tick();
     if (ev && ev.length) setEvents(list => [...ev.slice(0, 6).map((text, i) => ({ id: D.NOW + ':' + i + ':' + text.length, at: D.NOW, text })), ...list].slice(0, 60));
     if (!seen.current) seen.current = new Set(D.EXCEPTIONS.map(e => e.id));
-    D.EXCEPTIONS.forEach(e => { if (!seen.current.has(e.id)) { seen.current.add(e.id); if (e.status !== 'Resolved' && e.sev !== 'info') bq.current.push(e.id); } });
+    // alarms are not shown in this product: no alarm banners
     setRev(r => r + 1);
   }, []);
   useEffect(() => {
@@ -203,7 +202,7 @@ export function App({ D, ses, onSignOut }) {
   } else layers.push({ e: top, i: stack.length - 1, cls: A && A.type === 'fade' && A.to.k === top.k ? 'a-fade' : null });
 
   const alarmsOpen = D.EXCEPTIONS.filter(e => e.status !== 'Resolved' && !e.ack).length, toRelease = role.perm.release ? D.SAMPLES.filter(x => x.decision === 'Pending' && x.status === 'Passed').length : 0;
-  const badges = { alarms: [alarmsOpen, 'unacknowledged'], more: [toRelease, 'samples ready to release'] };
+  const badges = { more: [toRelease, 'samples ready to release'] };
   return h(Ctx.Provider, { value: app },
     h('div', { className: 'app', onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd },
       h(HoldDefs),

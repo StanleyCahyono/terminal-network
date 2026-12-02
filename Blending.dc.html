@@ -356,7 +356,7 @@
             </div>
             <div style="display:flex;flex-direction:column;gap:{{ L.gap }};min-width:0;animation:tnrise var(--t-slow) var(--ease-out) 60ms both">
               <section style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0">
-                <div style="font-weight:500">Relevant exceptions</div>
+                <div style="font-weight:500">Batch checks</div>
                 <sc-for list="{{ mo.ex }}" as="e" hint-placeholder-count="1"><div key="{{ e.key }}" style="display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line2);animation:tnfade var(--t-med) var(--ease-out) both"><span>{{ e.icon }}</span><span style="min-width:0"><span style="display:block;font-weight:500">{{ e.title }}</span><span style="display:block;font-size:11.5px;color:var(--ink3);text-wrap:pretty">{{ e.text }}</span></span></div></sc-for>
               </section>
               <section style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -688,9 +688,7 @@ class Component extends DCLogic {
       const anyOut = rows.some(r => r.outOf);
       const ex = [];
       if (anyOut) ex.push({ icon: I.st.attention, title: 'Ratio outside tolerance', text: `Current ${rows[last].label} ratio ${rows[last].cur} vs target ${rows[last].target}. Controller correcting; operator to verify component meter.` });
-      const tankEx = D.EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved' && comps.concat([{ tank: b.dst }]).some(c => e.asset.includes(c.tank)));
-      tankEx.forEach(e => ex.push({ icon: I.st[e.sev], title: e.what, text: nb(`${e.asset} · ${e.status}`) }));
-      if (!ex.length) ex.push({ icon: I.st.ok, title: 'No exceptions on this batch', text: 'Sources, skid and destination are reporting normally.' });
+      if (!ex.length) ex.push({ icon: I.st.ok, title: 'Ratio within tolerance', text: 'Sources, skid and destination are reporting normally.' });
       ex.forEach((e, i) => { e.key = 'e|' + i + '|' + e.title; });
       const pctNum = Math.min(100, done / (b.target || 1) * 100);
       return { ...out, ratioCols: 'minmax(0,1.3fr) minmax(52px,0.7fr) minmax(70px,0.8fr) minmax(58px,0.8fr) minmax(64px,0.8fr) minmax(62px,0.9fr) minmax(62px,0.9fr) minmax(90px,1.8fr)',

@@ -1,0 +1,12 @@
+{
+  "name": "terminal-network",
+  "private": true,
+  "description": "Static operations console and phone app. No build; these scripts only run the tests.",
+  "scripts": {
+    "test": "playwright test",
+    "serve": "node tests/server.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

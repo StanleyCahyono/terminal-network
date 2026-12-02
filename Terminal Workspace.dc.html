@@ -214,14 +214,6 @@
               </sc-for>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px">
-              <div style="font-size:12.5px;color:var(--ink3)">Open exceptions</div>
-              <sc-if value="{{ noEx }}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink3)">No open exceptions.</div></sc-if>
-              <sc-for list="{{ exList }}" as="e" hint-placeholder-count="2">
-                <div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line2)"><span style="margin-top:1px;flex:none">{{ e.icon }}</span><div style="min-width:0"><div style="font-weight:500;text-wrap:pretty">{{ e.what }}</div><div style="font-size:11.5px;color:var(--ink3)">{{ e.sub }}</div></div></div>
-              </sc-for>
-              <button onClick="{{ openAlarmsTerm }}" style="align-self:flex-start;border:0;background:transparent;color:var(--acc);padding:2px 0;display:flex;gap:4px;align-items:center">Alarm centre {{ I.arrowR }}</button>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px">
               <div style="font-size:12.5px;color:var(--ink3)">Stock by product · kL</div>
               <sc-for list="{{ byProd }}" as="p" hint-placeholder-count="5">
                 <div style="display:flex;flex-direction:column;gap:3px">
@@ -391,7 +383,7 @@ class Component extends DCLogic {
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=15', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidMount() { import(new URL('./schematic.js?v=16', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   componentWillUnmount() { clearInterval(this.tour); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
@@ -526,7 +518,7 @@ class Component extends DCLogic {
       const capRow = (label, v, src, o = {}) => ({ label, v, ...this.badge(src), lf: o.sub ? 'var(--ink2)' : 'var(--ink)', ind: o.sub ? '10px' : '0', fw: o.b ? 600 : 400 });
       const rxv = k.status === 'Out of service' ? 'Out of service' : k.q === 'On hold' ? 'Blocked · hold' : D.fmt(st.rx) + ' kL';
       const cap = [
-        capRow('Nominal capacity', D.fmt(k.nominal) + ' kL', 'K'), capRow('Max operating capacity', D.fmt(k.moc) + ' kL', 'K'), capRow('High-level alarm', D.fmt(k.hla) + ' kL', 'K'),
+        capRow('Nominal capacity', D.fmt(k.nominal) + ' kL', 'K'), capRow('Max operating capacity', D.fmt(k.moc) + ' kL', 'K'), capRow('High level (HLA)', D.fmt(k.hla) + ' kL', 'K'),
         capRow('Current volume (GSV @ 15 °C)', D.fmt(k.vol) + ' kL', 'C', { b: 1 }), capRow('Available receiving capacity', rxv, 'C', { b: 1 }),
         capRow('Usable stock', D.fmt(st.usable) + ' kL', 'C', { sub: 1 }), capRow('Reserved', D.fmt(st.reserved) + ' kL', 'C', { sub: 1 }), capRow('On quality hold', D.fmt(st.held) + ' kL', 'C', { sub: 1 }), capRow('Available for dispatch', D.fmt(st.avail) + ' kL', 'C', { sub: 1, b: 1 }),
       ];
@@ -569,7 +561,7 @@ class Component extends DCLogic {
         rows: [{ k: 'Source', v: tr.marine ? `${tr.vessel} · ${tr.comp}` : tr.src, ff: 'var(--fsans)' }, { k: 'Destination', v: tr.dst, ff: 'var(--fsans)' }, { k: tr.truck ? 'Gantry throughput' : 'Flow rate', v: tr.flow ? D.flowText(tr) : (tr.state === 'Paused' ? 'Paused' : 'Unavailable'), ff: 'var(--fnum)' }, ...(tr.truck ? [{ k: 'Trucks loaded', v: `${tr.trucksDone} of ${tr.truckN} · ${tr.truck} kL tankers`, ff: 'var(--fnum)' }] : []), { k: 'Started', v: D.tm(tr.start, tz), ff: 'var(--fnum)' }, { k: 'Remaining', v: D.fmt(tr.remaining) + ' kL', ff: 'var(--fnum)' }, { k: 'Est. completion', v: tr.etaMin ? D.tm(tr.etaMin, tz) : 'Unavailable', ff: 'var(--fnum)' }],
         open: () => this.props.go(tr.marine ? 'transfers' : 'blending', { terminalId: t.id, focus: { type: tr.marine ? 'transfer' : 'blend', id: tr.id } }), can3d: this.can3d(tr), open3d: () => this.open3D(tr.id), label3d: tr.marine ? 'Open 3D view of the jetty' : tr.node === 'gantry' ? 'Open 3D view of the gantry' : 'Open 3D view of the unloading bays' };
     }
-    const exOpen = D.EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved').sort((a, b) => D.SEV[a.sev].rank - D.SEV[b.sev].rank);
+    const exOpen = []; // alarms are not shown in this product
     const exList = exOpen.map(e => ({ what: e.what, icon: I.st[e.sev], sub: `${e.asset} · since ${D.tm(e.since, tz)} · ${e.status}` }));
     const byProd = [...D.PRODUCTS, ...D.COMPONENTS].map(p => { const ks = t.tanks.filter(k => k.code === p.code && (has(k.code) || k.kind === 'component')); if (!ks.length) return null; let tot = 0, av = 0, rs = 0, hd = 0; ks.forEach(k => { const st = D.stock(k); tot += st.total; av += st.avail; rs += st.reserved; hd += st.held; }); const P = D.prod(p.code); return { label: P.label + (P.kind === 'component' ? ' · component' : ''), sw: P.sw, swBd: P.kind === 'component' ? P.color : 'transparent', color: P.color, total: D.fmt(tot), avail: D.fmt(av), res: D.fmt(rs), held: D.fmt(hd), wAvail: (av / tot * 100) + '%', wRes: (rs / tot * 100) + '%', wHeld: (hd / tot * 100) + '%' }; }).filter(Boolean);
 
@@ -588,7 +580,7 @@ class Component extends DCLogic {
       wrapStyle: s.present ? 'position:relative;overflow:hidden;width:100%;flex:1;background:var(--bg)' : 'position:relative;overflow:hidden;width:100%;background:var(--surf2)',
       hud: (() => { const flows = active.filter(x => x.state === 'In progress'), inQ = flows.filter(x => x.marine || /receipt/i.test(x.type)).reduce((a2, x) => a2 + (x.flow || 0), 0), outQ = flows.filter(x => !(x.marine || /receipt|blend/i.test(x.type))).reduce((a2, x) => a2 + (x.flow || 0), 0), list = [{ label: 'Whole site' }, ...(L.areas || [])];
         return { name: t.name, area: (list[s.tourI || 0] || list[0]).label, time: D.tm(ctx.now, tz), dots: list.map((a2, i) => ({ w: i === (s.tourI || 0) ? '22px' : '6px', bg: i === (s.tourI || 0) ? 'var(--ink)' : 'var(--ink4)' })),
-          figs: [{ v: Math.round(sm.inv / Math.max(1, sm.cap) * 100), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(inQ), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(outQ), u: 'kL/h', l: 'Going out' }, { v: String(active.length), u: '', l: 'Live movements' }, { v: String(exOpen.length), u: '', l: 'Open alarms' }] }; })(),
+          figs: [{ v: Math.round(sm.inv / Math.max(1, sm.cap) * 100), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(inQ), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(outQ), u: 'kL/h', l: 'Going out' }, { v: String(active.length), u: '', l: 'Live movements' }, { v: String(active.filter(x => x.marine && x.state === 'In progress').length), u: '', l: 'Ships discharging' }] }; })(),
       svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
       areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => this.flyArea(a) }; }),
       lays: [['plan', 'Site plan'], ['process', 'Process']].map(([id, label]) => { const on = (s.lay || 'plan') === id; return { label, on: on ? 'true' : 'false', onClick: () => this.upd({ lay: id }), bg: on ? 'var(--ink)' : 'transparent', fg: on ? 'var(--surf)' : 'var(--ink)', hov: on ? 'var(--ink)' : 'var(--surf2)' }; }),
