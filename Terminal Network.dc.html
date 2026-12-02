@@ -495,13 +495,13 @@ class Component extends DCLogic {
     this.mnavRef = React.createRef();
   }
   componentDidMount() {
-    Promise.all([import(new URL('./data.js?v=9', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
+    Promise.all([import(new URL('./data.js?v=10', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
     });
     this.onResize = () => this.setState({ vw: window.innerWidth });
     window.addEventListener('resize', this.onResize);
-    this.timer = setInterval(() => {
+    this.step = () => {
       if (this.A && !this.A.session()) { location.replace(this.A.loginUrl()); return; } // signed out elsewhere or the session ended
       if (this.D && this.D.runChanged()) { location.reload(); return; } // a new run started at 05:20 or 17:20 WIB: join it with every other device
       const ev = this.D ? this.D.tick() : [];
@@ -512,7 +512,11 @@ class Component extends DCLogic {
         this.toast(ev.slice(0, two).join(' '), { live: true, more: ev.length - two, title: ev.join('\n') });
       }
       this.setState(s => ({ tick: s.tick + 1 }));
-    }, 3000);
+    };
+    this.timer = setInterval(this.step, 3000);
+    // an extra step just after every minute boundary, so the clock turns over on the minute rather than up to 3 s later
+    const onMinute = () => { this.mt = setTimeout(() => { this.step(); onMinute(); }, 60000 - Date.now() % 60000 + 40); };
+    onMinute();
     this.onKey = e => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); if (this.searchRef.current) this.searchRef.current.focus(); else this.openSearch(); }
       if (e.key === 'Escape') {
@@ -522,7 +526,7 @@ class Component extends DCLogic {
     };
     window.addEventListener('keydown', this.onKey);
   }
-  componentWillUnmount() { clearInterval(this.timer); [this.tt, this.tt2, this.at, this.sw, this.sw2].forEach(clearTimeout); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); }
+  componentWillUnmount() { clearInterval(this.timer); [this.mt, this.tt, this.tt2, this.at, this.sw, this.sw2].forEach(clearTimeout); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); }
   componentDidUpdate(pp) {
     if (pp.demoState !== this.props.demoState && this.props.demoState) this.setState({ demo: this.props.demoState });
     if (pp.role !== this.props.role && this.props.role) this.setState({ role: this.props.role });
