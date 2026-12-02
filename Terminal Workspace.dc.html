@@ -82,6 +82,7 @@
               </sc-for>
             </div>
             <div style="flex:1"></div>
+            <button onClick="{{ toggleReplay }}" aria-pressed="{{ replayOn }}" title="Scrub back through the last 24 hours" style="height:28px;padding:0 12px;border:1px solid {{ replayBd }};border-radius:99px;background:{{ replayBg }};color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Replay 24 h</button>
             <button onClick="{{ saveImage }}" title="Save the current view as a PNG for slides" style="height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Save image</button>
             <button onClick="{{ startPresent }}" title="Full screen presentation that tours the site (Esc to leave)" style="height:28px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
             <span style="font-size:12px;color:var(--ink3)">{{ zoomHint }}</span>
@@ -95,6 +96,19 @@
           </sc-if>
           <div ref="{{ wrapRef }}" style="{{ wrapStyle }};cursor:{{ cursor }};touch-action:pan-y;user-select:none">
             {{ svg }}
+            <sc-if value="{{ replayBar }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;left:16px;right:16px;bottom:16px;display:flex;justify-content:center;pointer-events:none">
+              <div class="tn-rise" role="group" aria-label="Replay the last 24 hours" style="pointer-events:auto;width:min(760px,100%);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:var(--surf);box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28)" onPointerDown="{{ stopProp }}">
+                <button onClick="{{ togglePlay }}" aria-label="{{ playLabel }}" style="flex:none;width:34px;height:34px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);display:grid;place-items:center">{{ playIcon }}</button>
+                <div style="flex:1;min-width:0;position:relative;height:38px">
+                  {{ replaySpark }}
+                  <input type="range" min="-1440" max="0" step="5" value="{{ replayVal }}" onInput="{{ onScrub }}" aria-label="Time" aria-valuetext="{{ replayText }}" style="position:absolute;left:0;right:0;bottom:0;width:100%;margin:0;accent-color:var(--acc)">
+                </div>
+                <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;min-width:118px"><span style="font-size:15px;font-weight:500;font-variant-numeric:tabular-nums">{{ replayTime }}</span><span style="font-size:11.5px;color:var(--ink3)">{{ replayAgo }}</span></div>
+                <button onClick="{{ backLive }}" style="flex:none;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap">Back to live</button>
+              </div>
+              </div>
+            </sc-if>
             <sc-if value="{{ present }}" hint-placeholder-val="{{ false }}">
               <div class="tn-fade" style="position:absolute;inset:0;pointer-events:none;background:{{ hudScrim }}"></div>
               <div class="tn-rise" style="position:absolute;left:40px;top:34px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:60%">
@@ -380,7 +394,7 @@ class Component extends DCLogic {
   constructor(p) {
     super(p);
     const D = p.d;
-    this.state = { ...(D ? D.ui.load('tw', { view: 'split', sort: 'id', dir: 1, sel: {}, lay: 'plan' }) : {}), hl: null, ht: null, scale: 1, zv: null, hov: null, mode: 'level', sumOpen: false, panning: false };
+    this.state = { ...(D ? D.ui.load('tw', { view: 'split', sort: 'id', dir: 1, sel: {}, lay: 'plan' }) : {}), hl: null, ht: null, scale: 1, zv: null, hov: null, mode: 'level', sumOpen: false, panning: false, replay: null, playing: false };
     this.wrapRef = React.createRef(); this.secRef = React.createRef();
     this.svgRef = React.createRef();
     // window listeners are bound once; they read the current canvas element, so re-showing the schematic never stacks stale handlers
@@ -389,7 +403,35 @@ class Component extends DCLogic {
   }
   componentDidMount() { import(new URL('./schematic.js?v=25', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=9', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
   componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
-  componentWillUnmount() { clearInterval(this.tour); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
+  // ── replay: scrub the schematic back through the last 24 hours ──
+  setReplay(v) { this.setState({ replay: v == null ? null : Math.max(-1440, Math.min(0, v)) }); }
+  togglePlay() {
+    clearInterval(this.play); if (this.state.playing) { this.setState({ playing: false }); return; }
+    if (this.state.replay == null || this.state.replay >= 0) this.setState({ replay: -1440 });
+    this.setState({ playing: true });
+    this.play = setInterval(() => { const v = (this.state.replay ?? -1440) + 10; if (v >= 0) { clearInterval(this.play); this.setState({ replay: 0, playing: false }); } else this.setState({ replay: v }); }, 110); // a day in about 16 s
+  }
+  replayVals(D, t, s, at) {
+    const h = React.createElement, on = s.replay != null && !s.present, val = s.replay ?? 0, ago = -val;
+    if (!this.spark || this.sparkAt !== Math.floor(D.NOW / 15) || this.sparkT !== t.id) { // terminal stock through the day, behind the slider
+      const pts = Array.from({ length: 49 }, (_, i) => { const m = D.NOW - 1440 + i * 30; return t.tanks.reduce((a, k) => a + Math.max(0, D.volAt(k, m)), 0); });
+      this.spark = pts; this.sparkAt = Math.floor(D.NOW / 15); this.sparkT = t.id;
+    }
+    const pts = this.spark, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo), d = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / 48 * 100).toFixed(2)} ${(16 - (v - lo) / span * 14).toFixed(2)}`).join('');
+    const spark = h('svg', { viewBox: '0 0 100 18', preserveAspectRatio: 'none', 'aria-hidden': true, style: { position: 'absolute', left: 0, right: 0, top: 0, width: '100%', height: 20 } }, h('path', { d: d + 'L100 18L0 18Z', fill: 'var(--acc)', opacity: 0.12 }), h('path', { d, fill: 'none', stroke: 'var(--acc)', strokeWidth: 1.2, vectorEffect: 'non-scaling-stroke', opacity: 0.7 }));
+    const playSvg = s.playing ? h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true }, h('path', { d: 'M3 2h3v10H3zM8 2h3v10H8z', fill: 'currentColor' })) : h('svg', { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true }, h('path', { d: 'M4 2l8 5-8 5z', fill: 'currentColor' }));
+    return {
+      replayOn: on ? 'true' : 'false', replayBd: on ? 'var(--acc)' : 'var(--line)', replayBg: on ? 'var(--surf2)' : 'transparent', replayBar: on,
+      toggleReplay: () => { clearInterval(this.play); this.setState({ replay: on ? null : -360, playing: false }); },
+      backLive: () => { clearInterval(this.play); this.setState({ replay: null, playing: false }); },
+      togglePlay: () => this.togglePlay(), playLabel: s.playing ? 'Pause replay' : 'Play the day', playIcon: playSvg,
+      onScrub: e => { clearInterval(this.play); this.setState({ replay: +e.target.value, playing: false }); }, stopProp: e => e.stopPropagation(),
+      replayVal: String(val), replaySpark: spark,
+      replayTime: at != null ? D.tm(at, t.tz) : D.tm(D.NOW, t.tz), replayAgo: ago < 5 ? 'Now' : ago < 60 ? `${ago} min ago` : `${Math.floor(ago / 60)} h ${ago % 60 ? (ago % 60) + ' min ' : ''}ago`,
+      replayText: at != null ? `${D.tm(at, t.tz)}, ${Math.round(ago / 60)} hours ago` : 'Now',
+    };
+  }
+  componentWillUnmount() { clearInterval(this.tour); clearInterval(this.play); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
   cur() { return (this.state.sel || {})[this.props.ctx.terminalId] || {}; }
   // the 3D bay view: gantry, road-tanker unloading or jetty of a live transfer
@@ -487,11 +529,16 @@ class Component extends DCLogic {
     const I = ctx.I, s = this.state, h = React.createElement;
     const t = D.term(ctx.terminalId), prods = ctx.products, has = c => !prods.length || prods.includes(c);
     const S = this.S;
-    const L = S ? S.layout(D, t, { plan: this.state.lay !== 'process' }) : { tanks: {}, eqs: D.equipment(t), bunds: [] }; this.L = L;
+    // replay: the schematic shows the tanks and movements as they were at that moment (tables and panels stay live)
+    const at = s.replay != null && !s.present ? D.NOW + s.replay : null;
+    const tS = at == null ? t : { ...t, tanks: t.tanks.map(k => ({ ...k, vol: Math.max(0, D.volAt(k, at)) })) };
+    const L = S ? S.layout(D, tS, { plan: this.state.lay !== 'process' }) : { tanks: {}, eqs: D.equipment(t), bunds: [] }; this.L = L;
     const cur = this.cur();
     const selTank = cur.tank && t.tanks.find(k => k.id === cur.tank) ? cur.tank : null;
     const selEq = cur.eq || null, selTr = cur.tr || null;
-    const active = D.TRANSFERS.filter(tr => tr.term === t.id && tr.active);
+    const pausedAt = (tr, m) => (tr.pauses || []).some(([a, b]) => m >= a && m < (b == null ? Infinity : b));
+    const active = at == null ? D.TRANSFERS.filter(tr => tr.term === t.id && tr.active)
+      : D.TRANSFERS.filter(tr => tr.term === t.id && tr.start <= at && (tr.end == null || tr.end > at) && !(tr.state === 'Scheduled' || tr.state === 'Delayed')).map(tr => { const p = pausedAt(tr, at); return { ...tr, state: p ? 'Paused' : 'In progress', flow: p ? 0 : Math.round(tr.avgRate || tr.flow || tr.lastFlow || 0), active: true }; });
     const tankObj = selTank ? t.tanks.find(k => k.id === selTank) : null;
     const selIds = selTr ? [selTr] : tankObj && tankObj.activity ? [tankObj.activity.ref] : [];
     const selTrObj = D.TRANSFERS.find(x => x.id === (selTr || selIds[0]));
@@ -608,6 +655,7 @@ class Component extends DCLogic {
       kpi: mobile ? { disp: 'grid', cols: 'repeat(3,minmax(0,1fr))', flex: '1 1 100%', pad: '5px 8px', minW: '0', fs: '12px' } : { disp: 'flex', cols: 'none', flex: '0 1 auto', pad: '6px 12px', minW: '92px', fs: '12.5px' }, setSplit: () => this.upd({ view: 'split' }), setTable: () => this.upd({ view: 'table' }),
       splitBg: s.view !== 'table' ? 'var(--ink)' : 'var(--surf)', splitFg: s.view !== 'table' ? 'var(--surf)' : 'var(--ink)', tableBg: s.view === 'table' ? 'var(--ink)' : 'var(--surf)', tableFg: s.view === 'table' ? 'var(--surf)' : 'var(--ink)',
       showSchematic, wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
+      ...this.replayVals(D, t, s, at),
       secRef: this.secRef, saveImage: () => this.saveImage(), chrome: !s.present, realLegend: !!(L.real && L.real.extra.length), present: !!s.present, startPresent: () => this.present(true), stopPresent: () => this.present(false), toggleTour: () => this.toggleTour(), nextArea: () => this.tourNext(), tourLabel: s.tourOn ? 'Pause tour' : 'Resume tour',
       secStyle: s.present ? 'position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden' : 'flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;color:var(--ink)',
       hudScrim: ctx.theme === 'light' ? 'linear-gradient(180deg,rgba(244,244,244,.86) 0,rgba(244,244,244,0) 22%,rgba(244,244,244,0) 70%,rgba(244,244,244,.92) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.72) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 70%,rgba(0,0,0,.82) 100%),radial-gradient(130% 100% at 50% 45%,transparent 60%,rgba(0,0,0,.45) 100%)',
@@ -616,7 +664,7 @@ class Component extends DCLogic {
         const cur = list[s.tourI || 0] || list[0];
         return { name: t.name, area: cur.label, caption: this.caption(cur, { t, active, sm, inQ, outQ }), time: D.tm(ctx.now, tz), dots: list.map((a2, i) => ({ w: i === (s.tourI || 0) ? '22px' : '6px', bg: i === (s.tourI || 0) ? 'var(--ink)' : 'var(--ink4)' })),
           figs: [{ v: Math.round(sm.inv / Math.max(1, sm.cap) * 100), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(inQ), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(outQ), u: 'kL/h', l: 'Going out' }, { v: String(active.length), u: '', l: 'Live movements' }, { v: String(active.filter(x => x.marine && x.state === 'In progress').length), u: '', l: 'Ships discharging' }] }; })(),
-      svg: showSchematic && S ? S.render(React.createElement, D, t, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', contrast: ctx.contrast, gfx: ctx.gfx, present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
+      svg: showSchematic && S ? S.render(React.createElement, D, tS, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', contrast: ctx.contrast, gfx: ctx.gfx, present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
       areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => this.flyArea(a) }; }),
       lays: [['plan', 'Site plan'], ['process', 'Process']].map(([id, label]) => { const on = (s.lay || 'plan') === id; return { label, on: on ? 'true' : 'false', onClick: () => this.upd({ lay: id }), bg: on ? 'var(--ink)' : 'transparent', fg: on ? 'var(--surf)' : 'var(--ink)', hov: on ? 'var(--ink)' : 'var(--surf2)' }; }),
       modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
