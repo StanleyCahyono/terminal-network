@@ -14,11 +14,27 @@ export const EXCEPTIONS = [
 ];
 export const SEV = { critical: { label: 'Critical', rank: 0 }, attention: { label: 'Attention', rank: 1 }, info: { label: 'Advisory', rank: 2 } };
 
+// ── Maintenance ────────────────────────────────────────────────────────
+// Work orders that take a tank or a pump out of service. The engine plans them per terminal at the start of every run
+// (seeded from the run) and steps them at slot boundaries: planned → in progress (equipment out of service) → completed.
+// { id, term, kind: 'tank' | 'pump', asset, scope, start, end, state, planned0? }
+export const MAINT = [];
+export const maintFor = (tid, asset) => MAINT.filter(w => w.term === tid && (asset == null || w.asset === asset)).sort((a, b) => a.start - b.start);
+export const activeWO = (tid, asset) => MAINT.find(w => w.term === tid && w.asset === asset && w.state === 'In progress');
+// the work order line shown wherever the equipment's status is shown
+export function woNote(w) {
+  const tz = (term(w.term) || {}).tz || 'WIB';
+  if (w.state === 'In progress') return `${w.id} · ${w.scope} · returns ${tm(w.end, tz, { date: true })}`;
+  if (w.state === 'Planned') return `${w.id} · ${w.scope} · out of service ${tm(Math.max(w.start, NOW), tz, { date: true })} to ${tm(w.end, tz, { date: true })}`;
+  return `${w.id} · ${w.scope} · completed ${tm(w.end, tz, { date: true })}`;
+}
+export const pumpCount = t => t.kind.startsWith('Aviation') ? 2 : t.tanks.length > 10 ? 4 : 3;
+
 // ── Equipment ──────────────────────────────────────────────────────────
 export const M = (k, v, u, src = 'M') => ({ k, v, u, src });
 export function equipment(t) {
   const E = [];
-  const pumps = t.kind.startsWith('Aviation') ? 2 : t.tanks.length > 10 ? 4 : 3;
+  const pumps = pumpCount(t);
   E.push({ id: 'M-01', type: 'Manifold', name: 'Receipt manifold', status: 'In service', material: 'Carbon steel, ANSI 150 (configurable)', readings: [M('Header pressure', 4.6, 'bar(g)'), M('Valve line-up', 'Verified ' + tm(270, t.tz, { tz: false }), '', 'C')], note: 'MOV-101…116 tank inlet valves' });
   E.push({ id: 'M-02', type: 'Manifold', name: 'Dispatch manifold', status: 'In service', material: 'Carbon steel, ANSI 150 (configurable)', readings: [M('Header pressure', 3.1, 'bar(g)')] });
   (t.marine || []).forEach((b, i) => E.push({ id: 'MLA-' + (i + 1), type: 'Marine loading arm', name: b + ' loading arm', status: 'In service', material: '12" arm, stainless swivels (configurable)', readings: [M('Arm envelope', 'Within limits', '', 'M')] }));
@@ -51,7 +67,12 @@ export function equipment(t) {
   E.push({ id: 'SLOP-1', type: 'Slop tank', name: 'Slop and recovered product tank', status: 'In service', material: 'Underground, double-walled', readings: [M('Level', rv(18, 62, 0), '%')] });
   // running pumps from transfers
   TRANSFERS.filter(tr => tr.term === t.id && tr.active && tr.pump).forEach(tr => { const p = E.find(e => e.id === tr.pump); if (p) { p.status = tr.state === 'Paused' ? 'Standby' : 'Running'; p.duty = (p.duty ? p.duty + ' · ' : '') + tr.id; p.readings = [M('Flow', tr.flow, 'kL/h'), M('Discharge pressure', +(5.4 + (tr.flow % 7) / 3).toFixed(1), 'bar(g)'), M('Motor current', Math.round(28 + tr.flow / 12), 'A'), M('Vibration', +(1.6 + (tr.flow % 5) / 10).toFixed(1), 'mm/s')]; } });
-  if (t.id === 'PLM') { const p3 = E.find(e => e.id === 'P-03'); Object.assign(p3, { status: 'Standby', note: `Seal replacement scheduled ${tm(1740, 'WIB', { date: true })}`, readings: [M('Discharge pressure', 0.2, 'bar(g)'), M('Motor current', 0, 'A'), M('Vibration', null, 'mm/s', 'U')] }); }
+  // pump work orders: an open one takes the pump out of service (isolated, no readings); a planned one shows on its note
+  E.filter(e => e.type === 'Pump').forEach(p => {
+    const ws = maintFor(t.id, p.id).filter(w => w.state !== 'Completed'), w = ws.find(x => x.state === 'In progress') || ws[0]; if (!w) return;
+    p.note = woNote(w); p.wo = w.id;
+    if (w.state === 'In progress') Object.assign(p, { status: 'Out of service', duty: null, readings: [M('Discharge pressure', 0, 'bar(g)'), M('Motor current', 0, 'A'), M('Isolation', 'Locked out · ' + w.id, '', 'M')] });
+  });
   // receipt meters and the blend skid follow the live transfers
   TRANSFERS.filter(tr => tr.term === t.id && tr.state === 'In progress' && tr.meter).forEach(tr => { const fm = E.find(e => e.id === tr.meter); if (!fm) return; if (tr.meterLost != null) { fm.status = 'Comms lost'; fm.readings.unshift(M('Flow', null, 'kL/h', 'U')); } else { fm.status = 'Running'; fm.readings.unshift(M('Flow', tr.flow, 'kL/h')); } });
   const bs = E.find(e => e.id === 'BS-1'), blend = BLENDS.find(b => b.term === t.id && b.state === 'In progress'); if (bs && blend) { bs.status = 'Running'; bs.duty = blend.id; }
@@ -128,7 +149,7 @@ export const TRACE = {
 export const span = (a, b) => `${hhmm(a)}–${hhmm(b)}, ${day(a)}`;
 export const SCHEDULE = {
   PLM: {
-    lanes: ['Jetty 1', 'Jetty 2', 'Jetty 1 line', 'T-03', 'T-04', 'T-11', 'T-12', 'T-15', 'BS-1', 'P-03', 'Gantry'],
+    lanes: ['Jetty 1', 'Jetty 2', 'Jetty 1 line', 'T-03', 'T-04', 'T-11', 'T-12', 'BS-1', 'Gantry', 'Maintenance'], // T-15 and P-03 work orders run on the Maintenance lane
     items: [
       { id: 'TRF-PLM-26-0412', lane: 'Jetty 1', type: 'Receipt', label: 'MT Arung Samudra · B0', a: -650, b: 220, ref: 'TRF-PLM-26-0412' },
       { id: 'TRF-PLM-26-0422', lane: 'Jetty 1', type: 'Receipt', label: 'MT Nusa Bahari · R92', a: 1560, b: 2460, ref: 'TRF-PLM-26-0422' },
@@ -145,11 +166,9 @@ export const SCHEDULE = {
       { id: 'T11-BLD', lane: 'T-11', type: 'Blending', label: 'BLD-008 receipt (draft)', a: 2100, b: 2760 },
       { id: 'T12-BLD', lane: 'T-12', type: 'Blending', label: 'BLD-007 receipt', a: 431, b: 1083 },
       { id: 'T12-QS', lane: 'T-12', type: 'Quality', label: 'Sample & test', a: 1083, b: 1380 },
-      { id: 'T15-M', lane: 'T-15', type: 'Maintenance', label: 'Internal inspection · out of service', a: -2880, b: 7200 },
       { id: 'BS-007', lane: 'BS-1', type: 'Blending', label: 'BLD-PLM-2610-007', a: 431, b: 1083 },
       { id: 'BS-CAL', lane: 'BS-1', type: 'Maintenance', label: 'FAME meter calibration', a: 2220, b: 2340 },
       { id: 'BS-008', lane: 'BS-1', type: 'Blending', label: 'BLD-PLM-2610-008 (draft)', a: 2100, b: 2760 },
-      { id: 'P03-M', lane: 'P-03', type: 'Maintenance', label: 'Seal replacement', a: 1740, b: 2100 },
     ],
     conflicts: [
       { id: 'CF-01', kind: 'Route availability', items: ['L1-PIG', 'L1-0422'], text: `Jetty 1 line pigging (${span(1920, 2160)}) overlaps the planned TRF-PLM-26-0422 discharge.`, fix: `Move pigging after ${hhmm(2400)} or delay discharge start.` },
@@ -176,6 +195,8 @@ export function scheduleFor(tid) {
   // daily truck loading windows, moving with the scenario so dispatches stay inside them
   if (t.truck) { const d0 = Math.floor((NOW - 360) / 1440) * 1440; [-1440, 0, 1440, 2880].forEach((d, i) => items.push({ id: `${tid}-g${i}`, lane: lane('Gantry'), type: 'Dispatch', label: `Loading window ${hhmm(360 + d0 + d)}–${hhmm(1320 + d0 + d)}`, a: 360 + d0 + d, b: 1320 + d0 + d })); }
   if (t.hydrant) items.push({ id: tid + '-h', lane: lane('Hydrant'), type: 'Dispatch', label: 'Hydrant supply · continuous', a: NOW - 1440, b: NOW + 2880 });
+  // planned maintenance: every work order on one lane (a planned one that is waiting for its equipment starts no earlier than now)
+  maintFor(tid).forEach(w => { const a = w.state === 'Planned' ? Math.max(w.start, NOW) : w.start; items.push({ id: w.id, lane: lane('Maintenance'), type: 'Maintenance', label: `${w.asset} · ${w.scope}`, a, b: Math.max(w.end, a + (w.end - w.start)), wo: w.id }); });
   const conflicts = S ? S.conflicts.filter(c => c.items.some(id => { const i = items.find(x => x.id === id); return i && i.b > NOW; })) : [];
   return { lanes, items, conflicts };
 }

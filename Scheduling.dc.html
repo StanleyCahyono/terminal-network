@@ -29,6 +29,8 @@
     </div>
   </div>
 
+  <sc-if value="{{ hasShips }}" hint-placeholder-val="{{ false }}"><div style="min-width:0">{{ ships }}</div></sc-if>
+
   <div style="display:grid;grid-template-columns:{{ L.cols }};gap:{{ L.gap }};align-items:start">
     <section aria-label="Board" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;min-width:0">
       <div style="display:flex;align-items:flex-start;padding-top:8px">
@@ -96,20 +98,164 @@
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
+// ── Ship schedule: a berth Gantt over four days (yesterday to the day after tomorrow) ─────────────────
+// One row per berth, grouped by terminal. A bar is a ship's time alongside (start to completion: actual, live estimate or
+// plan); the dotted lead-in is its wait at anchorage. Under each bar a hairline shows laytime: the allowance in grey, the
+// part used so far darker, and any demurrage in amber. Overlapping calls at one berth are a berth conflict.
+const SS_DAY = 1440, SS_SPAN = 4 * SS_DAY;
+const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+function shipBoard(h, D, ctx, o) {
+  const S = o.S, X0 = S.from, X1 = S.to, tz = o.tz, I = ctx.I, mob = !!ctx.mobile;
+  const P = v => ((Math.max(X0, Math.min(X1, v)) - X0) / SS_SPAN * 100).toFixed(3) + '%', W = (a, b) => ((Math.min(X1, b) - Math.max(X0, a)) / SS_SPAN * 100).toFixed(3) + '%';
+  const nowP = P(D.NOW), when = v => D.tm(v, tz, { date: true }), hrs = v => (v < 10 ? v.toFixed(1) : Math.round(v)).toString();
+  // axis: day labels on day boundaries, 6-hourly ticks between
+  const ticks = []; for (let v = X0; v <= X1; v += 360) { const d = (v - X0) % SS_DAY === 0; if (v === X1) break; ticks.push(h('span', { key: v, className: 'ss-tk', 'data-day': d ? 'true' : 'false', style: { left: P(v) } }, d ? D.tm(v, tz, { date: true, tz: false }).slice(0, 6) : D.tm(v, tz, { tz: false }).slice(-5))); }
+  const T = S.totals, cfs = S.conflicts, selCf = cfs.find(c => c.id === o.cf);
+  const LANE = 44; // a bar (30 px) and its laytime hairline; overlapping calls at one berth stack into lanes
+  const bar = (b, top) => {
+    const p = D.prod(b.code), lay = b.laytime, st = b.state, live = st === 'In progress' || st === 'Paused', done = st === 'Completed';
+    const cls = 'ss-bar' + (b.conflict ? ' ss-bar-cf' : '') + (selCf && (selCf.a === b.id || selCf.b === b.id) ? ' ss-bar-sel' : '');
+    const nowIn = Math.max(0, Math.min(100, (D.NOW - b.start) / Math.max(1, b.end - b.start) * 100));
+    const bg = done ? 'var(--surf3)' : live ? `linear-gradient(90deg, color-mix(in srgb, ${p.color} 40%, var(--surf2)) ${nowIn}%, color-mix(in srgb, ${p.color} 16%, var(--surf2)) ${nowIn}%)` : st === 'Delayed' ? 'var(--warnSoft)' : 'var(--surf2)';
+    const over = lay.over || (live && lay.willOver), money = lay.accrued > 0 ? `Demurrage ${usd(lay.accrued)} · ${usd(lay.perHour)}/h` : lay.projected > 0 && !done ? `Demurrage from ${D.tm(lay.expiry, tz)}` : `Laytime ${hrs(lay.used)} of ${lay.allowed} h`;
+    const title = [`${b.vessel} · ${b.kind.toLowerCase()} ${D.fmt(b.qty)} kL ${p.label}`, `${b.berth} · ${st}${b.reason && b.reason !== st ? ' · ' + b.reason : ''}`, `Arrived ${when(b.arrive)} · alongside ${when(b.start)} → ${when(b.end)}${live ? ' (estimate)' : st === 'Scheduled' || st === 'Delayed' ? ' (plan)' : ''}`,
+      `Laytime ${hrs(lay.used)} of ${lay.allowed} h used${lay.projUsed > lay.used + 0.05 && !done ? `, ${hrs(lay.projUsed)} h at finish` : ''} · demurrage ${usd(lay.rate)} a day`, lay.accrued > 0 ? `Demurrage accrued ${usd(lay.accrued)}, ${usd(lay.perHour)} an hour` : lay.projected > 0 ? `Demurrage forecast ${usd(lay.projected)}` : 'Within laytime', b.conflict ? 'Berth conflict' : null, 'Open the transfer'].filter(Boolean).join('\n');
+    const kids = [];
+    if (b.arrive < b.start - 5) kids.push(h('span', { key: 'anc', className: 'ss-anc', style: { left: P(b.arrive), width: W(b.arrive, b.start), top: top + 14 } }));
+    // laytime hairline over the ship's stay (from notice of readiness): the allowance it will use in grey, used so far darker,
+    // and demurrage in amber past the end of laytime (solid up to now, dashed after). The tick marks the end of laytime.
+    const lx0 = lay.nor, lx1 = lay.expiry, ue = Math.max(lay.usedEnd, lx0), usedTo = done ? Math.min(ue, lx1) : Math.min(D.NOW, lx1, ue), ly = top + 36;
+    if (Math.min(lx1, ue) > X0 && lx0 < X1) {
+      kids.push(h('span', { key: 'la', className: 'ss-lay', style: { left: P(lx0), width: W(lx0, Math.min(lx1, ue)), top: ly } }));
+      if (usedTo > lx0) kids.push(h('span', { key: 'lu', className: 'ss-lay ss-lay-u', style: { left: P(lx0), width: W(lx0, usedTo), top: ly } }));
+    }
+    if (ue > lx1) { const dNow = done ? ue : Math.max(lx1, Math.min(D.NOW, ue));
+      kids.push(h('span', { key: 'le', className: 'ss-lend', style: { left: P(lx1), top: ly - 4 }, title: `Laytime ends ${when(lx1)}` }));
+      if (dNow > lx1) kids.push(h('span', { key: 'dm', className: 'ss-lay ss-dem', style: { left: P(lx1), width: W(lx1, dNow), top: ly - 1 } }));
+      if (ue > dNow) kids.push(h('span', { key: 'dp', className: 'ss-lay ss-dem ss-dem-p', style: { left: P(dNow), width: W(dNow, ue), top: ly - 1 } })); }
+    kids.push(h('button', { key: 'b', type: 'button', className: cls, 'data-st': st, 'data-over': over ? 'true' : 'false', 'data-id': b.id, title, 'aria-label': `${b.vessel}, ${b.berth}, ${st}. ${money}. Open the transfer.`, onClick: () => o.open(b),
+      style: { left: P(b.start), width: W(b.start, b.end), background: bg, '--pc': p.color, top } },
+      ...b.paused.filter(([a, z]) => z > a).map(([a, z], i) => h('span', { key: 'p' + i, className: 'ss-pause', style: { left: ((a - b.start) / (b.end - b.start) * 100) + '%', width: ((z - a) / (b.end - b.start) * 100) + '%' } })),
+      h('span', { className: 'ss-bl' }, h('b', null, b.vessel), h('span', { className: 'ss-bp' }, p.short), h('span', { className: 'ss-bm', 'data-warn': lay.accrued > 0 || (lay.projected > 0 && !done) ? 'true' : 'false' }, money))));
+    return kids;
+  };
+  const rowsL = [], rowsR = [], net = o.net;
+  S.groups.forEach(g => {
+    const gc = cfs.filter(c => c.term === g.term).length;
+    if (net) {
+      rowsL.push(h('button', { key: 'gl' + g.term, type: 'button', className: 'ss-gl', onClick: () => o.pick(g.term), title: `Show ${g.tName} only` }, h('b', null, g.short), h('span', null, `${g.berths.length} berth${g.berths.length > 1 ? 's' : ''}${gc ? ` · ${gc} conflict${gc > 1 ? 's' : ''}` : ''}`)));
+      rowsR.push(h('div', { key: 'gr' + g.term, className: 'ss-gr' }));
+    }
+    g.berths.forEach(bn => {
+      // greedy lanes: a call takes the first lane free at its start, so overlapping calls sit one above the other
+      // (a ship that has waited at anchorage for more than two hours keeps its wait in view, so its lane starts at its arrival)
+      const ends = [], lane = new Map(); [...bn.bars].sort((x, y) => (x.start - x.arrive > 120 ? x.arrive : x.start) - (y.start - y.arrive > 120 ? y.arrive : y.start)).forEach(b => { const a = b.start - b.arrive > 120 ? b.arrive : b.start; let r = ends.findIndex(e => e <= a); if (r < 0) { r = ends.length; ends.push(b.end); } else ends[r] = b.end; lane.set(b.id, r); });
+      const rcf = cfs.filter(c => c.term === g.term && c.berth === bn.name), pad = rcf.length ? 22 : 8, hgt = pad + Math.max(1, ends.length) * LANE + 4;
+      rowsL.push(h('div', { key: 'l' + g.term + bn.name, className: 'ss-rl', style: { height: hgt }, title: `${bn.name} · ${Math.round(bn.occ * 100)}% occupied over the last 24 h` }, h('b', null, bn.name), h('span', null, `${Math.round(bn.occ * 100)}% occupied`)));
+      const ov = rcf.map(c => h('button', { key: 'cf' + c.id, type: 'button', className: 'ss-ov' + (o.cf === c.id ? ' ss-ov-on' : ''), style: { left: P(c.from), width: W(c.from, c.to) }, onClick: () => o.pickCf(c.id), title: `Berth conflict · ${c.va} and ${c.vb} overlap ${D.dur(c.mins)}`, 'aria-label': `Berth conflict at ${bn.name}: ${c.va} and ${c.vb} overlap ${D.dur(c.mins)}` }, h('span', null, `${D.dur(c.mins)} overlap`)));
+      rowsR.push(h('div', { key: 'r' + g.term + bn.name, className: 'ss-row', style: { height: hgt } }, ...ov, ...bn.bars.flatMap(b => bar(b, pad + lane.get(b.id) * LANE))));
+    });
+  });
+  const empty = !S.groups.length;
+  const stat = (v, l, warn) => h('span', { className: 'ss-k', 'data-warn': warn ? 'true' : 'false' }, h('b', null, v), h('span', null, l));
+  return h('section', { className: 'ss tn-rise', 'aria-label': 'Ship schedule' }, h('style', null, SS_CSS),
+    h('div', { className: 'ss-h' },
+      h('div', { className: 'ss-ht' }, h('h2', null, 'Ship schedule'), h('p', null, `${net ? 'All marine terminals' : S.groups[0] ? S.groups[0].tName : ''} · berths · ${when(X0)} → ${when(X1)}`)),
+      h('div', { className: 'ss-ks' }, stat(T.alongside, 'alongside'), stat(T.anchor, 'at anchor'), stat(usd(T.accrued), T.perHour > 0 ? `demurrage, ${usd(T.perHour)}/h now` : 'demurrage accrued', T.accrued > 0), stat(cfs.length, cfs.length === 1 ? 'berth conflict' : 'berth conflicts', cfs.length > 0)),
+      h('label', { className: 'ss-f' }, h('span', null, 'Show'), h('select', { value: o.filter, onChange: e => o.pick(e.target.value), 'aria-label': 'Terminals shown' },
+        h('option', { value: 'all' }, 'All marine terminals'), ...o.marine.map(t => h('option', { key: t.id, value: t.id }, t.short || t.name))))),
+    cfs.length ? h('div', { className: 'ss-cfs' }, ...cfs.slice(0, 3).map(c => h('button', { key: c.id, type: 'button', className: 'ss-cf', 'aria-pressed': o.cf === c.id ? 'true' : 'false', onClick: () => o.pickCf(c.id) },
+      h('span', { className: 'ss-cfi' }, I.st.attention), h('span', { className: 'ss-cft' }, h('b', null, `Berth conflict · ${net ? c.short + ' ' : ''}${c.berth} · ${D.dur(c.mins)} overlap`), h('span', null, c.text), h('span', { className: 'ss-cfx' }, 'Suggested: ' + c.fix)))),
+      cfs.length > 3 ? h('div', { className: 'ss-more' }, `+ ${cfs.length - 3} more berth conflicts, highlighted on the chart`) : null) : null,
+    empty ? h('div', { className: 'ss-empty' }, 'No berths at this terminal.') :
+    h('div', { className: 'ss-chart' },
+      h('div', { className: 'ss-lab' }, h('div', { className: 'ss-axl' }, 'Berth'), ...rowsL),
+      h('div', { className: 'ss-sc', ref: o.scRef },
+        h('div', { className: 'ss-tr', style: { minWidth: mob ? '1200px' : '1180px' } },
+          h('div', { className: 'ss-ax' }, ...ticks, h('span', { className: 'ss-nowt', style: { left: nowP } }, 'Now ' + D.tm(D.NOW, tz, { tz: false }).slice(-5))),
+          h('div', { className: 'ss-body' }, h('div', { className: 'ss-past', style: { width: nowP } }), h('div', { className: 'ss-now', style: { left: nowP } }), ...rowsR)))),
+    h('div', { className: 'ss-lg' },
+      h('span', null, h('i', { className: 'ss-sw', style: { background: 'linear-gradient(90deg, color-mix(in srgb, var(--acc) 40%, var(--surf2)) 50%, color-mix(in srgb, var(--acc) 16%, var(--surf2)) 50%)' } }), 'Alongside, done and to go'),
+      h('span', null, h('i', { className: 'ss-sw', style: { background: 'var(--surf2)', boxShadow: 'inset 0 0 0 1px var(--ink4)' } }), 'Planned'),
+      h('span', null, h('i', { className: 'ss-sw', style: { background: 'var(--surf3)' } }), 'Completed'),
+      h('span', null, h('i', { className: 'ss-sw ss-sw-anc' }), 'At anchor'),
+      h('span', null, h('i', { className: 'ss-sw ss-sw-lay' }), 'Laytime, used darker'),
+      h('span', null, h('i', { className: 'ss-sw ss-sw-dem' }), 'Demurrage'),
+      h('span', null, h('i', { className: 'ss-sw ss-sw-cf' }), 'Berth conflict'),
+      h('span', { className: 'ss-lgx' }, 'Select a ship to open its transfer.')));
+}
+const SS_CSS = `
+.ss{background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.ss-h{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 28px;padding:16px 18px 14px}
+.ss-ht{flex:1 1 260px;min-width:0}.ss-ht h2{margin:0;font-size:18px;font-weight:500;letter-spacing:-.02em}.ss-ht p{margin:3px 0 0;font-size:12px;color:var(--ink3)}
+.ss-ks{display:flex;flex-wrap:wrap;gap:6px 22px}
+.ss-k{display:flex;flex-direction:column;gap:1px;min-width:0}.ss-k b{font-size:22px;font-weight:300;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}.ss-k span{font-size:11.5px;color:var(--ink3);white-space:nowrap}.ss-k[data-warn="true"] b{color:var(--warnInk)}
+.ss-f{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink3)}
+.ss-f select{height:32px;border:0;border-radius:99px;background-color:var(--surf2);color:var(--ink);font:inherit;font-size:12.5px;padding:0 12px;max-width:220px}
+.ss-cfs{display:flex;flex-direction:column;gap:6px;padding:0 18px 14px}
+.ss-cf{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:12px;background:var(--warnSoft);box-shadow:inset 3px 0 0 var(--warn);transition:box-shadow var(--t-med) var(--ease-out)}
+.ss-cf:hover,.ss-cf[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--warn),inset 0 0 0 1px var(--warn)}.ss-cf:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ss-cfi{margin-top:1px;color:var(--warnInk)}.ss-cft{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12.5px;overflow-wrap:anywhere}.ss-cft b{font-weight:500;color:var(--warnInk)}.ss-cfx{color:var(--ink3);font-size:12px}
+.ss-more{font-size:12px;color:var(--ink3);padding-left:2px}
+.ss-chart{display:flex;border-top:1px solid var(--line2)}
+.ss-lab{flex:none;width:150px;border-right:1px solid var(--line2);background:var(--surf);z-index:1}
+.ss-axl{height:40px;display:flex;align-items:flex-end;padding:0 12px 8px 18px;font-size:12px;color:var(--ink3)}
+.ss-gl{all:unset;box-sizing:border-box;cursor:pointer;height:32px;width:100%;display:flex;flex-direction:column;justify-content:center;padding:0 12px 0 18px;border-top:1px solid var(--line);background:var(--surf2);line-height:1.2}
+.ss-gl b{font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ss-gl span{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ss-gl:hover b{color:var(--acc)}.ss-gl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.ss-rl{display:flex;flex-direction:column;justify-content:center;padding:0 12px 0 18px;border-top:1px solid var(--line2);line-height:1.25;min-width:0}
+.ss-rl b{font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ss-rl span{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-sc{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+.ss-tr{position:relative;padding-right:14px}
+.ss-ax{position:relative;height:40px}
+.ss-tk{position:absolute;bottom:7px;transform:translateX(4px);font-size:11px;color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}.ss-tk[data-day="true"]{color:var(--ink2);font-weight:600}
+.ss-nowt{position:absolute;top:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--acc);background:var(--surf);padding:0 5px;white-space:nowrap;z-index:2}
+.ss-body{position:relative;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%),repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 6.25%)}
+.ss-past{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 3%,transparent);pointer-events:none}
+.ss-now{position:absolute;top:-6px;bottom:0;width:2px;margin-left:-1px;background:var(--acc);z-index:3;pointer-events:none}
+.ss-gr{height:32px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surf2) 70%,transparent)}
+.ss-row{position:relative;border-top:1px solid var(--line2)}
+.ss-anc{position:absolute;height:0;border-top:2px dotted var(--ink4)}
+.ss-anc::before{content:'';position:absolute;left:-3px;top:-5px;width:6px;height:6px;border-radius:50%;background:var(--ink4)}
+.ss-bar{all:unset;box-sizing:border-box;position:absolute;height:30px;min-width:8px;border-radius:8px;box-shadow:inset 3px 0 0 var(--pc);cursor:pointer;overflow:clip;display:flex;align-items:center;z-index:1;transition:transform var(--t-fast) var(--ease-out),box-shadow var(--t-med) var(--ease-out)}
+.ss-bar[data-st="Scheduled"]{box-shadow:inset 3px 0 0 var(--pc),inset 0 0 0 1px var(--ink4)}
+.ss-bar[data-st="Delayed"],.ss-bar[data-st="Paused"]{box-shadow:inset 3px 0 0 var(--pc),inset 0 0 0 1px var(--warn)}
+.ss-bar[data-st="Completed"]{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--pc) 45%,var(--surf3))}.ss-bar[data-st="Completed"] .ss-bl{color:var(--ink3)}
+.ss-bar.ss-bar-cf{box-shadow:inset 3px 0 0 var(--pc),inset 0 0 0 1.5px var(--warn)}
+.ss-bar.ss-bar-sel{box-shadow:inset 3px 0 0 var(--pc),inset 0 0 0 2px var(--warn),0 0 0 3px color-mix(in srgb,var(--warn) 30%,transparent)}
+.ss-bar:hover{transform:translateY(-1px);z-index:4}.ss-bar:focus-visible{outline:2px solid var(--acc);outline-offset:2px;z-index:4}
+.ss-pause{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 45%,transparent) 0 3px,transparent 3px 7px)}
+.ss-bl{position:sticky;left:8px;display:flex;align-items:baseline;gap:7px;padding:0 9px 0 11px;min-width:0;white-space:nowrap;font-size:12px;line-height:1.2}
+.ss-bl b{font-weight:500}.ss-bp{color:var(--ink3);font-size:11.5px}.ss-bm{color:var(--ink3);font-size:11.5px;font-variant-numeric:tabular-nums}.ss-bm[data-warn="true"]{color:var(--warnInk)}
+.ss-lay{position:absolute;height:2px;border-radius:2px;background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.ss-lay-u{background:var(--ink3)}
+.ss-dem{height:4px;background:var(--warn)}.ss-dem-p{background:repeating-linear-gradient(90deg,var(--warn) 0 5px,transparent 5px 8px);opacity:.75}
+.ss-lend{position:absolute;width:2px;height:10px;margin-left:-1px;border-radius:1px;background:var(--ink3)}
+.ss-ov{all:unset;box-sizing:border-box;position:absolute;top:18px;bottom:4px;min-width:6px;border-radius:8px;cursor:pointer;z-index:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 34%,transparent) 0 4px,color-mix(in srgb,var(--warn) 10%,transparent) 4px 9px);box-shadow:inset 0 0 0 1.5px var(--warn);display:flex;align-items:flex-start;justify-content:center}
+.ss-ov span{position:absolute;top:-17px;left:0;font-size:11px;font-weight:600;color:var(--warnInk);background:var(--surf);padding:0 4px;border-radius:4px;white-space:nowrap}
+.ss-ov-on{box-shadow:inset 0 0 0 2px var(--warn),0 0 0 3px color-mix(in srgb,var(--warn) 28%,transparent)}.ss-ov:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ss-lg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:9px 18px 11px;border-top:1px solid var(--line2);font-size:11px;color:var(--ink3)}
+.ss-lg>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ss-lgx{margin-left:auto}
+.ss-sw{display:inline-block;width:16px;height:10px;border-radius:3px}
+.ss-sw-anc{height:0;border-top:2px dotted var(--ink4);border-radius:0}.ss-sw-lay{height:2px;background:linear-gradient(90deg,var(--ink3) 55%,color-mix(in srgb,var(--ink) 16%,transparent) 55%)}.ss-sw-dem{height:4px;background:var(--warn)}
+.ss-sw-cf{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 34%,transparent) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.ss-empty{padding:18px;color:var(--ink3);border-top:1px solid var(--line2)}
+@media (max-width:640px){.ss-h{padding:14px 14px 12px}.ss-cfs{padding:0 14px 12px}.ss-lab{width:104px}.ss-axl,.ss-gl,.ss-rl{padding-left:12px;padding-right:8px}.ss-lg{padding:9px 14px 11px}.ss-lgx{margin-left:0}.ss-ks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px;width:100%}.ss-k span{white-space:normal;line-height:1.25}.ss-f{width:100%}.ss-f select{flex:1;max-width:none}}
+`;
 class Component extends DCLogic {
   constructor(p) {
     super(p);
-    const def = { off: [], sel: null, cf: null };
+    const def = { off: [], sel: null, cf: null, ship: null };
     const st = p.d ? p.d.ui.load('sch', def) : def;
     const off = Array.isArray(st.off) ? st.off : [];
     // packOff trails off while bars fade out, so the lanes re-pack only after the fade (see toggleType)
-    this.state = { off, packOff: off, sel: st.sel == null ? null : st.sel, cf: st.cf == null ? null : st.cf, tw: 0 };
-    this.pageRef = React.createRef(); this.scrollRef = React.createRef(); this.axisRef = React.createRef(); this.detRef = React.createRef();
+    // ship: the ship schedule's terminal filter, remembered for the shell terminal it was chosen on ({ tid, v }); scf: selected berth conflict
+    this.state = { off, packOff: off, sel: st.sel == null ? null : st.sel, cf: st.cf == null ? null : st.cf, ship: st.ship && st.ship.tid ? st.ship : null, scf: null, tw: 0 };
+    this.pageRef = React.createRef(); this.scrollRef = React.createRef(); this.axisRef = React.createRef(); this.detRef = React.createRef(); this.shipRef = React.createRef();
   }
   componentDidMount() { this.sync(); }
   componentDidUpdate() { this.sync(); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); this.seq = -1; }
-  upd(p, then) { this.setState(p, () => { const s = this.state; this.props.d.ui.save('sch', { off: s.off, sel: s.sel, cf: s.cf }); if (then) then(); }); }
+  upd(p, then) { this.setState(p, () => { const s = this.state; this.props.d.ui.save('sch', { off: s.off, sel: s.sel, cf: s.cf, ship: s.ship }); if (then) then(); }); }
   motionOn() {
     const el = this.pageRef.current;
     if (el && el.closest('[data-motion="off"]')) return false;
@@ -125,6 +271,9 @@ class Component extends DCLogic {
     }
     const sc = this.scrollRef.current, ctx = this.props.ctx;
     if (sc && ctx && this.state.tw && this.nowFor !== ctx.terminalId) { this.nowFor = ctx.terminalId; this.toNow(sc); }
+    // the ship schedule opens with about a third of a day of history to the left of "now", once per terminal filter
+    const ss = this.shipRef.current, key = ctx && ctx.terminalId + '|' + this.shipFilter;
+    if (ss && ss.scrollWidth > ss.clientWidth + 1 && this.shipNowFor !== key) { this.shipNowFor = key; const D = this.props.d, f = (D.NOW - this.shipFrom) / (4 * 1440); ss.scrollLeft = Math.max(0, f * ss.scrollWidth - ss.clientWidth * 0.22); }
   }
   measure() { const ax = this.axisRef.current; if (!ax) return; const w = Math.round(ax.clientWidth); if (w > 0 && w !== this.state.tw) this.setState({ tw: w }); }
   toNow(sc) {
@@ -172,11 +321,31 @@ class Component extends DCLogic {
       if (!fades.length) repack(); else Promise.all(fades.map(a => a.finished.catch(() => null))).then(repack);
     });
   }
+  // ship schedule: the terminal filter follows the shell's terminal until the operator picks another one here
+  shipVals(D, ctx, t) {
+    const s = this.state, marine = D.TERMINALS.filter(x => x.marine && x.marine.length && !x.superhub);
+    const def = marine.some(x => x.id === t.id) ? t.id : 'all', filter = s.ship && s.ship.tid === t.id && (s.ship.v === 'all' || marine.some(x => x.id === s.ship.v)) ? s.ship.v : def;
+    const net = filter === 'all', tz = net ? 'WIB' : D.term(filter).tz, from = D.dayStart(-1, tz);
+    const S = D.shipSchedule({ term: net ? null : filter, from, to: from + 4 * 1440 });
+    this.shipFilter = filter; this.shipFrom = from;
+    return shipBoard(React.createElement, D, ctx, { S, tz, net, filter, marine, cf: s.scf, scRef: this.shipRef,
+      pick: v => this.upd({ ship: { tid: t.id, v }, scf: null }),
+      pickCf: id => { const on = s.scf === id; this.setState({ scf: on ? null : id }, () => { if (!on) this.revealShip(id); }); },
+      open: b => this.props.go('transfers', { terminalId: b.term, focus: { type: 'transfer', id: b.id } }) });
+  }
+  revealShip(id) {
+    const sc = this.shipRef.current; if (!sc) return;
+    const el = [...sc.querySelectorAll('.ss-ov')].find(e => e.classList.contains('ss-ov-on')); if (!el) return;
+    const b = sc.getBoundingClientRect(), r = el.getBoundingClientRect(), max = sc.scrollWidth - sc.clientWidth;
+    if (r.left < b.left + 24 || r.right > b.right - 24) sc.scrollTo({ left: Math.max(0, Math.min(max, sc.scrollLeft + (r.left + r.right) / 2 - (b.left + b.right) / 2)), behavior: this.motionOn() ? 'smooth' : 'auto' });
+    this.revealY(r.top - 40, r.bottom + 10);
+  }
   renderVals() {
     const D = this.props.d, ctx = this.props.ctx;
     if (!D || !ctx) return { ready: false, pageRef: this.pageRef };
     const I = ctx.I, s = this.state, mob = !!ctx.mobile, tab = !!ctx.tablet;
     const t = D.term(ctx.terminalId), tz = t.tz;
+    const ships = this.shipVals(D, ctx, t);
     const sch = D.scheduleFor(t.id);
     const SPAN = 2880, X0 = D.dayStart(0, tz), X1 = X0 + SPAN;
     const frac = v => Math.max(0, Math.min(1, (v - X0) / SPAN));
@@ -188,7 +357,7 @@ class Component extends DCLogic {
     const selConf = s.cf ? sch.conflicts.find(c => c.id === s.cf) : null;
     const hiItems = selConf ? selConf.items : [];
     const typeChips = Object.entries(types).map(([k, v]) => { const on = !off.includes(k); return { label: k, title: (on ? 'Hide ' : 'Show ') + k.toLowerCase() + ' activities', sw: v[0], swBd: v[1] === 'none' ? '0' : v[1], on: on ? 'true' : 'false', op: on ? 1 : 0.45, bd: on ? 'var(--ink3)' : 'var(--line)', onClick: () => this.toggleType(k) }; });
-    const laneKind = n => /^T-/.test(n) ? 'Tank' : /^P-/.test(n) ? 'Pump' : /BS-/.test(n) ? 'Blend skid' : /line/i.test(n) ? 'Route' : /Jetty|Berth|Wharf|SPM|Buoy/i.test(n) ? 'Berth' : /Gantry/.test(n) ? 'Truck loading' : /Hydrant/i.test(n) ? 'Into-plane' : /Rail/i.test(n) ? 'Rail loading' : 'Resource';
+    const laneKind = n => /^T-/.test(n) ? 'Tank' : /^P-/.test(n) ? 'Pump' : /BS-/.test(n) ? 'Blend skid' : /line/i.test(n) ? 'Route' : /Jetty|Berth|Wharf|SPM|Buoy/i.test(n) ? 'Berth' : /Gantry/.test(n) ? 'Truck loading' : /Hydrant/i.test(n) ? 'Into-plane' : /Rail/i.test(n) ? 'Rail loading' : n === 'Maintenance' ? 'Work orders' : 'Resource';
     // Pixel width of the time axis (measured; a fair guess until then) — only used to decide what fits inside a bar.
     const tw = s.tw || (mob ? 940 : tab ? 700 : 900), ppm = tw / SPAN;
     const BAR = 24, ROW = 28; // bar height and row pitch (4 px between stacked bars)
@@ -233,7 +402,12 @@ class Component extends DCLogic {
     if (it) {
       const tr = D.TRANSFERS.find(x => x.id === it.ref || x.id === it.id); const bl = D.BLENDS.find(b => it.label.includes(b.id) || it.label.includes(b.id.slice(-3)) && it.type === 'Blending');
       const cfk = confOf[it.id] ? sch.conflicts.find(c => c.id === confOf[it.id]).kind : null;
-      det = { key: `d|${t.id}|${it.id}`, title: it.label, rows: [{ k: 'Type', v: it.type, ff: 'var(--fsans)', fg: 'inherit' }, { k: 'Resource', v: it.lane, ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Start', v: when(it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'End', v: when(it.b), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Duration', v: D.dur(it.b - it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Conflict', v: cfk || 'None', ff: 'var(--fsans)', fg: cfk ? 'var(--critInk)' : 'inherit' }],
+      const wo = it.wo && D.MAINT.find(w => w.id === it.wo);
+      if (wo) { const row = (k, v, ff = 'var(--fsans)', fg = 'inherit') => ({ k, v, ff, fg });
+        det = { key: `d|${t.id}|${it.id}`, title: `${wo.asset} · ${wo.scope}`, rows: [row('Work order', wo.id, 'var(--fnum)'), row('Equipment', `${wo.asset} · ${wo.kind === 'tank' ? 'tank' : 'transfer pump'}`), row('Status', wo.state === 'In progress' ? 'Out of service' : wo.state === 'Planned' ? (wo.start <= D.NOW ? 'Waiting for the tank to be released' : 'Planned') : 'Completed', 'var(--fsans)', wo.state === 'In progress' ? 'var(--warnInk)' : 'inherit'),
+          row(wo.state === 'Completed' ? 'Out' : 'Out from', when(it.a), 'var(--fnum)'), row(wo.state === 'Completed' ? 'Returned' : 'Returns', when(wo.end), 'var(--fnum)'), row('Duration', wo.end - wo.start >= 2880 ? `${Math.round((wo.end - wo.start) / 144) / 10} days` : D.dur(wo.end - wo.start), 'var(--fnum)'), row('Effect', wo.kind === 'tank' ? 'No receipts, dispatches or blends from this tank' : 'Movements run on the other pumps')],
+          link: wo.kind === 'tank' ? 'Open tank' : 'Open in terminal workspace', onLink: () => this.props.go('terminal', wo.kind === 'tank' ? { terminalId: t.id, focus: { type: 'tank', id: wo.asset } } : { terminalId: t.id }), clear: () => this.upd({ sel: null, cf: null }) };
+      } else det = { key: `d|${t.id}|${it.id}`, title: it.label, rows: [{ k: 'Type', v: it.type, ff: 'var(--fsans)', fg: 'inherit' }, { k: 'Resource', v: it.lane, ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Start', v: when(it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'End', v: when(it.b), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Duration', v: D.dur(it.b - it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Conflict', v: cfk || 'None', ff: 'var(--fsans)', fg: cfk ? 'var(--critInk)' : 'inherit' }],
         link: tr ? (tr.marine ? 'Open transfer' : 'Open in terminal workspace') : bl ? 'Open blend batch' : /^T-/.test(it.lane) ? 'Open tank' : null,
         onLink: () => tr ? this.props.go(tr.marine ? 'transfers' : 'terminal', { terminalId: t.id, focus: { type: 'transfer', id: tr.id } }) : bl ? this.props.go('blending', { terminalId: t.id, focus: { type: 'blend', id: bl.id } }) : this.props.go('terminal', { terminalId: t.id, focus: { type: 'tank', id: it.lane } }),
         clear: () => this.upd({ sel: null, cf: null }) };
@@ -241,7 +415,7 @@ class Component extends DCLogic {
     det.anim = tab ? 'tn-pop' : 'tn-drawer';
     const L = { pad: mob ? '20px 16px 40px' : '32px 40px 56px', gap: mob ? '24px' : '40px', cols: tab ? 'minmax(0,1fr)' : 'minmax(0,1fr) 340px', laneW: mob ? '100px' : '128px', lanePl: mob ? '12px' : '14px', laneBd: mob ? '1px solid var(--line2)' : '0', trackMin: mob ? '940px' : '600px', detOrder: tab ? -1 : 0 };
     const grid = 'repeating-linear-gradient(90deg,transparent 0,transparent calc(50% - 1px),var(--line) calc(50% - 1px),var(--line) 50%),repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),var(--line2) calc(12.5% - 1px),var(--line2) 12.5%)';
-    return { ready: true, I, L, pageRef: this.pageRef, scrollRef: this.scrollRef, axisRef: this.axisRef, detRef: this.detRef, sub: `${t.name} · receipts, dispatches, transfers, blending, quality and maintenance · ${when(X0)} → ${when(X1)}`, typeChips, lanes, ticks, grid, pastBg: 'color-mix(in srgb, var(--ink) 3.5%, transparent)', nowX: pct(D.NOW), nowLabel: D.tm(D.NOW, tz), conflicts, noConflicts: !conflicts.length, conflictCount: conflicts.length ? `${conflicts.length} need a decision` : 'None', det };
+    return { ready: true, ships, hasShips: !!ships, I, L, pageRef: this.pageRef, scrollRef: this.scrollRef, axisRef: this.axisRef, detRef: this.detRef, sub: `${t.name} · receipts, dispatches, transfers, blending, quality and maintenance · ${when(X0)} → ${when(X1)}`, typeChips, lanes, ticks, grid, pastBg: 'color-mix(in srgb, var(--ink) 3.5%, transparent)', nowX: pct(D.NOW), nowLabel: D.tm(D.NOW, tz), conflicts, noConflicts: !conflicts.length, conflictCount: conflicts.length ? `${conflicts.length} need a decision` : 'None', det };
   }
 }
 </script>

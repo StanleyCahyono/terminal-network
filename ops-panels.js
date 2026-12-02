@@ -46,6 +46,34 @@ function gantryPanel(h, D, t, onOpen) {
     t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b, onOpen, false)), h('div', { key: 'idle', className: 'op-tile', style: { opacity: 1, cursor: 'default', justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${g.bays.filter(b => b.idle).length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(g.bays.filter(b => b.idle).map(b => b.bay)))))
       : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b, onOpen, false))));
 }
+// truck journey: gate → weighbridge in → queue → bay → weighbridge out → exit, live counts and average minutes per stage,
+// the turnaround split as one bar and trucks out per hour. A stage opens the list of the trucks in it.
+const JCOL = { queue: 'var(--warn)', bay: 'var(--acc)' };
+function JourneyPanel({ D, t }) {
+  const h = globalThis.React.createElement, [sel, setSel] = globalThis.React.useState({ tid: null, key: null });
+  const j = D.truckJourney && D.truckJourney(t); if (!j) return null;
+  const key = sel.tid === t.id ? sel.key : null, cur = j.stages.find(s => s.key === key);
+  const max = Math.max(1, ...j.hourly.map(x => x.n)), peak = j.hourly.reduce((a, x) => x.n > a.n ? x : a, j.hourly[0]);
+  const fmtH = hr => String(hr).padStart(2, '0') + ':00';
+  return h('section', { className: 'op-panel op-wide op-journey', 'aria-label': 'Truck journey' },
+    h('header', { className: 'op-ph' }, h('h3', null, 'Truck journey'), h('div', { className: 'op-stats' },
+      h('span', null, h('b', null, j.total), ' min turnaround'), h('span', null, h('b', null, j.inside), ' trucks on site'), h('span', null, h('b', null, D.fmt(j.trucksH, 1)), ' trucks/h'))),
+    h('div', { className: 'op-jbar', role: 'img', 'aria-label': 'Turnaround by stage: ' + j.stages.map(s => `${s.label} ${s.avg} min`).join(', ') },
+      ...j.stages.filter(s => s.avg > 0).map(s => h('i', { key: s.key, title: `${s.label} · ${s.avg} min`, style: { flexGrow: s.avg, background: JCOL[s.key] || 'var(--op-line)' } }))),
+    h('div', { className: 'op-jflow', role: 'group', 'aria-label': 'Stages' }, ...j.stages.map(s => h('button', { key: s.key, type: 'button', className: 'op-jstage', 'aria-pressed': s.key === key ? 'true' : 'false', onClick: () => setSel({ tid: t.id, key: s.key === key ? null : s.key }), title: `${s.label} · ${s.sub} · ${s.n} truck${s.n === 1 ? '' : 's'} now · average ${s.avg} min`, style: { '--jc': JCOL[s.key] || 'var(--ink4)' } },
+      h('span', { className: 'op-jl' }, s.label), h('b', null, s.n), h('span', { className: 'op-jm' }, `${s.avg} min avg`)))),
+    h('div', { className: 'op-jfoot' },
+      cur ? h('div', { className: 'op-jlist', 'aria-live': 'polite' },
+        h('div', { className: 'op-jlh' }, h('b', null, cur.label), h('span', { className: 'op-mute' }, ` · ${cur.sub.toLowerCase()} · ${cur.n} truck${cur.n === 1 ? '' : 's'}`)),
+        cur.trucks.length ? cur.trucks.slice(0, 6).map((k, i) => { const p = k.code ? D.prod(k.code) : null; return h('div', { key: k.plate + i, className: 'op-jrow' }, h('span', { className: 'op-jplate' }, k.plate), h('span', { className: 'op-prod' }, h('i', { style: { background: p ? p.color : 'var(--ink4)' } }), p ? p.short : '—'), h('span', { className: 'op-mute' }, k.bay ? `Bay ${k.bay}` : k.next != null ? `bay in ${k.next} min` : ''), h('b', null, `${k.mins} min`)); }) : h('div', { className: 'op-mute', style: { padding: '6px 0' } }, 'No trucks in this stage right now.'),
+        cur.trucks.length > 6 ? h('div', { className: 'op-mute op-jmore' }, `+ ${cur.trucks.length - 6} more, longest in stage first`) : null)
+        : h('div', { className: 'op-jlist op-mute op-jhint' }, 'Select a stage to see the trucks in it.'),
+      h('div', { className: 'op-jspark' },
+        h('div', { className: 'op-jlh' }, h('b', null, 'Trucks out per hour'), h('span', { className: 'op-mute' }, ` · ${D.fmt(j.today)} today · peak ${peak.n} at ${fmtH(peak.hr)}`)),
+        h('div', { className: 'op-jbars', role: 'img', 'aria-label': `Trucks loaded per hour over the last 24 hours, peak ${peak.n} at ${fmtH(peak.hr)}` }, ...j.hourly.map((x, i) => h('i', { key: i, title: `${fmtH(x.hr)} · ${x.n} trucks${i === j.hourly.length - 1 ? ' so far' : ''}`, 'data-now': i === j.hourly.length - 1 ? 'true' : 'false', style: { height: Math.max(2, x.n / max * 100) + '%' } }))),
+        h('div', { className: 'op-jax' }, h('span', null, fmtH(j.hourly[0].hr)), h('span', null, fmtH(j.hourly[12].hr)), h('span', null, 'Now')))));
+}
+function journeyPanel(h, D, t) { return t && t.truck ? h(JourneyPanel, { key: 'journey', D, t }) : null; }
 function unloadPanel(h, D, t, onOpen) {
   const u = D.unloadBoard && D.unloadBoard(t); if (!u) return null;
   const dsts = [...new Set(u.bays.map(b => b.dst))].map(id => t.tanks.find(k => k.id === id)).filter(Boolean);
@@ -105,9 +133,9 @@ export function bayStrip(h, D, tr, onOpen) {
 
 export function opsBand(h, D, t, o = {}) {
   const onOpen = o.onOpen || (() => {});
-  const gantry = gantryPanel(h, D, t, onOpen), rest = [unloadPanel(h, D, t, onOpen), marinePanel(h, D, t, onOpen), blendPanel(h, D, t)].filter(Boolean);
+  const gantry = gantryPanel(h, D, t, onOpen), journey = gantry ? journeyPanel(h, D, t) : null, rest = [unloadPanel(h, D, t, onOpen), marinePanel(h, D, t, onOpen), blendPanel(h, D, t)].filter(Boolean);
   if (!gantry && !rest.length) return null;
-  return h('div', { className: 'op-band', role: 'region', 'aria-label': 'Live operations' }, h('style', null, OPS_CSS), gantry, rest.length ? h('div', { className: 'op-grid' }, ...rest) : null);
+  return h('div', { className: 'op-band', role: 'region', 'aria-label': 'Live operations' }, h('style', null, OPS_CSS), gantry, journey, rest.length ? h('div', { className: 'op-grid' }, ...rest) : null);
 }
 
 export const OPS_CSS = `
@@ -156,6 +184,25 @@ div.op-tile,div.op-berth{cursor:default;opacity:.55}div.op-tile:hover,div.op-ber
 .op-tick{position:absolute;top:22px;transform:translateX(-50%);font-size:11px;color:var(--ink3)}
 .op-comps{display:flex;flex-direction:column;gap:6px}
 .op-comp{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:12.5px}.op-comp i{width:8px;height:8px;border-radius:50%}.op-comp b{font-weight:500}
+.op-journey{container-type:inline-size}
+.op-jbar{display:flex;gap:2px;height:6px;border-radius:6px;overflow:hidden}.op-jbar i{display:block;flex-basis:0;min-width:3px;opacity:.9}
+.op-jflow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:-2px}
+.op-jstage{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:3px;padding:10px 12px 11px;border-radius:12px;min-width:0;transition:background-color var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out),transform var(--t-fast) var(--ease-out)}
+.op-jstage::before{content:'';width:18px;height:3px;border-radius:3px;background:var(--jc);margin-bottom:4px}
+.op-jstage+.op-jstage::after{content:'';position:absolute;left:-4px;top:24px;width:7px;height:7px;border-top:1.5px solid var(--ink4);border-right:1.5px solid var(--ink4);transform:rotate(45deg)}
+.op-jstage:hover{background:var(--surf2)}.op-jstage:active{transform:scale(.98)}.op-jstage:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.op-jstage[aria-pressed="true"]{background:var(--surf2);box-shadow:inset 0 0 0 1px var(--acc)}
+.op-jl{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-jstage b{font-size:22px;font-weight:300;letter-spacing:-.03em;line-height:1.05}
+.op-jm{font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.op-jfoot{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);gap:14px 28px;border-top:1px solid var(--line2);padding-top:12px;align-items:start}
+.op-jlist{display:flex;flex-direction:column;gap:2px;font-size:12.5px;min-width:0}.op-jhint{padding-top:2px}
+.op-jlh{font-size:12.5px;margin-bottom:4px}.op-jlh b{font-weight:500}
+.op-jrow{display:grid;grid-template-columns:minmax(90px,auto) minmax(60px,auto) minmax(0,1fr) auto;gap:12px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line2)}.op-jrow:last-of-type{border-bottom:0}.op-jrow b{font-weight:500;font-variant-numeric:tabular-nums}
+.op-jplate{font-family:var(--fnum);font-variant-numeric:tabular-nums;white-space:nowrap}.op-jmore{font-size:11.5px;padding-top:4px}
+.op-jbars{display:flex;align-items:flex-end;gap:2px;height:44px}.op-jbars i{flex:1 1 0;min-width:2px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--acc) 42%,var(--surf3));transition:height .8s var(--ease-out)}.op-jbars i[data-now="true"]{background:var(--acc)}
+.op-jax{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:4px}
+@container (max-width:640px){.op-jflow{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:4px}.op-jl{white-space:normal;line-height:1.2;min-height:2.4em}.op-jstage:nth-child(3n+1)::after{display:none}.op-jfoot{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.op-flow{animation:none}}
 [data-motion="off"] .op-flow{animation:none}
 `;
