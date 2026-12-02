@@ -82,6 +82,9 @@ Pressing a zone of the superhub site plan flies the SVG view box into it (600 ms
 - Same ISA-101 discipline as the schematic: graphite field with a faint 20-unit dot grid, structure grey, product colour only where product is (liquid at the live level with a 1.6px surface line, flowing pipes with moving pulses, cargo tanks, packs on a conveyor), state colour only for state (amber waiting, red fault; a stopped station gets a state-coloured outline and dot).
 - Bow-tie valves filled in the product colour when open, outline when closed; pumps as circles with their discharge arrow; meters as a circle with a slash. Quality not yet released is a dashed shell and hatched liquid, the same convention as the plan's dashed ring.
 - Labels: ids 11.5–12.5 / 500, states 11 in the state colour, quiet context 11 in `mute`, headline figures 20–28 light. Sections are 13 / 500 with an 11.5 quiet note, no kickers.
+- Stage strips (grease kettles): one 5px segment per step sized by its minutes, done steps grey, the current one filling in the product colour.
+- Finished-product tanks show the short grade on two lines, product stem then grade (SAE, ISO VG and NLGI grades stay whole); a name that is a little too long gets -0.5px tracking before it is ever cut.
+- Phone (below 760 px): the drilled zone is a single column of the workspace's compact tiles grouped in sections, with a List / Schematic switch in the breadcrumb bar.
 
 ## Superhub 3D (hub3d.js)
 

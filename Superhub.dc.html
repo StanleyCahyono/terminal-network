@@ -55,7 +55,7 @@ class Component extends DCLogic {
     this.act = act;
   }
   componentDidMount() {
-    import(new URL('./superhub-ui.js?v=4', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
+    import(new URL('./superhub-ui.js?v=5', document.baseURI).href).then(m => { this.M = m; this.applyFocus(true); this.forceUpdate(); }).catch(e => this.setState({ err: String(e && e.message || e) }));
     // Esc closes the drawer first, then leaves a drilled zone; a 3D view open on top handles its own Esc
     this.onKey = e => { if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.h3d')) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return; if (this.state.sel || this.state.zone) this.setState({ sel: null, zone: null }); else if (this.state.drill) this.act.drill(null); };
     window.addEventListener('keydown', this.onKey);
