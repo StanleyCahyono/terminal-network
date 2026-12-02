@@ -229,7 +229,46 @@ class BayView {
   laneLine(x, z0, z1, dashed) { const P = this.P, m = new THREE.MeshBasicMaterial({ color: P.paint, transparent: true, opacity: 0.55 }); if (!dashed) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, z1 - z0), m); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.015, (z0 + z1) / 2); this.scene.add(l); return; } for (let z = z0; z < z1; z += 3) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 1.6), m); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.015, z + 0.8); this.scene.add(l); } }
 
   // Gantry: every bay of the terminal under one canopy; this transfer's bays highlighted
+  // Real filling sheds (OpenStreetMap): each shed at its own place, angle and size, one lane per bay. A wide canopy has
+  // its lanes across it; a narrow one has trucks nose to tail down its length. Each bay is its own group, so trucks,
+  // arms and lamps work in the same local frame as the generic gantry (lane along z, island on the left).
+  buildGantryReal(G) {
+    const P = this.P, sc = this.scene, n = G.reduce((a, g) => a + g[5], 0), steel = this.mat(P.steel, { m: 0.75, r: 0.35 }), conc = this.mat(P.island, { r: 0.85, m: 0 });
+    const cx0 = G.reduce((a, g) => a + g[0], 0) / G.length, cz0 = G.reduce((a, g) => a + g[1], 0) / G.length;
+    this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
+    const plat = this.mat(P.light ? 0x9aa0a7 : 0x3a3f46, { m: 0.6, r: 0.45 }); this.bayG = {}; this.arms = {}; let no = 0; const sheds = [];
+    G.forEach(([x, y, l, w, a, nb], si) => {
+      const shed = new THREE.Group(); shed.position.set(x - cx0, 0, y - cz0); shed.rotation.y = -a * Math.PI / 180; sc.add(shed); sheds.push(shed);
+      const along = w < 18, pitch = l / nb;
+      this.box(l + 1.2, 0.9, w + 1, this.roofMats[0], 0, 7.85, 0, shed); this.box(l + 1.4, 0.32, w + 1.2, this.roofMats[1], 0, 8.45, 0, shed);
+      const step = along ? Math.min(pitch, 8) : pitch; for (let u = -l / 2; u <= l / 2 + 0.01; u += step) [-1, 1].forEach(s2 => this.box(0.45, 7.4, 0.45, steel, u, 3.7, s2 * (w / 2 - 0.4), shed));
+      this.label('b3d-tag', `Filling shed ${String.fromCharCode(65 + si)} · ${nb} bays · ${Math.round(l)} × ${Math.round(w)} m`).group = shed;
+      // a narrow shed holds one or two lanes down its length, each with truck-length slots
+      const lanes = along ? Math.max(1, Math.round(w / 7)) : 1, slots = Math.ceil(nb / lanes), pA = along ? l / slots : pitch, laneW = w / lanes;
+      for (let j = 0; j < nb; j++) {
+        no++; const bg = new THREE.Group(), depth = along ? pA : w, Wl = along ? Math.min(laneW, 6.2) : pitch, lane = Math.floor(j / slots), m = j % slots;
+        if (along) { bg.position.set(-l / 2 + (m + 0.5) * pA, 0, (lane - (lanes - 1) / 2) * laneW); bg.rotation.y = Math.PI / 2; } else bg.position.set(-l / 2 + (j + 0.5) * pitch, 0, 0); bg.userData.depth = depth; shed.add(bg); this.bayG[no] = bg;
+        this.box(1.3, 0.28, depth - 2, conc, -Wl / 2, 0.14, 0, bg); if (!along && j === nb - 1) this.box(1.3, 0.28, depth - 2, conc, Wl / 2, 0.14, 0, bg);
+        this.box(1.1, 0.1, Math.max(2, depth - 6), plat, -Wl / 2, 3.95, 0, bg); [4.5, 5.05].forEach(yy => [-1, 1].forEach(s2 => this.box(0.04, 0.04, Math.max(2, depth - 6), steel, -Wl / 2 + s2 * 0.52, yy, 0, bg, false)));
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, Math.max(2, depth - 4)), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(0, 7.38, 0); bg.add(strip);
+        const num = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: textTexture(String(no), { color: '#ffffff', size: 170 }), transparent: true, opacity: 0.6, depthWrite: false, color: P.paint })); num.rotation.x = -Math.PI / 2; num.position.set(0, 0.02, depth / 2 - 1.6); bg.add(num);
+        const stop = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1.5, Wl - 1.6), 0.3), new THREE.MeshBasicMaterial({ color: P.paint, transparent: true, opacity: 0.7 })); stop.rotation.x = -Math.PI / 2; stop.position.set(0, 0.016, depth / 2 - 3.2); bg.add(stop);
+        const arm = makeArm(P, this.flowTex, this.prodColor); arm.group.position.set(-Wl / 2 + 0.25, 4.0, -1); bg.add(arm.group); this.arms[no] = arm; arm.pose(2.2, 0, 1.0, false);
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 18), this.mat(0x333333, { e: 0x000000 })); lamp.rotation.x = Math.PI / 2; lamp.position.set(-Wl / 2 + 0.25, 3.0, Math.max(0, depth / 2 - 3.5)); bg.add(lamp); arm.lamp = lamp;
+        arm.L = this.label('b3d-bay', ''); arm.L.local = new THREE.Vector3(0, no % 2 ? 9.4 : 11.6, 0); arm.L.group = bg;
+      }
+    });
+    sc.updateMatrixWorld(true);
+    this.labels.forEach(L => { if (L.group) L.pos.copy(L.group.localToWorld(L.local ? L.local.clone() : new THREE.Vector3(0, 10.5, 0))); });
+    const box = new THREE.Box3(); sheds.forEach(g => box.expandByObject(g)); const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), span = Math.max(sz.x, sz.z);
+    this.layout = { n, W: 6.2, depth: Math.max(22, -2 * box.min.z) }; this.queueX = box.min.x - 9; this.bayX = () => 0;
+    this.laneLine(this.queueX - 2.4, -90 + box.min.z, box.min.z - 2, true); this.paint('QUEUE', 6, 1.6, this.queueX, box.min.z - 8, 0, 0.45);
+    const key = sc.children.find(o => o.isDirectionalLight); if (key && key.shadow) { const e = Math.max(70, span * 0.62); Object.assign(key.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); key.shadow.camera.updateProjectionMatrix(); }
+    this.queueTrucks = [];
+    this.home = { pos: new THREE.Vector3(c.x + span * 0.62 + 12, span * 0.42 + 22, c.z + span * 0.62 + 24), look: new THREE.Vector3(c.x - span * 0.04, 0, c.z - span * 0.04) }; // from a corner, so a long shed recedes between the side panels
+  }
   buildGantry() {
+    if (this.t.shedGeo && this.t.shedGeo.length) return this.buildGantryReal(this.t.shedGeo);
     const P = this.P, sc = this.scene, n = this.t.truck || 4, W = 6.2, x0 = -(n - 1) / 2 * W, depth = 22; this.bayX = i => x0 + (i - 1) * W;
     this.layout = { n, W, depth };
     const steel = this.mat(P.steel, { m: 0.75, r: 0.35 }), dark = this.mat(P.steelDark, { m: 0.6, r: 0.5 }), conc = this.mat(P.island, { r: 0.85, m: 0 });
@@ -466,7 +505,7 @@ class BayView {
   }
   ensureTruck(key, size, nComp, color, code) {
     let T = this.trucks.get(key);
-    if (T && (T.size !== size || T.nComp !== nComp)) { this.scene.remove(T.api.group); this.trucks.delete(key); T = null; }
+    if (T && (T.size !== size || T.nComp !== nComp)) { T.api.group.removeFromParent(); this.trucks.delete(key); T = null; }
     if (!T) { const api = makeTruck(this.P, size, nComp, color, HAZ(this.D.prod(code || this.detail.code).fam)); this.scene.add(api.group); T = { api, size, nComp, seq: null }; this.trucks.set(key, T); api.group.userData.pick = key; }
     T.api.setColor(color); return T;
   }
@@ -481,11 +520,11 @@ class BayView {
       if (s.idle || s.phase === 'Isolated' || !s.truck) { const T = this.trucks.get(key); if (T) { this.driveOut(T, key); } arm.target = { dx: 1.6, dz: 0, drop: 0.6, on: false }; continue; }
       const color = cssColor(s.prod ? s.prod.color : '#888'), old = this.trucks.get(key); if (old && old.seq != null && old.seq !== s.seq) this.driveOut(old, key);
       const T = this.ensureTruck(key, s.truck.size, s.truck.comps.length, color, s.code);
-      if (T.seq !== s.seq) { T.seq = s.seq; T.api.group.position.set(this.bayX(i), 0, 0); T.api.segs.forEach((sg, j) => { sg.v = s.truck.comps[j].v / s.truck.comps[j].cap; }); if (!first || s.phase === 'Pulling in') this.driveIn(T, this.bayX(i)); }
+      if (T.seq !== s.seq) { T.seq = s.seq; if (this.bayG) this.bayG[i].add(T.api.group); T.api.group.position.set(this.bayX(i), 0, 0); T.api.segs.forEach((sg, j) => { sg.v = s.truck.comps[j].v / s.truck.comps[j].cap; }); if (!first || s.phase === 'Pulling in') this.driveIn(T, this.bayX(i)); }
       T.api.segs.forEach((sg, j) => { sg.target = s.truck.comps[j].v / s.truck.comps[j].cap; });
       // arm over the active compartment while connected; parked otherwise
       const loading = /Loading/.test(s.phase), connected = loading || /Earthing/.test(s.phase), act = clamp(s.truck.active < 0 ? s.truck.comps.length - 1 : s.truck.active, 0, s.truck.comps.length - 1);
-      T.api.group.updateWorldMatrix(true, true); const mh = T.api.manholeWorld(act); const base = arm.group.position;
+      T.api.group.updateWorldMatrix(true, true); const mhW = T.api.manholeWorld(act), mh = this.bayG ? arm.group.parent.worldToLocal(mhW.clone()) : mhW; const base = arm.group.position;
       arm.target = connected ? { dx: mh.x - base.x, dz: mh.z - base.z, drop: Math.max(0.4, base.y + 1.4 - mh.y + (loading ? 0.3 : -0.55)), on: loading && s.stopped !== true } : { dx: 1.6, dz: 0, drop: 0.6, on: false };
       if (first) arm.pose(arm.target.dx, arm.target.dz, arm.target.drop, arm.target.on);
       T.mine = mine;
@@ -516,7 +555,7 @@ class BayView {
     h.flow = new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.13, 10), new THREE.MeshBasicMaterial({ color: this.prodColor, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false })); this.scene.add(h.flow);
   }
   syncQueue() { // trucks waiting in the approach lane, nose to tail
-    const d = this.detail, n = Math.min(7, d.queue.length), P = this.P, x = (this.kind === 'gantry' ? this.bayX(1) - this.layout.W / 2 - 3.6 : this.bayX(0) - this.layout.W / 2 - 3.2);
+    const d = this.detail, n = Math.min(7, d.queue.length), P = this.P, x = this.kind === 'gantry' && this.queueX != null ? this.queueX : (this.kind === 'gantry' ? this.bayX(1) - this.layout.W / 2 - 3.6 : this.bayX(0) - this.layout.W / 2 - 3.2);
     while (this.queueTrucks.length > n) { const q = this.queueTrucks.pop(); this.scene.remove(q.api.group); q.L.el.remove(); this.labels = this.labels.filter(l => l !== q.L); }
     for (let i = 0; i < n; i++) {
       let q = this.queueTrucks[i]; const qt = d.queue[i];
@@ -524,9 +563,9 @@ class BayView {
       q.L.pos.set(x, 5.6, -this.layout.depth / 2 - 14 - i * 15.5); q.L.el.innerHTML = `<b>${esc(qt.plate)}</b><span>${qt.wait} min</span>`;
     }
   }
-  driveIn(T, x) { const g = T.api.group, from = -this.layout.depth / 2 - 22, t0 = performance.now(), dur = this.reduced ? 0 : 3200; g.position.set(x, 0, from); this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = from + (0 - from) * ease(k); return k < 1; }); }
-  driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { this.scene.remove(g); return false; } return true; }); }
-  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
+  driveIn(T, x) { const g = T.api.group, from = -((g.parent && g.parent.userData.depth) || this.layout.depth) / 2 - 22, t0 = performance.now(), dur = this.reduced ? 0 : 3200; g.position.set(x, 0, from); this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = from + (0 - from) * ease(k); return k < 1; }); }
+  driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { g.removeFromParent(); return false; } return true; }); }
+  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); if (this.kind === 'gantry' && this.bayG && this.bayG[i]) { const g = this.bayG[i]; g.updateWorldMatrix(true, false); return { pos: g.localToWorld(new THREE.Vector3(17, 15.5, 21)), look: g.localToWorld(new THREE.Vector3(-0.8, 2.0, -2.2)) }; } const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
   fly(to, dur = 1500, from) {
     if (!this.cam) return; if (this.reduced) dur = 0;
     if (!dur) { this.cam.position.copy(to.pos); this.ctl.target.copy(to.look); this.ctl.update(); return; }
@@ -634,7 +673,7 @@ const CSS = `
 .b3d-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:2px 0 0;font-size:12.5px}.b3d-dl dt{color:var(--ink3)}.b3d-dl dd{margin:0;text-align:right;color:inherit;font-weight:500;overflow-wrap:anywhere}
 .b3d-seals{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.b3d-seals .b3d-l{width:100%}.b3d-seals code{font-family:inherit;font-size:11.5px;padding:2px 7px;border-radius:6px;background:var(--line);color:var(--ink2)}
 .b3d-bays{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:99px;background:var(--panel);box-shadow:0 0 0 1px var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 32px);overflow-x:auto;scrollbar-width:none}
-.b3d-bays:empty{display:none}
+.b3d-bays:empty{display:none}@media (min-width:900px){.b3d-bays{max-width:calc(100vw - 560px)}}
 .b3d-bays button{flex:none;height:36px;min-width:44px;padding:0 14px;border:0;border-radius:99px;background:transparent;color:var(--ink2);font:inherit;font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:7px;cursor:pointer;transition:background-color .2s,color .2s}
 .b3d-bays button:hover{background:var(--line)}
 .b3d-bays button[aria-pressed="true"]{background:#f4f5f6;color:#0a0b0d}.b3d-light .b3d-bays button[aria-pressed="true"]{background:#171a20;color:#fff}

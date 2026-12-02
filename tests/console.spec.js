@@ -65,3 +65,11 @@ test('schematic tanks are reachable with the keyboard', async ({ page, context }
   const tank = page.locator('g[role="button"][aria-label^="T-01"]'); await tank.focus(); await page.keyboard.press('Enter');
   await expect(tank).toHaveAttribute('aria-pressed', 'true');
 });
+test('the 3D gantry builds from the real filling sheds', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'UPG', scope: 'terminal' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
+  const tile = page.locator('section[aria-label="Truck loading gantry"] button.op-tile').first(); await tile.scrollIntoViewIfNeeded(); await tile.click();
+  await expect(page.locator('.b3d canvas')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Filling shed B · 5 bays · 52 × 14 m/)).toBeAttached({ timeout: 15000 });
+  expect(errs).toEqual([]);
+});
