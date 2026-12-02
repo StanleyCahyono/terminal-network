@@ -499,7 +499,6 @@ class Component extends DCLogic {
     const termChange = !!p.terminalId && p.terminalId !== this.state.terminalId;
     if (['terminal', 'transfers', 'blending', 'schedule'].includes(screen)) p.scope = 'terminal';
     this.set({ screen, ...p, scopeOpen: false, searchOpen: false, searchExpanded: false, q: '' });
-    this.closeAlarms();
     // The page host is keyed by screen, so every page change fades/rises in. A different terminal also shows a brief
     // loading state first; the new page then crossfades in over the skeleton.
     if (termChange) {
