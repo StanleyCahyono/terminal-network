@@ -198,6 +198,8 @@ export function render(h, D, t, L, o) {
   });
   else L.bunds.forEach(b => {
     K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 16, fill: C.bund, stroke: C.bundBd, strokeWidth: 1.2 }));
+    // a bund drawn in two ranks: the step between the far rank and the near rank
+    if (b.split) K.push(h('line', { key: 'bundr-' + b.id, x1: b.x + 10, x2: b.x + b.w - 10, y1: b.split, y2: b.split, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
     const sx = b.x + 14, sy = b.row === 0 ? b.y + 14 : b.y + b.h - 14;
     K.push(h('g', { key: 'bundf-' + b.id, style: FINE }, h('rect', { x: b.x + 4, y: b.y + 4, width: b.w - 8, height: b.h - 8, rx: 12, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.7 }), h('rect', { x: sx - 5, y: sy - 5, width: 10, height: 10, rx: 2, fill: 'none', stroke: C.bundBd, strokeWidth: 0.9 }), h('path', { d: `M${sx - 3} ${sy - 3}l6 6m0 -6l-6 6`, stroke: C.bundBd, strokeWidth: 0.7 }), h('title', null, `Bund ${b.id} · sump and drain valve · sized for 110% of the largest tank`)));
     const ty = b.row === 0 ? b.y - 11 : b.y + b.h + 19;

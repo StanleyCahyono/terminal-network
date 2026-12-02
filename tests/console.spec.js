@@ -117,3 +117,50 @@ test('network map draws in 3D and presents the network full screen', async ({ pa
   await expect(page.getByRole('button', { name: 'Leave presentation' })).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+// Process view with many tanks (Pulau Sambu 36, Vopak 31): every tank drawn with its line to the headers, and at the
+// fitted zoom no tank label is cut short with an ellipsis.
+for (const [id, n] of [['SMB', 36], ['VPK', 31]]) {
+  test(`process view at ${id} draws all ${n} tanks with whole labels`, async ({ page, context }) => {
+    await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: id, scope: 'terminal' }); const errs = H.errors(page);
+    await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
+    await page.getByRole('button', { name: 'Process', exact: true }).click();
+    const svg = page.locator('svg[aria-label^="Illustrative"]'), tanks = svg.locator('g[role="button"][aria-label^="T-"]');
+    await expect(tanks).toHaveCount(n);
+    await expect(page.getByTitle('Fit to view')).toHaveText('Fit'); // the fitted view: the whole 1540-wide canvas
+    expect((await svg.getAttribute('viewBox')).split(' ')[2]).toBe('1540');
+    const texts = await tanks.evaluateAll(gs => gs.map(g => [...g.querySelectorAll('text')].map(t => t.textContent)));
+    expect(texts.flat().filter(s => s.includes('…'))).toEqual([]);
+    // each tank shows its id and its fill
+    expect(texts.every(ts => /^T-\d+$/.test(ts[0]) && ts.some(s => /^\d+%$/.test(s)))).toBe(true);
+    // and every tank has its own pipe run from the nozzle to the headers (three-point path from its nozzle)
+    const runs = await svg.evaluate(el => [...el.querySelectorAll('path')].filter(p => /^M[\d.]+ [\d.]+L[\d.]+ [\d.]+Q/.test(p.getAttribute('d') || '')).length);
+    expect(runs).toBeGreaterThanOrEqual(n);
+    expect(errs).toEqual([]);
+  });
+}
+test('network map terminals are buttons the keyboard can reach and select', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'section[aria-label="Network map"]');
+  await expect(page.locator('section[aria-label="Network map"] .nm3d canvas')).toBeVisible({ timeout: 20000 });
+  const labs = page.locator('button.nm3d-lab');
+  await expect(labs).toHaveCount(15);
+  // one focusable button per terminal, named for a screen reader
+  const names = await labs.evaluateAll(bs => bs.map(b => [b.getAttribute('aria-label'), b.tabIndex]));
+  expect(names.every(([nm, ti]) => /, \d+% full$/.test(nm) && ti === 0)).toBe(true);
+  await expect(page.getByRole('button', { name: /^Aviation Fuel Terminal Soekarno-Hatta, \d+% full$/ })).toBeAttached();
+  await expect(page.getByRole('button', { name: /^Vopak Terminal Jakarta, \d+% full$/ })).toBeAttached();
+  // both Jakarta neighbours show at the default view, without zooming
+  for (const id of ['CGK', 'VPK']) await expect(page.locator(`.nm3d-lab[data-id="${id}"]`)).toHaveAttribute('data-hide', 'false');
+  // Enter selects, as a click does: the map card shows that terminal
+  await page.locator('.nm3d-lab[data-id="CGK"]').focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('section[aria-label="Network map"] .nm-card')).toContainText('Aviation Fuel Terminal Soekarno-Hatta');
+  await expect(page.locator('.nm3d-lab[data-id="CGK"]')).toHaveAttribute('aria-pressed', 'true');
+  // the arrow keys walk west to east (DOM order), and Space selects too
+  const order = await labs.evaluateAll(bs => bs.map(b => b.dataset.id));
+  await page.keyboard.press('ArrowRight');
+  const next = await page.evaluate(() => document.activeElement && document.activeElement.dataset.id);
+  expect(order.indexOf(next)).toBe(order.indexOf('CGK') + 1);
+  await page.keyboard.press('Space');
+  await expect(page.locator(`.nm3d-lab[data-id="${next}"]`)).toHaveAttribute('aria-pressed', 'true');
+  expect(errs).toEqual([]);
+});

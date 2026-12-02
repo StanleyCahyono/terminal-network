@@ -72,7 +72,7 @@ Three.js scene in a full-screen overlay, the Tesla configurator idiom: dark stud
 
 ## 3D network map (netmap3d.js)
 
-The Network page's first panel: the archipelago as low extruded graphite land (light theme: white) on a flat sea that fades into the panel at the edges, a faint 5° graticule, ACES tone mapping and room-environment light. ISA-101 discipline: structure (pads, tank shells, pipelines, lanes, hulls) is grey; colour is only the accent blue of tank fill and selection, the product colour of live flows, and amber for a restricted terminal. Terminal pads shrink as the camera comes in and spread apart where sites crowd, with a fine leader to the true place. Labels are HTML chips (11.5px, 13px in Present). A map card (top right) repeats the selected terminal's fill as a 30px light numeral with one live sentence. **Present** follows the schematic's: full screen, 40px light figures under theme-aware scrims, a caption sentence, progress dots, a tour that glides terminal to terminal.
+The Network page's first panel: the archipelago as low extruded graphite land (light theme: white) on a flat sea that fades into the panel at the edges, a faint 5° graticule, ACES tone mapping and room-environment light. ISA-101 discipline: structure (pads, tank shells, pipelines, lanes, hulls) is grey; colour is only the accent blue of tank fill and selection, the product colour of live flows, and amber for a restricted terminal. Terminal pads shrink as the camera comes in and spread apart where sites crowd, with a fine leader to the true place. Labels are HTML chip buttons (11.5px, 13px in Present; 11px in crowded clusters) placed beside the pad, or out along a hairline leader into free space where pads crowd, never overlapping; the focused chip gets the accent focus ring. A map card (a bottom corner chosen with the camera fit so it covers no land or terminal) repeats the selected terminal's fill as a 30px light numeral with one live sentence. **Present** follows the schematic's: full screen, 40px light figures under theme-aware scrims, a caption sentence, progress dots, a tour that glides terminal to terminal.
 
 ## Insights (insights.js)
 
@@ -95,6 +95,7 @@ An operator overview mimic in the console's world, following the ISA-101 discipl
 - **Cinematic finish:** a soft accent light pools over the tank farm, and tank rims catch a highlight. Tanks moving product glow in their colour. On first load the tanks fade in one by one and the live routes draw themselves. **Present** mode puts the schematic full screen with 38–40px light figures under top and bottom scrims (black in dark, #f4f4f4 in light) and glides between areas.
 - **Progressive detail:** the fitted view stays calm. Instruments, closed valves, line sizes, piles and bund internals fade in from 130% zoom.
 - **Numerals:** tank fill is a large light numeral, with the rest of each tag quiet.
+- **Dense farms (Process):** beyond about nine tanks a row the tag turns compact and centred (id above the tank; %, product, then volume and status only where they fit whole, never an ellipsis). From about thirteen, each bund holds a far and a near rank separated by a dashed step, with 34–64px cylinders on one height scale for the whole farm; the far rank's line runs just outside the near rank's, so pipes never cross.
 
 ## Preserved
 

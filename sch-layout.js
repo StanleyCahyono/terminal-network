@@ -10,28 +10,50 @@ export function layout(D, t, opt = {}) {
   const maxNom = Math.max(...t.tanks.map(k => k.nominal));
   const ROW = [{ y0: 66, y1: 392 }, { y0: 486, y1: 804 }];
   const tanks = {}, bunds = [];
+  // How the farm reads at this tank count. Up to about ten tanks a row: one rank of tall cylinders with a four-line tag.
+  // Narrower slots: the same rank with a compact tag (id, %, product, then volume and status only where they fit).
+  // Narrower still: each bund holds two ranks, the near rank beside the pipe rack and the far rank stepped back behind it,
+  // with shorter cylinders; every row of a farm drawn this way uses the same height scale, so tank sizes still compare.
+  const BG = 26, PAD = 14, AV = TX1 - TX0;
+  const rowN = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0));
+  const slot1 = rowsB.map((row, ri) => rowN[ri] ? Math.min(150, (AV - BG * (row.length - 1) - PAD * 2 * row.length) / rowN[ri]) : 150);
+  const ranked = slot1.some(s => s < 56), compact = ranked || slot1.some(s => s < 72);
+  const TH0 = 34, TH1 = 30, ID_H = 25, TAG_H = 60, RANK_GAP = 6, TOP_M = 12; // heights: cylinder, id above it, tag below it (with the deep line)
+  // one width scale for a ranked farm, set by its narrowest slot
+  const slotOf = (row, ri) => { const two = ranked && rowN[ri] >= 6, nc = row.reduce((a, b) => a + (two ? Math.ceil(b.tanks.length / 2) : b.tanks.length), 0); return two ? Math.min(112, (AV - BG * (row.length - 1) - PAD * 2 * row.length) / nc) : slot1[ri]; };
+  const wRank = Math.min(64, ...rowsB.map((row, ri) => rowN[ri] ? slotOf(row, ri) - 26 : 64));
   rowsB.forEach((row, ri) => {
-    const n = row.reduce((a, b) => a + b.tanks.length, 0); if (!n) return;
-    const bg = 26, pad = 14;
-    const slot = Math.min(150, (TX1 - TX0 - bg * (row.length - 1) - pad * 2 * row.length) / n);
+    const n = rowN[ri]; if (!n) return;
     const { y0, y1 } = ROW[ri];
-    const wMax = Math.min(100, slot - 34);
-    const base = y1 - 92;
-    const rowW = n * slot + bg * (row.length - 1) + pad * 2 * row.length;
-    const wide = slot >= 128, tagDy = wide ? [0, 23, 40, 55] : [0, 22, 38, 53];
-    let x = TX0 + (TX1 - TX0 - rowW) / 2;
-    row.forEach(b => {
-      const ks = b.tanks.map(id => t.tanks.find(z => z.id === id));
-      const w = slot * ks.length + pad * 2;
-      bunds.push({ id: b.id, x, y: y0, w, h: y1 - y0, row: ri, codes: [...new Set(ks.map(k => D.prod(k.code).short))], nom: ks.reduce((a, k) => a + k.nominal, 0), n: ks.length });
+    const two = ranked && n >= 6, cols = row.map(b => two ? Math.ceil(b.tanks.length / 2) : b.tanks.length), nc = cols.reduce((a, c) => a + c, 0);
+    const slot = slotOf(row, ri);
+    const wMax = ranked ? wRank : Math.min(100, slot - (compact ? 26 : 34));
+    const rowW = nc * slot + BG * (row.length - 1) + PAD * 2 * row.length;
+    const wide = !compact && slot >= 128, tagDy = wide ? [0, 23, 40, 55] : [0, 22, 38, 53];
+    // rank bases: ranked farms stack (far, near) above the rack and (near, far) below it; single-rank rows sit by the rack
+    const baseA = y0 + TOP_M + ID_H + TH0 + TH1, baseB = baseA + TAG_H + RANK_GAP + ID_H + TH0 + TH1;
+    const nearBase = ranked ? (ri === 0 ? baseB : baseA) : y1 - 92, farBase = ri === 0 ? baseA : baseB;
+    let by0 = y0, by1 = y1;
+    if (ranked && !two) { if (ri === 0) by0 = nearBase - TH0 - TH1 - ID_H - TOP_M; else by1 = nearBase + TAG_H + 8; }
+    let x = TX0 + (AV - rowW) / 2;
+    row.forEach((b, bi) => {
+      const ks = b.tanks.map(id => t.tanks.find(z => z.id === id)), nUp = two ? Math.ceil(ks.length / 2) : ks.length;
+      const w = slot * cols[bi] + PAD * 2;
+      const split = two && ks.length > 1 ? baseA + TAG_H + RANK_GAP / 2 : null;
+      bunds.push({ id: b.id, x, y: by0, w, h: by1 - by0, row: ri, split, codes: [...new Set(ks.map(k => D.prod(k.code).short))], nom: ks.reduce((a, k) => a + k.nominal, 0), n: ks.length });
       ks.forEach((k, i) => {
-        const s0 = x + pad + slot * i, cx = s0 + slot / 2 - 4;
+        // the first half of the bund's tanks reads along the upper rank (far above the rack, near below it)
+        const upper = i < nUp, far = two && (ri === 0 ? upper : !upper), ci = upper ? i : i - nUp;
+        const s0 = x + PAD + slot * ci, cx = s0 + slot / 2 - 4, base = far ? farBase : nearBase;
         const f = Math.sqrt(k.nominal / maxNom);
-        const tw = Math.max(34, wMax * f), th = 64 + 70 * f;
-        const tagY = base + 22;
-        tanks[k.id] = { k, cx, tw, th, x0: cx - tw / 2, x1: cx + tw / 2, top: base - th, base, slot, s0, row: ri, gapX: s0 + slot - 2, nozX: cx + tw / 2, nozY: base - 9, tagY, tagW: slot - 14, wide, tagDy, frameB: tagY + tagDy[3] + 7 };
+        const tw = Math.max(ranked ? 24 : 34, wMax * f), th = ranked ? TH0 + TH1 * f : 64 + 70 * f;
+        // the near rank's line drops beside its own tank; the far rank's runs just outside it, past the near rank
+        const gapX = two ? s0 + slot - (far ? 2 : 6.5) : s0 + slot - 2;
+        const tagY = compact ? base + (ranked ? 22 : 24) : base + 22, cdy = ranked ? [0, 14, 27] : [0, 16, 31, 45];
+        tanks[k.id] = { k, cx, tw, th, x0: cx - tw / 2, x1: cx + tw / 2, top: base - th, base, slot, s0, row: ri, rank: two ? (far ? 'far' : 'near') : null, gapX, nozX: cx + tw / 2, nozY: base - 9,
+          tagY, tagW: slot - 14, labW: slot - 10, compact, ranked, idDy: ranked ? 16 : 22, wide, tagDy: compact ? cdy : tagDy, frameT: base - th - (ranked ? 30 : 40), frameB: compact ? base + (ranked ? TAG_H - 1 : 84) : tagY + tagDy[3] + 7 };
       });
-      x += w + bg;
+      x += w + BG;
     });
   });
   const eqs = D.equipment(t);
