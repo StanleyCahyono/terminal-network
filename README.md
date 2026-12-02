@@ -118,7 +118,13 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 - **Tanks:** standard volume, temperature, density and room to the high-high switch.
 - **Filters:** pressure drop against the change limit.
 
-Hydrant runs open a 3D apron view with aircraft on the stands, a hydrant dispenser on each fuelling stand, live uplift and flow, and the filter pressure drops.
+At the aviation fuel terminals, the hydrant panel draws the real airport. Each apron is a row with one mark per stand (fuelling, aircraft on stand, or vacant), and the hydrant main branches only to the aprons it serves; the others are refueller aprons:
+- **Soekarno-Hatta:** Terminal 1, 2 and 3 aprons on the hydrant; remote and cargo aprons by refueller.
+- **Juanda:** Apron A at Terminal 2 on the hydrant since 2024; Apron B and cargo by refueller.
+- **Ngurah Rai:** international and domestic aprons on the hydrant.
+- **Kualanamu:** contact stands 12–15 and 26–33 plus the remote stands on the hydrant; cargo by refueller.
+
+Terminals, apron and stand naming, hydrant coverage, dispenser fleets and supply routes follow public sources (Ngurah Rai is fed from Benoa port by pipeline; Kualanamu from the Pantai Labu tanker mooring). Stand counts marked "count est." are estimates; aircraft, uplifts and timing are simulated.
 
 Each terminal page reads like a monitoring screen: the schematic, then a **live operations** band, then the tank table.
 

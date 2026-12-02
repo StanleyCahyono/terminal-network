@@ -114,7 +114,8 @@ export function layout(D, t, opt = {}) {
   const outTop = t.truck ? { id: 'GTY', kind: 'gantry', x: OX, y: 74, w: OW, h: 262 } : null;
   const lowerKind = t.hydrant ? 'hydrant' : t.pipeOut ? 'pipeout' : t.shipOut ? 'ship' : null;
   let outBot = lowerKind ? { id: lowerKind === 'hydrant' ? 'HYD' : lowerKind === 'pipeout' ? 'PL-OUT' : 'SHIP', kind: lowerKind, x: OX, y: 560, w: OW, h: 150 } : null;
-  let top = outTop; if (!top && outBot) { top = { ...outBot, y: 74, h: lowerKind === 'hydrant' ? 330 : 200 }; outBot = null; }
+  const nAp = lowerKind === 'hydrant' && D.AIRPORTS && D.AIRPORTS[t.id] ? D.AIRPORTS[t.id].aprons.length : 0;
+  let top = outTop; if (!top && outBot) { top = { ...outBot, y: 74, h: lowerKind === 'hydrant' ? 214 + nAp * 56 + 26 : 200 }; outBot = null; }
   const blend = !!t.blend;
   const half = Math.ceil(pumps.length / 2);
   const pr = pumps.map((p, i) => {
@@ -523,22 +524,31 @@ export function render(h, D, t, L, o) {
       const e = eqById('HYD'), pr = rd(e, 'Hydrant pressure'), kids = [];
       const htr = D.TRANSFERS.filter(x => x.term === t.id && x.node === 'hydrant' && x.state === 'In progress'), act = htr.length > 0, hcol = act ? D.prod(htr[0].code).color : null, hq = htr.reduce((a2, x) => a2 + (x.flow || 0), 0);
       kids.push(h('text', { key: 'lab', x: n.x, y: n.y - 9, fontFamily: SANS, fontSize: 11.5, fontWeight: 500, fill: C.mute }, 'Filtration and hydrant'));
-      const iy = n.y + 30, oy = n.y + 136, f1 = n.x + 24, f2 = n.x + 74, mfx = n.x + 128, lx0 = n.x + 20, ly0 = n.y + 212, lw = n.w - 40, lh = n.h - 238, fx = n.x + 196;
+      const iy = n.y + 30, oy = n.y + 136, f1 = n.x + 24, f2 = n.x + 74, mfx = n.x + 128;
       const run = (key, pp) => { kids.push(h('path', { key, d: rpath(pp, 6), fill: 'none', stroke: act ? hcol : C.head, strokeWidth: act ? 2.6 : 2, strokeLinecap: 'round', strokeLinejoin: 'round' })); if (act) kids.push(h('path', { key: key + 'f', d: rpath(pp, 6), fill: 'none', stroke: C.pulse, strokeWidth: 1, strokeDasharray: '1 11', opacity: 0.7, style: { animation: 'tnflow 1.1s linear infinite' } })); };
       run('ih', [[n.x, iy], [f1 + 11, iy], [f1 + 11, iy + 14]]);
       kids.push(h('path', { key: 'ih2', d: rpath([[f1 + 11, iy], [f2 + 11, iy], [f2 + 11, iy + 14]], 6), fill: 'none', stroke: C.head, strokeWidth: 2, strokeLinecap: 'round' }));
       kids.push(h('path', { key: 'oh2', d: rpath([[f2 + 11, oy - 18], [f2 + 11, oy], [f1 + 11, oy]], 6), fill: 'none', stroke: C.head, strokeWidth: 2, strokeLinecap: 'round' }));
       run('oh', [[f1 + 11, oy - 18], [f1 + 11, oy], [mfx + 9, oy], [mfx + 9, oy - 8]]);
-      run('mf', [[mfx + 9, oy - 44], [mfx + 9, oy - 58], [fx, oy - 58], [fx, ly0]]);
-      kids.push(h('rect', { key: 'loop', x: lx0, y: ly0, width: lw, height: lh, rx: 24, fill: 'none', stroke: act ? hcol : C.head, strokeWidth: act ? 3 : 2.4 }));
-      if (act) kids.push(h('rect', { key: 'loopf', x: lx0, y: ly0, width: lw, height: lh, rx: 24, fill: 'none', stroke: C.pulse, strokeWidth: 1, strokeDasharray: '1 11', opacity: 0.6, style: { animation: 'tnflow 1.6s linear infinite' } }));
-      const stands = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3'];
-      stands.forEach((s2, i) => { const side = i < 3 ? 0 : 1, j = i % 3, sx = lx0 + 26 + j * ((lw - 52) / 2) - (side ? 0 : 14), sy = side ? ly0 + lh : ly0, on = act && (i + t.id.length) % 3 === 0;
-        kids.push(h('circle', { key: 'pv' + i, cx: sx, cy: sy, r: 5, fill: on ? hcol : C.eq, stroke: on ? hcol : C.eqBd, strokeWidth: 1.2 }));
-        kids.push(h('text', { key: 'pt' + i, x: sx, y: side ? sy + 19 : sy - 10, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: on ? C.txt : C.faint }, s2)); });
-      kids.push(h('text', { key: 'hp', x: lx0 + lw / 2, y: ly0 + lh / 2 + 2, textAnchor: 'middle', fontFamily: SANS, fontSize: 20, fontWeight: 300, fill: C.txt }, pr != null ? `${D.fmt(pr, 1)} bar` : '—'));
-      kids.push(h('text', { key: 'hpl', x: lx0 + lw / 2, y: ly0 + lh / 2 + 18, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fill: C.mute }, act ? `Hydrant loop · ${D.fmt(hq)} kL/h to stands` : 'Hydrant loop · no fuelling'));
-      
+      // the airport side: every apron of the real airport as a row, one mark per stand; the hydrant main branches only to the
+      // aprons it serves (the others are fuelled by refuellers). Marks: fuelling (product colour), aircraft on stand, vacant.
+      const HD = D.hydrantDetail ? D.hydrantDetail(t) : null, aps = HD ? HD.aprons : [], ry0 = n.y + 214, rowH = 56, mx = n.x + n.w - 16, hydRows = aps.map((a2, i) => a2.hyd ? i : -1).filter(i => i >= 0), lastHyd = hydRows.length ? hydRows[hydRows.length - 1] : 0;
+      run('mf', [[mfx + 9, oy - 44], [mfx + 9, oy - 58], [mx, oy - 58], [mx, ry0 + lastHyd * rowH + 25]]);
+      kids.push(h('text', { key: 'hp', x: mx - 4, y: n.y + 38, textAnchor: 'end', fontFamily: SANS, fontSize: 21, fontWeight: 300, letterSpacing: '-0.03em', fill: C.txt }, pr != null ? `${D.fmt(pr, 1)} bar` : '—'));
+      kids.push(h('text', { key: 'hpl', x: mx - 4, y: n.y + 53, textAnchor: 'end', fontFamily: SANS, fontSize: 10.5, fill: C.mute }, 'Hydrant pressure'));
+      kids.push(h('text', { key: 'hq', x: mx - 4, y: n.y + 67, textAnchor: 'end', fontFamily: SANS, fontSize: 10.5, fill: act ? C.txt : C.faint }, act ? `${D.fmt(hq)} kL/h` : 'No flow'));
+      if (HD) kids.push(h('text', { key: 'apl', x: n.x + 14, y: ry0 - 14, fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: C.mute }, clip(`${HD.airport.name} · ${HD.airport.icao}`, n.w - 28, 11, 500)));
+      aps.forEach((ap, i) => {
+        const y = ry0 + i * rowH, fu = ap.stands.filter(x => x.fuel).length, occ = ap.stands.filter(x => x.occupied).length, x0 = n.x + 14, x1 = mx - 12, step = Math.min(7.5, (x1 - x0) / ap.stands.length), tw = Math.max(1.8, step - 1.8), ty = y + 18;
+        kids.push(h('text', { key: 'an' + i, x: x0, y: y + 10, fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: C.txt }, clip(ap.name, n.w - 96, 11, 500)));
+        kids.push(h('text', { key: 'ac' + i, x: x1 + 4, y: y + 10, textAnchor: 'end', fontFamily: SANS, fontSize: 10.5, fill: fu ? C.txt : C.mute }, ap.hyd ? `${fu} / ${ap.stands.length}` : `${ap.stands.length}`));
+        if (ap.hyd) kids.push(h('path', { key: 'ab' + i, d: `M${mx} ${ty + 5}H${x1 + 2}`, stroke: fu ? hcol || C.head : C.head, strokeWidth: fu ? 2.4 : 2, strokeLinecap: 'round' }));
+        ap.stands.forEach((st, j) => { const cx3 = x0 + j * step, col = st.fuel ? (hcol || C.sel) : st.occupied ? (ap.hyd ? C.mute : C.faint) : null;
+          kids.push(h('rect', { key: 's' + i + '-' + j, x: cx3, y: ty, width: tw, height: 10, rx: Math.min(1.5, tw / 2), fill: col || 'none', stroke: col ? 'none' : C.eqBd, strokeWidth: 0.7, strokeDasharray: ap.hyd ? undefined : '1.5 1.5' }, h('title', null, `Stand ${st.id} · ${st.occupied ? `${st.reg} · ${st.cat} · ` : ''}${st.state}${st.fuel ? ` · ${D.fmt(st.rate)} L/min` : ''}`))); });
+        kids.push(h('text', { key: 'as' + i, x: x0, y: ty + 23, fontFamily: SANS, fontSize: 10, fill: C.faint }, clip(`${ap.hyd ? 'Hydrant' : 'Refuellers'} · ${occ} occupied${ap.est ? ' · count est.' : ''}`, n.w - 28, 10)));
+        if (fu) kids.push(h('g', { key: 'ad' + i, style: DEEP }, ...ap.stands.map((st, j) => st.fuel ? micro('m' + j, x0 + j * step + tw / 2, ty - 2, st.id, { textAnchor: 'middle', fontSize: 5.6, fill: C.txt }) : null).filter(Boolean)));
+      });
+      if (HD) kids.push(h('text', { key: 'apt', x: n.x + 14, y: n.y + n.h - 10, fontFamily: SANS, fontSize: 10, fill: C.faint }, clip(`${HD.fuelling.length} stands fuelling · ${HD.dispUsed} of ${HD.airport.dispensers} dispensers · ${HD.refuelling} by refueller`, n.w - 28, 10)));
       box(n, kids, 'Hydrant network supply');
       ['FWS-1', 'FWS-2'].forEach((id, i) => { const f = eqById(id); if (!f) return; const fxx = i ? f2 : f1, fy = iy + 14, dp = rd(f, 'Differential pressure'), on = f.status === 'Running';
         late.push(G(id, [h('rect', { key: 'v', x: fxx, y: fy, width: 22, height: oy - 18 - fy, rx: 11, fill: C.eq, style: eqSt(id) }),
@@ -631,7 +641,7 @@ export function render(h, D, t, L, o) {
     const flow = tr.state === 'In progress' && (tr.flow ?? tr.lastFlow) ? `${D.fmt(tr.flow ?? tr.lastFlow)} kL/h` : tr.state;
     const txt = `${tr.id.replace(/^(TRF|BLD)-[A-Z]+-/, '')} · ${flow}`, tw = textW(txt, 10.5, 500) + 24, th = 18;
     for (const g of segs) { const bx3 = [g.x - tw / 2, g.y - th / 2, g.x + tw / 2, g.y + th / 2]; if (hit(bx3)) continue; boxes.push(bx3);
-      const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color, can = o.on3d && (tr.node === 'gantry' || tr.node === 'hydrant' || tr.type === 'Road receipt' || tr.marine);
+      const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color, can = o.on3d && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine);
       top.push(h('g', { key: 'tag-' + tr.id, style: { cursor: can ? 'pointer' : 'default', ...FADE_IN }, onClick: can ? ev => { ev.stopPropagation(); o.on3d(tr.id); } : undefined },
         h('rect', { x: bx3[0], y: bx3[1], width: tw, height: th, rx: th / 2, fill: C.eq, stroke: sel ? C.sel : tr.state === 'Paused' ? C.pause : col, strokeWidth: sel ? 1.6 : 1.1 }),
         h('circle', { cx: bx3[0] + 10, cy: g.y, r: 3.4, fill: col }),

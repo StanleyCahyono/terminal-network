@@ -81,9 +81,9 @@ const TDEF = [
   { id: 'PLJ', name: 'Integrated Terminal Palembang', short: 'IT Palembang', area: 'Palembang, Sumatera Selatan', tz: 'WIB', lat: -3.0003, lon: 104.8262, kind: 'Fuel terminal', marine: ['River berth 1'], blend: { mode: 'Batch', products: ['R92', 'R95', 'R98'] }, truck: 6, upd: 0.7, spec: 'R90:20,R90:20,R92:20,R98:5|R92:20,R92:20,R95:10,R95:10|HOMC:10,NAP:10,B40:15,B40:15' },
   { id: 'PNJ', name: 'Integrated Terminal Panjang', short: 'IT Panjang', area: 'Panjang, Bandar Lampung, Lampung', tz: 'WIB', lat: -5.4679, lon: 105.3197, kind: 'Fuel terminal', marine: ['Berth 1'], blend: { mode: 'Inline', products: ['B40'] }, truck: 4, upd: 0.5, spec: 'R92:15,R92:15,R92:15|R90:15,R90:15,B0:10|B40:20,B40:20,B40:20|FAME:6' },
   { id: 'JUA', name: 'Aviation Fuel Terminal Juanda', short: 'AFT Juanda', area: 'Sidoarjo, Jawa Timur', tz: 'WIB', lat: -7.3798, lon: 112.7873, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline from IT Surabaya', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.4, spec: 'J2:3,J2:3|J2:3,J2:3,J53:3,HEFA:2' },
-  { id: 'CGK', name: 'Aviation Fuel Terminal Soekarno-Hatta', short: 'AFT Soekarno-Hatta', area: 'Tangerang, Banten', tz: 'WIB', lat: -6.1192, lon: 106.6667, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline receipt', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.7, spec: 'J2:8,J2:8,J2:8|J2:8,J53:8,J53:8,HEFA:3' },
-  { id: 'DPS', name: 'Aviation Fuel Terminal Ngurah Rai', short: 'AFT Ngurah Rai', area: 'Badung, Bali', tz: 'WITA', lat: -8.7467, lon: 115.17, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline receipt', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.9, spec: 'J2:5,J2:5,J2:5|J53:5,J53:5,HEFA:2' },
-  { id: 'KNO', name: 'Aviation Fuel Terminal Kualanamu', short: 'AFT Kualanamu', area: 'Deli Serdang, Sumatera Utara', tz: 'WIB', lat: 3.6433, lon: 98.885, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Road receipt', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.6, spec: 'J2:4,J2:4|J2:4,J2:4,J53:4,HEFA:2' },
+  { id: 'CGK', name: 'Aviation Fuel Terminal Soekarno-Hatta', short: 'AFT Soekarno-Hatta', area: 'Tangerang, Banten', tz: 'WIB', lat: -6.1192, lon: 106.6667, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline from the coastal receiving terminal', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.7, spec: 'J2:8,J2:8,J2:8|J2:8,J53:8,J53:8,HEFA:3' },
+  { id: 'DPS', name: 'Aviation Fuel Terminal Ngurah Rai', short: 'AFT Ngurah Rai', area: 'Badung, Bali', tz: 'WITA', lat: -8.7467, lon: 115.17, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline from Benoa port', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.9, spec: 'J2:4,J2:4,J2:4|J53:3.3,J53:3,J53:3,J2:3,HEFA:1.5' },
+  { id: 'KNO', name: 'Aviation Fuel Terminal Kualanamu', short: 'AFT Kualanamu', area: 'Deli Serdang, Sumatera Utara', tz: 'WIB', lat: 3.6433, lon: 98.885, kind: 'Aviation fuel terminal', marine: null, pipeIn: 'Pipeline from the Pantai Labu tanker mooring', hydrant: true, blend: { mode: 'Batch', products: ['J53'] }, alt: ['J53'], truck: 0, upd: 0.6, spec: 'J2:4,J2:4,J2:4|J53:3.5,J53:3.5,HEFA:1.5' },
   { id: 'BLG', name: 'Integrated Terminal Balongan', short: 'IT Balongan', area: 'Indramayu, Jawa Barat', tz: 'WIB', lat: -6.3832, lon: 108.382, kind: 'Strategic aviation storage', marine: ['Berth 1'], blend: { mode: 'Batch', products: ['J2', 'J53'] }, pipeOut: 'Pipeline to AFT Soekarno-Hatta', truck: 0, upd: 0.5, spec: 'J2:20,J2:20,J2:20|J53:20,J53:20,HEFA:5|JFC:20,JFC:20' },
   { id: 'VPK', name: 'Vopak Terminal Jakarta', short: 'Vopak Jakarta', area: 'Tanjung Priok, Jakarta Utara', tz: 'WIB', lat: -6.0982, lon: 106.8805, kind: 'Third-party storage', marine: ['Berth 1', 'Berth 2', 'Berth 3'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 6, upd: 0.8, spec: 'R92:20,R92:20,R92:20,R92:20|R95:10,R95:10,R98:10,R98:10|B0:20,B0:20,B0:20,B40:20|J2:15,J2:15,FAME:8' },
 ];
@@ -1256,19 +1256,48 @@ export function truckPerformance(t) {
   return { tat: Math.round(wait + load + gate), wait: Math.round(wait), load: Math.round(load), gate, util, busyNow: g.busy, trucksH: g.trucksH, today: loaded, queue: g.queue, hourly, rejects: reasons, rejected: reasons.reduce((a, x) => a + x.n, 0), dos: { issued, loaded, pending } };
 }
 
-// ── Hydrant apron: aircraft on the stands served by this terminal, a hydrant dispenser on each fuelling stand ──
-// Uplifts, registrations and timing are simulated: a stand turns an aircraft about every 90 minutes.
+// ── Airports served by the aviation fuel terminals ──
+// Terminals, aprons, stand naming and which aprons the hydrant serves follow public sources (operator and Pertamina
+// statements, AIP extracts, press); stand counts marked est. are estimates. Uplifts, registrations and timing are simulated.
+export const AIRPORTS = {
+  CGK: { name: 'Soekarno-Hatta International', icao: 'WIII', hydrant: 'SHAFTHI hydrant installation', wide: 0.13, dispensers: 24, refuellers: 30, note: 'Hydrant to Terminals 1, 2 and 3; remote and cargo stands by refueller',
+    aprons: [{ name: 'Terminal 1 apron', hyd: true, stands: [['A', 1, 9], ['B', 1, 9], ['C', 1, 9]], est: true }, { name: 'Terminal 2 apron', hyd: true, stands: [['D', 1, 11], ['E', 1, 11], ['F', 1, 9]], est: true }, { name: 'Terminal 3 apron', hyd: true, stands: [['G', 15, 57]] }, { name: 'Remote apron', hyd: false, stands: [['R', 1, 24]], est: true }, { name: 'Cargo apron', hyd: false, stands: [['K', 1, 12]], est: true }] },
+  JUA: { name: 'Juanda International', icao: 'WARR', hydrant: 'Hydrant system (since Aug 2024)', wide: 0.06, dispensers: 7, refuellers: 9, note: 'Hydrant on Apron A (Terminal 2); Apron B and the cargo apron by refueller',
+    aprons: [{ name: 'Apron A · Terminal 2', hyd: true, stands: [['A', 1, 14]] }, { name: 'Apron B · Terminal 1', hyd: false, stands: [['B', 1, 30]] }, { name: 'Apron C · cargo', hyd: false, stands: [['C', 1, 7]] }] },
+  DPS: { name: 'I Gusti Ngurah Rai International', icao: 'WADD', hydrant: 'Hydrant system', wide: 0.2, dispensers: 14, refuellers: 9, note: 'Supplied from Manggis by tanker to Benoa, then 8 km of pipeline at 400 kL/h',
+    aprons: [{ name: 'International apron', hyd: true, stands: [['I', 1, 26]], est: true }, { name: 'Domestic apron', hyd: true, stands: [['D', 1, 22]], est: true }, { name: 'West and east aprons', hyd: false, stands: [['W', 1, 16]], est: true }] },
+  KNO: { name: 'Kualanamu International', icao: 'WIMM', hydrant: 'Hydrant system', wide: 0.05, dispensers: 6, refuellers: 6, note: 'Tankers moor off Pantai Labu and pump ashore through about 5 km of pipeline',
+    aprons: [{ name: 'Contact stands 12–15 (widebody)', hyd: true, stands: [['', 12, 15]], wideOnly: true }, { name: 'Contact stands 26–33', hyd: true, stands: [['', 26, 33]] }, { name: 'Remote stands', hyd: true, stands: [['R', 1, 16]], est: true }, { name: 'Cargo apron', hyd: false, stands: [['C', 1, 6]] }] },
+};
+const standIds = ap => ap.stands.flatMap(([p, a, b]) => Array.from({ length: b - a + 1 }, (_, i) => p + (a + i)));
+// Every stand turns an aircraft on its own seeded cycle; hydrant-apron aircraft are fuelled by hydrant dispensers,
+// the rest by refuellers. The live hydrant flow decides how many dispensers are pumping at this moment.
 export function hydrantDetail(t) {
+  const A = AIRPORTS[t.id]; if (!A) return null;
   const trs = TRANSFERS.filter(x => x.term === t.id && x.node === 'hydrant' && x.active), flow = trs.filter(x => x.state === 'In progress').reduce((a, x) => a + (x.flow || 0), 0);
   const eq = equipment(t), rd = (id, k) => { const e = eq.find(x => x.id === id), r = e && e.readings.find(x => x.k === k); return r ? r.v : null; };
-  const code = (trs[0] && trs[0].code) || 'J2', nFuel = flow > 0 ? Math.max(1, Math.min(3, Math.round(flow / 260))) : 0, cyc = 90;
-  const stands = ['A1', 'A2', 'A3'].map((id, i) => {
-    const turn = Math.floor((NOW + i * 31) / cyc), ph = ((NOW + i * 31) % cyc) / cyc, r = seeded(`stand:${t.id}:${id}:${turn}`);
-    const reg = 'PK-' + String.fromCharCode(65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26)), cat = r() < 0.75 ? 'Narrow-body' : 'Regional turboprop';
-    const uplift = Math.round((cat === 'Narrow-body' ? 7 + r() * 13 : 2 + r() * 3) * 10) * 100, fuel = i < nFuel && ph > 0.18 && ph < 0.78;
-    const rate = fuel ? Math.round(flow * 1000 / 60 / nFuel) : 0, delivered = ph <= 0.18 ? 0 : ph >= 0.78 ? uplift : Math.min(uplift, Math.round(uplift * (ph - 0.18) / 0.5));
-    const state = ph < 0.18 ? 'On blocks, dispenser connecting' : fuel ? (delivered >= uplift ? 'Uplift complete' : 'Fuelling') : ph < 0.78 ? 'Waiting for dispenser' : 'Fuelling complete, documents signed';
-    return { id, reg, cat, uplift, delivered, rate, fuel: fuel && delivered < uplift, state, dispenser: 'HD-0' + (i + 1), pit: 'PV-' + id, len: cat === 'Narrow-body' ? 36 + r() * 6 : 24 + r() * 3, dens: +(796 + r() * 8).toFixed(1), temp: +(29 + r() * 3).toFixed(1) };
+  const code = (trs[0] && trs[0].code) || 'J2';
+  let budget = flow * 1000 / 60, dsp = 0; // L/min the hydrant is delivering, shared out to stands that are fuelling
+  const aprons = A.aprons.map((ap, ai) => {
+    const stands = standIds(ap).map((id, si) => {
+      const cyc = 70 + (hashStr(t.id + id) % 50), off = hashStr(id + t.id) % cyc, turn = Math.floor((NOW + off) / cyc), ph = ((NOW + off) % cyc) / cyc, r = seeded(`stand:${t.id}:${id}:${turn}`);
+      const occupied = r() < (ap.hyd ? 0.72 : 0.55), wide = ap.wideOnly || r() < A.wide, cat = wide ? 'Widebody' : r() < 0.82 ? 'Narrow-body' : 'Regional turboprop';
+      const reg = 'PK-' + String.fromCharCode(65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26));
+      const uplift = Math.round((wide ? 28 + r() * 60 : cat === 'Narrow-body' ? 7 + r() * 13 : 2 + r() * 3) * 10) * 100, want = wide ? 2500 + r() * 1500 : cat === 'Narrow-body' ? 1000 + r() * 500 : 450 + r() * 250;
+      const inWin = occupied && ph > 0.2 && ph < 0.75;
+      return { id, apron: ap.name, hyd: ap.hyd, occupied, reg, cat, wide, uplift, want: Math.round(want), ph, inWin, len: wide ? 58 + r() * 12 : cat === 'Narrow-body' ? 36 + r() * 6 : 25 + r() * 2, dens: +(796 + r() * 8).toFixed(1), temp: +(29 + r() * 3).toFixed(1) };
+    });
+    return { name: ap.name, hyd: ap.hyd, est: !!ap.est, stands };
   });
-  return { flow, press: rd('HYD', 'Hydrant pressure'), code, prod: prod(code), stands, fws1: rd('FWS-1', 'Differential pressure'), fws2: rd('FWS-2', 'Differential pressure'), mf: rd('MF-1', 'Differential pressure'), trs };
+  // hydrant dispensers go to the stands in their fuelling window, as far as the live flow and the fleet allow
+  aprons.forEach(ap => ap.stands.forEach(st => {
+    let rate = 0;
+    if (st.inWin && st.hyd && dsp < A.dispensers && budget >= st.want * 0.6) { rate = Math.min(st.want, budget); budget -= rate; dsp++; }
+    const fuel = rate > 0, delivered = !st.occupied ? 0 : st.ph <= 0.2 ? 0 : st.ph >= 0.75 ? st.uplift : Math.min(st.uplift, Math.round(st.uplift * (st.ph - 0.2) / 0.55));
+    Object.assign(st, { rate: Math.round(rate), fuel, delivered, dispenser: fuel ? `HD-${String(1 + (hashStr(st.id) % A.dispensers)).padStart(2, '0')}` : null, pit: `PV-${st.id}`,
+      state: !st.occupied ? 'Vacant' : st.ph < 0.2 ? 'On blocks' : fuel ? 'Fuelling' : st.ph < 0.75 ? (st.hyd ? 'Waiting for a dispenser' : 'Refueller fuelling') : 'Uplift complete' });
+  }));
+  const all = aprons.flatMap(a => a.stands), fuelling = all.filter(s => s.fuel);
+  return { airport: A, flow, press: rd('HYD', 'Hydrant pressure'), code, prod: prod(code), aprons, stands: all, fuelling, occupied: all.filter(s => s.occupied).length, dispUsed: fuelling.length,
+    refuelling: all.filter(s => s.state === 'Refueller fuelling').length, fws1: rd('FWS-1', 'Differential pressure'), fws2: rd('FWS-2', 'Differential pressure'), mf: rd('MF-1', 'Differential pressure'), trs };
 }
