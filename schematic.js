@@ -179,6 +179,7 @@ export function render(h, D, t, L, o) {
   cached('B', () => {
   const bundTitles = [];
   if (plan) (L.planBunds || []).forEach(b => {
+    if (b.hull) return; // true layouts show the tanks as they stand, without drawn bund groupings
     // bund wall (double line for its thickness), low intermediate walls between tank pairs, stair crossings on the road side
     if (b.hull) { const d = 'M' + b.hull.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z'; K.push(h('path', { key: 'bund-' + b.id, d, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4, strokeLinejoin: 'round' }), h('path', { key: 'bundi-' + b.id, d, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.8, transform: `translate(${b.x + b.w / 2} ${b.y + b.h / 2}) scale(${((b.w - 7) / b.w).toFixed(4)} ${((b.h - 7) / b.h).toFixed(4)}) translate(${-(b.x + b.w / 2)} ${-(b.y + b.h / 2)})` })); }
     else { K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4 }));
