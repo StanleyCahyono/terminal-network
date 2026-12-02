@@ -11,7 +11,7 @@ import { makeTanker, makeWater, seededRng } from './ship3d.js?v=9';
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }
 export function closeBay3D() { if (OPEN) OPEN.close(); }
-export function kindOf(tr) { if (!tr) return null; if (tr.node === 'gantry') return 'gantry'; if (tr.node === 'hydrant') return 'hydrant'; if (tr.type === 'Road receipt') return 'unload'; if (tr.type === 'Ship-to-shore') return 'jetty'; return null; }
+export function kindOf(tr) { if (!tr) return null; if (tr.node === 'gantry') return 'gantry'; if (tr.type === 'Road receipt') return 'unload'; if (tr.type === 'Ship-to-shore') return 'jetty'; return null; }
 
 // ── small helpers ──────────────────────────────────────────────────────────────
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -189,7 +189,7 @@ class BayView {
       <aside class="b3d-left"></aside><aside class="b3d-right"></aside>
       <nav class="b3d-bays" aria-label="Choose a bay"></nav><div class="b3d-hint"></div>`;
     document.body.appendChild(r);
-    r.querySelector('.b3d-hint').textContent = this.kind === 'jetty' || this.kind === 'hydrant' ? 'Drag to orbit · scroll to zoom' : 'Drag to orbit · scroll to zoom · click a truck';
+    r.querySelector('.b3d-hint').textContent = this.kind === 'jetty' ? 'Drag to orbit · scroll to zoom' : 'Drag to orbit · scroll to zoom · click a truck';
     this.q = s => r.querySelector(s);
     this.q('.b3d-x').addEventListener('click', () => this.close());
     this.onKey = e => { if (e.key === 'Escape') { e.preventDefault(); this.close(); } };
@@ -220,7 +220,7 @@ class BayView {
     this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
     this.onResize();
     window.addEventListener('resize', this.onResize);
-    if (this.kind === 'gantry') this.buildGantry(); else if (this.kind === 'unload') this.buildUnload(); else if (this.kind === 'hydrant') this.buildHydrant(); else this.buildJetty();
+    if (this.kind === 'gantry') this.buildGantry(); else if (this.kind === 'unload') this.buildUnload(); else this.buildJetty();
   }
   mat(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: o.r ?? 0.7, metalness: o.m ?? 0.2, ...(o.e ? { emissive: o.e, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.t ? { transparent: true, opacity: o.t } : {}) }); }
   box(w, h, d, m, x, y, z, parent = this.scene, shadow = true) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = shadow; b.receiveShadow = true; parent.add(b); return b; }
@@ -397,87 +397,11 @@ class BayView {
   }
   poseMLA(connected, on) { (this.mlas || [this.mla]).forEach(a => this.poseArm(a, connected && a.target ? a.target : null, a.role === 'live' && on)); }
 
-  // Apron: three stands served by the hydrant, an aircraft on each, a hydrant dispenser on the fuelling stands
-  buildHydrant() {
-    const P = this.P, sc = this.scene, xs = [-46, 0, 46];
-    this.standX = { A1: xs[0], A2: xs[1], A3: xs[2] }; this.stands = {};
-    const paint = this.mat(P.light ? 0xc9a227 : 0xb8962a, { r: 0.8, m: 0 }), conc = this.mat(P.light ? 0xb9bcc1 : 0x24272b, { r: 0.92, m: 0 });
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(170, 110), conc); apron.rotation.x = -Math.PI / 2; apron.position.set(0, 0.01, 4); apron.receiveShadow = true; sc.add(apron);
-    // terminal building with its glazing band, and the service road behind the stands
-    this.box(176, 9, 10, this.mat(P.light ? 0xdfe2e6 : 0x2b2f34, { r: 0.6, m: 0.2 }), 0, 4.5, -44); this.box(176, 2.2, 0.3, this.mat(0x9fc3e8, { e: 0x5f87f2, ei: P.light ? 0.15 : 0.35, r: 0.2, m: 0.6 }), 0, 6.2, -38.9, sc, false);
-    xs.forEach((x, i) => { const lead = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 60), paint); lead.rotation.x = -Math.PI / 2; lead.position.set(x, 0.02, 0); sc.add(lead);
-      this.paint(['A1', 'A2', 'A3'][i], 6, 3, x - 5, -30, 0, 0.7); });
-    // hydrant main under the apron (dashed in the product colour) with a pit valve on every stand
-    const hm = this.mat(this.prodColor, { e: this.prodColor, ei: 0.25, t: 0.55 }); for (let x = -84; x < 84; x += 4) this.box(2.2, 0.03, 0.4, hm, x, 0.03, 9, sc, false);
-    xs.forEach(x => { this.box(1.4, 0.08, 1.4, this.mat(0x15171a, { m: 0.6, r: 0.4 }), x + 10, 0.05, 9, sc, false); });
-    this.hydL = this.label('b3d-tag', 'Hydrant main'); this.hydL.pos.set(-70, 1.5, 9);
-    this.home = { pos: new THREE.Vector3(0, 52, 96), look: new THREE.Vector3(0, 0, 0) };
-  }
-  makeAircraft(len, turbo) {
-    const P = this.P, g = new THREE.Group(), r = turbo ? 1.35 : 1.9, body = this.mat(P.light ? 0xf6f7f8 : 0xe9ebee, { r: 0.35, m: 0.15 }), grey = this.mat(0x8c929a, { r: 0.4, m: 0.5 }), dark = this.mat(0x1a1c1f, { r: 0.3, m: 0.3 });
-    const fl = len * 0.7, fus = new THREE.Mesh(new THREE.CylinderGeometry(r, r, fl, 28), body); fus.rotation.x = Math.PI / 2; fus.position.set(0, r + 1.6, 0); fus.castShadow = true; g.add(fus);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), body); nose.scale.set(1, 1, 1.9); nose.position.set(0, r + 1.6, -fl / 2); nose.castShadow = true; g.add(nose);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(r, len * 0.24, 24), body); tail.rotation.x = Math.PI / 2; tail.position.set(0, r + 1.9, fl / 2 + len * 0.12); tail.castShadow = true; g.add(tail);
-    [-1, 1].forEach(sd => { const win = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, fl * 0.84), dark); win.position.set(sd * r * 0.905, r + 1.6 + r * 0.4, -0.6); win.rotation.z = -sd * 0.42; g.add(win); });
-    const span = turbo ? len * 1.1 : len * 1.0, sweep = turbo ? 0 : 0.42, wy = turbo ? 2 * r + 1.5 : 1.9;
-    const plan = (root, tip, half, back, th) => { const sh = new THREE.Shape(); sh.moveTo(0, -root / 2); sh.lineTo(half, -root / 2 + back); sh.lineTo(half, -root / 2 + back + tip); sh.lineTo(0, root / 2); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: true, bevelSize: th * 0.35, bevelThickness: th * 0.35, bevelSegments: 2 }); geo.rotateX(Math.PI / 2); geo.translate(0, th / 2, 0); return geo; };
-    [-1, 1].forEach(sd => { const half = span / 2 - r * 0.6, root = turbo ? 2.8 : 5.6, tip = turbo ? 1.6 : 1.5, back = turbo ? 0.2 : half * Math.tan(sweep) * 0.9;
-      const w = new THREE.Mesh(plan(root, tip, half, back, 0.32), body); w.scale.x = sd; w.position.set(sd * r * 0.6, wy, turbo ? 0 : -0.6); w.castShadow = true; g.add(w);
-      const wl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.4, 0.9), body); wl.position.set(sd * (r * 0.6 + half), wy + 0.7, (turbo ? 0 : -0.6) - root / 2 + back + tip * 0.55); if (!turbo) g.add(wl);
-      const eng = new THREE.Mesh(new THREE.CylinderGeometry(turbo ? 0.6 : 1.0, turbo ? 0.5 : 0.85, turbo ? 3.2 : 3.6, 20), grey); eng.rotation.x = Math.PI / 2; eng.position.set(sd * span * 0.19, turbo ? wy : wy - 1.1, turbo ? -1.4 : -1.6); eng.castShadow = true; g.add(eng);
-      const hs = new THREE.Mesh(plan(3.0, 1.1, span * 0.17, turbo ? 0.3 : 1.6, 0.2), body); hs.scale.x = sd; hs.position.set(sd * r * 0.3, r * 1.55 + 1.6, fl / 2 + len * 0.15); hs.castShadow = true; g.add(hs);
-      const gear = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 14), dark); gear.rotation.z = Math.PI / 2; gear.position.set(sd * 2.6, 0.5, 1.5); g.add(gear); });
-    { const fs = new THREE.Shape(), hgt = len * 0.2, rc = len * 0.16; fs.moveTo(0, 0); fs.lineTo(rc, 0); fs.lineTo(rc * 1.05, hgt); fs.lineTo(rc * 0.62, hgt); fs.closePath();
-      const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.26, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }); fg.rotateY(-Math.PI / 2); fg.translate(0.13, 0, 0);
-      const fin = new THREE.Mesh(fg, body); fin.position.set(0, r * 1.75 + 1.6, fl / 2 - rc * 0.15); fin.castShadow = true; g.add(fin); }
-    const ng = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.4, 12), dark); ng.rotation.z = Math.PI / 2; ng.position.set(0, 0.4, -fl / 2 + 2); g.add(ng);
-    return { group: g, wingY: wy, span };
-  }
-  makeDispenser() {
-    const P = this.P, g = new THREE.Group(), cab = this.mat(P.light ? 0xf2f3f4 : 0xdfe2e6, { r: 0.35, m: 0.2 }), steel = this.mat(P.steel, { m: 0.7, r: 0.35 }), dark = this.mat(0x1a1c1f, { r: 0.5, m: 0.3 });
-    this.box(2.3, 1.1, 7.2, steel, 0, 0.95, 0, g); this.box(2.3, 1.9, 1.9, cab, 0, 2.0, -2.9, g); this.box(2.1, 0.08, 1.6, this.mat(0x9fc3e8, { r: 0.1, m: 0.6 }), 0, 2.7, -3.85, g, false);
-    this.box(1.8, 1.3, 2.8, cab, 0, 2.15, 1.3, g); [-1.2, 2.4].forEach(z => [-1, 1].forEach(sd => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.4, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(sd * 1.15, 0.48, z); g.add(w); }));
-    const plat = new THREE.Group(); this.box(2.2, 0.12, 2.4, steel, 0, 0, 0, plat); [-1, 1].forEach(sd => this.box(0.05, 0.9, 2.4, steel, sd * 1.05, 0.45, 0, plat, false)); plat.position.set(0, 2.2, 2.4); g.add(plat);
-    return { group: g, plat };
-  }
-  hose(points, radius, mat) { const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 40, radius, 10, false), mat); m.castShadow = true; this.scene.add(m); return m; }
-  syncHydrant(first) {
-    const d = this.detail, sc = this.scene, fm = () => new THREE.MeshStandardMaterial({ color: this.prodColor, emissive: this.prodColor, emissiveIntensity: 0.6, map: this.flowTex, transparent: true, opacity: 0.9 });
-    d.stands.forEach(st => { const x = this.standX[st.id]; let S = this.stands[st.id];
-      if (!S || S.reg !== st.reg) { if (S) { sc.remove(S.ac.group); if (S.disp) sc.remove(S.disp.group); [S.h1, S.h2, S.f1, S.f2].forEach(m => m && sc.remove(m)); }
-        const ac = this.makeAircraft(st.len, st.cat !== 'Narrow-body'); ac.group.position.set(x, 0, 0); sc.add(ac.group);
-        const disp = this.makeDispenser(); disp.group.position.set(x + 9.5, 0, 6.5); sc.add(disp.group);
-        const rub = this.mat(0x15171a, { r: 0.7, m: 0.1 }), wx = x + Math.min(ac.span * 0.22, 8.5), wy = ac.wingY - 0.25;
-        const h1 = this.hose([[x + 10, 0.1, 9], [x + 10.4, 0.25, 8.4], [x + 9.8, 0.9, 7.6]], 0.13, rub), h2 = this.hose([[x + 9.5, 2.5, 8.6], [x + 9.2, 3.2, 6.4], [wx, wy, 2.2]], 0.11, rub);
-        const f1 = this.hose([[x + 10, 0.1, 9], [x + 10.4, 0.25, 8.4], [x + 9.8, 0.9, 7.6]], 0.16, fm()), f2 = this.hose([[x + 9.5, 2.5, 8.6], [x + 9.2, 3.2, 6.4], [wx, wy, 2.2]], 0.14, fm());
-        const L = S && S.L ? S.L : this.label('b3d-tank', ''); L.pos.set(x, 12, 0);
-        S = this.stands[st.id] = { reg: st.reg, ac, disp, h1, h2, f1, f2, L }; if (!first) this.rend.shadowMap.needsUpdate = true; }
-      const on = st.fuel; S.f1.material.opacity = on ? 0.9 : 0; S.f2.material.opacity = on ? 0.9 : 0; S.disp.plat.position.y = on || /connecting/.test(st.state) ? 2.2 : 1.6;
-      S.L.el.dataset.mine = String(st.id === this.sel); S.L.el.dataset.st = on ? 'run' : 'idle';
-      S.L.el.innerHTML = `<b>${esc(st.id)} · ${esc(st.reg)}</b><span>${on ? `Fuelling · ${nf(st.rate)} L/min` : esc(st.state)}</span>`; });
-    if (first) this.introTo = this.sel ? this.bayView(this.sel) : this.home;
-  }
-  renderHydrantHud(tr) {
-    const d = this.detail, t = this.t, D = this.D, tz = t.tz, big = (v, u, l, sub) => `<div class="b3d-big"><span class="b3d-l">${l}</span><b>${v}<small>${u}</small></b>${sub ? `<span class="b3d-s">${sub}</span>` : ''}</div>`;
-    const nOn = d.stands.filter(s => s.fuel).length;
-    this.q('.b3d-title h2').textContent = `${d.prod.label} · hydrant`; this.q('.b3d-k').textContent = `Apron stands A1–A3 · ${t.name}`;
-    this.q('.b3d-live span').textContent = `${tr.state} · ${D.tm(D.NOW, tz)}`; this.q('.b3d-live').dataset.state = tr.state === 'In progress' ? 'on' : 'off';
-    this.q('.b3d-left').innerHTML = big(nf(d.flow), 'kL/h', 'Hydrant flow', `${nOn} of 3 stands fuelling`) + big(d.press != null ? nf(d.press, 1) : '—', 'bar', 'Hydrant loop pressure') +
-      `<dl class="b3d-dl"><dt>Filter water separator 1</dt><dd>ΔP ${d.fws1 != null ? nf(d.fws1, 2) : '—'} bar</dd><dt>Filter water separator 2</dt><dd>ΔP ${d.fws2 != null ? nf(d.fws2, 2) : '—'} bar</dd><dt>Microfilter</dt><dd>ΔP ${d.mf != null ? nf(d.mf, 2) : '—'} bar</dd><dt>Change limit</dt><dd>1.0 bar</dd><dt>Runs</dt><dd>${d.trs.map(x => esc(x.id.replace(/^TRF-[A-Z]+-/, ''))).join(', ') || '—'}</dd></dl>`;
-    const st = d.stands.find(s => s.id === this.sel) || d.stands[0], pct = st.uplift ? st.delivered / st.uplift : 0;
-    this.q('.b3d-right').innerHTML = `<div class="b3d-card"><div class="b3d-ch"><h3>${esc(st.reg)}</h3><span class="b3d-ph" data-st="${st.fuel ? 'run' : 'busy'}">${st.fuel ? 'Fuelling' : esc(st.state.split(',')[0])}</span></div><span class="b3d-s">Stand ${esc(st.id)} · ${esc(st.cat)} · dispenser ${esc(st.dispenser)} · pit ${esc(st.pit)}</span>
-      <div class="b3d-pct"><b>${Math.round(pct * 100)}<small>%</small></b><span>of the requested uplift</span><span>${nf(st.delivered)} of ${nf(st.uplift)} L</span></div><div class="b3d-prog"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
-      <dl class="b3d-dl"><dt>Flow</dt><dd>${st.fuel ? nf(st.rate) + ' L/min' : '—'}</dd><dt>Density @ 15 °C</dt><dd>${nf(st.dens, 1)} kg/m³</dd><dt>Temperature</dt><dd>${nf(st.temp, 1)} °C</dd><dt>Sump check</dt><dd>Clear and bright, no free water</dd><dt>Deadman</dt><dd>${st.fuel ? 'Held' : 'Released'}</dd><dt>Status</dt><dd>${esc(st.state)}</dd></dl></div>`;
-    this.q('.b3d-bays').innerHTML = `<button data-bay="all" aria-pressed="${this.sel == null}">Overview</button>` + d.stands.map(s => `<button data-bay="${s.id}" data-st="${s.fuel ? 'run' : 'idle'}" aria-pressed="${this.sel === s.id}"><i></i>${s.id}</button>`).join('');
-  }
-
   // ── data → HUD + scene ──
   refresh(first) {
     const D = this.D, tr = D.TRANSFERS.find(x => x.id === this.trId);
     if (!tr) { this.q('.b3d-left').innerHTML = '<p class="b3d-empty">This transfer is no longer active.</p>'; return; }
-    if (this.kind === 'jetty') this.detail = D.berthDetail(tr); else if (this.kind === 'hydrant') this.detail = D.hydrantDetail(this.t); else this.detail = D.bayDetail(tr);
-    if (this.kind === 'hydrant') { if (first && this.sel == null) { const f = this.detail.stands.find(x => x.fuel) || this.detail.stands[0]; this.sel = f.id; } this.renderHydrantHud(tr); if (this.scene) this.syncHydrant(first); return; }
+    if (this.kind === 'jetty') this.detail = D.berthDetail(tr); else this.detail = D.bayDetail(tr);
     this.board = this.kind === 'gantry' ? D.gantryBoard(this.t) : null;
     if (first && this.sel == null && this.kind === 'jetty') this.sel = 'arm';
     if (first && this.sel == null && this.kind !== 'jetty') this.sel = this.detail.slots[0] ? this.detail.slots[0].bay : null;
@@ -602,8 +526,7 @@ class BayView {
   }
   driveIn(T, x) { const g = T.api.group, from = -this.layout.depth / 2 - 22, t0 = performance.now(), dur = this.reduced ? 0 : 3200; g.position.set(x, 0, from); this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = from + (0 - from) * ease(k); return k < 1; }); }
   driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { this.scene.remove(g); return false; } return true; }); }
-  bayView(bay) { if (this.kind === 'hydrant') { const st = this.standX ? this.standX[bay] : null; return st == null ? this.home : { pos: new THREE.Vector3(st + 36, 17, 40), look: new THREE.Vector3(st + 4, 2.4, 1) }; }
-    if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
+  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
   fly(to, dur = 1500, from) {
     if (!this.cam) return; if (this.reduced) dur = 0;
     if (!dur) { this.cam.position.copy(to.pos); this.ctl.target.copy(to.look); this.ctl.update(); return; }
@@ -612,7 +535,7 @@ class BayView {
     this.flyAnim = now => { const k = clamp((now - t0) / dur, 0, 1), e = ease(k); this.cam.position.lerpVectors(sp, to.pos, e); this.ctl.target.lerpVectors(sl, to.look, e); return k < 1; }; this.anims.push(this.flyAnim);
   }
   intro(to) { const from = { pos: this.home.pos.clone().multiplyScalar(1.7).add(new THREE.Vector3(0, 30, 0)), look: this.home.look.clone() }; this.cam.position.copy(from.pos); this.ctl.target.copy(from.look); this.ctl.update(); this.fly(to, 2600, from); }
-  select(bay, flyTo) { this.sel = bay; const tr0 = this.D.TRANSFERS.find(x => x.id === this.trId); if (this.kind === 'hydrant') { this.renderHydrantHud(tr0); if (this.scene) this.syncHydrant(false); } else this.renderHud(tr0); if (flyTo && this.cam) this.fly(bay == null ? this.home : this.bayView(bay), 1300); }
+  select(bay, flyTo) { this.sel = bay; this.renderHud(this.D.TRANSFERS.find(x => x.id === this.trId)); if (flyTo && this.cam) this.fly(bay == null ? this.home : this.bayView(bay), 1300); }
   pick(e) { if (!this.cam) return; const r = this.rend.domElement.getBoundingClientRect(); this.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); this.ray.setFromCamera(this.ptr, this.cam);
     const hits = this.ray.intersectObjects([...this.trucks.values()].map(T => T.api.group), true); if (!hits.length) return; let o = hits[0].object; while (o && !o.userData.pick) o = o.parent; if (!o) return; const key = o.userData.pick; const bay = +key.replace(/\D/g, ''); if (bay) this.select(bay, true); }
   // ── frame ──
