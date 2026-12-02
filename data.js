@@ -164,7 +164,7 @@ TERMINALS.forEach(t => {
   t.tanks.forEach(k => { k.diam0 = k.diam; const c = A[k.id].c; if (c.est) return;
     const nom = tankCapacity(c.d, cal), f = nom / k.nominal;
     Object.assign(k, { moc: Math.round(k.moc * f), hla: r10(nom * 0.925), heel: r10(nom * 0.035), vol: Math.round(k.vol * f), reserved: Math.round((k.reserved || 0) * f), nominal: nom, diam: c.d, height: shellHeight(c.d), sized: 'From the mapped diameter' }); });
-  if (F.S.g && F.S.g.length) { t.truck = F.S.g.reduce((a, g) => a + g[5], 0); t.sheds = F.S.g.length; }
+  if (F.S.g && F.S.g.length) { t.truck = F.S.g.reduce((a, g) => a + g[5], 0); t.sheds = F.S.g.length; t.shedGeo = F.S.g; } // [x, y, length, width, angle, bays] in metres
   const cap = t.tanks.reduce((a, k) => a + k.nominal, 0);
   t.busy = Math.max(1, Math.min(t.truck, Math.round(cap / 10 / 3000))); // about 10 days of cover at ~3,000 kL a day per loading bay
   t.truckRate = Math.min(1, cap / 30000);                                // small depots load slower trucks

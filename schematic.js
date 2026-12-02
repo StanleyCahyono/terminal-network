@@ -312,21 +312,25 @@ export function render(h, D, t, L, o) {
         sheds.forEach((g, si) => {
           const [x, y, l, w, a, nb] = g, [X, Y] = F.rot ? [-y, x] : [x, y], cx = ox + X * s2, cy = oy + Y * s2, lp = l * s2, wp = w * s2, pitch = lp / nb, ang = a + F.rot, along = w < 18;
           const sk = [h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 3, fill: C.building, stroke: C.shellBd, strokeWidth: 1 })];
+          // a narrow shed holds one or two lanes down its length, each with truck-length slots (as in the 3D view)
+          const lanes = along ? Math.max(1, Math.round(w / 7)) : 1, slots = Math.ceil(nb / lanes), pA = along ? lp / slots : pitch, lw = wp / lanes;
+          if (lanes > 1) sk.push(h('line', { key: 'ld', x1: -lp / 2 + 2, x2: lp / 2 - 2, y1: 0, y2: 0, stroke: C.bayLine, strokeWidth: 0.8, strokeDasharray: '3 2' }));
+          for (let m = 1; m < (along ? slots : nb); m++) sk.push(h('line', { key: 'is' + m, x1: -lp / 2 + m * pA, x2: -lp / 2 + m * pA, y1: -wp / 2 + 2, y2: wp / 2 - 2, stroke: C.bayLine, strokeWidth: 0.8 }));
           for (let j = 0; j < nb; j++) {
-            const no = no0 + j + 1, b = board ? board.bays[no - 1] || { idle: true } : { idle: true }, lx = -lp / 2 + (j + 0.5) * pitch, st = bayState(b);
-            if (j) sk.push(h('line', { key: 'is' + j, x1: -lp / 2 + j * pitch, x2: -lp / 2 + j * pitch, y1: -wp / 2 + 2, y2: wp / 2 - 2, stroke: C.bayLine, strokeWidth: 0.8 }));
+            const no = no0 + j + 1, b = board ? board.bays[no - 1] || { idle: true } : { idle: true }, lane = Math.floor(j / slots), mm = along ? j % slots : j, lx = -lp / 2 + (mm + 0.5) * pA, ly = along ? (lane - (lanes - 1) / 2) * lw : 0, st = bayState(b);
             if (b.truck && b.phase !== 'Isolated') {
               // a truck seen from above: cab, then its compartments filling in the product colour (drawn along +v, then turned)
-              const tw2 = along ? Math.max(3, wp * 0.5) : Math.max(2.5, pitch * 0.58), tl2 = along ? pitch * 0.86 : wp * 0.8, comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, col = b.prod ? b.prod.color : C.mute, v0 = -tl2 / 2 + tw2;
+              const tw2 = along ? Math.max(3, lw * 0.55) : Math.max(2.5, pitch * 0.58), tl2 = along ? pA * 0.86 : wp * 0.8, comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, col = b.prod ? b.prod.color : C.mute, v0 = -tl2 / 2 + tw2;
               const tk = [h('rect', { key: 'cab', x: -tw2 / 2, y: -tl2 / 2, width: tw2, height: tw2 * 0.9, rx: 1, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.6 }),
                 h('rect', { key: 'tk', x: -tw2 / 2, y: v0, width: tw2, height: tl2 - tw2, rx: Math.min(2, tw2 / 2), fill: C.bund, stroke: C.shellBd, strokeWidth: 0.6 })];
               comps.forEach((c, ci) => { const fr = c.cap ? c.v / c.cap : 0; if (fr > 0.02) tk.push(h('rect', { key: 'c' + ci, x: -tw2 / 2 + 0.6, y: v0 + ci * ch + ch * (1 - fr) + 0.4, width: tw2 - 1.2, height: Math.max(0, ch * fr - 0.8), fill: col, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
               if (/Loading/.test(b.phase) && !b.stopped) tk.push(h('circle', { key: 'arm', cx: 0, cy: v0 + ((b.truck.active ?? 0) + 0.5) * ch, r: Math.max(1.2, tw2 * 0.28), fill: C.pulse, stroke: col, strokeWidth: 0.8 }));
-              sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} 0)${along ? ' rotate(-90)' : ''}` }, ...tk));
-            } else if (b.phase === 'Isolated') sk.push(h('path', { key: 'x' + j, d: `M${lx - pitch * 0.3} ${-wp * 0.3}L${lx + pitch * 0.3} ${wp * 0.3}M${lx + pitch * 0.3} ${-wp * 0.3}L${lx - pitch * 0.3} ${wp * 0.3}`, stroke: C.crit, strokeWidth: 1.2 }));
-            if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx, cy: wp / 2 + 4, r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
-            if (pitch >= 11 || j === 0 || (j + 1) % 5 === 0 || j === nb - 1) sk.push(h('text', { key: 'n' + j, x: lx, y: -wp / 2 - 4, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.faint, transform: `rotate(${-ang} ${lx} ${-wp / 2 - 7})` }, String(no)));
-            sk.push(h('rect', { key: 'hit' + j, x: lx - pitch / 2, y: -wp / 2, width: pitch, height: wp, fill: 'transparent', style: { cursor: b.tr && o.on3d ? 'pointer' : 'default' }, onClick: b.tr && o.on3d ? ev => { ev.stopPropagation(); o.on3d(b.tr, no); } : undefined }, h('title', null, bayTitle(b, no))));
+              sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} ${ly.toFixed(1)})${along ? ' rotate(-90)' : ''}` }, ...tk));
+            } else if (b.phase === 'Isolated') sk.push(h('path', { key: 'x' + j, d: `M${lx - pA * 0.3} ${ly - lw * 0.3}L${lx + pA * 0.3} ${ly + lw * 0.3}M${lx + pA * 0.3} ${ly - lw * 0.3}L${lx - pA * 0.3} ${ly + lw * 0.3}`, stroke: C.crit, strokeWidth: 1.2 }));
+            const edge = lane === lanes - 1 && lanes > 1 ? 1 : -1, ny = edge > 0 ? wp / 2 + 11 : -wp / 2 - 4;
+            if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx, cy: edge > 0 ? wp / 2 + 3 : (lanes > 1 ? -wp / 2 - 3 : wp / 2 + 4), r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
+            if (pA >= 11 || j === 0 || (j + 1) % 5 === 0 || j === nb - 1) sk.push(h('text', { key: 'n' + j, x: lx, y: ny, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.faint, transform: `rotate(${-ang} ${lx} ${ny - 3})` }, String(no)));
+            sk.push(h('rect', { key: 'hit' + j, x: lx - pA / 2, y: ly - (along ? lw : wp) / 2, width: pA, height: along ? lw : wp, fill: 'transparent', style: { cursor: b.tr && o.on3d ? 'pointer' : 'default' }, onClick: b.tr && o.on3d ? ev => { ev.stopPropagation(); o.on3d(b.tr, no); } : undefined }, h('title', null, bayTitle(b, no))));
           }
           kids.push(h('g', { key: 'shed' + si, transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${ang})` }, ...sk));
           no0 += nb;
