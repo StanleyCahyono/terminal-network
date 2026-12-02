@@ -81,6 +81,12 @@ An operator overview mimic in the console's world, following the ISA-101 discipl
 - **Tanks:** upright cylinders with their real roof (cone, dome, internal or external floating deck riding the level, rolling ladder), a radar gauge, and a high-level mark plus a separate high-high switch mark that turns red when reached. The liquid is shaded across the cylinder.
 - **Live state:** a bow-tie valve on every nozzle, filled in the product colour when on a live route. Each movement flows in its product colour with a soft glow and an arrowhead into its destination; the selected one is blue with a halo. Pumps turn while running.
 - **Areas:** jetty head with dolphins, mooring lines and a marine loading arm bank; meter skids with a prover; pig traps and an inlet station; a gantry with batch controllers, vapour recovery and additive injection; a blend skid with ratio control. Aviation terminals get filter water separators, a microfilter and the hydrant loop with pit valves.
+- **Site plan (default) and Process views.** The site plan is a top-down map:
+  - **Tanks** are drawn to their real diameter on one scale per terminal. Each roof is drawn by type (floating deck and pontoon with the rolling ladder, cone-roof spokes and vent, dome highlight). Fill is a ring in the product colour from twelve o'clock, dashed while held for quality, with the high-level and high-high marks on the ring; the live % is a light numeral in the centre.
+  - **Bunds** are grid cells sized for fire spacing, with a double wall, low intermediate walls and stair crossings. A perimeter road hugs them, and roads run between bunds.
+  - **The central road** carries the pipe rack (the process headers), with sleepers shown on zoom.
+  - **Around the farm:** a dashed site fence, the truck queue, weighbridge and gate, and building footprints packed into free land (control room, laboratory, fire station with its water tanks, workshop, substation, admin and car park). A north arrow and a 50 m scale bar complete it.
+  - **Shared with the process view:** live flows, selection and every piece of equipment.
 - **Progressive detail:** the fitted view stays calm. Instruments, closed valves, line sizes, piles and bund internals fade in from 130% zoom.
 - **Numerals:** tank fill is a large light numeral, with the rest of each tag quiet.
 

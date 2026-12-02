@@ -5,8 +5,8 @@
 // hover and live updates transition smoothly instead of being re-created.
 const MONO = "'Hanken Grotesk', sans-serif", SANS = "'Hanken Grotesk', sans-serif";
 const PAL = {
-  light: { bg: '#f1f2f3', grid: '#d9dbde', bund: '#e8e9eb', bundBd: '#cfd1d5', water: '#dfe7ec', wave: '#c6d3db', waterBd: '#b9c6cf', quay: '#d9dadd', pipe: '#b3b8be', head: '#9aa0a7', act: '#2f353b', sel: '#3e6ae1', selSoft: 'rgba(62,106,225,.13)', selSoft0: 'rgba(62,106,225,0)', pause: '#c27a00', txt: '#171a20', txt2: '#3a3d42', mute: '#5c5e62', faint: '#868a90', shell: '#ffffff', shellBd: '#6b7077', shellA: '#e3e5e8', shellB: '#ffffff', shellC: '#d3d6da', deck: '#c9ccd1', liquidA: 0.82, eq: '#ffffff', eqBd: '#6b7077', run: '#171a20', warn: '#c27a00', crit: '#cf3b2e', ok: '#1f9d55', hatch: 'rgba(23,26,32,.26)', hullFill: '#f6f6f7', bayLine: '#d4d6d9', truck: '#5c5e62', pulse: '#ffffff', waterLvl: '#5a7d99' },
-  dark: { bg: '#0f1113', grid: '#1d2024', bund: '#16191c', bundBd: '#2a2f35', water: '#0c1419', wave: '#16232c', waterBd: '#22323d', quay: '#1f2327', pipe: '#3a4047', head: '#4d555d', act: '#f4f5f6', sel: '#5f87f2', selSoft: 'rgba(95,135,242,.2)', selSoft0: 'rgba(95,135,242,0)', pause: '#f2a43a', txt: '#f4f5f6', txt2: '#c3c7cd', mute: '#8c929a', faint: '#5f666e', shell: '#1c1f23', shellBd: '#7d848c', shellA: '#14171a', shellB: '#2a2e33', shellC: '#101214', deck: '#3a3f45', liquidA: 0.9, eq: '#17191c', eqBd: '#5d646c', run: '#f4f5f6', warn: '#f2a43a', crit: '#f0473d', ok: '#34c274', hatch: 'rgba(0,0,0,.5)', hullFill: '#1a1d21', bayLine: '#262a2f', truck: '#8c929a', pulse: '#ffffff', waterLvl: '#5b88aa' },
+  light: { bg: '#e9ebed', land: '#f3f4f5', fence: '#b7bcc2', road: '#e1e3e6', roadLine: '#c3c7cc', grid: '#d9dbde', bund: '#e8e9eb', bundBd: '#cfd1d5', water: '#dfe7ec', wave: '#c6d3db', waterBd: '#b9c6cf', quay: '#d9dadd', pipe: '#b3b8be', head: '#9aa0a7', act: '#2f353b', sel: '#3e6ae1', selSoft: 'rgba(62,106,225,.13)', selSoft0: 'rgba(62,106,225,0)', pause: '#c27a00', txt: '#171a20', txt2: '#3a3d42', mute: '#5c5e62', faint: '#868a90', shell: '#ffffff', shellBd: '#6b7077', shellA: '#e3e5e8', shellB: '#ffffff', shellC: '#d3d6da', deck: '#c9ccd1', liquidA: 0.82, eq: '#ffffff', eqBd: '#6b7077', run: '#171a20', warn: '#c27a00', crit: '#cf3b2e', ok: '#1f9d55', hatch: 'rgba(23,26,32,.26)', hullFill: '#f6f6f7', ringTrack: '#dcdfe2', building: '#e6e8eb', bayLine: '#d4d6d9', truck: '#5c5e62', pulse: '#ffffff', waterLvl: '#5a7d99' },
+  dark: { bg: '#0b0d0f', land: '#111316', fence: '#2c3238', road: '#181b1f', roadLine: '#2b3036', grid: '#1d2024', bund: '#16191c', bundBd: '#2a2f35', water: '#0c1419', wave: '#16232c', waterBd: '#22323d', quay: '#1f2327', pipe: '#3a4047', head: '#4d555d', act: '#f4f5f6', sel: '#5f87f2', selSoft: 'rgba(95,135,242,.2)', selSoft0: 'rgba(95,135,242,0)', pause: '#f2a43a', txt: '#f4f5f6', txt2: '#c3c7cd', mute: '#8c929a', faint: '#5f666e', shell: '#1c1f23', shellBd: '#7d848c', shellA: '#14171a', shellB: '#2a2e33', shellC: '#101214', deck: '#3a3f45', liquidA: 0.9, eq: '#17191c', eqBd: '#5d646c', run: '#f4f5f6', warn: '#f2a43a', crit: '#f0473d', ok: '#34c274', hatch: 'rgba(0,0,0,.5)', hullFill: '#1a1d21', ringTrack: '#23272c', building: '#1a1d21', bayLine: '#262a2f', truck: '#8c929a', pulse: '#ffffff', waterLvl: '#5b88aa' },
 };
 // Motion: the shell's shared timing (with fallbacks). [data-motion="off"] and reduced motion switch all of it off.
 const EASE = 'var(--ease-out, cubic-bezier(.2,.7,.2,1))', T_MED = 'var(--t-med, .2s)', T_FAST = 'var(--t-fast, .12s)', T_SLOW = 'var(--t-slow, .32s)';
@@ -74,7 +74,7 @@ const UY = 830, UH = 48;                   // utilities band
 const ROADX = 300;
 const hashS = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
-export function layout(D, t) {
+export function layout(D, t, opt = {}) {
   const marine = !!(t.marine && t.marine.length);
   const nb = t.bunds.length, topN = Math.ceil(nb / 2);
   const rowsB = [t.bunds.slice(0, topN), t.bunds.slice(topN)];
@@ -131,7 +131,40 @@ export function layout(D, t) {
     const r = hashS('berth:' + t.id + ':' + name), arm = 'MLA-' + (i + 1);
     return { name, y: by[i], len: hl, arm, meter: (meters[i] || meters[0] || {}).id, nArms: 3 + (r % 3), live: (r >> 3) % 2 };
   }) : [];
-  return { marine, aviation, tanks, bunds, eqs, pumps, pys, pr, top, bot: outBot, blend, berths, meters, blendBox: blend ? { x: 1180, y: Math.max(...pys, DY) + 70, w: 96, h: 74 } : null };
+  const L = { marine, aviation, tanks, bunds, eqs, pumps, pys, pr, top, bot: outBot, blend, berths, meters, blendBox: blend ? { x: 1180, y: Math.max(...pys, DY) + 70, w: 96, h: 74 } : null };
+  if (opt.plan) planGeometry(D, t, L, rowsB);
+  return L;
+}
+
+// ── site plan geometry: tanks to their real diameter, in bund grids along the central road and its pipe rack ──
+// Each bund holds a grid of cells sized for its largest tank with fire spacing (about half a diameter shell to shell);
+// one scale (px per metre) fits the widest row, so tank sizes compare truthfully across the terminal.
+const ROADW = 24, RACK0 = 404, RACK1 = 474, PROW = [{ y0: 66, y1: RACK0 - 14 }, { y0: RACK1 + 14, y1: UY - 66 }];
+function planGeometry(D, t, L, rowsB) {
+  const geo = rowsB.map(row => row.map(b => { const ks = b.tanks.map(id => t.tanks.find(z => z.id === id)), n = ks.length, cols = n <= 2 ? n : Math.ceil(n / 2), rows = n <= 2 ? 1 : 2, dm = Math.max(...ks.map(k => k.diam)), cell = dm * 1.55, mg = dm * 0.32;
+    return { b, ks, n, cols, rows, cell, mg, wm: cols * cell + 2 * mg, hm: rows * cell + 2 * mg }; }));
+  let sc = Infinity;
+  geo.forEach(row => { if (!row.length) return; const wm = row.reduce((a, g) => a + g.wm, 0), avail = TX1 - TX0 - ROADW * (row.length - 1) - 20; sc = Math.min(sc, avail / wm, (PROW[0].y1 - PROW[0].y0 - 40) / Math.max(...row.map(g => g.hm))); });
+  sc = Math.min(sc, 4.2);
+  L.scale = sc; L.planBunds = []; const tanks = {};
+  geo.forEach((row, ri) => {
+    const rowW = row.reduce((a, g) => a + g.wm * sc, 0) + ROADW * (row.length - 1); let x = TX0 + (TX1 - TX0 - rowW) / 2;
+    row.forEach(g => {
+      const w = g.wm * sc, hgt = g.hm * sc, y = ri === 0 ? PROW[0].y1 - hgt : PROW[1].y0, cellP = g.cell * sc, mgP = g.mg * sc;
+      const nearFirst = Math.ceil(g.n / g.rows);
+      L.planBunds.push({ id: g.b.id, x, y, w, h: hgt, row: ri, cols: g.cols, rows: g.rows, cell: cellP, mg: mgP, codes: [...new Set(g.ks.map(k => D.prod(k.code).short))], nom: g.ks.reduce((a, k) => a + k.nominal, 0), n: g.n });
+      g.ks.forEach((k, i) => {
+        const near = i < nearFirst, ci = near ? i : i - nearFirst, rr = g.rows === 1 ? 0 : (ri === 0 ? (near ? 1 : 0) : (near ? 0 : 1));
+        const cx = x + mgP + cellP * (ci + 0.5), cy = y + mgP + cellP * (rr + 0.5), r = k.diam / 2 * sc;
+        const edge = ri === 0 ? y + hgt : y, toward = ri === 0 ? 1 : -1;
+        // near-row tanks drop straight to the rack; far-row tanks run out beside the shell, then down the gap between near tanks
+        const far = g.rows === 2 && !near, gx = far ? cx + cellP / 2 : cx;
+        tanks[k.id] = { k, cx, cy, r, row: ri, x0: cx - r, x1: cx + r, top: cy - r, base: cy + r, gapX: gx, nozX: far ? cx + r : cx, nozY: far ? cy : cy + toward * r, edge, far, tw: 2 * r, th: 2 * r, slot: cellP, s0: cx - cellP / 2 };
+      });
+      x += w + ROADW;
+    });
+  });
+  L.tanks = tanks;
 }
 
 export function route(L, tr) {
@@ -169,7 +202,7 @@ const STATE_OK = /Running|Loading|Discharging/;
 export function render(h, D, t, L, o) {
   const dark = o.theme === 'dark', C = PAL[dark ? 'dark' : 'light'];
   // progressive detail: the fitted overview stays calm; instruments, closed valves, line sizes and bund internals fade in on zoom
-  const zoom = W / Math.max(1, o.view.w), fine = zoom >= 1.3, FINE = { opacity: fine ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: fine ? 'auto' : 'none' };
+  const plan = !!o.plan, zoom = W / Math.max(1, o.view.w), fine = zoom >= 1.3, FINE = { opacity: fine ? 1 : 0, transition: tx(['opacity', T_SLOW]), pointerEvents: fine ? 'auto' : 'none' };
   const K = [], late = [], top = [];
   const T = (key, x, y, s, st = {}) => h('text', { key, x, y, fontFamily: SANS, fontSize: 12, fill: C.mute, ...st }, s);
   const dim = o.focus.size > 0;
@@ -192,11 +225,27 @@ export function render(h, D, t, L, o) {
     h('pattern', { id: 'scDots', width: 22, height: 22, patternUnits: 'userSpaceOnUse' }, h('circle', { cx: 1, cy: 1, r: 0.9, fill: C.grid })),
     h('pattern', { id: 'scWaves', width: 46, height: 18, patternUnits: 'userSpaceOnUse' }, h('path', { d: 'M0 9q5.75 -4 11.5 0t11.5 0t11.5 0t11.5 0', fill: 'none', stroke: C.wave, strokeWidth: 0.9 })),
     h('linearGradient', { id: 'scShell', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: C.shellA }), h('stop', { offset: 0.42, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellC })),
+    h('radialGradient', { id: 'scRoof', cx: 0.38, cy: 0.34, r: 0.75 }, h('stop', { offset: 0, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellA })),
     h('linearGradient', { id: 'scLiq', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: '#000', stopOpacity: dark ? 0.42 : 0.26 }), h('stop', { offset: 0.38, stopColor: '#fff', stopOpacity: dark ? 0.1 : 0.16 }), h('stop', { offset: 0.5, stopColor: '#fff', stopOpacity: 0 }), h('stop', { offset: 1, stopColor: '#000', stopOpacity: dark ? 0.5 : 0.3 })),
     h('filter', { id: 'scBloom', x: '-20%', y: '-20%', width: '140%', height: '140%' }, h('feGaussianBlur', { stdDeviation: 3 })),
     h('style', null, '@keyframes scSpin{to{transform:rotate(360deg)}}.sc-imp{transform-box:fill-box;transform-origin:center;animation:scSpin 1.6s linear infinite}@keyframes scBlink{50%{opacity:.25}}.sc-blink{animation:scBlink 1.6s ease-in-out infinite}')));
   K.push(h('rect', { key: 'bg', x: -400, y: -200, width: W + 800, height: H + 400, fill: C.bg }));
-  K.push(h('rect', { key: 'grid', x: -400, y: -200, width: W + 800, height: H + 400, fill: 'url(#scDots)' }));
+  if (!plan) K.push(h('rect', { key: 'grid', x: -400, y: -200, width: W + 800, height: H + 400, fill: 'url(#scDots)' }));
+  else {
+    const fx0 = L.marine ? QUAY + 6 : 6;
+    K.push(h('rect', { key: 'land', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: C.land }));
+    K.push(h('rect', { key: 'fence', x: fx0 + 4, y: 10, width: W - 14 - fx0, height: UY - 24, rx: 22, fill: 'none', stroke: C.fence, strokeWidth: 1.2, strokeDasharray: '6 4' }));
+    const rd = (key, x, y, w, hh) => K.push(h('rect', { key, x, y, width: w, height: hh, rx: Math.min(w, hh) / 2, fill: C.road }));
+    // the perimeter road hugs the bunds (fire-truck access on every side); the rack road runs from the receipt manifold to the pump house
+    const PB = L.planBunds || [], fx = PB.length ? Math.min(...PB.map(b => b.x)) - 40 : TX0, fX = PB.length ? Math.max(...PB.map(b => b.x + b.w)) + 24 : TX1, fy = PB.length ? Math.min(...PB.map(b => b.y)) - 40 : 14, fY = PB.length ? Math.max(...PB.map(b => b.y + b.h)) + 26 : UY - 30;
+    rd('r-ring-t', fx, fy, fX - fx + 16, 16); rd('r-ring-b', fx, fY, fX - fx + 16, 16); rd('r-ring-l', fx, fy, 16, fY - fy + 16); rd('r-ring-r', fX, fy, 16, fY - fy + 16);
+    rd('r-rack', M1X - 6, RACK0 + 2, M2X + 30 - M1X, RACK1 - RACK0 - 4);
+    K.push(h('line', { key: 'r-cl', x1: M1X + 30, x2: M2X, y1: (RACK0 + RACK1) / 2 + 22, y2: (RACK0 + RACK1) / 2 + 22, stroke: C.roadLine, strokeWidth: 1, strokeDasharray: '10 8' }));
+    L.farm = [fx, fy, fX + 16, fY + 16];
+    PB.forEach((b, i) => { const nx = (PB[i + 1] && PB[i + 1].row === b.row) ? PB[i + 1] : null; if (nx) rd('r-gap' + i, b.x + b.w + 4, b.row === 0 ? fy : RACK1 - 4, ROADW - 8, b.row === 0 ? RACK0 + 4 - fy : fY + 6 - RACK1); });
+    // rack sleepers along the central road (fine detail)
+    K.push(h('g', { key: 'sleepers', style: FINE }, ...Array.from({ length: Math.floor((M2X - M1X) / 16) }, (_, i) => h('line', { key: i, x1: M1X + 14 + i * 16, x2: M1X + 14 + i * 16, y1: RY - 8, y2: DY + 8, stroke: C.bundBd, strokeWidth: 0.8 }))));
+  }
 
   // ── utilities and safety band ──
   K.push(h('rect', { key: 'ub', x: 16, y: UY, width: W - 32, height: UH, rx: 14, fill: C.bund, stroke: C.bundBd }));
@@ -281,11 +330,23 @@ export function render(h, D, t, L, o) {
 
     late.push(G('PL-IN', [h('rect', { key: 'b', x: 8, y: RY - 110, width: 150, height: 40, rx: 10, fill: C.eq, style: { stroke: sel ? C.sel : C.eqBd, strokeWidth: sel ? 2.2 : 1.2, transition: tx(['stroke'], ['stroke-width']) } }),
       h('text', { key: 'n', x: 18, y: RY - 94, fontFamily: SANS, fontSize: 11.5, fontWeight: 600, fill: C.txt }, clip(name, 132, 11.5, 600)),
-      h('text', { key: 'v', x: 18, y: RY - 78, fontFamily: SANS, fontSize: 11, fill: C.mute }, road ? 'Tankers unload at the bays below' : pin != null ? `Inlet ${D.fmt(pin, 1)} bar(g)` : 'Inlet line')], name));
+      h('text', { key: 'v', x: 18, y: RY - 78, fontFamily: SANS, fontSize: 11, fill: C.mute }, road ? 'Tankers unload below' : pin != null ? `Inlet ${D.fmt(pin, 1)} bar(g)` : 'Inlet line')], name));
   }
 
   // ── bunds: concrete wall with its inner face, a sump and drain valve, title outside ──
-  L.bunds.forEach(b => {
+  if (plan) (L.planBunds || []).forEach(b => {
+    // bund wall (double line for its thickness), low intermediate walls between tank pairs, stair crossings on the road side
+    K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: C.bund, stroke: C.bundBd, strokeWidth: 2.4 }));
+    K.push(h('rect', { key: 'bundi-' + b.id, x: b.x + 3.5, y: b.y + 3.5, width: b.w - 7, height: b.h - 7, rx: 5, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.8 }));
+    for (let c = 1; c < b.cols; c++) K.push(h('line', { key: 'bw-' + b.id + c, x1: b.x + b.mg + b.cell * c, x2: b.x + b.mg + b.cell * c, y1: b.y + 8, y2: b.y + b.h - 8, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
+    if (b.rows === 2) K.push(h('line', { key: 'bh-' + b.id, x1: b.x + 8, x2: b.x + b.w - 8, y1: b.y + b.mg + b.cell, y2: b.y + b.mg + b.cell, stroke: C.bundBd, strokeWidth: 0.9, strokeDasharray: '5 4' }));
+    const ey = b.row === 0 ? b.y + b.h : b.y; [0.2, 0.8].forEach((f, i) => K.push(h('rect', { key: 'st-' + b.id + i, x: b.x + b.w * f - 4, y: ey - 3, width: 8, height: 6, rx: 1.5, fill: C.land, stroke: C.bundBd, strokeWidth: 0.8 })));
+    const ty = b.row === 0 ? b.y - 9 : b.y + b.h + 17, title = `Bund ${b.id}`, w0 = textW(title, 12.5, 600);
+    K.push(T('bundt-' + b.id, b.x, ty, title, { fill: C.txt, fontWeight: 600, fontSize: 12.5 }));
+    const sub = pick([`${b.codes.join(' / ')} · ${b.n} tank${b.n === 1 ? '' : 's'} · ${D.fmt(b.nom)} kL`, `${b.codes.join(' / ')} · ${D.fmt(b.nom)} kL`, b.codes.join(' / ')], b.w - w0 - 10, [11.5]);
+    if (sub.s) K.push(T('bunds-' + b.id, b.x + w0 + 8, ty, sub.s, { fontSize: 11.5 }));
+  });
+  else L.bunds.forEach(b => {
     K.push(h('rect', { key: 'bund-' + b.id, x: b.x, y: b.y, width: b.w, height: b.h, rx: 16, fill: C.bund, stroke: C.bundBd, strokeWidth: 1.2 }));
     const sx = b.x + 14, sy = b.row === 0 ? b.y + 14 : b.y + b.h - 14;
     K.push(h('g', { key: 'bundf-' + b.id, style: FINE }, h('rect', { x: b.x + 4, y: b.y + 4, width: b.w - 8, height: b.h - 8, rx: 12, fill: 'none', stroke: C.bundBd, strokeWidth: 0.6, opacity: 0.7 }), h('rect', { x: sx - 5, y: sy - 5, width: 10, height: 10, rx: 2, fill: 'none', stroke: C.bundBd, strokeWidth: 0.9 }), h('path', { d: `M${sx - 3} ${sy - 3}l6 6m0 -6l-6 6`, stroke: C.bundBd, strokeWidth: 0.7 }), h('title', null, `Bund ${b.id} · sump and drain valve · sized for 110% of the largest tank`)));
@@ -313,10 +374,10 @@ export function render(h, D, t, L, o) {
   if (L.pys.length) { pipe('ph-in', [[M2X + 8, DY], [SUCX, DY]], 2); pipe('ph-col', [[SUCX, Math.min(...L.pys)], [SUCX, Math.max(...L.pys)]], 2); }
   L.pr.forEach(p => { pipe('pi-' + p.id, [[SUCX, p.py], [PCX - 12, p.py]]); if (p.node) pipe('po-' + p.id, [[PCX + 14, p.py], [p.lx, p.py], [p.lx, p.ey], [p.node.x, p.ey]]); });
   if (L.blend) { const bb = L.blendBox, pb = L.pr.find(p => p.out === 'blend'); if (pb) pipe('pb-' + pb.id, [[PCX + 14, pb.py], [1272, pb.py], [1272, bb.y + bb.h / 2], [bb.x + bb.w, bb.y + bb.h / 2]]); pipe('blend-ret', [[bb.x, bb.y + bb.h / 2], [M2X + 8, bb.y + bb.h / 2], [M2X + 8, RY]]); }
-  K.push(T('hdr-rt', M1X + 30, RY - 10, fine ? 'Receipt header · 16"' : 'Receipt header', { fontSize: 11, fill: C.faint }));
-  K.push(T('hdr-dt', M1X + 30, DY + 20, fine ? 'Dispatch header · 14"' : 'Dispatch header', { fontSize: 11, fill: C.faint }));
+  K.push(T('hdr-rt', M1X + 30, RY - 10, plan ? (fine ? 'Pipe rack · receipt header 16"' : 'Pipe rack') : fine ? 'Receipt header · 16"' : 'Receipt header', { fontSize: 11, fill: C.faint }));
+  K.push(T('hdr-dt', M1X + 30, DY + 20, fine ? 'Dispatch header · 14"' : plan ? '' : 'Dispatch header', { fontSize: 11, fill: C.faint }));
   // tank inlet / outlet valves (MOV) on each nozzle
-  tanksArr.forEach(a => { const col = live.get(a.k.id); K.push(h('g', { key: 'movg-' + a.k.id, style: col ? { opacity: 1 } : FINE }, valve('mov', (a.nozX + a.gapX) / 2, a.nozY, !!col, col || C.act))); });
+  tanksArr.forEach(a => { const col = live.get(a.k.id), vx = plan ? a.gapX : (a.nozX + a.gapX) / 2, vy = plan ? (a.row === 0 ? a.edge + 9 : a.edge - 9) : a.nozY; K.push(h('g', { key: 'movg-' + a.k.id, style: col ? { opacity: 1 } : FINE }, valve('mov', vx, vy, !!col, col || C.act, plan))); });
 
   // ── movements: each in its product colour, flowing; the selected one in the selection blue with a halo ──
   const drawn = [];
@@ -493,6 +554,33 @@ export function render(h, D, t, L, o) {
     K.push(G(u.id, kids, e.name)); uxx += u.w; });
   K.push(T('ubn', W - 32, cyU + 4, 'ESD tested weekly · gas detection on line', { fontSize: 10.5, fill: C.faint, textAnchor: 'end' }));
 
+  if (plan) {
+    const g = L.top && L.top.kind === 'gantry' && D.gantryBoard ? D.gantryBoard(t) : null;
+    if (g) { const qx = OX, qy = 446, nq = Math.min(10, g.queue);
+      K.push(h('rect', { key: 'lot', x: qx, y: qy, width: OW, height: 92, rx: 12, fill: C.road }));
+      K.push(T('lott', qx, qy - 8, `Truck queue · ${g.queue} waiting`, { fontSize: 11.5, fill: C.mute, fontWeight: 500 }));
+      for (let i = 0; i < 10; i++) { const cx2 = qx + 14 + (i % 5) * 44, cy2 = qy + 14 + Math.floor(i / 5) * 40; K.push(h('rect', { key: 'lsl' + i, x: cx2 - 2, y: cy2 - 4, width: 40, height: 28, rx: 3, fill: 'none', stroke: C.roadLine, strokeWidth: 0.8, strokeDasharray: '3 3' }));
+        if (i < nq) K.push(h('g', { key: 'lq' + i }, h('rect', { x: cx2 + 2, y: cy2 + 2, width: 26, height: 16, rx: 5, fill: C.bund, stroke: C.shellBd, strokeWidth: 0.8 }), h('rect', { x: cx2 + 29, y: cy2 + 3, width: 7, height: 14, rx: 2, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 }))); }
+      K.push(h('g', { key: 'gate' }, h('rect', { x: OX + OW - 54, y: qy + 98, width: 54, height: 22, rx: 5, fill: C.eq, stroke: C.eqBd }), h('text', { x: OX + OW - 27, y: qy + 113, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, 'Gate'),
+        h('rect', { x: OX, y: qy + 98, width: 120, height: 22, rx: 5, fill: 'none', stroke: C.eqBd, strokeDasharray: '3 2' }), h('text', { x: OX + 60, y: qy + 113, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, 'Weighbridge'))); }
+    const occ = [L.farm, [M1X - 30, RACK0 - 40, M2X + 40, RACK1 + 40], [1170, 300, W, UY], [OX - 30, 20, W, 560]];
+    if (L.marine) { occ.push([0, 0, 336, UY]); } else occ.push([0, RY - 130, 270, RY + 170]);
+    occ.push(L.marine ? [QUAY, 20, QUAY + 150, 80] : [20, UY - 100, 230, UY - 40], [0, 0, 150, 36]);
+    const blds = [['Control room', 112, 52, 'Operations, ESD and fire panel'], ['Laboratory', 92, 46, 'Quality testing and retained samples'], ['Fire station', 128, 58, 'Fire water tanks, jockey, electric and diesel pumps', 'fire'], ['Workshop', 100, 48, 'Maintenance workshop and store'], ['Substation', 84, 40, '20 kV substation and emergency generator'], ['Admin and car park', 138, 58, 'Offices, permits and visitor car park', 'park']];
+    const free = (x, y, w, hh) => x > (L.marine ? QUAY + 14 : 14) && x + w < W - 14 && y > 24 && y + hh < UY - 24 && !occ.some(q => x < q[2] + 14 && x + w > q[0] - 14 && y < q[3] + 14 && y + hh > q[1] - 14);
+    blds.forEach(([name, w, hh, note, kind], bi) => { let spot = null;
+      for (let y = 30; y < UY - 60 && !spot; y += 12) for (let x = 20; x < W - 40 && !spot; x += 12) if (free(x, y, w, hh)) spot = [x, y];
+      if (!spot) return; const [x, y] = spot; occ.push([x, y, x + w, y + hh]);
+      const kids = [h('rect', { key: 'sh', x: x + 3, y: y + 4, width: w, height: hh, rx: 6, fill: '#000', opacity: 0.22 }), h('rect', { key: 'b', x, y, width: w, height: hh, rx: 6, fill: C.building, stroke: C.bundBd, strokeWidth: 1 })];
+      if (kind === 'fire') [0, 1].forEach(i => kids.push(h('circle', { key: 'ft' + i, cx: x + w - 18 - i * 30, cy: y + hh / 2 + 4, r: 12, fill: C.water, stroke: C.bundBd })));
+      if (kind === 'park') for (let i = 0; i < 6; i++) kids.push(h('line', { key: 'pk' + i, x1: x + 64 + i * 11, x2: x + 64 + i * 11, y1: y + 22, y2: y + hh - 6, stroke: C.roadLine, strokeWidth: 0.8 }));
+      kids.push(h('text', { key: 't', x: x + 9, y: y + 17, fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: C.txt2 }, clip(name, (kind ? w - 70 : w - 14) + (kind === 'park' ? 50 : 0), 11, 500)), h('title', { key: 'ti' }, `${name} · ${note}`));
+      K.push(h('g', { key: 'bld' + bi }, ...kids)); });
+    // north arrow and scale bar
+    const nx = L.marine ? QUAY + 26 : 34, ny = L.marine ? 52 : UY - 70, m50 = 50 * (L.scale || 2);
+    K.push(h('g', { key: 'north' }, h('path', { d: `M${nx} ${ny - 16}l6 16l-6 -4l-6 4z`, fill: C.mute }), h('text', { x: nx, y: ny + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fontWeight: 600, fill: C.mute }, 'N'),
+      h('path', { d: `M${nx + 22} ${ny + 4}v-5M${nx + 22} ${ny + 4}h${m50}v-5M${nx + 22 + m50 / 2} ${ny + 4}v-3`, fill: 'none', stroke: C.mute, strokeWidth: 1.2 }), h('text', { x: nx + 22 + m50 / 2, y: ny + 18, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, '50 m')));
+  }
   // ── live tags on the pipe runs: each route's own longest free segment, never on another tag or a box ──
   const boxes = [L.top, L.bot].filter(Boolean).map(n => [n.x - 4, n.y - 24, n.x + n.w + 4, n.y + n.h + 74]);
   if (L.pys.length) boxes.push([1176, Math.min(...L.pys) - 46, 1270, Math.max(...L.pys) + 40]);
@@ -501,7 +589,7 @@ export function render(h, D, t, L, o) {
   boxes.push(L.marine ? [200, UY - 100, 330, UY - 26] : [16, RY + 80, 220, RY + 154]);
   const hit = bx => boxes.some(q => bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1]);
   o.active.forEach(tr => { const pp = (route(L, tr)[0] || []); if (pp.length < 2) return;
-    const inBund = (x, y) => L.bunds.some(b => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 40 && y < b.y + b.h + 30);
+    const inBund = (x, y) => (plan ? L.planBunds : L.bunds).some(b => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 40 && y < b.y + b.h + 30);
     const segs = []; for (let i = 0; i < pp.length - 1; i++) { const [ax, ay] = pp[i], [bx2, by2] = pp[i + 1], len = Math.hypot(bx2 - ax, by2 - ay); if (len < 40 || inBund((ax + bx2) / 2, (ay + by2) / 2)) continue; const shared = ay === by2 && (ay === RY || ay === DY); segs.push({ x: (ax + bx2) / 2, y: (ay + by2) / 2, len, shared }); }
     segs.sort((a2, b2) => (a2.shared - b2.shared) || (b2.len - a2.len));
     const flow = tr.state === 'In progress' && (tr.flow ?? tr.lastFlow) ? `${D.fmt(tr.flow ?? tr.lastFlow)} kL/h` : tr.state;
@@ -516,7 +604,7 @@ export function render(h, D, t, L, o) {
       break; } });
 
   K.push(...late);
-  tanksArr.forEach(a => K.push(tank(h, D, a, o, C, live.get(a.k.id))));
+  tanksArr.forEach(a => K.push((plan ? planTank : tank)(h, D, a, o, C, live.get(a.k.id))));
   K.push(...top);
   const vh = o.view.w * H / W;
   return h('svg', { ref: o.svgRef, viewBox: `${o.view.x} ${o.view.y} ${o.view.w} ${vh}`, width: '100%', style: { display: 'block', aspectRatio: `${W} / ${H}`, background: C.bg, fontVariantNumeric: 'tabular-nums' }, role: 'group', 'aria-label': `Illustrative operational schematic of ${t.name}` }, ...K);
@@ -590,4 +678,44 @@ function tank(h, D, a, o, C, liveCol) {
     h('text', { key: 'l2', x: tx0, y: ty + dy[2], fontFamily: SANS, fontSize: f3.fs, fill: C.txt2 }, f3.s),
     h('text', { key: 'l3', x: tx0, y: ty + dy[3], fontFamily: SANS, fontSize: f4.fs, fill: l3c }, f4.s)));
   return h('g', { key: 'tank-' + k.term + '-' + k.id, style: { cursor: 'pointer', opacity: faded ? 0.35 : 1, transition: tx(['opacity'], ['transform', T_FAST]) }, onClick: ev => { ev.stopPropagation(); o.onTank(k.id); }, onMouseEnter: () => o.onHover(k.id), onMouseLeave: () => o.onHover(null), onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onTank(k.id); } }, role: 'button', tabIndex: 0, 'aria-pressed': sel, 'aria-label': `${k.id} ${p.label}, ${Math.round(st.fill * 100)}% full, ${D.fmt(k.vol)} kL, ${k.status}, ${k.q}` }, ...E, h('title', { key: 'title' }, `${k.id} · ${p.label} · ${D.fmt(k.vol)} kL (${Math.round(st.fill * 100)}%) · ${k.status} · ${k.q}\n${roof}${landed ? ' · roof landed on its legs' : ''}\nUllage to the high-high switch (LSHH): ${D.fmt(ullage)} kL${k.water ? ` · water bottom ${k.water} mm` : ''}`));
+}
+
+// ── site-plan tank: seen from above, to its real diameter. Roof by type (floating deck and pontoon with the rolling ladder,
+// cone roof spokes and centre vent, dome highlight), fill as a ring in the product colour, the live % at the centre ──
+function planTank(h, D, a, o, C, liveCol) {
+  const k = a.k, st = D.stock(k), p = D.prod(k.code), { cx, cy, r } = a;
+  const sel = o.selTank === k.id, rel = o.related.has(k.id), hov = o.hover === k.id;
+  const faded = (o.focus.size > 0 && !o.focus.has(k.id)) || (!o.has(k.code) && k.kind !== 'component');
+  const roof = k.roof || '', efr = roof.includes('External'), ifr = roof.includes('Internal'), dome = roof.includes('Dome'), oos = k.status === 'Out of service';
+  const fill = Math.max(0, Math.min(1, st.fill)), E = [], R2 = r + 4, circ = 2 * Math.PI * R2;
+  E.push(h('circle', { key: 'halo', cx, cy, r: r + 11, style: { fill: sel ? C.selSoft : C.selSoft0, stroke: sel || rel ? C.sel : C.mute, strokeWidth: sel ? 1.6 : 1, strokeDasharray: sel ? undefined : '4 3', opacity: sel || hov || rel ? 1 : 0, transition: tx(['opacity'], ['fill']) } }));
+  E.push(h('circle', { key: 'shadow', cx: cx + 2.5, cy: cy + 3.5, r, fill: '#000', opacity: 0.28 }));
+  E.push(h('circle', { key: 'shell', cx, cy, r, fill: 'url(#scRoof)', stroke: sel ? C.sel : C.shellBd, strokeWidth: sel ? 2 : 1.1, strokeDasharray: oos ? '4 3' : undefined }));
+  E.push(h('circle', { key: 'tint', cx, cy, r: r - 1, fill: p.color, opacity: oos ? 0 : 0.16 }));
+  if (efr || ifr) {
+    E.push(h('circle', { key: 'deck', cx, cy, r: r * 0.84, fill: 'none', stroke: C.shellBd, strokeWidth: 0.9, opacity: efr ? 1 : 0.6 }));
+    if (efr) { E.push(h('circle', { key: 'pont', cx, cy, r: r * 0.7, fill: 'none', stroke: C.shellBd, strokeWidth: 0.6, strokeDasharray: '2 2' })); E.push(h('line', { key: 'ladder', x1: cx + r * 0.84, y1: cy, x2: cx + r * 0.2, y2: cy - r * 0.18, stroke: C.shellBd, strokeWidth: 1.1 })); }
+  }
+  if (!efr) { const n = 12; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; E.push(h('line', { key: 'sp' + i, x1: cx + Math.cos(an) * r * 0.2, y1: cy + Math.sin(an) * r * 0.2, x2: cx + Math.cos(an) * (r - 1.5), y2: cy + Math.sin(an) * (r - 1.5), stroke: C.shellBd, strokeWidth: 0.5, opacity: dome ? 0.25 : 0.45 })); } E.push(h('circle', { key: 'vent', cx, cy, r: Math.max(1.8, r * 0.08), fill: C.shell, stroke: C.shellBd, strokeWidth: 0.8 })); }
+  // fill ring: track, then the live arc from twelve o'clock; hatched (dashed) while held for quality
+  E.push(h('circle', { key: 'track', cx, cy, r: R2, fill: 'none', stroke: C.ringTrack, strokeWidth: 3 }));
+  if (!oos && fill > 0) { const f = Math.min(0.9999, fill), an = -Math.PI / 2 + f * Math.PI * 2, x2 = cx + Math.cos(an) * R2, y2 = cy + Math.sin(an) * R2;
+    E.push(h('path', { key: 'ring', d: `M${cx} ${cy - R2}A${R2} ${R2} 0 ${f > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`, fill: 'none', stroke: p.color, strokeWidth: 3, strokeDasharray: k.q !== 'Released' ? '3 2' : undefined, style: { transition: tx(['d', T_SLOW]) } })); }
+  // high-level and high-high marks on the ring
+  [[k.hla / k.nominal, C.mute], [Math.min(0.985, k.hla / k.nominal + 0.035), fill >= k.hla / k.nominal ? C.crit : C.faint]].forEach(([f, col], i) => { const an = -Math.PI / 2 + f * Math.PI * 2; E.push(h('line', { key: 'm' + i, x1: cx + Math.cos(an) * (R2 - 3), y1: cy + Math.sin(an) * (R2 - 3), x2: cx + Math.cos(an) * (R2 + 4), y2: cy + Math.sin(an) * (R2 + 4), stroke: col, strokeWidth: 1.5 })); });
+  if (k.status === 'Blending') E.push(h('g', { key: 'mixer', className: 'sc-imp' }, h('path', { d: `M${cx - r * 0.5} ${cy}h${r}M${cx} ${cy - r * 0.5}v${r}`, stroke: liveCol || C.mute, strokeWidth: 1.4, strokeLinecap: 'round', opacity: 0.8 })));
+  // labels: id above, value at the centre (or beside a small tank), product below
+  const temp = k.tempSrc === 'unavailable' ? 'n/a' : D.fmt(k.temp, 1) + '°';
+  const big = o.mode === 'temp' ? temp : o.mode === 'status' ? (k.q === 'Released' ? 'Rel.' : k.q === 'On hold' ? 'Hold' : 'Await.') : Math.round(st.fill * 100) + '%';
+  const fs = Math.max(11, Math.min(22, r * 0.5)), inside = r >= 17;
+  E.push(h('text', { key: 'id', x: cx, y: cy - R2 - 7, textAnchor: 'middle', fontFamily: SANS, fontSize: 11.5, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
+  E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN },
+    h('text', { key: 'v', x: inside ? cx : cx + R2 + 6, y: inside ? cy + fs * 0.32 : cy + 4, textAnchor: inside ? 'middle' : 'start', fontFamily: SANS, fontSize: fs, fontWeight: 300, letterSpacing: '-0.03em', fill: C.txt, paintOrder: 'stroke', stroke: C.land, strokeWidth: 3, strokeOpacity: 0.6 }, big),
+    inside && r >= 24 ? h('text', { key: 'p', x: cx, y: cy + fs * 0.32 + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 500, fill: C.mute }, p.short) : null));
+  const sev = k.alarm ? k.alarm.sev : null;
+  if (sev) { const ax = cx + R2 * 0.75 + 6, ay = cy - R2 * 0.75 - 6; E.push(sev === 'critical' ? h('rect', { key: 'alarm', className: 'sc-blink', x: ax - 5, y: ay - 5, width: 10, height: 10, transform: `rotate(45 ${ax} ${ay})`, fill: C.crit }) : h('path', { key: 'alarm', d: `M${ax} ${ay - 6}l6.5 11h-13z`, fill: C.warn })); }
+  if (k.q === 'On hold') E.push(h('g', { key: 'hold' }, h('rect', { x: cx - R2 * 0.75 - 12, y: cy - R2 * 0.75 - 11, width: 11, height: 11, rx: 2, fill: C.land, stroke: C.txt, strokeWidth: 1.2 }), h('path', { d: `M${cx - R2 * 0.75 - 8.2} ${cy - R2 * 0.75 - 8}v5M${cx - R2 * 0.75 - 4.8} ${cy - R2 * 0.75 - 8}v5`, stroke: C.txt, strokeWidth: 1.4 })));
+  const ull = Math.max(0, k.nominal * Math.min(0.985, k.hla / k.nominal + 0.035) - k.vol);
+  return h('g', { key: 'ptank-' + k.term + '-' + k.id, style: { cursor: 'pointer', opacity: faded ? 0.35 : 1, transition: tx(['opacity']) }, onClick: ev => { ev.stopPropagation(); o.onTank(k.id); }, onMouseEnter: () => o.onHover(k.id), onMouseLeave: () => o.onHover(null), onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onTank(k.id); } }, role: 'button', tabIndex: 0, 'aria-pressed': sel, 'aria-label': `${k.id} ${p.label}, ${Math.round(st.fill * 100)}% full, ${D.fmt(k.vol)} kL, ${k.status}, ${k.q}` },
+    ...E, h('title', { key: 'title' }, `${k.id} · ${p.label} · ${D.fmt(k.vol)} kL (${Math.round(st.fill * 100)}%) · ${k.status} · ${k.q}\n${roof} · Ø ${k.diam} m × ${k.height} m\nUllage to the high-high switch (LSHH): ${D.fmt(ull)} kL`));
 }
