@@ -157,7 +157,7 @@ function planReal(D, t, L, rowsB, F) {
   }
   const nEst = Object.values(tanks).filter(a => a.est).length;
   if (S.g && S.g.length && L.top && L.top.kind === 'gantry' && !L.bot) L.top.h = 330; // room to draw the real sheds
-  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
+  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${S.q ? ` (${S.q})` : ''}${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
 }
 
 export function route(L, tr) {
