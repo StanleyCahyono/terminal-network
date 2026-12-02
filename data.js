@@ -114,7 +114,7 @@ const PLM_OVR = {
 if (SH.TERMINAL) TDEF.push(SH.TERMINAL);
 export const TERMINALS = TDEF.map(t => {
   if (t.tanks) return { ...t, status: t.status || 'Operating' }; // the superhub brings its own bunds and tanks
-  const r = rng(hash(t.id));
+  const r = rng(hash(t.id + '|' + ANCHOR)), rv = rng(hash('ovr|' + t.id + '|' + ANCHOR));
   const bunds = []; const tanks = []; let n = 0;
   t.spec.split('|').forEach((b, bi) => {
     const bund = { id: String.fromCharCode(65 + bi), tanks: [] };
@@ -131,7 +131,7 @@ export const TERMINALS = TDEF.map(t => {
         water: r() < 0.82 ? Math.round(r() * 18) : null,
         batch: `${t.id}-${p.short.replace(/[^A-Z0-9.]/gi, '')}-2609-${pad(10 + Math.floor(r() * 80))}`,
       };
-      if (t.id === 'PLM' && PLM_OVR[id]) Object.assign(tank, PLM_OVR[id]);
+      if (t.id === 'PLM' && PLM_OVR[id]) { Object.assign(tank, PLM_OVR[id]); if (!['T-13', 'T-15'].includes(id)) tank.vol = Math.round(Math.max(tank.heel + 900, Math.min(tank.hla - 700, tank.vol * (0.72 + rv() * 0.5)))); }
       tanks.push(tank); bund.tanks.push(id);
     });
     bunds.push(bund);
@@ -167,6 +167,15 @@ export const TRANSFERS = [
   { id: 'TRF-VPK-26-0815', term: 'VPK', type: 'Ship-to-shore', code: 'R95', vessel: 'MT Sunda Mulia', voyage: 'V.0912', berth: 'Berth 2', arm: 'MLA-2', meter: 'FM-02', comp: 'COT 2P / 2S', dst: 'T-05', planned: 7463, recv: 2046, flow: 687, start: 690, arrive: 480, pauses: [], state: 'In progress', press: 5.4, temp: 31.1, dens: 741.3, batch: 'VPK-R95-2610-004', vesselPress: 7.6, vesselTemp: 31.3 },
   { id: 'TRF-VPK-26-0817', term: 'VPK', type: 'Truck dispatch', truck: 24, code: 'B0', src: 'T-09', dst: 'Gantry bays 1–2, 4–6', node: 'gantry', pump: 'P-01', planned: 1971, flow: 139, start: 360, pauses: [], state: 'In progress' },
 ];
+// run variation: the story's movements keep their roles, but every run has its own quantities, progress and rates
+{ const rr = rng(hash('trf|' + ANCHOR));
+  TRANSFERS.forEach(tr => { const f = 0.8 + rr() * 0.45, g = 0.75 + rr() * 0.5, h2 = 0.86 + rr() * 0.28;
+    const share = tr.recv != null && tr.planned ? tr.recv / tr.planned : null;
+    tr.planned = Math.round(tr.planned * f);
+    if (share != null) tr.recv = Math.round((tr.state === 'Completed' ? 0.9975 + rr() * 0.002 : Math.min(0.94, share * g)) * tr.planned);
+    if (tr.recon && tr.recon.rows) tr.recon.rows.forEach(row => { if (typeof row[1] === 'number') row[1] = Math.round(row[1] * f); });
+    if (tr.flow) tr.flow = Math.round(tr.flow * h2); });
+}
 function overlap(a, b, c, d) { return Math.max(0, Math.min(b, d) - Math.max(a, c)); }
 function pumpMins(tr, a, b) {
   const s = tr.start, e = tr.end != null ? tr.end : NOW;
@@ -209,7 +218,7 @@ TRANSFERS.forEach(tr => {
   const t = term(tr.term); if (!t || !tr.active) return;
   const dst = t.tanks.find(k => k.id === tr.dst);
   if (dst && tr.term !== 'PLM') { const maxVol = dst.moc - tr.remaining - 400; const opening = Math.max(dst.heel + 600, Math.min(dst.vol - tr.recv, maxVol - tr.recv)); dst.vol = Math.round(opening + tr.recv); dst.q = tr.marine ? 'Awaiting test results' : dst.q; if (tr.marine) dst.batch = tr.batch; }
-  srcsOf(tr).forEach(([sid]) => { const k = t.tanks.find(x => x.id === sid); if (k && tr.term !== 'PLM' && k.vol < k.heel + 3000) k.vol = Math.round(k.heel + 3127 + tr.recv); });
+  srcsOf(tr).forEach(([sid]) => { const k = t.tanks.find(x => x.id === sid); if (k && tr.term !== 'PLM' && k.vol < k.heel + 3000) k.vol = Math.round(Math.min(k.moc - 250, k.heel + 3127 + tr.recv)); });
   mark(tr);
 });
 // a few deterministic holds outside PLM
@@ -772,6 +781,29 @@ export function tick(to = Date.now() / 60000 - BASE) {
   SNAPSHOT = `${day(NOW, 'WIB', true)} · ${hhmm(NOW)} WIB`;
   return ev;
 }
+// run identity: story vessels get this run's names and voyages, record ids move on, and batch and sample codes carry
+// the run's own date, so no two runs read alike (every device still sees the same run at the same moment)
+const FLEET = ['MT Bahari Nusantara', 'MT Cakra Samudra', 'MT Dewi Lautan', 'MT Elang Bahari', 'MT Fajar Kencana', 'MT Gema Samudra', 'MT Harapan Jaya', 'MT Intan Pertiwi', 'MT Jaladri Mas', 'MT Kartika Bahari', 'MT Lestari Abadi', 'MT Mega Samudra', 'MT Nirwana Laut', 'MT Ombak Biru', 'MT Pusaka Nusa', 'MT Ratu Selat', 'MT Sakti Bahari', 'MT Tanjung Mas', 'MT Ufuk Timur', 'MT Wahana Laut', 'MT Arta Samudra', 'MT Bima Sakti', 'MT Candra Kirana', 'MT Dharma Bahari', 'MT Embun Pagi', 'MT Garuda Laut', 'MT Hasta Karya', 'MT Indah Kencana', 'MT Jala Pratama', 'MT Kusuma Bahari', 'MT Laksana Jaya', 'MT Merak Laut', 'MT Nusa Indah', 'MT Pandu Samudra', 'MT Rajawali Bahari', 'MT Selat Mas', 'MT Teratai Biru', 'MT Wijaya Kusuma', 'MT Anggrek Timur', 'MT Bunga Laut'];
+{ const rr = rng(hash('id|' + ANCHOR)), d0 = local(REF, 'WIB'), yy = pad(d0.getUTCFullYear() % 100), mm = pad(d0.getUTCMonth() + 1), dd = pad(d0.getUTCDate());
+  const pm = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - 1, 1)), ym0 = pad(pm.getUTCFullYear() % 100) + pad(pm.getUTCMonth() + 1);
+  const offT = 40 + Math.floor(rr() * 3000), offE = 10 + Math.floor(rr() * 600), names = new Map(), pool = FLEET.slice().sort(() => rr() - 0.5);
+  const seen = new Set(); const scan = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); Object.values(o).forEach(v => { if (typeof v === 'string') (v.match(/MT [A-Z][a-z]+ [A-Z][a-z]+/g) || []).forEach(n => { if (!names.has(n)) names.set(n, pool[names.size % pool.length]); }); else scan(v); }); };
+  const stories = [TRANSFERS, EXCEPTIONS, BLENDS, SAMPLES, TRACE, SCHEDULE, LOG]; stories.forEach(scan);
+  const voy = new Map(); TRANSFERS.forEach(tr => { if (tr.voyage && !voy.has(tr.voyage)) voy.set(tr.voyage, 'V.' + String(1000 + Math.floor(rr() * 8999))); });
+  const fix = v => v
+    .replace(/MT [A-Z][a-z]+ [A-Z][a-z]+/g, n => names.get(n) || n)
+    .replace(/V\.\d{4}/g, x => voy.get(x) || x)
+    .replace(/TRF-([A-Z]{3})-\d\d-(\d{4})/g, (_, a, n) => `TRF-${a}-${yy}-${String(100 + (+n + offT) % 9800).padStart(4, '0')}`)
+    .replace(/EX-(\d{4})/g, (_, n) => `EX-${+n + offE}`)
+    .replace(/S-([A-Z]{3})-\d{6}-/g, (_, a) => `S-${a}-${yy}${mm}${dd}-`)
+    .replace(/-2610-/g, `-${yy}${mm}-`).replace(/-2609-/g, `-${ym0}-`);
+  const done = new Set(); const walk = o => { if (!o || typeof o !== 'object' || done.has(o)) return; done.add(o);
+    if (Array.isArray(o)) { o.forEach((v, i) => { if (typeof v === 'string') o[i] = fix(v); else walk(v); }); return; }
+    Object.keys(o).forEach(k => { const v = o[k]; if (typeof v === 'string') o[k] = fix(v); else if (typeof v !== 'function') walk(v); }); };
+  stories.forEach(walk); CLEARS.forEach(c => { c[0] = fix(c[0]); if (typeof c[3] === 'string') c[3] = fix(c[3]); });
+  TERMINALS.forEach(t => { if (!t.superhub) t.tanks.forEach(k => { if (k.batch) k.batch = fix(k.batch); if (k.activity) k.activity.ref = fix(k.activity.ref); }); });
+  Object.keys(TRACE).forEach(k => { const nk = fix(k); if (nk !== k) { TRACE[nk] = TRACE[k]; delete TRACE[k]; } });
+}
 // the lubricant superhub: its own plant model and simulation, sharing the run's clock, random keys and records
 export const HUB = SH.createSuperhub({
   REF, SLOT, BASE, now: () => NOW, R, between, pick, rng, hash, tm, hhmm, day, dur, fmt, ymd, seq,
@@ -1222,4 +1254,21 @@ export function truckPerformance(t) {
   const rr = seeded(`rej:${t.id}:${day}`), hrs = clockMin(NOW, t.tz) / 1440, reasons = [['Seal number mismatch', 0.9], ['Overfill probe or earthing fault', 0.7], ['Loading order not valid', 0.6], ['Driver induction expired', 0.4]].map(([k, w]) => ({ k, n: Math.floor(rr() * 3 * w * (0.4 + hrs)) }));
   const loaded = g.today, pending = g.queue + Math.round(rr() * t.truck * 2), issued = loaded + pending + reasons.reduce((a, x) => a + x.n, 0);
   return { tat: Math.round(wait + load + gate), wait: Math.round(wait), load: Math.round(load), gate, util, busyNow: g.busy, trucksH: g.trucksH, today: loaded, queue: g.queue, hourly, rejects: reasons, rejected: reasons.reduce((a, x) => a + x.n, 0), dos: { issued, loaded, pending } };
+}
+
+// ── Hydrant apron: aircraft on the stands served by this terminal, a hydrant dispenser on each fuelling stand ──
+// Uplifts, registrations and timing are simulated: a stand turns an aircraft about every 90 minutes.
+export function hydrantDetail(t) {
+  const trs = TRANSFERS.filter(x => x.term === t.id && x.node === 'hydrant' && x.active), flow = trs.filter(x => x.state === 'In progress').reduce((a, x) => a + (x.flow || 0), 0);
+  const eq = equipment(t), rd = (id, k) => { const e = eq.find(x => x.id === id), r = e && e.readings.find(x => x.k === k); return r ? r.v : null; };
+  const code = (trs[0] && trs[0].code) || 'J2', nFuel = flow > 0 ? Math.max(1, Math.min(3, Math.round(flow / 260))) : 0, cyc = 90;
+  const stands = ['A1', 'A2', 'A3'].map((id, i) => {
+    const turn = Math.floor((NOW + i * 31) / cyc), ph = ((NOW + i * 31) % cyc) / cyc, r = seeded(`stand:${t.id}:${id}:${turn}`);
+    const reg = 'PK-' + String.fromCharCode(65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26), 65 + Math.floor(r() * 26)), cat = r() < 0.75 ? 'Narrow-body' : 'Regional turboprop';
+    const uplift = Math.round((cat === 'Narrow-body' ? 7 + r() * 13 : 2 + r() * 3) * 10) * 100, fuel = i < nFuel && ph > 0.18 && ph < 0.78;
+    const rate = fuel ? Math.round(flow * 1000 / 60 / nFuel) : 0, delivered = ph <= 0.18 ? 0 : ph >= 0.78 ? uplift : Math.min(uplift, Math.round(uplift * (ph - 0.18) / 0.5));
+    const state = ph < 0.18 ? 'On blocks, dispenser connecting' : fuel ? (delivered >= uplift ? 'Uplift complete' : 'Fuelling') : ph < 0.78 ? 'Waiting for dispenser' : 'Fuelling complete, documents signed';
+    return { id, reg, cat, uplift, delivered, rate, fuel: fuel && delivered < uplift, state, dispenser: 'HD-0' + (i + 1), pit: 'PV-' + id, len: cat === 'Narrow-body' ? 36 + r() * 6 : 24 + r() * 3, dens: +(796 + r() * 8).toFixed(1), temp: +(29 + r() * 3).toFixed(1) };
+  });
+  return { flow, press: rd('HYD', 'Hydrant pressure'), code, prod: prod(code), stands, fws1: rd('FWS-1', 'Differential pressure'), fws2: rd('FWS-2', 'Differential pressure'), mf: rd('MF-1', 'Differential pressure'), trs };
 }
