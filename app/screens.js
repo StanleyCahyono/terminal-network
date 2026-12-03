@@ -6,6 +6,7 @@ import { insightsModel, coverState } from '../insights.js?v=1';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
+import { WORLD_SCREENS, worldTitle } from './stations.js';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -515,12 +516,13 @@ function Insights({ app }) {
 }
 
 export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...HUB_SCREENS };
+Object.assign(SCREENS, WORLD_SCREENS); // fuel stations (the living map's simulation, sim/world.js)
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
     case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
-    default: return hubTitle(D, e) || 'Back';
+    default: return hubTitle(D, e) || worldTitle(D, e) || 'Back';
   }
 }

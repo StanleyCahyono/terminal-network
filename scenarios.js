@@ -59,7 +59,7 @@ const days = d => d == null || !isFinite(d) ? '—' : d >= 10 ? '10+ d' : `${d.t
 // options for the "add an event" form, from the live network
 function formModel(D, f) {
   const T = D.TERMINALS.filter(t => !t.superhub);
-  const okT = { shipDelay: t => t.marine, berthClosed: t => t.marine, gantryClosed: t => t.truck > 0, pipelineOut: t => /Pipeline/.test(t.pipeIn || ''), demand: () => true }[f.type] || (() => true);
+  const okT = { shipDelay: t => t.marine, berthClosed: t => t.marine, weather: t => t.marine && t.marine.length, gantryClosed: t => t.truck > 0, pipelineOut: t => /Pipeline/.test(t.pipeIn || ''), demand: () => true }[f.type] || (() => true);
   const terms = T.filter(okT);
   const term = f.term === 'all' && f.type === 'demand' ? null : terms.find(t => t.id === f.term) || terms[0] || null;
   const ships = term ? D.TRANSFERS.filter(x => x.term === term.id && x.marine && ['Scheduled', 'Delayed', 'Paused'].includes(x.state)).sort((a, b) => a.start - b.start) : [];
@@ -93,7 +93,7 @@ export function scenarioView(h, D, o) {
   const add = () => { if (!canAdd) return; const e = { type: f.type, term: termVal };
     if (f.type === 'shipDelay') Object.assign(e, { tr: f.tr || 'all', hours: f.hours });
     if (f.type === 'berthClosed') Object.assign(e, { berth: f.berth || F.term.marine[0], hours: f.hours });
-    if (f.type === 'gantryClosed' || f.type === 'pipelineOut') Object.assign(e, { hours: f.hours });
+    if (f.type === 'gantryClosed' || f.type === 'pipelineOut' || f.type === 'weather') Object.assign(e, { hours: f.hours });
     if (f.type === 'demand') Object.assign(e, { pct: f.pct, ...(f.code ? { code: f.code } : {}) });
     o.setEvents([...events, e]); };
   const builder = h('section', { className: 'wf-card', 'aria-label': 'Scenario' },

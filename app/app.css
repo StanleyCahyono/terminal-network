@@ -528,6 +528,16 @@ input, textarea { caret-color: var(--acc); }
 .nm-ks { width: 6px; height: 11px; border-radius: 3px 3px 1px 1px; background: var(--ink2); flex: none; }
 .nm-ks.wait { background: none; box-shadow: inset 0 0 0 1.5px var(--ink3); }
 .nm-full { margin-top: 12px; }
+/* the living map (sim/world.js): ships under way with a trail, roads and fuel stations close up */
+.nm-ship.sea path { fill: var(--ink2); }
+.nm-ship.sea.closed path { fill: var(--warn); }
+.nm-trail { fill: none; stroke: var(--ink3); stroke-width: 1.2px; stroke-linecap: round; opacity: .55; }
+.nm-road { fill: none; stroke: var(--ink4); stroke-width: 1px; stroke-linejoin: round; opacity: .8; }
+.nm-st { fill: var(--ink3); stroke: var(--map-sea); stroke-width: 1px; }
+.nm-st.low { fill: var(--warn); }
+.nm-st.dry { fill: var(--crit); }
+.nm-st-on { fill: none; stroke: var(--acc); stroke-width: 2px; }
+.nm-ks.sea { background: var(--ink2); transform: rotate(40deg); }
 
 /* ── site plan replay ── */
 .siteplan.replaying { box-shadow: inset 0 0 0 1.5px var(--accLine); }

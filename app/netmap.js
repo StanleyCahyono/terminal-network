@@ -1,9 +1,12 @@
 // Network map for the phone: a light 2D map of the archipelago drawn as SVG from geo/indonesia.json (the coastlines the
 // console's 3D map uses), every terminal as a dot sized by storage and coloured by state, ships alongside and at anchor
-// next to their terminal. The overview shows it as a card; the map screen fills the phone and pans and pinches.
+// next to their terminal, ships under way on the sea lanes with a short trail, and close up the fuel stations each fuel
+// terminal supplies by road (sim/world.js, simulated). The overview shows it as a card; the map screen fills the phone
+// and pans and pinches, and a tap on a ship under way or a station opens its details.
 // Light graphics: no animations or pulses, presets jump instead of gliding. Reduced motion: nothing animates.
-import { h, useState, useEffect, useRef, useMemo, useLayoutEffect, ic, cx, haptic, fmt, pct, big, plabel, swatch, when, Section, Group, Row, Chips, StateText, Sw } from './kit.js';
+import { h, useState, useEffect, useRef, useMemo, useLayoutEffect, ic, cx, haptic, fmt, pct, big, plabel, swatch, when, Section, Group, Row, Chips, StateText, Sw, KV, Bar } from './kit.js';
 import { Screen } from './shell.js';
+import * as W from '../sim/world.js?v=2';
 
 // ── projection: equirectangular around the middle of the archipelago, 10 map units per degree of latitude ──
 const LON0 = 117.5, LAT0 = -2.5, COS0 = Math.cos(LAT0 * Math.PI / 180), K = 10;
@@ -56,14 +59,14 @@ export function mapModel(D) {
   const seen = new Map(), NOW = D.NOW;
   D.TRANSFERS.filter(x => (x.marine || x.type === 'Ship loading') && ['In progress', 'Paused', 'Scheduled', 'Delayed'].includes(x.state)).forEach(x => {
     const along = (x.active || x.state === 'In progress' || x.state === 'Paused') && x.state !== 'Scheduled' && x.state !== 'Delayed';
-    if (!along && x.arrive != null && x.arrive - NOW > 18 * 60) return; // ships due within 18 hours
-    if (!along && x.arrive == null && x.start - NOW > 18 * 60) return;
+    if (!along && x.arrive != null && x.arrive > NOW) return; // ships still at sea are drawn under way (below)
+    if (!along && x.arrive == null && x.start > NOW) return;
     const vessel = x.vessel || x.id, key = x.term + '|' + vessel, prev = seen.get(key);
     const s = { id: x.id, term: x.term, vessel, along, state: x.state, due: !along && x.arrive != null && x.arrive > NOW, code: x.code, berth: x.berth, flowing: x.state === 'In progress' };
     if (!prev || (s.along && !prev.along) || (!prev.along && !s.along && x.start < (D.TRANSFERS.find(y => y.id === prev.id) || {}).start)) seen.set(key, s);
   });
-  const ships = [...seen.values()];
-  return { terms, ships, along: ships.filter(s => s.along).length, anchor: ships.filter(s => !s.along && !s.due).length, due: ships.filter(s => s.due).length };
+  const ships = [...seen.values()], sea = W.voyages(NOW).filter(v => v.atSea && v.pos);
+  return { terms, ships, sea, along: ships.filter(s => s.along).length, anchor: ships.filter(s => !s.along && !s.due).length, due: ships.filter(s => s.due).length };
 }
 
 // ── the view: centre (map units) and scale (map units per screen pixel) ──
@@ -77,7 +80,8 @@ function clampView(v, cw, ch) {
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 // ── the map itself ──
-export function NetMap({ app, preset = 'all', onPreset, interactive = false, height = 230, label, top = 8 }) {
+const stBox = sid => { const s = W.stationById(sid); return s ? [s.lon - 0.42, s.lat - 0.3, s.lon + 0.42, s.lat + 0.3] : null; };
+export function NetMap({ app, preset = 'all', onPreset, interactive = false, height = 230, label, top = 8, focus = null }) {
   const D = app.D, wrap = useRef(null), [G, setG] = useState(null), [err, setErr] = useState(false), [sz, setSz] = useState({ w: 0, h: 0 });
   const [view, setView] = useState(null), viewRef = useRef(null); viewRef.current = view;
   const anim = useRef(0), gest = useRef({ pts: new Map(), moved: false, start: null });
@@ -85,13 +89,14 @@ export function NetMap({ app, preset = 'all', onPreset, interactive = false, hei
   useLayoutEffect(() => { const el = wrap.current; if (!el) return; const f = () => setSz({ w: el.clientWidth, h: el.clientHeight }); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
   // a preset glides (or jumps in light graphics and reduced motion) to its box
   useEffect(() => {
-    if (!sz.w || !VIEWS[preset]) return; const to = fitBox(VIEWS[preset].box, sz.w, sz.h, top), from = viewRef.current;
+    const B = (focus && stBox(focus)) || (VIEWS[preset] && VIEWS[preset].box);
+    if (!sz.w || !B) return; const to = fitBox(B, sz.w, sz.h, top), from = viewRef.current;
     cancelAnimationFrame(anim.current);
     if (!from || !motionOn()) { setView(to); return; }
     const t0 = performance.now(), d = 480, ls = Math.log(from.s), le = Math.log(to.s);
     const step = now => { const k = ease(Math.min(1, (now - t0) / d)); setView({ cx: from.cx + (to.cx - from.cx) * k, cy: from.cy + (to.cy - from.cy) * k, s: Math.exp(ls + (le - ls) * k) }); if (k < 1) anim.current = requestAnimationFrame(step); };
     anim.current = requestAnimationFrame(step); return () => cancelAnimationFrame(anim.current);
-  }, [preset, sz.w, sz.h]);
+  }, [preset, focus, sz.w, sz.h]);
   const M = useMemo(() => mapModel(D), [app.rev]);
 
   // ── pan and pinch (map screen only) ──
@@ -133,9 +138,22 @@ export function NetMap({ app, preset = 'all', onPreset, interactive = false, hei
     if (showLab) items.filter(on).sort((a, b) => b.S - a.S).forEach(m => { const txt = String(m.t.short || m.t.name).replace(/^(IT|FT|AFT) /, ''), w = txt.length * 6.1 + 4, hh = 13;
       const cands = [[m.x + m.r + 4, m.y - hh / 2, 'start'], [m.x - m.r - 4 - w, m.y - hh / 2, 'end'], [m.x - w / 2, m.y - m.r - 3 - hh, 'middle'], [m.x - w / 2, m.y + m.r + 3, 'middle']];
       for (const [x, y, an] of cands) { const b = [x, y, x + w, y + hh]; if (b[0] < 2 || b[2] > sz.w - 2 || b[1] < 2 || b[3] > sz.h - 2 || hit(b)) continue; boxes.push(b); labels.push({ id: m.t.id, txt, x: an === 'start' ? x : an === 'end' ? x + w : x + w / 2, y: y + hh - 3, an }); break; } });
+    // ships under way: heading-up marks with a short trail; amber where the berths ahead are closed for weather
+    const onS = (x, y) => x > -20 && x < sz.w + 20 && y > -20 && y < sz.h + 20;
+    const seaEls = M.sea.map(v => ({ v, x: toX(v.pos[0]), y: toY(v.pos[1]) })).filter(e => onS(e.x, e.y));
+    // close up: the roads and fuel stations around the fuel terminals in view
+    const near = s < 0.1, stEls = [], roadEls = [];
+    if (near) W.STATION_TERMS.forEach(id => { const T = D.term(id), tx = toX(T.lon), ty = toY(T.lat); if (tx < -sz.w || tx > sz.w * 2 || ty < -sz.h || ty > sz.h * 2) return;
+      const SS = W.stationState(id, D.NOW); W.roadsOf(id).forEach((pts, i) => roadEls.push(h('polyline', { key: 'r' + id + i, className: 'nm-road', points: pts.map(p => toX(p[0]).toFixed(1) + ',' + toY(p[1]).toFixed(1)).join(' ') })));
+      (SS ? SS.stations : []).forEach(st => { const x = toX(st.lon), y = toY(st.lat); if (onS(x, y)) stEls.push({ st, x, y }); }); });
     const pulse = motionOn();
     overlay = h('svg', { className: 'nm-ov', width: sz.w, height: sz.h, viewBox: `0 0 ${sz.w} ${sz.h}`, role: 'group', 'aria-label': 'Terminals and ships' },
+      ...roadEls,
+      ...stEls.map(({ st, x, y }) => h('circle', { key: 'st' + st.id, className: cx('nm-st', st.status !== 'ok' && st.status), cx: x.toFixed(1), cy: y.toFixed(1), r: 3.4 })),
+      ...stEls.filter(e => e.st.id === focus).map(({ st, x, y }) => h('circle', { key: 'sf' + st.id, className: 'nm-st-on', cx: x.toFixed(1), cy: y.toFixed(1), r: 8 })),
       ...items.filter(m => Math.hypot(m.x - m.ax, m.y - m.ay) > 2.5 && on(m)).map(m => h('g', { key: 'l' + m.t.id, className: 'nm-lead' }, h('line', { x1: m.ax, y1: m.ay, x2: m.x, y2: m.y }), h('circle', { cx: m.ax, cy: m.ay, r: 1.6 }))),
+      ...seaEls.map(({ v }) => h('polyline', { key: 'w' + v.id, className: 'nm-trail', points: v.trail.map(p => toX(p[0]).toFixed(1) + ',' + toY(p[1]).toFixed(1)).join(' ') })),
+      ...seaEls.map(({ v, x, y }) => h('g', { key: 'v' + v.id, className: cx('nm-ship', 'sea', v.closure && 'closed'), 'data-voyage': v.id, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${v.hdg.toFixed(0)}) scale(${(0.8 * zoomK).toFixed(2)})` }, h('path', { d: 'M0 -6.5L2.6 -3.4V5.2H-2.6V-3.4Z' }))),
       ...shipEls.map(({ sh, x, y, rot }) => h('g', { key: 's' + sh.term + sh.vessel, className: cx('nm-ship', sh.along ? 'along' : sh.due ? 'due' : 'wait', sh.state === 'Delayed' && 'late'), transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${(0.8 * zoomK).toFixed(2)})`, style: sh.along ? { '--pc': swatch(sh.code) } : null },
         h('path', { d: 'M0 -6.5L2.6 -3.4V5.2H-2.6V-3.4Z' }))),
       ...items.filter(on).map(m => h('g', { key: 't' + m.t.id, className: cx('nm-t', 'st-' + m.st), transform: `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})` },
@@ -145,7 +163,9 @@ export function NetMap({ app, preset = 'all', onPreset, interactive = false, hei
       // hit targets last, so a tap on a ship or a label still finds its terminal; ships on top of their terminal
       ...items.filter(on).map(m => h('circle', { key: 'h' + m.t.id, className: 'nm-hit', cx: m.x, cy: m.y, r: m.hr, role: 'button', tabIndex: 0, 'aria-label': `${m.t.name}, ${m.t.status}${m.fill != null ? `, ${pct(m.fill)} full` : ''}${m.live ? `, ${m.live} live` : ''}`, 'data-term': m.t.id,
         onClick: tap(() => app.push(m.t.superhub ? 'hub' : 'terminal', m.t.superhub ? [] : [m.t.id])), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); app.push(m.t.superhub ? 'hub' : 'terminal', m.t.superhub ? [] : [m.t.id]); } } })),
-      ...(interactive ? shipEls.map(({ sh, x, y }) => h('circle', { key: 'hs' + sh.term + sh.vessel, className: 'nm-hit', cx: x, cy: y, r: 9, role: 'button', 'aria-label': `${sh.vessel}, ${sh.along ? (sh.state === 'Paused' ? 'paused alongside' : 'alongside') : sh.due ? 'due' : 'at anchor'} at ${D.term(sh.term).short || D.term(sh.term).name}`, 'data-ship': sh.id, onClick: tap(() => app.push('transfer', [sh.id])) })) : []));
+      ...(interactive ? shipEls.map(({ sh, x, y }) => h('circle', { key: 'hs' + sh.term + sh.vessel, className: 'nm-hit', cx: x, cy: y, r: 9, role: 'button', 'aria-label': `${sh.vessel}, ${sh.along ? (sh.state === 'Paused' ? 'paused alongside' : 'alongside') : sh.due ? 'due' : 'at anchor'} at ${D.term(sh.term).short || D.term(sh.term).name}`, 'data-ship': sh.id, onClick: tap(() => app.push('transfer', [sh.id])) })) : []),
+      ...(interactive ? seaEls.map(({ v, x, y }) => h('circle', { key: 'hv' + v.id, className: 'nm-hit', cx: x, cy: y, r: 10, role: 'button', tabIndex: 0, 'aria-label': `${v.vessel}, under way to ${v.toName}${v.etaAt != null ? ', due ' + D.tm(v.etaAt, v.tz) : ''}`, 'data-voyage': v.id, onClick: tap(() => openVoyage(app, v.id)), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoyage(app, v.id); } } })) : []),
+      ...(interactive ? stEls.map(({ st, x, y }) => h('circle', { key: 'hst' + st.id, className: 'nm-hit', cx: x, cy: y, r: 9, role: 'button', tabIndex: 0, 'aria-label': `${st.name}, ${st.town}, ${st.days.toFixed(1)} days of stock`, 'data-station': st.id, onClick: tap(() => openStation(app, st.id)), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStation(app, st.id); } } })) : []));
   }
   const vb = view && sz.w ? `${(view.cx - sz.w * view.s / 2).toFixed(2)} ${(view.cy - sz.h * view.s / 2).toFixed(2)} ${(sz.w * view.s).toFixed(2)} ${(sz.h * view.s).toFixed(2)}` : '0 0 1 1';
   return h('div', { ref: wrap, className: cx('nm', interactive && 'nm-live'), style: { height }, onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, role: 'region', 'aria-label': label || 'Network map' },
@@ -164,8 +184,37 @@ export function NetMap({ app, preset = 'all', onPreset, interactive = false, hei
 export function MapLegend({ M }) {
   return h('div', { className: 'nm-leg' },
     h('span', null, h('i', { className: 'nm-k st-ok' }), 'Operating'), h('span', null, h('i', { className: 'nm-k st-warn' }), 'Restricted'),
-    h('span', null, h('i', { className: 'nm-ks along' }), `${M.along} alongside`), h('span', null, h('i', { className: 'nm-ks wait' }), `${M.anchor + M.due} waiting`));
+    h('span', null, h('i', { className: 'nm-ks along' }), `${M.along} alongside`), h('span', null, h('i', { className: 'nm-ks wait' }), `${M.anchor + M.due} waiting`),
+    h('span', null, h('i', { className: 'nm-ks sea' }), `${M.sea.length} under way`));
 }
+
+// a ship under way: where it is going, its cargo, when it arrives, and the weather at its berth
+function VoyageSheet({ app, id }) {
+  const D = app.D, v = W.voyage(id, D.NOW);
+  if (!v) return h('div', { style: { padding: '8px 20px 28px', color: 'var(--ink3)', fontSize: 15 } }, 'This ship has arrived or sailed out of the picture.');
+  const dT = D.term(v.to), etz = dT ? dT.tz : 'WIB', P = v.code ? D.prod(v.code) : null, tr = v.tr ? D.TRANSFERS.find(x => x.id === v.tr) : null;
+  const rows = [['Cargo', P ? `${P.label}${v.qty ? ' · ' + fmt(v.qty) + ' kL' : ''}` : (v.label || '—')], ['From', v.fromName], ['To', v.toName + (v.berth ? ' · ' + v.berth : '')],
+    v.atSea ? ['Due', D.tm(v.etaAt, etz)] : ['Due', D.tm(v.eta, v.tz)], v.atSea ? ['Speed', `${v.speedNow.toFixed(1)} kn, heading ${W.compass(v.hdg)}`] : null, v.atSea ? ['To go', `${fmt(v.left)} nm`] : null, v.voyage ? ['Voyage', v.voyage] : null];
+  return h('div', { className: 'vs', style: { padding: '0 0 24px' } },
+    h('div', { style: { padding: '0 var(--gut) 12px' } }, h('div', { style: { fontSize: 15, color: 'var(--ink2)', marginBottom: 8 } }, v.kind === 'departing' ? `Sailed from ${v.fromName}` : v.kind === 'planned' ? `Next call at ${v.tName}` : `Inbound to ${v.tName}`),
+      h(Bar, { v: v.progress }), h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--ink3)', marginTop: 6 } }, h('span', null, `${pct(v.progress)} of the way`), h('span', null, v.atSea ? `${fmt(v.left)} nm to go` : ''))),
+    h(KV, { rows: rows.filter(Boolean) }),
+    v.closureText ? h('div', { style: { margin: '12px var(--gut) 0', display: 'flex', gap: 8, color: 'var(--warnInk)', fontSize: 14, lineHeight: 1.4 } }, h('span', { style: { flex: 'none', marginTop: 1 } }, ic('warn', 16, { w: 2.2 })), v.closureText) : null,
+    tr ? h('div', { style: { padding: '14px var(--gut) 0' } }, h('button', { className: 'btn secondary', onClick: () => app.push('transfer', [tr.id]) }, 'Open transfer')) : null,
+    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, v.kind === 'planned' ? 'Next call, not yet nominated as a transfer. Position simulated.' : 'Position worked out from the planned times (simulated).'));
+}
+export const openVoyage = (app, id) => { const v = W.voyage(id, app.D.NOW); app.sheet({ title: v ? v.vessel : 'Ship', body: () => h(VoyageSheet, { app, id }) }); };
+function StationSheet({ app, id }) {
+  const D = app.D, T = D.term(id.split('-')[0]), S = T && W.stationState(T.id, D.NOW), s = S && S.stations.find(x => x.id === id);
+  if (!s) return h('div', { style: { padding: '8px 20px 28px', color: 'var(--ink3)' } }, 'Station not found.');
+  const n = s.next, at = x => D.tm(x, T.tz), name = T.short || T.name;
+  return h('div', { style: { padding: '0 0 24px' } },
+    h('div', { style: { padding: '0 var(--gut) 12px' } }, h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6 } }, h('b', { className: 'num', style: { fontSize: 34, fontWeight: 300, letterSpacing: '-.03em', color: s.status === 'ok' ? 'var(--ink)' : s.status === 'dry' ? 'var(--critInk)' : 'var(--warnInk)' } }, s.days < 10 ? s.days.toFixed(1) : '10+'), h('span', { style: { color: 'var(--ink3)' } }, 'days of stock')),
+      h(Bar, { v: s.fill, color: s.status === 'dry' ? 'var(--crit)' : s.status === 'low' ? 'var(--warn)' : 'var(--ink2)' })),
+    h(KV, { rows: [['Stock', `${fmt(s.stock)} of ${fmt(s.cap)} kL`], ['Sales', `About ${fmt(s.sales)} kL a day`], ['Supplied from', `${name} · ${s.km} km`], ['Next delivery', n ? (n.onRoad ? `On the road, arrives ${at(n.arr)}` : `Leaves ${at(n.dep)}, arrives ${at(n.arr)}`) + ` · ${n.kl} kL${n.late ? ' · late' : ''}` : 'Not ordered yet'], ['Last delivery', s.last ? `${s.last.kl} kL at ${at(s.last.arr)}` : 'None in the last day']] }),
+    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, `${s.town}. Simulated station.`));
+}
+export const openStation = (app, id) => { const s = W.stationById(id); app.sheet({ title: s ? s.name : 'Fuel station', body: () => h(StationSheet, { app, id }) }); };
 
 // overview card: fitted map with a Java preset; expand opens the map screen
 export function MapCard({ app }) {
@@ -179,13 +228,19 @@ export function MapCard({ app }) {
 
 // full-screen map: presets, pinch and drag, and the ships listed below
 export function MapScreen({ p, app }) {
-  const D = app.D, [v, setV] = useState(VIEWS[p[0]] ? p[0] : 'all'), M = useMemo(() => mapModel(D), [app.rev]);
+  const focus0 = p[0] && String(p[0]).startsWith('stn:') ? String(p[0]).slice(4) : null;
+  const D = app.D, [v, setV0] = useState(VIEWS[p[0]] ? p[0] : focus0 ? null : 'all'), [focus, setFocus] = useState(focus0), M = useMemo(() => mapModel(D), [app.rev]);
+  const setV = x => { setFocus(null); setV0(x); };
+  const sea = M.sea.filter(x => x.kind !== 'departing').sort((a, b) => a.etaAt - b.etaAt), NW = W.stationNetwork(D.NOW);
   const ships = M.ships.slice().sort((a, b) => (b.along - a.along) || (a.term + a.vessel).localeCompare(b.term + b.vessel));
   return h(Screen, { title: 'Network map' },
     h('div', { style: { paddingTop: 6 } }, h(Chips, { value: v || '', onChange: x => setV(x), label: 'Map view', items: Object.entries(VIEWS).map(([k, x]) => [k, x.label]) })),
-    h('div', { className: 'card nm-card nm-full' }, h(NetMap, { app, preset: v, onPreset: setV, interactive: true, height: 'min(440px, 54vh)', label: 'Network map. Drag to pan, pinch to zoom, tap a terminal to open it.' })),
+    h('div', { className: 'card nm-card nm-full' }, h(NetMap, { app, preset: v, onPreset: setV, focus, interactive: true, height: 'min(440px, 54vh)', label: 'Network map. Drag to pan, pinch to zoom, tap a terminal, ship or station to open it.' })),
     h(MapLegend, { M }),
-    h(Section, { title: `Ships · ${ships.length}`, small: true, foot: 'Ships due within 18 hours are shown offshore, faded.' }, ships.length ? h(Group, null, ...ships.map(sh => { const T = D.term(sh.term);
+    h(Section, { small: true }, h(Group, null, h(Row, { icon: 'drop', iconBg: NW.low ? 'var(--warn)' : '#2f6fc0', title: 'Fuel stations', sub: `${NW.n} stations · ${NW.delivered} of ${NW.planned} deliveries today`, value: NW.low ? String(NW.low) : null, valueSub: NW.low ? 'running low' : null, onPress: () => app.push('stations') }))),
+    sea.length ? h(Section, { title: `Under way · ${sea.length}`, small: true, foot: 'Ships due in the next two days, on their sea lanes. Positions are simulated from the planned times.' }, h(Group, null, ...sea.slice(0, 12).map(x => { const dT = D.term(x.to);
+      return h(Row, { key: x.id, icon: 'ship', iconSoft: !x.closure, iconBg: x.closure ? 'var(--warn)' : undefined, title: x.vessel, sub: `${x.fromName} → ${x.toName}`, sub2: x.closure ? h(StateText, { t: 'warn' }, 'Berths closed for weather on arrival') : `${fmt(x.left)} nm to go · ${x.speedNow.toFixed(1)} kn`, value: D.tm(x.etaAt, dT ? dT.tz : 'WIB', { tz: false }), valueSub: 'due', onPress: () => openVoyage(app, x.id) }); }))) : null,
+    h(Section, { title: `At the terminals · ${ships.length}`, small: true, foot: 'Ships alongside and at anchor.' }, ships.length ? h(Group, null, ...ships.map(sh => { const T = D.term(sh.term);
       return h(Row, { key: sh.term + sh.vessel, lead: h(Sw, { c: sh.code }), title: sh.vessel, sub: `${T.short || T.name}${sh.berth ? ' · ' + sh.berth : ''}`, sub2: h(StateText, { t: sh.along ? (sh.state === 'Paused' ? 'warn' : 'ok') : sh.state === 'Delayed' ? 'warn' : 'idle' }, sh.along ? (sh.state === 'Paused' ? 'Paused alongside' : 'Alongside') : sh.due ? 'Due' : sh.state === 'Delayed' ? 'Delayed at anchor' : 'At anchor'), onPress: () => app.push('transfer', [sh.id]) }); }))
       : h('div', { className: 'card', style: { color: 'var(--ink3)', fontSize: 15 } }, 'No ships at the terminals.')));
 }
