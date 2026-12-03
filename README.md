@@ -21,6 +21,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `sites.js`, `site-fit.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary, filling sheds) and the fit of the modelled tanks onto it, shared by the simulation (tank sizes, bay counts) and the site plan |
 | `schematic.js` | The terminal schematic's renderer (site plan and process views); `sch-layout.js` places tanks, bunds, pumps and outlets and routes movements, `sch-tanks.js` draws tanks, `sch-base.js` holds the palette, text fitting and canvas geometry |
 | `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
+| `Performance.dc.html`, `perf-ui.js`, `sim/perf.js` | Performance: money (stock value at market prices, fees, demurrage, losses and gains, margin), equipment and safety, energy and emissions; the model also drives Quality → Trends |
 | `Terminal Workspace.dc.html` | Terminal schematic, tank table and inspector |
 | `Transfers.dc.html` | Ship-to-shore and other transfers |
 | `Blending.dc.html` | Blend planner, monitor and release |
@@ -35,7 +36,13 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
 | `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
 | `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
+| `tank3d.js` | 3D tank view: one tank cut away, with the live level, roof, alarm marks, nozzles, flows and temperature layers |
+| `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and the busiest terminals |
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
+| `netmap-world.js` | The living layers of the network map: ships under way with trails, roads, fuel stations and road tankers, night shading and lights, rain and wind |
+| `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=2`), not through `data.js` |
+| `app/stations.js` | Phone screen for fuel stations |
+| `tools/build-world.cjs`, `tools/land.cjs` | Rebuild `sim/world-geo.js` (sea lanes kept off land, road networks to the stations) from the coastlines (run by hand). `tools/world-probe*.mjs` print the voyages, station stock and weather of the current run for debugging |
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
@@ -119,7 +126,16 @@ The Network page opens with a 3D map of the network (Three.js, `netmap3d.js`):
 - **Pipelines and lanes:** pipelines named in the data (Balongan to Soekarno-Hatta, Surabaya to Juanda, Benoa to Ngurah Rai, Pantai Labu to Kualanamu, Semarang to Boyolali) are grey and pulse in the product colour while product flows through them. Faint dashed arcs show indicative coastal tanker lanes.
 - **Camera:** fitted to the archipelago, panned (and only if it must, zoomed out a little) so that no terminal and no Indonesian land sits under the map card; the card takes whichever bottom corner needs the smaller change (usually the bottom left, over the Indian Ocean). Drag to orbit, scroll to zoom, within limits. **Reset view** fits it again.
 - **Present:** takes the map full screen with large live figures (network stock and fill, kL/h coming in and going out, live movements, ships discharging, terminals operating) and one live sentence. It then tours the terminals west to east, flying to each one with its own figures and a sentence on what it is receiving and dispatching. Space pauses, → goes to the next terminal, Esc leaves.
-- **Performance:** light graphics drops shadows, antialiasing and the animated rings, renders at 1× and about 30 frames a second. With reduced motion nothing animates and a frame is drawn only when something changes. The map stops drawing while it is scrolled out of view. Phones do not show the map.
+- **Performance:** light graphics drops shadows, antialiasing and the animated rings, renders at 1× and about 30 frames a second. With reduced motion nothing animates and a frame is drawn only when something changes. The map stops drawing while it is scrolled out of view. Phones do not show the 3D map (see the phone map below).
+
+### The living map
+
+Everything here is simulated by `sim/world.js`. It is deterministic for each twelve-hour run, so every device sees the same ships, trucks and weather. None of it is real telemetry.
+- **Ships under way:** marine transfers become voyages along sea lanes that keep off land: inbound ships for transfers due in the next two days, ships leaving after discharge, and coastal tankers to the superhub. Each ship has a heading, a speed of 10 to 14 knots, a three-hour trail and an ETA. Click one for its voyage card (progress, from and to, ETA in the terminal's time, any berth closure) with a link to the transfer. Present mode ends its tour on a ship under way.
+- **Fuel stations and road tankers:** each fuel terminal supplies 12 to 40 fictional SPBU stations, scaled to its truck bays, over a road network on land. Trucks leave in step with the gantry loadings and drive out at road speed. Stations deplete with their sales and refill when a truck arrives. Stations and trucks appear once you zoom in on a terminal, so the network view stays clear. The **Fuel stations** panel below the map lists stations, deliveries and road tankers per terminal and the stations lowest on stock; clicking one flies the map to it.
+- **Day and night:** the sun is worked out for each place on the map. Night shades the land and sea, terminals, jetties, ships and stations light up, and the sky tint follows the selected terminal's local time. The map card shows the phase ("day", "dusk", "night").
+- **Weather and sea state:** wind, rain cells and wind streaks drift over the map (**Hide weather** turns them off). When wind passes 30 knots or waves pass 2 m, a terminal's berths close; the map card and the voyage card say so. Each terminal's current weather shows in the map card. The what-if planner has a **Weather** event and a **Storm front** preset.
+- **Phone:** the app's map draws ships under way with their trails, and stations and roads when zoomed to a region. Tap a ship for its voyage, or a station for its stock. **Fuel stations** (from the map, or `#/home/stations`) lists the network and each terminal's stations; tapping a station opens the map on it.
 
 ## All ongoing transfers
 
@@ -145,6 +161,18 @@ The **scheduling board** below it has a **Maintenance** lane for every terminal 
 - **Truck turnaround.** Gate in to gate out, split into waiting, loading and gate time, plus bay use, trucks loaded today, loading orders loaded against issued, and trucks turned away and why. It also shows trucks loaded per hour over the last 24 hours.
 
 Demand rates, charter terms, demurrage rates, loss history and turn-away counts are simulated (seeded, so every device shows the same figures); connect them to the real systems as described below. The phone app shows the same insights on the Overview and under More → Insights.
+
+## Performance and quality trends
+
+**Performance** (after Insights in the navigation; "Metrics" when the rail is collapsed) follows the shell's scope: the whole network, or one terminal. It has three tabs, each with a headline strip, charts and tables that download as CSV (Excel opens them):
+
+- **Money.** Every tank valued at a daily market price in the style of MOPS, in US$ and rupiah at the day's exchange rate. Throughput fees, operating and energy cost, demurrage from the laytime model, and losses and gains valued at the day's price give a margin per day and per kL, over 30 or 90 days. Terminals are ranked by margin; select one to see it alone.
+- **Equipment and safety.** Pump vibration (mm/s, against the ISO 10816 zones) with running hours and the next service; meter factors at each proving against a ±0.25 % tolerance; API 653 external (5-year) and internal (10-year) tank inspections; open permits to work by type; near misses per month and days without a lost-time injury. Select any pump, meter, tank, permit or report for its history.
+- **Energy and emissions.** Power by use (pumps, lighting, buildings) and steam for heating, which matters only at the superhub; CO₂e from grid factors per region and from gas-fired steam; CO₂e per kL handled; petrol vapour recovered at the truck gantries.
+
+**Quality → Trends** shows per-batch results for every product at every terminal over 60 days (density at 15 °C, octane, sulphur, flash point, cetane, freezing point, viscosity), with this run's laboratory results as the latest points. Each property has an individuals chart: the average, control limits at three sigma from the moving range, and the specification limits. A batch beyond the limits, or seven in a row on one side of the average, flags the product as drifting; a recent batch outside specification flags it red. The phone app has the same under More → Performance and Quality → Quality trends.
+
+Prices, exchange rates, commercial terms, equipment condition, permits, incidents, energy use and batch history before this run are simulated, seeded per day so every device shows the same figures. They are not plant data.
 
 ## Terminal workspace and the 3D bay view
 
@@ -202,6 +230,28 @@ The side panels carry the live figures as text: rate, trucks done and to go, que
 
 Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are made up for the simulation. They come from each transfer's id, so every device shows the same truck at the same bay at the same moment.
 
+**3D tank view.** *View in 3D* in the tank inspector (next to Safety data sheet), in a superhub tank drawer, and on the phone's tank screens opens the tank in 3D, with a quarter of the shell cut away. It shows:
+- **The product** at its live level in the product colour.
+- **The roof** as it really is: a fixed cone, an internal floating deck, or an external floating roof riding on the product, with its rolling ladder.
+- **The marks:** the high-level and operating-limit rings, and a level scale with a pointer.
+- **The fittings:** the inlet and outlet nozzles with their valves, and the radar gauge on its still well.
+- **Movements:** while the tank receives or dispatches, the line flows, a jet shows on the cut face and the level moves.
+- **Temperature layers:** top, middle and bottom bands on the cut face for any tank with a temperature. Heated lube tanks also show their heating coils.
+
+The HUD carries the tank id, product, volume against capacity, level, temperature, rate and the time to the high level or to the heel. The whole view updates every second. *Whole tank* swaps the cutaway for an x-ray shell. Drag to orbit, scroll to zoom; Esc closes it, and so does Back on the phone. The temperature layers are simulated around the tank's measured temperature.
+
+## Wall mode
+
+For a control-room TV. Open it from **Wall mode** in the user menu (beside Graphics and Activity log), or point the TV at `wall.html` (or `Terminal Network.dc.html#wall`); it uses the same sign-in as the console. It fills the screen and cycles on its own through five kinds of view:
+1. **The network:** the 3D network map, which visits the busiest terminal and pulls back.
+2. **Key figures:** network stock, flow coming in and going out, ships at berth, trucks loaded today, stock cover risks, and the lowest cover by terminal and product.
+3. **Ships:** every berth from 6 hours ago to 30 hours ahead.
+4. **The busiest terminals:** the schematics of the three busiest terminals, ranked by product moving in and out right now.
+
+A strip at the bottom shows progress, and the clock gives WIB, WITA and WIT.
+
+Keys: Space pauses or resumes, ← and → change view, F toggles full screen, Esc goes back to the console. Moving the mouse shows the same controls for a moment. `wall.html?dwell=30` holds every view for 30 seconds (the default is 15 to 20). Reduced motion swaps the crossfade for a cut and stops the map flying. Light graphics applies as in the console. The layout scales with the screen, so it reads the same at 1920 × 1080 and at 3840 × 2160.
+
 ## Mobile app
 
 `app/` is a phone app for the same live network, designed for one-handed use rather than squeezed from the console. How to open it:
@@ -213,7 +263,7 @@ Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are 
 - **Overview**: live transfers, quality holds, ships, truck loading, insights (stock-outs, demurrage, truck turnaround), stock by product, a terminal carousel, the superhub's output against plan, and live activity.
 - **Terminals**: every site with its stock, tanks (level, high-level mark, receiving or dispatching), live and next transfers, berths, blends, samples and equipment. Each tank has a 24-hour level chart you can scrub with a finger.
 - **Transfers**: live, scheduled and finished transfers by type and terminal, each with progress, flow, finish time and route.
-- **More**: quality samples with results and release or hold, blending batches with their recipe, the superhub (areas, ships, tanks, blenders, lines, trucks, trains and ISO tanks), settings (light, dark or match the phone; motion; high contrast) and your role. Each terminal also has its site plan, the same top-down map as the console, with zoom and tap-a-tank.
+- **More**: performance (money, equipment and safety, energy), quality samples with results and release or hold, quality trends, blending batches with their recipe, the superhub (areas, ships, tanks, blenders, lines, trucks, trains and ISO tanks), settings (light, dark or match the phone; motion; high contrast) and your role. Each terminal also has its site plan, the same top-down map as the console, with zoom and tap-a-tank.
 
 It behaves like a native app: each tab keeps its own history, screens slide in and out, the phone's back button and an edge swipe go back, sheets drag down to close, and lists refresh with a pull. Add it to the home screen (Share → Add to Home Screen on iPhone, Install on Android) and it opens full screen and works offline.
 

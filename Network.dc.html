@@ -50,25 +50,70 @@
       <span style="font-size:12.5px;color:var(--ink3);min-width:0">{{ nm.sub }}</span>
       <div style="flex:1"></div>
       <div style="display:flex;gap:8px;align-items:center;align-self:center">
+        <button onClick="{{ nm.toggleWx }}" aria-pressed="{{ nm.wxOn }}" title="Show or hide the simulated rain and wind on the map" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">{{ nm.wxLabel }}</button>
         <button onClick="{{ nm.reset }}" title="Fit the whole network again" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Reset view</button>
         <button onClick="{{ nm.startPresent }}" title="Full screen presentation that tours the network (Esc to leave)" style="height:30px;padding:0 15px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
       </div>
     </div>
     <div style="{{ nm.wrapStyle }}">
       <div ref="{{ mapRef }}" style="position:absolute;inset:0"></div>
-      <sc-if value="{{ nm.card }}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ nm.tcard }}" hint-placeholder-val="{{ false }}">
         <div key="{{ nm.c.id }}" class="tn-fade nm-card" style="position:absolute;{{ nm.cardSide }}:16px;bottom:16px;width:{{ nm.cardW }};max-width:calc(100% - 32px);display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:var(--nmCard);box-shadow:0 0 0 1px var(--pBd),var(--shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0">
           <div style="display:flex;align-items:flex-start;gap:12px;min-width:0">
             <div style="flex:1;min-width:0">
               <div style="font-weight:500;font-size:14px;overflow-wrap:anywhere">{{ nm.c.name }}</div>
-              <div style="font-size:11.5px;color:var(--ink3);overflow-wrap:anywhere">{{ nm.c.kind }} · {{ nm.c.local }}</div>
+              <div style="font-size:11.5px;color:var(--ink3);overflow-wrap:anywhere">{{ nm.c.kind }} · {{ nm.c.local }}{{ nm.c.phase }}</div>
             </div>
             <div style="text-align:right;flex:none"><span style="font-size:30px;font-weight:300;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums">{{ nm.c.pct }}</span><span style="font-size:13px;color:var(--ink3);margin-left:2px">%</span></div>
           </div>
           <div style="height:5px;background:var(--surf3);border-radius:5px;overflow:hidden"><div class="tn-bar" style="height:5px;width:{{ nm.c.w }};background:var(--acc);border-radius:5px"></div></div>
           <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink2);min-width:0"><span style="white-space:nowrap">{{ nm.c.inv }} kL stored</span><span style="white-space:nowrap;color:var(--ink3)">of {{ nm.c.cap }} kL</span></div>
           <div style="font-size:12.5px;line-height:1.4;color:var(--ink);text-wrap:pretty">{{ nm.c.now }}</div>
+          <sc-if value="{{ nm.c.wx }}" hint-placeholder-val="{{ false }}">
+            <div class="nm-wx" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2);padding-top:8px;border-top:1px solid var(--line2);min-width:0">
+              <span style="overflow-wrap:anywhere">Weather · {{ nm.c.wx }}</span>
+              <sc-if value="{{ nm.c.wxShut }}" hint-placeholder-val="{{ false }}"><span style="display:flex;gap:6px;align-items:flex-start;color:{{ nm.c.wxFg }};overflow-wrap:anywhere"><span style="display:{{ nm.c.wxIconD }};flex:none;margin-top:1px">{{ nm.c.wxIcon }}</span>{{ nm.c.wxShut }}</span></sc-if>
+            </div>
+          </sc-if>
           <button onClick="{{ nm.c.open }}" style="align-self:flex-start;border:0;background:transparent;color:var(--acc);font-size:12.5px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap" style-hover="text-decoration:underline">Open terminal workspace {{ I.arrowR }}</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ nm.vcard }}" hint-placeholder-val="{{ false }}">
+        <div key="{{ nm.v.id }}" class="tn-fade nm-card nm-voyage" role="region" aria-label="Voyage of {{ nm.v.name }}" style="position:absolute;{{ nm.cardSide }}:16px;bottom:16px;width:{{ nm.cardW }};max-width:calc(100% - 32px);display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:var(--nmCard);box-shadow:0 0 0 1px var(--pBd),var(--shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:500;font-size:14px;overflow-wrap:anywhere">{{ nm.v.name }}</div>
+              <div style="font-size:11.5px;color:var(--ink3);overflow-wrap:anywhere">{{ nm.v.sub }}</div>
+            </div>
+            <div style="text-align:right;flex:none"><div style="font-size:26px;font-weight:300;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums">{{ nm.v.big }}</div><div style="font-size:11px;color:var(--ink3);margin-top:3px;white-space:nowrap">{{ nm.v.bigL }}</div></div>
+            <button onClick="{{ nm.closePick }}" aria-label="Close and show the terminal again" title="Close" style="flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;border-radius:99px;background:transparent;color:var(--ink2);display:grid;place-items:center" style-hover="background:var(--surf2)">{{ nm.xIcon }}</button>
+          </div>
+          <div role="progressbar" aria-label="{{ nm.v.barL }}" aria-valuenow="{{ nm.v.pct }}" aria-valuemin="0" aria-valuemax="100" style="height:5px;background:var(--surf3);border-radius:5px;overflow:hidden"><div class="tn-bar" style="height:5px;width:{{ nm.v.w }};background:var(--acc);border-radius:5px"></div></div>
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink2);min-width:0"><span style="min-width:0;overflow-wrap:anywhere">{{ nm.v.barL }}</span><span style="white-space:nowrap;color:var(--ink3)">{{ nm.v.barR }}</span></div>
+          <div style="display:flex;flex-direction:column;font-size:12px;min-width:0">
+            <sc-for list="{{ nm.v.rows }}" as="r" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:4px 0;border-top:1px solid var(--line2)"><span style="color:var(--ink3)">{{ r.l }}</span><span style="display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere"><span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ r.dot }};display:{{ r.dotD }}"></span>{{ r.v }}</span></div></sc-for>
+          </div>
+          <sc-if value="{{ nm.v.warn }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--warnInk);overflow-wrap:anywhere"><span style="display:flex;flex:none;margin-top:1px">{{ nm.warnIcon }}</span>{{ nm.v.warn }}</div></sc-if>
+          <sc-if value="{{ nm.v.openL }}" hint-placeholder-val="{{ false }}"><button onClick="{{ nm.v.open }}" style="align-self:flex-start;border:0;background:transparent;color:var(--acc);font-size:12.5px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap" style-hover="text-decoration:underline">{{ nm.v.openL }} {{ I.arrowR }}</button></sc-if>
+          <sc-if value="{{ nm.v.note }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;color:var(--ink3)">{{ nm.v.note }}</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ nm.scard }}" hint-placeholder-val="{{ false }}">
+        <div key="{{ nm.st.id }}" class="tn-fade nm-card nm-station" role="region" aria-label="Fuel station {{ nm.st.name }}" style="position:absolute;{{ nm.cardSide }}:16px;bottom:16px;width:{{ nm.cardW }};max-width:calc(100% - 32px);display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:var(--nmCard);box-shadow:0 0 0 1px var(--pBd),var(--shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:500;font-size:14px;overflow-wrap:anywhere">{{ nm.st.name }}</div>
+              <div style="font-size:11.5px;color:var(--ink3);overflow-wrap:anywhere">{{ nm.st.sub }}</div>
+            </div>
+            <div style="text-align:right;flex:none"><span style="font-size:30px;font-weight:300;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums">{{ nm.st.days }}</span><span style="font-size:13px;color:var(--ink3);margin-left:3px">days</span></div>
+            <button onClick="{{ nm.closePick }}" aria-label="Close and show the terminal again" title="Close" style="flex:none;width:28px;height:28px;margin:-4px -6px 0 0;border:0;border-radius:99px;background:transparent;color:var(--ink2);display:grid;place-items:center" style-hover="background:var(--surf2)">{{ nm.xIcon }}</button>
+          </div>
+          <div style="height:5px;background:var(--surf3);border-radius:5px;overflow:hidden"><div class="tn-bar" style="height:5px;width:{{ nm.st.w }};background:{{ nm.st.barBg }};border-radius:5px"></div></div>
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink2);min-width:0"><span style="white-space:nowrap">{{ nm.st.stock }} kL in the tanks</span><span style="white-space:nowrap;color:var(--ink3)">of {{ nm.st.cap }} kL</span></div>
+          <div style="display:flex;flex-direction:column;font-size:12px;min-width:0">
+            <sc-for list="{{ nm.st.rows }}" as="r" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:4px 0;border-top:1px solid var(--line2)"><span style="color:var(--ink3)">{{ r.l }}</span><span style="min-width:0;overflow-wrap:anywhere;color:{{ r.fg }}">{{ r.v }}</span></div></sc-for>
+          </div>
+          <button onClick="{{ nm.st.open }}" style="align-self:flex-start;border:0;background:transparent;color:var(--acc);font-size:12.5px;padding:0;display:flex;gap:4px;align-items:center;white-space:nowrap" style-hover="text-decoration:underline">{{ nm.st.openL }} {{ I.arrowR }}</button>
         </div>
       </sc-if>
       <sc-if value="{{ nm.present }}" hint-placeholder-val="{{ false }}">
@@ -95,6 +140,10 @@
     <div style="display:{{ nm.chromeFlex }};gap:8px 20px;flex-wrap:wrap;align-items:center;padding:10px 24px 12px;border-top:1px solid var(--line2);font-size:12px;color:var(--ink2);min-width:0">
       <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="display:flex;align-items:flex-end;gap:2px;height:13px"><i style="display:block;width:6px;height:13px;border-radius:2px;background:linear-gradient(0deg,var(--acc) 0 62%,var(--ink4) 62% 100%)"></i><i style="display:block;width:6px;height:10px;border-radius:2px;background:linear-gradient(0deg,var(--acc) 0 40%,var(--ink4) 40% 100%)"></i></span>Terminal · tanks scaled by storage, fill in blue</span>
       <span style="display:flex;align-items:center;gap:7px"><svg aria-hidden="true" width="22" height="10" viewBox="0 0 22 10"><path d="M1 2h14l5 3-5 3H1z" fill="var(--ink2)"/></svg>Ship alongside, or at anchor offshore</span>
+      <span style="display:flex;align-items:center;gap:7px"><svg aria-hidden="true" width="30" height="10" viewBox="0 0 30 10"><path d="M1 5h11" stroke="var(--ink3)" stroke-width="1.5" stroke-linecap="round" opacity=".6"/><path d="M13 2h10l5 3-5 3H13z" fill="var(--ink2)"/></svg>Ship under way, trailing its last three hours; amber when its berths are closed for weather</span>
+      <span style="display:flex;align-items:center;gap:7px"><svg aria-hidden="true" width="26" height="10" viewBox="0 0 26 10"><path d="M1 8C7 8 9 2 15 2s7 4 10 4" stroke="var(--ink3)" stroke-width="1.3" fill="none"/><circle cx="6" cy="7.2" r="2.4" fill="var(--ink2)"/><circle cx="20" cy="4" r="2.4" fill="var(--warn)"/></svg>Fuel stations and road tankers, close up; amber when a station runs low</span>
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:16px;height:12px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ink3) 60%,transparent),transparent)"></span>Rain and wind</span>
+      <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg,var(--ink4) 0 50%,transparent 50%);box-shadow:inset 0 0 0 1px var(--ink3)"></span>Night, with the lights on</span>
       <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:22px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1f9fb0,#9cc05a,#a68f45)"></span>Pipeline or discharge, flowing in its product colour</span>
       <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:22px;height:0;border-top:2px dashed var(--ink3)"></span>Coastal tanker lane (indicative)</span>
       <span style="display:flex;align-items:center;gap:7px"><span aria-hidden="true" style="width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--warn)"></span>Restricted</span>
@@ -102,6 +151,45 @@
     </div>
   </section>
   </sc-if>
+
+  <section aria-label="Fuel stations" class="nm-stations" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);min-width:0;overflow:hidden">
+    <div style="display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:{{ fs.headPad }};min-width:0">
+      <h2 style="margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em">Fuel stations</h2>
+      <span style="font-size:12.5px;color:var(--ink3);min-width:0">{{ fs.sub }}</span>
+    </div>
+    <sc-if value="{{ fs.ready }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid;grid-template-columns:{{ fs.cols }};border-top:1px solid var(--line2);min-width:0">
+        <div role="table" aria-label="Stations by fuel terminal" style="min-width:0;padding:{{ fs.tPad }}">
+          <div role="row" style="display:grid;grid-template-columns:{{ fs.tcols }};column-gap:12px;padding:10px 10px 8px;font-size:12px;color:var(--ink3);border-bottom:1px solid var(--line)">
+            <span role="columnheader">Fuel terminal</span><span role="columnheader" style="text-align:right">Stations</span><span role="columnheader" style="text-align:right">Running low</span><span role="columnheader">Deliveries today</span><span role="columnheader" style="text-align:right;display:{{ fs.wideD }}">On the road</span><span role="columnheader" style="text-align:right;display:{{ fs.wideD }}">Average stock</span>
+          </div>
+          <sc-for list="{{ fs.rows }}" as="r" hint-placeholder-count="8">
+            <button role="row" onClick="{{ r.onClick }}" title="{{ r.title }}" style="width:100%;display:grid;grid-template-columns:{{ fs.tcols }};column-gap:12px;align-items:center;padding:8px 10px;border:0;border-bottom:1px solid var(--line2);background:transparent;text-align:left;font-size:13px;min-width:0" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
+              <span role="cell" style="font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.name }}</span>
+              <span role="cell" style="text-align:right;font-variant-numeric:tabular-nums">{{ r.n }}</span>
+              <span role="cell" style="display:flex;justify-content:flex-end;align-items:center;gap:5px;font-variant-numeric:tabular-nums;color:{{ r.lowFg }}"><span style="display:flex;flex:none">{{ r.lowIcon }}</span>{{ r.low }}</span>
+              <span role="cell" style="display:flex;align-items:center;gap:8px;min-width:0"><span style="flex:1;min-width:24px;height:4px;background:var(--surf3);border-radius:4px;overflow:hidden"><span class="tn-bar" style="display:block;height:4px;width:{{ r.delW }};background:var(--ink2)"></span></span><span style="flex:none;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap">{{ r.del }}</span></span>
+              <span role="cell" style="text-align:right;font-variant-numeric:tabular-nums;display:{{ fs.wideD }}">{{ r.road }}</span>
+              <span role="cell" style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;display:{{ fs.wideD }}">{{ r.avg }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="min-width:0;padding:{{ fs.lPad }};border-left:{{ fs.lBd }};border-top:{{ fs.lBdT }}">
+          <h3 style="margin:0 0 6px;font-size:13px;font-weight:500">Lowest stock</h3>
+          <div role="list" aria-label="Stations with the least stock" style="display:flex;flex-direction:column;min-width:0">
+            <sc-for list="{{ fs.lowest }}" as="s" hint-placeholder-count="6">
+              <button role="listitem" class="nm-st-row" onClick="{{ s.onClick }}" title="{{ s.title }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:7px 8px;margin:0 -8px;border:0;border-radius:var(--r-c);background:transparent;text-align:left;min-width:0" style-hover="background:var(--surf2)" style-active="background:var(--surf3)">
+                <span style="font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.name }}</span>
+                <span style="font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:{{ s.fg }}">{{ s.days }} days</span>
+                <span style="font-size:11.5px;color:var(--ink3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.place }}</span>
+                <span style="font-size:11.5px;white-space:nowrap;color:{{ s.fg }};text-align:right">{{ s.state }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </section>
 
   <section aria-label="Live product flow" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:24px;padding:{{ L.flowPad }};min-width:0">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin-bottom:{{ L.flowGap }};min-width:0">
@@ -344,7 +432,10 @@ class Component extends DCLogic {
     this.mapRef = React.createRef(); this.presRef = React.createRef();
   }
   componentDidMount() {
-    this.onSel = e => { if (!this.state.present) this.setState({ hover: e.detail }); };
+    // a terminal picked on the map previews it; a ship ('ship:…') or a fuel station ('stn:…') opens its card on the map
+    this.onSel = e => { if (this.state.present) return; const id = String(e.detail || ''); if (id.includes(':')) this.setState({ pick: id }); else this.setState({ hover: id, pick: null }); };
+    // the living map's simulation (ships, stations, weather) is its own module, shared with the map
+    import(new URL('./sim/world.js?v=2', document.baseURI).href).then(W => { if (this.unmounted) return; this.W = W; this.setState({ wReady: true }); }).catch(e => console.error(e));
     this.syncMap();
   }
   componentDidUpdate() { this.syncMap(); }
@@ -360,11 +451,12 @@ class Component extends DCLogic {
     const el = this.mapRef.current, ctx = this.props.ctx, D = this.props.d;
     if (this.map && (this.mapEl !== el || this.mapGfx !== ctx.gfx)) this.dropMap();
     if (!el || !D || !ctx) return;
-    const st = { theme: ctx.theme, prods: ctx.products, present: !!this.state.present, selected: this.state.present ? this.tourId() : (this.state.hover || (ctx.scope === 'terminal' ? ctx.terminalId : 'PLM')) };
+    const st = { theme: ctx.theme, prods: ctx.products, present: !!this.state.present, selected: this.state.present ? this.tourId() : (this.state.hover || (ctx.scope === 'terminal' ? ctx.terminalId : 'PLM')),
+      pick: this.state.present ? (this.tourShip ? 'ship:' + this.tourShip : null) : (this.state.pick || null), weather: this.state.wx !== false };
     if (this.map) { this.map.update(st); return; }
     if (this.mapLoading) return;
     this.mapLoading = true;
-    import(new URL('./netmap3d.js?v=2', document.baseURI).href).then(m => {
+    import(new URL('./netmap3d.js?v=3', document.baseURI).href).then(m => {
       this.mapLoading = false; const host = this.mapRef.current; if (this.unmounted || !host) return;
       this.mapEl = host; this.mapGfx = this.props.ctx.gfx; host.addEventListener('terminalselect', this.onSel);
       // the map keeps land and terminals clear of the info card and picks the bottom corner the card takes
@@ -375,8 +467,13 @@ class Component extends DCLogic {
   }
   dropMap() { if (!this.map) return; try { this.mapEl && this.mapEl.removeEventListener('terminalselect', this.onSel); this.map.dispose(); } catch (e) {} this.map = null; this.mapEl = null; }
   // presentation: the map full screen with large live figures, touring the terminals west to east on its own
-  tourList() { return ['all', ...this.props.d.TERMINALS.slice().sort((a, b) => a.lon - b.lon).map(t => t.id)]; }
-  tourId() { const id = this.tourList()[this.state.tourI || 0]; return id === 'all' ? null : id; }
+  // the tour ends at sea, on the ship due soonest (one whose berths are closed for weather first)
+  tourList() { return ['all', ...this.props.d.TERMINALS.slice().sort((a, b) => a.lon - b.lon).map(t => t.id), 'ship']; }
+  tourId() { const id = this.tourList()[this.state.tourI || 0]; return id === 'all' || id === 'ship' ? null : id; }
+  tourShipPick() {
+    if (!this.W) return null; const D = this.props.d;
+    return this.W.voyages(D.NOW).filter(v => v.atSea && v.pos && v.kind !== 'departing').sort((a, b) => (!!b.closure - !!a.closure) || a.etaAt - b.etaAt)[0] || null;
+  }
   present(on) {
     clearInterval(this.tour); this.tour = 0;
     if (on) {
@@ -388,11 +485,15 @@ class Component extends DCLogic {
         this.onFs = () => { if (!document.fullscreenElement && this.state.present) this.present(false); }; document.addEventListener('fullscreenchange', this.onFs);
       }
     } else {
+      this.tourShip = null;
       this.setState({ present: false }, () => { if (this.map) this.map.flyTo(null, 1000); });
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
     }
   }
-  tourNext(manual) { if (manual && this.tour) { clearInterval(this.tour); this.tour = setInterval(() => this.tourNext(), 8000); } const list = this.tourList(), i = ((this.state.tourI || 0) + 1) % list.length; this.setState({ tourI: i }); if (this.map) this.map.flyTo(list[i] === 'all' ? null : list[i]); }
+  tourNext(manual) { if (manual && this.tour) { clearInterval(this.tour); this.tour = setInterval(() => this.tourNext(), 8000); } const list = this.tourList(); let i = ((this.state.tourI || 0) + 1) % list.length, v = null;
+    if (list[i] === 'ship') { v = this.tourShipPick(); if (!v) i = 0; }
+    this.tourShip = v ? v.id : null; this.setState({ tourI: i });
+    if (this.map) { if (v) this.map.flyToPoint(v.pos[0], v.pos[1], 12); else this.map.flyTo(list[i] === 'all' ? null : list[i]); } }
   toggleTour() { if (this.tour) { clearInterval(this.tour); this.tour = 0; this.setState({ tourOn: false }); } else { this.tour = setInterval(() => this.tourNext(), 8000); this.setState({ tourOn: true }); } }
   // one plain sentence, written from the live data: what a terminal is receiving and dispatching now
   termCaption(D, t) {
@@ -414,7 +515,37 @@ class Component extends DCLogic {
     if (waiting) s += `; ${waiting} ship${waiting > 1 ? 's' : ''} at anchor`;
     return s + '.';
   }
-  upd(p) { this.setState(p, () => { const { hover, present, tourOn, tourI, cardSide, ...rest } = this.state; this.props.d.ui.save('net', rest); }); }
+  upd(p) { this.setState(p, () => { const { hover, present, tourOn, tourI, cardSide, pick, wReady, ...rest } = this.state; this.props.d.ui.save('net', rest); }); }
+  // a station picked in the Fuel stations panel: its card on the map, the camera close enough to see its road tankers
+  focusStation(s) { this.setState({ pick: 'stn:' + s.id }); if (this.map) { this.map.flyToPoint(s.lon, s.lat, 4.6); const el = this.presRef.current; if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }
+  focusTerminal(id) { this.setState({ hover: id, pick: null }); if (this.map) { this.map.flyTo(id); const el = this.presRef.current; if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }
+  // the map card for a ship: where it is, what it carries, when it arrives, and what the weather does to its berth
+  voyageCard(D, W, v) {
+    const dT = D.term(v.to), etz = dT ? dT.tz : 'WIB', P = v.code ? D.prod(v.code) : null, tr = v.tr ? D.TRANSFERS.find(x => x.id === v.tr) : null;
+    const sub = { alongside: `Alongside at ${v.tName}${v.berth ? ' · ' + v.berth : ''}`, anchor: `At anchor off ${v.tName}`, inbound: `Inbound to ${v.tName}`, planned: `Next call at ${v.tName}`, departing: `Sailed from ${v.fromName}` }[v.kind] + (v.voyage ? ` · voyage ${v.voyage}` : '');
+    let big = '—', bigL = '', pct = 0, barL = '', barR = '';
+    const hm = (x, tz) => { const t = D.tm(x, tz, { tz: false }) || '—'; return [t.slice(-5), t.length > 5 ? t.slice(0, -6) + ' · ' : '']; };
+    if (v.atSea) { const [a, b] = hm(v.etaAt, etz); big = a; bigL = `ETA ${b}${etz}`; pct = Math.round(v.progress * 100); barL = `${D.fmt(v.left)} nm to go`; barR = `${pct}% of the way`; }
+    else if (v.kind === 'alongside' && tr) { pct = Math.round(tr.recv / Math.max(1, tr.planned) * 100); big = pct + '%'; bigL = tr.type === 'Ship loading' ? 'loaded' : 'discharged'; barL = `${D.fmt(tr.recv)} of ${D.fmt(tr.planned)} kL`; barR = tr.state === 'Paused' ? 'Paused' : 'Pumping'; }
+    else if (v.kind === 'anchor') { pct = 100; const [a, b] = hm(v.berthAt ?? v.eta, v.tz); big = a; bigL = `Berths ${b}${v.tz}`; barL = `Arrived ${D.tm(v.eta, v.tz)}`; barR = 'Waiting for a berth'; }
+    else { const [a, b] = hm(v.eta, v.tz); big = a; bigL = `ETA ${b}${v.tz}`; barL = v.sailsAt ? `Sails from ${v.fromName} at ${D.tm(v.sailsAt, v.tz)}` : 'Not yet sailed'; barR = ''; }
+    const rows = [{ l: 'Cargo', v: P ? `${P.label}${v.qty ? ' · ' + D.fmt(v.qty) + ' kL' : ''}` : (v.label || 'Not listed'), dot: P ? P.color : 'transparent', dotD: P ? 'block' : 'none' }, { l: 'Route', v: `${v.fromName} → ${v.toName}`, dot: '', dotD: 'none' }];
+    if (v.atSea) rows.push({ l: 'Under way', v: `${v.speedNow.toFixed(1)} kn, heading ${W.compass(v.hdg)}`, dot: '', dotD: 'none' });
+    if (v.berth && v.kind !== 'alongside') rows.push({ l: 'Berth', v: v.berth, dot: '', dotD: 'none' });
+    const wx = v.kind === 'alongside' || v.kind === 'anchor' ? W.weather(v.term, D.NOW) : null;
+    const open = tr ? () => this.props.go('transfers', { terminalId: v.term, scope: 'terminal', focus: { type: 'transfer', id: tr.id } }) : v.hub ? () => this.props.go('terminal', { terminalId: 'MLB', scope: 'terminal' }) : null;
+    return { id: v.id, name: v.vessel, sub, big, bigL, pct, w: pct + '%', barL, barR, rows, warn: v.closureText || (wx && wx.closed ? wx.closedText + '.' : ''), open: open || (() => {}), openL: tr ? 'Open transfer' : v.hub ? 'Open superhub' : '',
+      note: v.kind === 'planned' ? 'Next call, not yet nominated as a transfer. Position simulated.' : v.atSea ? 'Position worked out from the planned times (simulated).' : '' };
+  }
+  stationCard(D, W, sid) {
+    const T = D.term(sid.split('-')[0]); if (!T) return null; const S = W.stationState(T.id, D.NOW), s = S && S.stations.find(x => x.id === sid); if (!s) return null;
+    const at = x => D.tm(x, T.tz), n = s.next, name = T.short || T.name;
+    const rows = [{ l: 'Sales', v: `About ${D.fmt(s.sales)} kL a day`, fg: 'var(--ink)' },
+      { l: 'Next delivery', v: n ? (n.onRoad ? `On the road, arriving ${at(n.arr)} with ${n.kl} kL` : `Truck leaves ${name} at ${at(n.dep)}, arriving ${at(n.arr)} with ${n.kl} kL`) + (n.late ? '. Running late' : '') : 'No load ordered yet', fg: n && n.late ? 'var(--warnInk)' : 'var(--ink)' },
+      { l: 'Last delivery', v: s.last ? `${s.last.kl} kL at ${at(s.last.arr)}` : 'None in the last day', fg: 'var(--ink)' }];
+    return { id: s.id, name: s.name, sub: `${s.town} · supplied from ${name} · ${s.km} km by road`, days: s.days < 10 ? s.days.toFixed(1) : '10+', w: Math.min(100, Math.round(s.fill * 100)) + '%', barBg: s.status === 'dry' ? 'var(--crit)' : s.status === 'low' ? 'var(--warn)' : 'var(--ink2)',
+      stock: D.fmt(s.stock), cap: D.fmt(s.cap), rows, open: () => this.props.go('terminal', { terminalId: T.id, scope: 'terminal' }), openL: `Open ${name} workspace` };
+  }
   // The preview follows the pointer once it rests on a row (a short delay keeps a sweep across rows from flickering it); keyboard focus selects at once.
   hoverTo(id, now) { clearTimeout(this.hT); if (this.state.hover === id) return; if (now) this.setState({ hover: id }); else this.hT = setTimeout(() => { if (this.state.hover !== id) this.setState({ hover: id }); }, 90); }
   // KPI tiles act on a click anywhere in the tile, except a click that ends a text selection (copying a figure must not navigate).
@@ -499,6 +630,12 @@ class Component extends DCLogic {
     const cardT = D.term(previewId), cardS = D.tsum(cardT, []), cardPct = cardS.cap ? Math.round(cardS.inv / cardS.cap * 100) : 0;
     const hudFor = () => {
       const list = this.tourList(), i = s.tourI || 0, dots = list.map((_, j) => ({ w: j === i ? '22px' : '6px', bg: j === i ? 'var(--ink)' : 'var(--ink4)' }));
+      const tv = list[i] === 'ship' && this.W && this.tourShip ? this.W.voyage(this.tourShip, D.NOW) : null;
+      if (tv && tv.atSea) {
+        const dT = D.term(tv.to), etz = dT ? dT.tz : 'WIB', P = tv.code ? D.prod(tv.code) : null;
+        const caption = `${tv.vessel} is ${D.fmt(tv.left)} nautical miles out of ${tv.toName} at ${tv.speedNow.toFixed(1)} knots${P ? `, carrying ${tv.qty ? D.fmt(tv.qty) + ' kL of ' : ''}${P.label}` : ''} from ${tv.fromName}.${tv.closure ? ` Berths there are closed for weather until ${D.tm(tv.closure.to, etz)}, so expect a wait at anchor.` : ''}`;
+        return { title: tv.vessel, sub: `Inbound to ${tv.tName} · ${D.tm(D.NOW, 'WIB')}`, caption, dots, figs: [{ v: D.tm(tv.etaAt, etz, { tz: false }), u: etz, l: 'Due' }, { v: D.fmt(tv.left), u: 'nm', l: 'To go' }, { v: tv.speedNow.toFixed(1), u: 'kn', l: 'Speed' }, { v: this.W.compass(tv.hdg), u: '', l: 'Heading' }].concat(tv.qty ? [{ v: D.fmt(tv.qty), u: 'kL', l: 'Cargo' }] : []) };
+      }
       if (!tourId) {
         const FN = D.networkFlow({}), dis = D.TRANSFERS.filter(x => x.marine && x.state === 'In progress').length;
         const caption = `${opN} of ${D.TERMINALS.length} terminals operating, ${sum.shipsAlong} ship${sum.shipsAlong === 1 ? '' : 's'} alongside and ${sum.shipsWait} at anchor, with ${D.fmt(FN.inRate)} kL an hour coming in and ${D.fmt(FN.outRate)} kL going out.`;
@@ -507,10 +644,16 @@ class Component extends DCLogic {
       const t = D.term(tourId), sm = D.tsum(t, []), FT = D.networkFlow({ terms: [t.id] }), dis = D.TRANSFERS.filter(x => x.term === t.id && x.marine && x.state === 'In progress').length;
       return { title: t.name, sub: `${t.area} · ${D.tm(D.NOW, t.tz)}`, caption: this.termCaption(D, t), dots, figs: [{ v: String(sm.cap ? Math.round(sm.inv / sm.cap * 100) : 0), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(FT.inRate), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(FT.outRate), u: 'kL/h', l: 'Going out' }, { v: String(sm.active), u: '', l: 'Live movements' }, { v: String(dis), u: '', l: 'Ships discharging' }] };
     };
-    const lightT = ctx.theme === 'light';
+    const lightT = ctx.theme === 'light', W = this.W;
+    // the living map: the picked ship or station, the weather and daylight at the card's terminal, ships under way
+    const V = W ? W.voyages(D.NOW) : [], underWay = V.filter(v => v.atSea).length;
+    const pk = !pres && s.pick && W ? s.pick : null, pv0 = pk && pk.startsWith('ship:') ? V.find(v => v.id === pk.slice(5) || v.term + '|' + v.vessel === pk.slice(5)) : null;
+    const vc = pv0 ? this.voyageCard(D, W, pv0) : null, sc = pk && pk.startsWith('stn:') ? this.stationCard(D, W, pk.slice(4)) : null;
+    const wxT = W ? W.weather(cardT.id, D.NOW) : null, dl = W ? W.daylight(cardT.id, D.NOW) : null;
     const nm = {
-      present: pres, chromeFlex: pres ? 'none' : 'flex', card: !pres, cardW: '300px', cardSide: s.cardSide === 'left' ? 'left' : 'right',
-      sub: `${D.TERMINALS.length} terminals · ${sum.shipsAlong} ship${sum.shipsAlong === 1 ? '' : 's'} alongside · ${sum.shipsWait} at anchor · pipelines and coastal lanes`,
+      present: pres, chromeFlex: pres ? 'none' : 'flex', card: !pres, tcard: !pres && !vc && !sc, vcard: !!vc, scard: !!sc, v: vc || { rows: [] }, st: sc || { rows: [] }, cardW: '300px', cardSide: s.cardSide === 'left' ? 'left' : 'right',
+      closePick: () => this.setState({ pick: null }), xIcon: I.close, warnIcon: I.st.attention, wxOn: s.wx !== false, wxLabel: s.wx !== false ? 'Hide weather' : 'Show weather', toggleWx: () => this.upd({ wx: s.wx === false }),
+      sub: `${D.TERMINALS.length} terminals · ${sum.shipsAlong} ship${sum.shipsAlong === 1 ? '' : 's'} alongside · ${sum.shipsWait} at anchor${W ? ` · ${underWay} under way` : ''} · pipelines and coastal lanes`,
       hint: ctx.tablet ? 'Drag to orbit · pinch to zoom · tap a terminal' : 'Drag to orbit · scroll to zoom · point at a terminal',
       secStyle: pres ? 'position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden;--nmCard:color-mix(in srgb,var(--surf) 88%,transparent)' : 'background:var(--surf);border:1px solid var(--pBd);border-radius:24px;overflow:hidden;min-width:0;--nmCard:color-mix(in srgb,var(--surf) 88%,transparent)',
       wrapStyle: pres ? 'position:relative;flex:1;min-height:0;overflow:hidden' : `position:relative;height:${ctx.tablet ? '440px' : ctx.vw >= 1700 ? '580px' : '500px'};overflow:hidden`,
@@ -518,7 +661,19 @@ class Component extends DCLogic {
       scrim: lightT ? 'linear-gradient(180deg,rgba(244,244,244,.9) 0,rgba(244,244,244,0) 26%,rgba(244,244,244,0) 66%,rgba(244,244,244,.94) 100%)' : 'linear-gradient(180deg,rgba(0,0,0,.74) 0,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 66%,rgba(0,0,0,.84) 100%),radial-gradient(130% 100% at 50% 45%,transparent 60%,rgba(0,0,0,.45) 100%)',
       hudBtn: lightT ? 'height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.86);color:#171a20;font-size:13px;box-shadow:0 0 0 1px rgba(23,26,32,.10);backdrop-filter:blur(10px)' : 'height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(20,22,25,.72);color:#f4f5f6;font-size:13px;backdrop-filter:blur(10px)',
       hud: pres ? hudFor() : { title: '', sub: '', caption: '', figs: [], dots: [] },
-      c: { id: cardT.id, name: cardT.name, kind: cardT.kind, local: D.tm(D.NOW, cardT.tz), pct: cardPct, w: Math.min(100, cardPct) + '%', inv: D.fmt(cardS.inv), cap: D.fmt(cardS.cap), now: this.termCaption(D, cardT), open: () => this.props.go('terminal', { terminalId: cardT.id, scope: 'terminal' }) },
+      c: { id: cardT.id, name: cardT.name, kind: cardT.kind, local: D.tm(D.NOW, cardT.tz), pct: cardPct, w: Math.min(100, cardPct) + '%', inv: D.fmt(cardS.inv), cap: D.fmt(cardS.cap), now: this.termCaption(D, cardT), open: () => this.props.go('terminal', { terminalId: cardT.id, scope: 'terminal' }),
+        phase: dl ? ' · ' + dl.phase.toLowerCase() : '', wx: wxT ? wxT.text : '', wxShut: wxT && wxT.closedText ? wxT.closedText + '.' : '', wxFg: wxT && wxT.closed ? 'var(--warnInk)' : 'var(--ink2)', wxIcon: wxT && wxT.closed ? I.st.attention : null, wxIconD: wxT && wxT.closed ? 'flex' : 'none' },
+    };
+    // Fuel stations panel: every fuel terminal's stations, today's deliveries, and the stations lowest on stock
+    const NW = W ? W.stationNetwork(D.NOW) : null, wideFs = !mob && ctx.vw >= 900;
+    const fs = {
+      ready: !!NW, headPad: mob ? '18px 16px 12px' : '20px 24px 14px', cols: wideFs && ctx.vw >= 1180 ? 'minmax(0,1.6fr) minmax(280px,1fr)' : 'minmax(0,1fr)', tPad: mob ? '4px 6px 8px' : '4px 14px 12px', lPad: mob ? '14px 16px 16px' : '14px 24px 16px',
+      lBd: wideFs && ctx.vw >= 1180 ? '1px solid var(--line2)' : '0', lBdT: wideFs && ctx.vw >= 1180 ? '0' : '1px solid var(--line2)', wideD: wideFs ? 'block' : 'none',
+      tcols: wideFs ? 'minmax(0,1.3fr) 64px 90px minmax(130px,1.3fr) 84px 100px' : 'minmax(0,1fr) 58px 80px minmax(96px,1fr)',
+      sub: NW ? `${NW.n} stations supplied by road from ${NW.terms.length} fuel terminals · ${NW.low ? NW.low + ' running low' : 'none running low'} · simulated` : 'Working out the stations…',
+      rows: NW ? NW.terms.map(x => { const T = D.term(x.term); return { name: T.short || T.name, title: `${T.name}: ${x.n} stations, ${x.low} running low, ${x.delivered} of ${x.planned} deliveries made today (terminal time)`, n: x.n, low: x.low || '—', lowFg: x.low ? 'var(--warnInk)' : 'var(--ink3)', lowIcon: x.low ? I.st.attention : null, del: `${x.delivered} of ${x.planned}`, delW: Math.round(x.delivered / Math.max(1, x.planned) * 100) + '%', road: x.onRoad, avg: x.avgDays.toFixed(1) + ' days', onClick: () => this.focusTerminal(x.term) }; }) : [],
+      lowest: NW ? NW.lowest.slice(0, 6).map(st => ({ name: st.name, place: `${st.town} · ${st.tName}`, days: st.days < 10 ? st.days.toFixed(1) : '10+', fg: st.status === 'dry' ? 'var(--critInk)' : st.status === 'low' ? 'var(--warnInk)' : 'var(--ink)', state: st.status === 'dry' ? 'Dry' : st.status === 'low' ? 'Running low' : st.next && st.next.onRoad ? 'Truck on the way' : '',
+        title: `${st.name}, ${st.town}: ${D.fmt(st.stock)} of ${D.fmt(st.cap)} kL, about ${st.days.toFixed(1)} days of sales`, onClick: () => this.focusStation(st) })) : [],
     };
     const T = { table: !mob, cards: mob, empty: !trRows.length, emptyMsg: prods.length ? 'No active transfers for the current product filter.' : 'No active transfers right now.', minW: '900px', cols: '116px 124px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(110px,.8fr) 112px' };
     return {
@@ -531,7 +686,7 @@ class Component extends DCLogic {
       trListOpen: s.trList, trListLabel: s.trList ? 'Hide records' : 'Show records', trRows,
       mainCols: ctx.vw < 1700 ? 'minmax(0,1fr)' : 'minmax(0,1fr) 400px', asideCols: ctx.vw < 1700 ? 'minmax(0,720px)' : '1fr', asideDir: ctx.vw < 1700 ? 'grid' : 'flex', cols: 'minmax(200px,1.6fr) 118px minmax(190px,1.5fr) 112px 68px 92px 68px minmax(200px,2.2fr) 104px', R: { minW: '1180px', table: !mob, cards: mob },
       heads, rows, empty: !rows.length, hasRows: rows.length > 0, rowCount: `${rows.length} of ${D.TERMINALS.length}`, tot, listKey: [s.cap, s.status, s.sev, s.sort, s.dir, prods.join('+')].join('|'),
-      showMap: !ctx.mobile, showMap3d: !ctx.mobile, nm, presRef: this.presRef, mapRef: this.mapRef, mapJson, previewId, pv, pvNoProds: !pv.prods.length, mapH, theme: ctx.theme, L, K, T,
+      showMap: !ctx.mobile, showMap3d: !ctx.mobile, nm, presRef: this.presRef, mapRef: this.mapRef, mapJson, previewId, pv, pvNoProds: !pv.prods.length, mapH, theme: ctx.theme, L, K, T, fs,
     };
   }
 }

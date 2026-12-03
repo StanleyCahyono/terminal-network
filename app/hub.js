@@ -2,7 +2,7 @@
 // console's superhub detail content (superhub-ui.js detail()) inside native screens, so both apps show the same facts.
 import { h, useState, useMemo, Fragment, ic, fmt, tn, pct, big, hm, when, ago, durS, prod, swatch, toneOf, Pill, Dot, StateText, Sw, Bar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, Empty, TrendChart, cx } from './kit.js';
 import { Screen } from './shell.js';
-import { useMem, AlarmRow } from './screens.js';
+import { useMem, AlarmRow, Tank3dRow } from './screens.js';
 import * as SU from '../superhub-ui.js';
 
 const AREAS = [
@@ -154,6 +154,7 @@ function HubTank({ app, D, o: t }) {
     h(Section, { title: 'Last 24 hours', small: true }, h('div', { className: 'card', style: { padding: '12px 10px 6px' } }, h(TrendChart, { pts: hist.map(x => ({ t: x.t, v: x.v })), color: swatch(t.code), unit: 'kL', refs: [{ v: t.hla, label: 'High level', color: 'var(--crit)' }], y0: 0, y1: t.nominal }))),
     h(Section, { title: 'Today since 00:00', small: true }, h('div', { className: 'card' }, h('div', { className: 'figs' }, h(Fig, { l: 'Opening', v: fmt(m.open), u: 'kL' }), h(Fig, { l: 'Received', v: fmt(m.rec), u: 'kL' }), h(Fig, { l: 'Dispatched', v: fmt(m.dis), u: 'kL' }), h(Fig, { l: 'Now', v: fmt(t.vol), u: 'kL' })))),
     users.length ? h(Section, { title: 'Feeding blends', small: true }, h(Group, null, ...users.map(b => h(Row, { key: b.id, onPress: () => app.push('hubItem', ['blender', b.id]), lead: h(Sw, { c: b.batch.code }), title: `${b.id} · ${gname(D, b.batch.code)}`, sub: b.step || b.state, value: `${fmt(b.batch.t, 1)} t` })))) : null,
+    h(Tank3dRow, { app, term: 'MLB', tank: t.id }),
     t.free || !t.code ? null : h(Section, { title: 'Safety', small: true }, h(Group, null, h(Row, { icon: 'warn', iconBg: 'var(--crit)', title: 'Safety data sheet', sub: 'Hazards, first aid, fire, spill, transport', onPress: () => app.openSds(t.code, 'MLB') }))),
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Product', t.free ? 'Free, clean swing tank' : G.label], ['Batch', t.batch ? t.batch.replace('BLD-MLB-', '') : null], t.duty ? ['Working with', t.duty] : null, ['Nominal capacity', `${fmt(t.nominal)} kL`], ['Max operating (MOC)', `${fmt(t.moc)} kL`], ['High-level alarm', `${fmt(t.hla)} kL`], ['Heel', `${fmt(t.heel)} kL`], t.heated ? ['Heating', `to ${t.heated} °C`] : null, ['Shell', t.material], ['Roof', t.roof], t.zone === 'FPT' ? ['Duty', t.dedicated ? 'Dedicated to one grade' : t.use === 'swing' ? 'Swing tank for low runners' : t.use ? `Reserved for ${t.use}` : null] : null] })),
     !t.free && SU.info(D).grade(t.code) && D.HUB.info.GRADE[t.code] ? h(Section, null, h(Group, null, h(Row, { icon: 'tag', iconSoft: true, title: G.label, sub: 'Product grade', onPress: () => app.push('hubItem', ['grade', t.code]) }))) : null);

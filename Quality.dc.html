@@ -24,11 +24,18 @@
       <div style="font-size:12px;color:var(--ink3);margin-top:4px">{{ scopeText }}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0">
+      <div role="group" aria-label="View" style="display:flex;border:1px solid var(--line);background:var(--surf)">
+        <sc-for list="{{ viewOpts }}" as="o" hint-placeholder-count="2">
+          <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" style="height:{{ L.ctlHi }};padding:0 11px;border:0;border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;white-space:nowrap;--hbg:{{ o.hbg }}" style-hover="background:var(--hbg)">{{ o.label }}</button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ showSamples }}" hint-placeholder-val="{{ true }}">
       <div role="group" aria-label="Filter samples by status" style="display:flex;flex-wrap:wrap;gap:4px;min-width:0">
         <sc-for list="{{ statusChips }}" as="c" hint-placeholder-count="6">
           <button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" style="height:{{ L.ctlH }};padding:0 10px;border:1px solid {{ c.bd }};border-radius:var(--r-c);background:{{ c.bg }};color:{{ c.fg }};display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;--hb:{{ c.hb }};--hbg:{{ c.hbg }}" style-hover="border-color:var(--hb);background:var(--hbg)">{{ c.icon }}<span>{{ c.label }}</span><span style="font-family:var(--fnum);font-size:11px;opacity:.75"><span key="{{ c.nKey }}" style="display:inline-block;animation:tnfade var(--t-med) var(--ease-out) both">{{ c.n }}</span></span></button>
         </sc-for>
       </div>
+      </sc-if>
       <div role="group" aria-label="Sample scope" style="display:flex;border:1px solid var(--line);background:var(--surf)">
         <sc-for list="{{ scopeOpts }}" as="o" hint-placeholder-count="2">
           <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" style="height:{{ L.ctlHi }};padding:0 11px;border:0;border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;white-space:nowrap;--hbg:{{ o.hbg }}" style-hover="background:var(--hbg)">{{ o.label }}</button>
@@ -37,6 +44,10 @@
     </div>
   </div>
 
+  <sc-if value="{{ showTrends }}" hint-placeholder-val="{{ false }}">
+    <section aria-label="Quality trends" class="tn-rise" style="min-width:0">{{ trendsBody }}</section>
+  </sc-if>
+  <sc-if value="{{ showSamples }}" hint-placeholder-val="{{ true }}">
   <div style="display:grid;grid-template-columns:{{ L.cols2 }};gap:{{ L.colGap }};align-items:start;min-width:0">
     <section aria-label="Samples" class="tn-rise" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);min-width:0">
       <sc-if value="{{ L.head }}" hint-placeholder-val="{{ true }}">
@@ -172,6 +183,7 @@
       </div>
     </sc-if>
   </section>
+  </sc-if>
 </div>
 </div>
 </sc-if>
@@ -181,16 +193,23 @@
 class Component extends DCLogic {
   constructor(p) {
     super(p);
-    const saved = p.d ? p.d.ui.load('qa', { filter: 'All', sel: null, net: false, traceBatch: null }) : {};
+    const saved = p.d ? p.d.ui.load('qa', { filter: 'All', sel: null, net: false, traceBatch: null, view: 'samples', series: null, prop: null }) : {};
     // w/h: measured page size (drives the responsive layout); open: phone detail sheet; flash: one-shot decision confirmation
-    this.state = { filter: saved.filter || 'All', sel: saved.sel || null, net: !!saved.net, traceBatch: saved.traceBatch || null, w: 0, h: 0, open: false, flash: null };
+    this.state = { filter: saved.filter || 'All', sel: saved.sel || null, net: !!saved.net, traceBatch: saved.traceBatch || null, w: 0, h: 0, open: false, flash: null,
+      // trends: per-batch control charts from sim/perf.js, drawn by perf-ui.js (loaded on first use)
+      view: saved.view === 'trends' ? 'trends' : 'samples', series: saved.series || null, prop: saved.prop || null, tHover: null, tW: 0 };
     this.rootRef = React.createRef();
     this.traceRef = React.createRef();
     this.backRef = React.createRef();
     this.flashN = 0;
+    // the trend chart is drawn at the width of its box
+    this.chartRef = el => { if (el === this.chartEl) return; if (this.cro) this.cro.disconnect(); this.chartEl = el; if (!el || !window.ResizeObserver) return;
+      this.cro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - this.state.tW) > 1) this.setState({ tW: w }); }); this.cro.observe(el); };
     this.onKey = e => { if (e.key === 'Escape' && this.state.open) this.setState({ open: false }); };
   }
-  componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey); }
+  componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey);
+    Promise.all([import(new URL('./sim/perf.js?v=1', document.baseURI).href), import(new URL('./perf-ui.js?v=1', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
+
   componentDidUpdate() { this.observe(); this.applyFocus(); this.sheetFocus(); }
   // phone sheet: focus moves into the sheet when it opens and back to the selected sample when it closes
   sheetFocus() {
@@ -200,7 +219,7 @@ class Component extends DCLogic {
     if (on) this.backRef.current.focus({ preventScroll: true });
     else { const row = this.rootRef.current && this.rootRef.current.querySelector('[role="button"][aria-pressed="true"]'); if (row) row.focus({ preventScroll: true }); }
   }
-  componentWillUnmount() { window.removeEventListener('keydown', this.onKey); if (this.ro) this.ro.disconnect(); }
+  componentWillUnmount() { window.removeEventListener('keydown', this.onKey); if (this.ro) this.ro.disconnect(); if (this.cro) this.cro.disconnect(); }
   // the page root is sized by the shell (viewport minus rail and top bar), never by this page's content
   observe() {
     const el = this.rootRef.current; if (!el || el === this.obsEl) return;
@@ -209,8 +228,8 @@ class Component extends DCLogic {
     if (window.ResizeObserver) { this.ro = new ResizeObserver(measure); this.ro.observe(el); }
     measure();
   }
-  applyFocus() { const f = this.props.ctx && this.props.ctx.focus; const D = this.props.d; if (!f || f.n === this.lf) return; this.lf = f.n; if (f.type === 'sample') this.upd({ sel: f.id, traceBatch: null, filter: 'All', open: true }); if (f.type === 'batch') { const s = D.SAMPLES.find(x => x.batch === f.id); this.upd({ sel: s ? s.id : this.state.sel, traceBatch: f.id, filter: 'All' }); } }
-  upd(p) { const n = { ...this.state, ...p }; this.props.d.ui.save('qa', { filter: n.filter, sel: n.sel, net: n.net, traceBatch: n.traceBatch }); this.setState(p); }
+  applyFocus() { const f = this.props.ctx && this.props.ctx.focus; const D = this.props.d; if (!f || f.n === this.lf) return; this.lf = f.n; if (f.type === 'sample') this.upd({ sel: f.id, traceBatch: null, filter: 'All', open: true, view: 'samples' }); if (f.type === 'batch') { const s = D.SAMPLES.find(x => x.batch === f.id); this.upd({ sel: s ? s.id : this.state.sel, traceBatch: f.id, filter: 'All', view: 'samples' }); } }
+  upd(p) { const n = { ...this.state, ...p }; this.props.d.ui.save('qa', { filter: n.filter, sel: n.sel, net: n.net, traceBatch: n.traceBatch, view: n.view, series: n.series, prop: n.prop }); this.setState(p); }
   flash(id) { this.flashN += 1; this.setState({ flash: { id, n: this.flashN } }); }
   still() { const el = this.rootRef.current; return window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!(el && el.closest('[data-motion="off"]')); }
   renderVals() {
@@ -323,11 +342,22 @@ class Component extends DCLogic {
         comps: T0.comps.map((c, i) => { const P = D.prod(c.c); const kid = c.tank.split(' ')[0]; const go = c.tank.startsWith('T-') && !!D.tank(term0, kid); const d = 80 + Math.min(i, 4) * 50; return { label: P.label, sw: P.sw, swBd: P.kind === 'component' ? P.color : 'transparent', share: c.share + ' %', batch: c.batch, tank: c.tank, src: c.src, docs: c.docs, noDocs: !c.docs.length, canGo: go, noGo: !go, goTitle: `Open ${kid} in the terminal workspace`, delay: d + 'ms', delay2: (d + 60) + 'ms', delay3: (d + 120) + 'ms', onTank: () => go && this.props.go('terminal', { terminalId: term0, focus: { type: 'tank', id: kid } }) }; }) };
     } else if (tb) tr.noneText = `No component trace recorded for ${tb}. Tank batches received directly from a vessel trace to their receipt documents in the Transfers workspace.`;
 
+    // ── trends (Western Electric rules on per-batch results; figures before this run are simulated)
+    const trends = s.view === 'trends' && !!this.U;
+    let trendsBody = null;
+    if (trends) trendsBody = this.U.trendsView(React.createElement, D, this.P, {
+      ids: net ? null : [t.id], series: s.series, prop: s.prop,
+      pick: id => this.upd({ series: id, prop: null, tHover: null }), setProp: k => this.upd({ prop: k, tHover: null }),
+      w: () => s.tW, wref: () => this.chartRef, hov: () => s.tHover, setHov: (id, i) => { if (i !== this.state.tHover) this.setState({ tHover: i }); },
+      openSample: id => { const x = D.SAMPLES.find(y => y.id === id); if (x) this.upd({ view: 'samples', sel: id, traceBatch: null, filter: 'All', net: net || x.term !== t.id, open: phone }); },
+    });
     const onT = (on, hov) => ({ bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : hov });
     return {
       ready: true, rootRef: this.rootRef, traceRef: this.traceRef, backRef: this.backRef, I, L, M, TL, statusChips, rows, empty: !rows.length, emptyTitle, emptyText, emptyAct, emptyActLabel,
+      showTrends: trends, showSamples: !trends, trendsBody,
+      viewOpts: [['samples', 'Samples'], ['trends', 'Trends']].map(([id, label]) => { const on = (s.view === 'trends') === (id === 'trends'); return { label, on, bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : 'var(--surf2)', onClick: () => this.upd({ view: id, tHover: null, open: false }) }; }),
       listKey: `list-${s.filter}-${net ? 'net' : t.id}`, hasSel: !!sel, noSel: !sel, showDetail: phone ? sheet && !!sel : true, sd, tr,
-      scopeText: `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
+      scopeText: trends ? `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · per-batch results over the last 60 days with control limits` : `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
       scopeOpts: [
         { label: 'This terminal', on: !net, ...onT(!net, 'var(--surf2)'), onClick: () => { if (shellNet) this.props.setCtx && this.props.setCtx({ scope: 'terminal' }); this.upd({ net: false }); } },
         { label: 'All terminals', on: net, ...onT(net, 'var(--surf2)'), onClick: () => this.upd({ net: true }) },

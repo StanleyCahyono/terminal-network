@@ -79,7 +79,7 @@ test('every control on the main screens works', async ({ page, context }) => {
   test.setTimeout(480000);
   await H.vendorReact(context); const errs = H.errors(page); await H.signIn(page);
   await context.addInitScript(() => { const v = JSON.parse(localStorage.getItem('tnops:app') || '{}'); v.installSeen = true; localStorage.setItem('tnops:app', JSON.stringify(v)); });
-  const base = new URL(page.url() === 'about:blank' ? 'http://localhost:4173' : page.url()).origin;
+  const base = new URL(page.url() === 'about:blank' ? (test.info().project.use.baseURL || 'http://localhost:4173') : page.url()).origin;
   const routes = ['#/home', '#/home/map~all', '#/terminals/terminal~PLM', '#/terminals/terminal~PLM/tank~PLM~T-15', '#/transfers', '#/more', '#/more/settings', '#/more/whatif', '#/more/activity'];
   const problems = [];
   for (const r of routes) { const o = { errs, swipe: r === routes[2], cap: 45, budget: 30000 }; const { found } = await SW.sweepRoute(page, base, r, o); problems.push(...found.filter(f => !f.note && !/nothing happened/.test(f.what))); }

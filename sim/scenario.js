@@ -6,11 +6,14 @@
 //   { type: 'gantryClosed', term, hours }                           trucks cannot load: that demand goes unmet
 //   { type: 'pipelineOut', term, hours }                            pipeline receipts stop for the next hours
 //   { type: 'demand', term: id or 'all', pct, code? }               demand at pct % of normal (for one product or all)
+//   { type: 'weather', term, hours, at? }                           wind or waves close every berth there, from `at` hours
+//                                                                     from now (default 0) for `hours`: no berthing or discharge
 // Nothing here changes the live simulation: it only re-runs projection() with hooks.
-import { NOW } from './clock.js?v=2';
+import { NOW, tm } from './clock.js?v=2';
 import { TERMINALS, prod, term } from './catalog.js?v=2';
 import { TRANSFERS } from './state.js?v=2';
 import { coverProducts, projection } from './forecast.js?v=2';
+import { forecastClosures } from './world.js?v=2';
 
 export const SCENARIO_TYPES = [
   { type: 'shipDelay', label: 'Ship arrives late', unit: 'h late', hours: [6, 12, 24, 48] },
@@ -18,6 +21,7 @@ export const SCENARIO_TYPES = [
   { type: 'gantryClosed', label: 'Gantry out of service', unit: 'h out', hours: [2, 6, 12, 24] },
   { type: 'pipelineOut', label: 'Pipeline outage', unit: 'h out', hours: [6, 12, 24, 48] },
   { type: 'demand', label: 'Demand change', unit: '% of normal', pcts: [70, 85, 115, 130, 150] },
+  { type: 'weather', label: 'Weather closes the berths', unit: 'h closed', hours: [6, 12, 18, 24, 48] },
 ];
 // ready-made scenarios for the console and the app
 export function scenarioPresets() {
@@ -25,6 +29,7 @@ export function scenarioPresets() {
   const pipe = TERMINALS.find(t => !t.superhub && /Pipeline/.test(t.pipeIn || ''));
   const gty = TERMINALS.find(t => !t.superhub && t.truck >= 6) || TERMINALS.find(t => t.truck);
   const berthT = TERMINALS.find(t => !t.superhub && t.marine && t.marine.length > 1) || TERMINALS.find(t => t.marine);
+  const wx = forecastClosures(NOW, 48);
   return [
     ship && { id: 'late', label: `${ship.vessel} 24 h late`, events: [{ type: 'shipDelay', term: ship.term, tr: ship.id, hours: 24 }] },
     berthT && { id: 'berth', label: `${berthT.short || berthT.name} ${berthT.marine[0]} closed 24 h`, events: [{ type: 'berthClosed', term: berthT.id, berth: berthT.marine[0], hours: 24 }] },
@@ -32,6 +37,10 @@ export function scenarioPresets() {
     pipe && { id: 'pipe', label: `${pipe.short || pipe.name} pipeline out 24 h`, events: [{ type: 'pipelineOut', term: pipe.id, hours: 24 }] },
     { id: 'surge', label: 'Network demand +30 %', events: [{ type: 'demand', term: 'all', pct: 130 }] },
     { id: 'storm', label: 'Storm: every ship 12 h late', events: TERMINALS.filter(t => t.marine && !t.superhub).map(t => ({ type: 'shipDelay', term: t.id, tr: 'all', hours: 12 })) },
+    // a storm front over the Java Sea: wind and waves close the berths of every marine terminal on Java's north coast and in Lampung for 18 hours
+    { id: 'front', label: 'Storm front over the Java Sea', events: TERMINALS.filter(t => t.marine && t.marine.length && !t.superhub && t.lon > 104.5 && t.lon < 115 && t.lat < -5).map(t => ({ type: 'weather', term: t.id, hours: 18 })) },
+    // the closures the weather model forecasts for the next two days (sim/world.js), as a scenario
+    wx.length && { id: 'forecast', label: wx.length === 1 ? `Forecast: ${term(wx[0].term).short || term(wx[0].term).name} berths closed by weather` : `Forecast weather closures at ${new Set(wx.map(c => c.term)).size} terminals`, events: wx.map(c => ({ type: 'weather', term: c.term, at: Math.round((c.from - NOW) / 60 * 10) / 10, hours: Math.max(1, Math.round((c.to - c.from) / 60)) })) },
   ].filter(Boolean);
 }
 // a short sentence for one event
@@ -42,6 +51,7 @@ export function describeEvent(e) {
   if (e.type === 'gantryClosed') return `${where} gantry out of service for ${e.hours} h`;
   if (e.type === 'pipelineOut') return `${where} pipeline receipts stopped for ${e.hours} h`;
   if (e.type === 'demand') return `${e.code ? prod(e.code).label + ' d' : 'D'}emand at ${where} at ${e.pct} % of normal`;
+  if (e.type === 'weather') return `Wind and waves close ${where} berths for ${e.hours} h${e.at > 0 ? ` from ${tm(NOW + e.at * 60, t ? t.tz : 'WIB')}` : ''}`;
   return e.type;
 }
 // projection options for one terminal and product under a scenario
@@ -55,6 +65,7 @@ function hooks(events, t, code) {
     if (e.type === 'shipDelay') gates.push((tr, s0) => tr.marine && (e.tr === 'all' || e.tr === tr.id) && tr.state !== 'In progress' ? e.hours * 60 : 0);
     if (e.type === 'berthClosed') gates.push((tr, s0) => tr.marine && tr.berth === e.berth ? Math.max(0, NOW + e.hours * 60 - s0) : 0);
     if (e.type === 'pipelineOut') gates.push((tr, s0) => tr.type === 'Pipeline receipt' ? Math.max(0, NOW + e.hours * 60 - s0) : 0);
+    if (e.type === 'weather') { const a = NOW + (e.at || 0) * 60, b = a + e.hours * 60; gates.push((tr, s0) => tr.marine && s0 >= a - 1 && s0 < b ? b - s0 : 0); }
   });
   const until = closes.length ? Math.max(...closes) : null;
   return { demandMult, extraDelay: gates.length ? (tr, s0) => gates.reduce((a, g) => a + g(tr, s0 + a), 0) : null, noDemand: until ? m => m <= until : null };

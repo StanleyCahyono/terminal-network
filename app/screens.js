@@ -6,6 +6,8 @@ import { insightsModel, coverState } from '../insights.js?v=1';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
+import { WORLD_SCREENS, worldTitle } from './stations.js';
+import { PERF_SCREENS, perfTitle } from './perf.js';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -233,6 +235,11 @@ function EquipSheet({ x }) {
 function SdsRow({ app, code, term }) {
   return h(Section, { title: 'Safety', small: true }, h(Group, null, h(Row, { icon: 'warn', iconBg: 'var(--crit)', title: 'Safety data sheet', sub: `${plabel(code)} · hazards, first aid, fire, spill, transport`, onPress: () => app.openSds(code, term) })));
 }
+// opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
+export function Tank3dRow({ app, term, tank }) {
+  const open = () => import('../tank3d.js?v=1').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
+}
 function Tank({ p, app }) {
   const D = app.D, t = D.term(p[0]), k = t && t.tanks.find(x => x.id === p[1]);
   if (!k) return h(Screen, { title: 'Tank' }, h(Empty, { icon: 'info', title: 'Tank not found' }));
@@ -249,6 +256,7 @@ function Tank({ p, app }) {
     h(Section, { title: 'Last 24 hours', small: true }, h('div', { className: 'card', style: { padding: '12px 10px 6px' } }, h(TrendChart, { pts: hist.map(x => ({ t: x.t, v: x.v })), color: swatch(k.code), unit: 'kL', tz, refs: [{ v: k.hla, label: 'High level', color: 'var(--crit)' }], y0: 0, y1: k.nominal }))),
     h(Section, { title: 'Quality', small: true }, h(Group, null, h(Row, { icon: 'shield', iconBg: qt === 'ok' ? 'var(--ok)' : qt === 'warn' ? 'var(--warn)' : 'var(--ink4)', title: k.q, sub: `Batch ${k.batch || '—'}` }), smp ? h(SampleRow, { app, x: smp }) : null)),
     wos.length ? h(Section, { title: 'Maintenance', small: true }, h(Group, null, ...wos.map(w => h(WORow, { key: w.id, app, t, w, asset: false })))) : null,
+    h(Tank3dRow, { app, term: t.id, tank: k.id }),
     h(SdsRow, { app, code: k.code, term: t.id }),
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Nominal capacity', kL(k.nominal)], ['Max operating (MOC)', kL(k.moc)], ['High-level alarm', kL(k.hla)], ['Heel', kL(k.heel)], ['Level', `${fmt(st.level / 1000, 2)} m of ${fmt(k.height, 1)} m`], ['Temperature', k.temp != null ? `${fmt(k.temp, 1)} °C${k.tempSrc && k.tempSrc !== 'measured' ? ' · ' + k.tempSrc : ''}` : null], ['Density @ 15 °C', k.dens15 ? `${fmt(k.dens15, 1)} kg/m³` : null], ['Water', k.water != null ? `${fmt(k.water)} mm` : null], ['Roof', k.roof], ['Shell', k.material], ['Coating', k.coating], ['Diameter', k.diam ? `${fmt(k.diam, 1)} m` : null]] })));
 }
@@ -374,6 +382,7 @@ function Quality({ p, app }) {
   return h(Screen, { title: 'Quality', navTitle: T ? `${short(T)} quality` : 'Quality', large: true, sub: `${T ? short(T) + ' · ' : ''}${n('ready')} ready to release · ${n('test')} in test` },
     h(Chips, { value: f, onChange: setF, label: 'Sample filter', items: [['ready', 'Ready to release', n('ready')], ['test', 'In test', n('test')], ['fail', 'Failed or held', n('fail')], ['done', 'Decided', n('done')], ['all', 'All', base.length]] }),
     h(Section, null, list.length ? h(Group, null, ...list.map(x => h(SampleRow, { key: x.id, app, x }))) : h(Empty, { icon: 'shield', title: 'Nothing here', text: 'Samples appear when receipts and blends are tested.' })),
+    h(Section, { title: 'Trends', small: true }, h(Group, null, h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Quality trends', sub: 'Per-batch results against control limits, 60 days', onPress: () => app.push('qtrends', tid ? [tid] : []) }))),
     !T ? h(Section, { title: 'Maiza Lubrika', small: true }, h(Group, null, h(Row, { icon: 'lab', iconBg: '#1f8a8a', title: 'Superhub laboratory', sub: 'Release tests for blends, receipts and ISO tanks', onPress: () => app.push('hubArea', ['lab']) }))) : null);
 }
 function Sample({ p, app }) {
@@ -444,6 +453,7 @@ function More({ app }) {
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong', style: { fontSize: 19 } }, app.role.name), h('div', { className: 'row-s' }, app.role.label)), h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 }))))),
     h(Section, { title: 'Operations', small: true }, h(Group, null,
       h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Insights', sub: 'Stock cover, demurrage, losses, trucks', onPress: () => app.push('insights') }),
+      h(Row, { icon: 'gauge', iconBg: '#5a4fcf', title: 'Performance', sub: 'Money, equipment and safety, energy', onPress: () => app.push('perf') }),
       h(Row, { icon: 'shield', iconBg: '#3d9638', title: 'Quality', sub: 'Samples, results and release', value: wait ? String(wait) : null, valueSub: wait ? 'waiting' : null, onPress: () => app.push('quality') }),
       h(Row, { icon: 'flask', iconBg: '#c97a12', title: 'Blending', sub: 'Batches across the network', value: act ? String(act) : null, valueSub: act ? 'active' : null, onPress: () => app.push('blending') }),
       h(Row, { icon: 'factory', iconBg: '#1f8a8a', title: 'Maiza Lubrika', sub: 'Lubricant superhub, Kendal', value: S && S.kpi ? pct(S.kpi.out.pct) : null, valueSub: 'of plan', onPress: () => app.push('hub') }))),
@@ -514,13 +524,14 @@ function Insights({ app }) {
       h(Group, null, ...M.trucks.map(({ t, p }) => h(Row, { key: t.id, icon: 'truck', iconSoft: true, title: short(t), sub: `Wait ${p.wait} · load ${p.load} · gate ${p.gate} min`, sub2: `${fmt(p.today)} loaded · ${p.queue} in the queue`, value: `${p.tat} min`, onPress: () => app.push('terminal', [t.id]) })))) : null);
 }
 
-export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...HUB_SCREENS };
+export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...PERF_SCREENS, ...HUB_SCREENS };
+Object.assign(SCREENS, WORLD_SCREENS); // fuel stations (the living map's simulation, sim/world.js)
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
     case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
-    default: return hubTitle(D, e) || 'Back';
+    default: return perfTitle(D, e) || hubTitle(D, e) || worldTitle(D, e) || 'Back';
   }
 }

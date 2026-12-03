@@ -2,11 +2,13 @@
 // cluster of tanks (fill in the accent blue), the ships alongside and at anchor, pipelines and coastal tanker lanes.
 // Coastlines: geo/indonesia.json (Natural Earth via world-atlas, built by tools/build-geo.cjs).
 // Everything shown comes from data.js (TERMINALS, TRANSFERS, tsum, networkFlow); labels are HTML so they stay crisp.
+// The living layers (ships under way, road tankers and fuel stations, day and night, weather) are netmap-world.js.
 // Light graphics (data-gfx="light"): no antialiasing or shadows, 1x resolution, ~30 fps, no animated wakes.
 // Reduced motion (data-motion="off" or the OS setting): nothing animates; frames are drawn only when something changes.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { createWorldLayer } from './netmap-world.js?v=1';
 
 // ── projection: equirectangular around the middle of the archipelago, one unit per degree of latitude ──
 const LON0 = 117.5, LAT0 = -2.5, COS0 = Math.cos(LAT0 * Math.PI / 180);
@@ -138,6 +140,7 @@ class NetMap {
     this.buildSea(); this.buildLand(); this.buildGrid();
     this.markers = new Map(); this.buildMarkers(); this.buildPipes(); this.buildLanes();
     this.shipGroup = new THREE.Group(); sc.add(this.shipGroup); this.shipKey = '';
+    try { this.world = createWorldLayer(this, { V, px, pz, LAND_H, LON0, LAT0, COS0, onLand: (lo, la) => onLand(this.G, lo, la), cssColor }); } catch (e) { console.warn('network map: living layers unavailable', e); this.world = null; }
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2(); this.hoverId = null;
     this.bindEvents(stage);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.host);
@@ -295,7 +298,7 @@ class NetMap {
       along.forEach((s, i) => {
         const r = (m.R * 1.3 + 0.22) * m.sc, side = (i - (along.length - 1) / 2) * 0.24 * (0.4 + 0.6 * m.sc);
         const x = m.x + ux * r - uz * side, z = m.z + uz * r + ux * side;
-        const g = this.shipMesh(P, m.sc); g.position.set(x, 0, z); g.rotation.y = Math.atan2(uz, ux) + Math.PI / 2; this.shipGroup.add(g);
+        const g = this.shipMesh(P, m.sc); g.position.set(x, 0, z); g.rotation.y = Math.atan2(uz, ux) + Math.PI / 2; g.userData.ship = s.term + '|' + s.vessel; this.shipGroup.add(g);
         if (s.flowing) {
           if (!this.lite) for (let k = 0; k < 2; k++) { const w = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: P.dark ? 0xc9d6ff : 0x3e6ae1, transparent: true, opacity: 0, depthWrite: false })); w.material.userData.own = true; w.rotation.x = -Math.PI / 2; w.position.set(x, 0.004, z); this.shipGroup.add(w); this.wakes.push({ w, ph: k / 2 }); }
           const a = new THREE.Vector3(x, 0.06, z), b = m.pos.clone().setY(LAND_H + 0.05), mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 0.12 + a.distanceTo(b) * 0.12);
@@ -307,7 +310,7 @@ class NetMap {
       });
       wait.forEach((s, i) => {
         const r = (m.R * 1.3 + 0.75 + i * 0.22 + (s.due ? 0.35 : 0)) * (0.35 + 0.65 * m.sc), a = sd.a + (i % 2 ? 1 : -1) * (0.3 + 0.14 * Math.floor(i / 2)) + (hash(s.vessel) - 0.5) * 0.15;
-        const g = this.shipMesh(P, m.sc); g.position.set(m.x + Math.cos(a) * r, 0, m.z - Math.sin(a) * r); g.rotation.y = hash(s.vessel + 'h') * Math.PI * 2;
+        const g = this.shipMesh(P, m.sc); g.position.set(m.x + Math.cos(a) * r, 0, m.z - Math.sin(a) * r); g.rotation.y = hash(s.vessel + 'h') * Math.PI * 2; g.userData.ship = s.term + '|' + s.vessel;
         if (s.due) g.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.55; c.material.userData.own = true; } });
         this.shipGroup.add(g);
       });
@@ -338,7 +341,7 @@ class NetMap {
     const NOW = D.NOW, seen = new Map();
     D.TRANSFERS.filter(x => (x.marine || x.type === 'Ship loading') && ['In progress', 'Paused', 'Scheduled', 'Delayed'].includes(x.state)).forEach(x => {
       const vessel = x.vessel || (String(x.dst || '').split(' · ')[1]) || x.id, key = x.term + '|' + vessel, along = x.state === 'In progress' || x.state === 'Paused';
-      const due = !along && x.arrive != null && x.arrive > NOW; if (due && x.arrive - NOW > 18 * 60) return; // only ships due within 18 hours
+      const due = !along && x.arrive != null && x.arrive > NOW; if (due && (this.world || x.arrive - NOW > 18 * 60)) return; // ships still at sea are drawn under way by the living layer
       const prev = seen.get(key), s = { term: x.term, vessel, along, flowing: x.state === 'In progress' && (x.flow ?? 1) > 0, loading: x.type === 'Ship loading', due, color: D.prod(x.code).color || '#888' };
       if (!prev || (s.along && !prev.along) || (s.flowing && !prev.flowing)) seen.set(key, s);
     });
@@ -349,6 +352,7 @@ class NetMap {
       const tr = D.TRANSFERS.find(x => x.term === p.owner && x.type === 'Pipeline receipt' && x.state === 'In progress' && !['FAME', 'HEFA'].includes(x.code)) || (p.f === 'BLG' && D.TRANSFERS.find(x => x.term === 'BLG' && x.type === 'Pipeline dispatch' && x.state === 'In progress'));
       p.flow.visible = !!tr; p.fm.opacity = tr ? 0.95 : 0; if (tr) p.fm.color.copy(cssColor(D.prod(tr.code).color || '#888'));
     }
+    if (this.world) this.world.update(o);
     this.dirty = true;
   }
   setTheme(theme) {
@@ -361,6 +365,7 @@ class NetMap {
     M.pad.color.set(P.pad); M.shell.color.set(P.shell); M.roof.color.set(P.roof); M.fill.color.copy(P.acc); M.fill.emissive.copy(P.acc); M.fill.emissiveIntensity = P.dark ? 0.16 : 0.04; M.ring.color.copy(P.acc); M.warn.color.copy(P.warn);
     M.leader.color.set(P.leader); M.dot.color.set(P.leader); M.pipe.color.set(P.struct); M.lane.color.set(P.lane); M.lane.opacity = P.dark ? 0.5 : 0.55;
     if (M.hull) { M.hull.color.set(P.hull); M.deck.color.set(P.deck); }
+    if (this.world) this.world.setTheme(P);
     this.shipKey = ''; this.dirty = true;
   }
 
@@ -419,15 +424,17 @@ class NetMap {
   }
   terminalView(id) { const m = this.markers.get(id); if (!m) return this.fitView(); return { target: new THREE.Vector3(m.ax, 0, m.az + 0.2), r: this.present ? 15 : 13, phi: 0.86, theta: clamp((m.t.lon - 118) * 0.006, -0.25, 0.25) }; }
   applyView(v) { this.ctl.target.copy(v.target); this.cam.position.copy(v.target).add(new THREE.Vector3().setFromSphericalCoords(v.r, v.phi, v.theta)); this.cam.lookAt(v.target); this.ctl.maxDistance = Math.max(this.fitR || 0, v.r) * 1.35; this.ctl.update(); this.dirty = true; }
-  flyTo(id, dur = 1700) {
-    if (!this.ok) { this.ready.then(() => this.ok && this.flyTo(id, dur)); return; }
+  flyTo(id, dur = 1700, view) {
+    if (!this.ok) { this.ready.then(() => this.ok && this.flyTo(id, dur, view)); return; }
     this.focusId = id || null; if (!id) this.userMoved = false;
-    const to = id ? this.terminalView(id) : this.fitView(), s = this.sph(this.ctl.target, this.cam.position);
+    const to = view || (id ? this.terminalView(id) : this.fitView()), s = this.sph(this.ctl.target, this.cam.position);
     if (this.reduced || dur <= 0) { this.fly = null; this.applyView(to); return; }
     let dth = to.theta - s.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
     this.fly = { t0: performance.now(), dur, fit: !id, from: { target: this.ctl.target.clone(), r: s.radius, phi: s.phi, theta: s.theta }, to: { ...to, theta: s.theta + dth } }; this.dirty = true;
   }
   reset() { this.flyTo(null, 1200); }
+  // fly to a place that is not a terminal (a ship at sea, a fuel station), r = camera distance
+  flyToPoint(lon, lat, r = 9, dur = 1500) { this.flyTo('pt:' + lon.toFixed(3) + ',' + lat.toFixed(3), dur, { target: V(lon, lat, 0), r, phi: 0.82, theta: clamp((lon - 118) * 0.006, -0.25, 0.25) }); }
   stepFly(now) {
     const f = this.fly; if (!f) return false; const k = clamp((now - f.t0) / f.dur, 0, 1), e = ease(k);
     if (f.fit) { const v = this.fitView(); f.to.target = v.target; f.to.r = v.r; } // the panel may be resizing (entering or leaving full screen)
@@ -449,12 +456,13 @@ class NetMap {
     this.onPM = e => { const r = el.getBoundingClientRect(); this.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); this.needPick = true; };
     this.onPD = e => { down = [e.clientX, e.clientY]; this.userMoved = true; };
     this.onPU = e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { this.onPM(e); const id = this.hitTest(); if (id) this.pick(id); } down = null; };
-    this.onPL = () => { clearTimeout(this.hT); this.hoverId = null; el.style.cursor = ''; };
+    this.onPL = () => { clearTimeout(this.hT); this.hoverId = null; el.style.cursor = ''; if (this.world) this.world.hover(null); };
     el.addEventListener('pointermove', this.onPM); el.addEventListener('pointerdown', this.onPD); el.addEventListener('pointerup', this.onPU); el.addEventListener('pointerleave', this.onPL);
     this.onVis = () => { if (document.hidden) this.stop(); else if (this.visible !== false) this.start(); }; document.addEventListener('visibilitychange', this.onVis);
   }
-  hitTest() { this.ray.setFromCamera(this.ptr, this.cam); const h = this.ray.intersectObjects(this.hits, false)[0]; return h ? h.object.userData.id : null; }
-  pick(id) { clearTimeout(this.hT); if (!id) return; this.sel = id; this.update({}); this.onSelect(id); }
+  // terminals, and from the living layer ships ('ship:…') and fuel stations ('stn:…'); the nearest wins
+  hitTest() { this.ray.setFromCamera(this.ptr, this.cam); const h = this.ray.intersectObjects(this.hits, false)[0], w = this.world && this.world.hit(this.ray); if (w && (!h || w.d < h.distance)) return w.id; return h ? h.object.userData.id : null; }
+  pick(id) { clearTimeout(this.hT); if (!id) return; if (id.includes(':')) { this.onSelect(id); return; } this.sel = id; this.update({}); this.onSelect(id); }
   // arrow keys walk the terminals west to east (Home and End jump to the ends); Enter and Space select, as a click does.
   // In the presentation the page owns the arrow keys and Space (they drive the tour), so they pass through.
   labKey(e, id) {
@@ -473,7 +481,7 @@ class NetMap {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016; this.last = now; this.time = (this.time || 0) + dt;
     const flying = this.stepFly(now), moved = this.ctl.update();
     if ((flying || moved) && this.fitR) { const d = this.cam.position.distanceTo(this.ctl.target), q = Math.round(clamp(Math.pow(d / this.fitR, 0.85), 0.5, 1) / 0.06) * 0.06; this.layout(Math.min(1, +q.toFixed(2))); }
-    if (this.needPick && !flying) { this.needPick = false; const id = this.hitTest(); if (id !== this.hoverId) { this.hoverId = id; this.rend.domElement.style.cursor = id ? 'pointer' : ''; clearTimeout(this.hT); if (id && id !== this.sel) this.hT = setTimeout(() => this.pick(id), 120); } }
+    if (this.needPick && !flying) { this.needPick = false; const id = this.hitTest(); if (id !== this.hoverId) { this.hoverId = id; this.rend.domElement.style.cursor = id ? 'pointer' : ''; clearTimeout(this.hT); if (this.world) this.world.hover(id); if (id && id !== this.sel && !id.includes(':')) this.hT = setTimeout(() => this.pick(id), 120); } }
     const anim = !this.reduced;
     if (anim) {
       const T = this.time;
@@ -481,6 +489,7 @@ class NetMap {
       for (const h of this.hoses) h.tex.offset.x = h.dir * T * 0.6;
       if (!this.lite) for (const w of this.wakes) { const k = (T * 0.35 + w.ph) % 1, s = (0.12 + k * 0.42) * (0.45 + 0.55 * this.layScale); w.w.scale.set(s, s, s); w.w.material.opacity = (1 - k) * 0.35; }
     }
+    if (this.world && this.world.frame(now, this.time, anim, moved || flying)) this.dirty = true;
     if (!(anim || this.dirty || moved || flying)) return;
     this.dirty = false;
     this.rend.render(this.scene, this.cam);
@@ -555,7 +564,7 @@ class NetMap {
     for (const a of P) if (a.out) { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); }
   }
   dispose() {
-    this.closed = true; this.stop(); clearTimeout(this.hT);
+    this.closed = true; this.stop(); clearTimeout(this.hT); if (this.world) this.world.dispose();
     try { this.ro && this.ro.disconnect(); this.io && this.io.disconnect(); document.removeEventListener('visibilitychange', this.onVis); } catch (e) {}
     try {
       if (this.rend) {

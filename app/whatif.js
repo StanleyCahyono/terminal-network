@@ -14,7 +14,7 @@ const shortName = t => (t && (t.short || t.name)) || '';
 // options for the add-an-event form, from the live network (same rules as the console's form)
 function formModel(D, f) {
   const T = D.TERMINALS.filter(t => !t.superhub);
-  const okT = { shipDelay: t => t.marine && t.marine.length, berthClosed: t => t.marine && t.marine.length, gantryClosed: t => t.truck > 0, pipelineOut: t => /Pipeline/.test(t.pipeIn || ''), demand: () => true }[f.type] || (() => true);
+  const okT = { shipDelay: t => t.marine && t.marine.length, berthClosed: t => t.marine && t.marine.length, weather: t => t.marine && t.marine.length, gantryClosed: t => t.truck > 0, pipelineOut: t => /Pipeline/.test(t.pipeIn || ''), demand: () => true }[f.type] || (() => true);
   const terms = T.filter(okT), term = f.term === 'all' && f.type === 'demand' ? null : terms.find(t => t.id === f.term) || terms[0] || null;
   const ships = term ? D.TRANSFERS.filter(x => x.term === term.id && x.marine && ['Scheduled', 'Delayed', 'Paused'].includes(x.state)).sort((a, b) => a.start - b.start) : [];
   const ty = D.SCENARIO_TYPES.find(x => x.type === f.type);
@@ -33,7 +33,7 @@ function AddEvent({ app, onAdd }) {
   const add = () => { if (!canAdd) return; const e = { type: f.type, term: termVal };
     if (f.type === 'shipDelay') Object.assign(e, { tr: F.ships.some(x => x.id === f.tr) ? f.tr : 'all', hours });
     if (f.type === 'berthClosed') Object.assign(e, { berth: F.term.marine.includes(f.berth) ? f.berth : F.term.marine[0], hours });
-    if (f.type === 'gantryClosed' || f.type === 'pipelineOut') Object.assign(e, { hours });
+    if (f.type === 'gantryClosed' || f.type === 'pipelineOut' || f.type === 'weather') Object.assign(e, { hours });
     if (f.type === 'demand') Object.assign(e, { pct: pctV, ...(f.code ? { code: f.code } : {}) });
     onAdd(e); };
   return h('div', { className: 'sheet-pad wf-form' },
@@ -88,7 +88,7 @@ export function WhatIf({ app }) {
     h(Section, { title: 'Ready-made', small: true }, h('div', { className: 'grp' }, ...presets.map(p => { const on = JSON.stringify(p.events) === evKey;
       return h('button', { key: p.id, className: 'opt', 'aria-pressed': on ? 'true' : 'false', onClick: () => { haptic(5); save({ events: on ? [] : p.events, sel: null }); } }, h('span', { className: 'ell', style: { flex: 1 } }, p.label), on ? h('span', { className: 'ck' }, ic('check', 20, { w: 2.4 })) : null); }))),
     h(Section, { title: `Your scenario${events.length ? ' · ' + events.length : ''}`, small: true, action: events.length ? 'Clear' : null, onAction: () => { haptic(8); save({ events: [], sel: null }); app.toast('Scenario cleared'); } },
-      h(Group, null, ...events.map((e, i) => h(Row, { key: i + JSON.stringify(e), icon: e.type === 'shipDelay' || e.type === 'berthClosed' ? 'ship' : e.type === 'gantryClosed' ? 'truck' : e.type === 'pipelineOut' ? 'pipe' : 'chart', iconSoft: true, title: D.describeEvent(e), wrap: true,
+      h(Group, null, ...events.map((e, i) => h(Row, { key: i + JSON.stringify(e), icon: e.type === 'shipDelay' || e.type === 'berthClosed' || e.type === 'weather' ? 'ship' : e.type === 'gantryClosed' ? 'truck' : e.type === 'pipelineOut' ? 'pipe' : 'chart', iconSoft: true, title: D.describeEvent(e), wrap: true,
         right: h('button', { className: 'wf-x', onClick: () => { haptic(6); save({ ...st, events: events.filter((_, j) => j !== i), sel: null }); }, 'aria-label': `Remove: ${D.describeEvent(e)}` }, ic('close', 16, { w: 2.4 })) })),
         h(Row, { icon: 'plus', iconBg: 'var(--acc)', title: 'Add an event', sub: 'Ship late, berth or gantry closed, pipeline out, demand', onPress: addEvent }))),
     !events.length ? h(Empty, { icon: 'fork', title: 'No scenario yet', text: 'Pick a ready-made scenario or add an event to see how the next 72 hours change.' }) : [
