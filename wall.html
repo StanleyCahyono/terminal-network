@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Wall</title>
+<meta name="description" content="Wall mode: the terminal network on a control-room screen, cycling through the map, key figures, ships and the busiest terminals.">
+<script>
+  // sign-in first, as in the console: without a session in this browser, sign in and come back here
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+  // theme and reduced motion from the console's settings, before first paint
+  (function () {
+    try { var p = JSON.parse(localStorage.getItem('tnops:shell')) || {}, r = document.documentElement; r.dataset.theme = p.theme === 'light' ? 'light' : 'dark'; r.dataset.motion = p.motion === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'off' : 'on'; r.dataset.contrast = p.contrast === 'high' ? 'high' : 'normal'; } catch (e) {}
+  })();
+</script>
+<link rel="icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap">
+<script src="app/vendor/react.production.min.js"></script>
+<script src="app/vendor/react-dom.production.min.js"></script>
+<style>
+[data-theme="dark"]{--bg:#000000;--surf:#0a0b0d;--surf2:#141619;--line:#2c3036;--line2:#1a1d21;--ink:#f4f5f6;--ink2:#c3c7cd;--ink3:#8c929a;--ink4:#5b6169;--acc:#5f87f2;--crit:#f0473d;--warn:#f2a43a;--ok:#34c274;--panel:rgba(10,11,13,.82);--scrim:0,0,0;color-scheme:dark}
+[data-theme="light"]{--bg:#f4f4f4;--surf:#ffffff;--surf2:#ececed;--line:#d6d7d9;--line2:#e6e7e8;--ink:#171a20;--ink2:#393c41;--ink3:#5c5e62;--ink4:#a2a3a5;--acc:#3e6ae1;--crit:#d0312d;--warn:#c27a00;--ok:#1f8f4e;--panel:rgba(255,255,255,.86);--scrim:244,244,244;color-scheme:light}
+[data-theme="dark"][data-contrast="high"]{--ink2:#e6e9ec;--ink3:#c0c6ce;--ink4:#8c939b;--line:#545b64}
+[data-theme="light"][data-contrast="high"]{--ink2:#1f2226;--ink3:#3a3d42;--ink4:#5c5f64;--line:#9aa0a7}
+/* one rem is 16px on a 1080p screen and 32px on 4K, so the wall reads the same from across the room */
+html{font-size:clamp(12px,min(1.4815vh,.8333vw),40px);background:var(--bg)}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+@keyframes tnflow{to{stroke-dashoffset:-24}}
+.w-boot{position:fixed;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:1.125rem}
+</style>
+</head>
+<body>
+<div class="w-boot" id="wall-boot">Starting wall mode…</div>
+<div id="wall"></div>
+<script type="module" src="wall.js?v=1"></script>
+</body>
+</html>

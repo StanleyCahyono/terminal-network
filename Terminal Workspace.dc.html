@@ -253,6 +253,7 @@
             <button onClick="{{ clearSel }}" aria-label="Close tank details" style="width:30px;height:30px;flex:none;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);white-space:nowrap" style-hover="background:rgba(255,255,255,.12)">{{ I.close }}</button>
           </div>
           <div key="{{ tk.kb }}" class="tn-pop" style="flex:1;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;flex-direction:column;gap:8px">
             <sc-if value="{{ tk.hasSds }}" hint-placeholder-val="{{ true }}">
               <button onClick="{{ tk.openSds }}" title="Hazards, first aid, fire, spill response and transport for {{ tk.sdsName }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;color:var(--ink);text-align:left;min-width:0" style-hover="background:var(--surf2)">
                 <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3L45 24 24 45 3 24z" fill="none" stroke="var(--crit)" stroke-width="3.4" stroke-linejoin="round"/><path d="M22 13h4l-.6 15h-2.8zM24 31a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z" fill="currentColor"/></svg>
@@ -260,6 +261,12 @@
                 <span style="font-size:11.5px;color:var(--ink3)">Open</span>
               </button>
             </sc-if>
+              <button onClick="{{ tk.open3d }}" aria-label="View {{ tk.id }} in 3D" title="{{ tk.id }} cut away in 3D: live level, roof, alarm marks and flows" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;color:var(--ink);text-align:left;min-width:0" style-hover="background:var(--surf2)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" stroke="var(--acc)"/><path d="M12 8v13" stroke-dasharray="1.5 2"/></svg>
+                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.3;flex:1"><span style="font-size:13px">View in 3D</span><span style="font-size:11.5px;color:var(--ink3)">Cutaway with the live level, roof and alarms</span></span>
+                <span style="font-size:11.5px;color:var(--ink3)">Open</span>
+              </button>
+            </div>
             <div style="display:flex;flex-direction:column;gap:8px">
               <div style="font-size:12.5px;color:var(--ink3)">Capacity and stock</div>
               <div style="display:flex;height:14px;border:1px solid var(--line)">
@@ -445,6 +452,8 @@ class Component extends DCLogic {
   can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && tr.state !== 'Completed'; }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
     import(new URL('./bay3d.js?v=16', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+  openTank3D(termId, tankId) { const D = this.props.d, root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
+    import(new URL('./tank3d.js?v=1', document.baseURI).href).then(m => m.openTank3D({ D, termId, tankId, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   select(patch) { const tid = this.props.ctx.terminalId; if (patch.tank) setTimeout(() => this.revealTank(patch.tank), 0); this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
   upd(p) { this.setState(p, () => { const { hl, ht, scale, zv, hov, panning, ...rest } = this.state; this.props.d.ui.save('tw', rest); }); }
 
@@ -627,7 +636,7 @@ class Component extends DCLogic {
       const sample = D.SAMPLES.find(x => x.term === t.id && x.batch === k.batch);
       const recv = act && act.dst === k.id, disp = act && act.dst !== k.id;
       const sen = (name, tag, state) => ({ name, tag, state, icon: I.st[state === 'OK' || state === 'Open' || state === 'Closed' ? (state === 'Open' ? 'active' : 'ok') : state === 'Fault' ? 'attention' : 'idle'], fg: state === 'Fault' ? 'var(--warnInk)' : 'var(--ink2)' });
-      tk = { hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(k.code), sdsName: D.prod(k.code).label, sdsSignal: /^(R9|B0|B40|J|NAP|HOMC|HEFA)/.test(k.code) ? 'Flammable liquid' : 'Hazards and handling',
+      tk = { open3d: () => this.openTank3D(t.id, k.id), hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(k.code), sdsName: D.prod(k.code).label, sdsSignal: /^(R9|B0|B40|J|NAP|HOMC|HEFA)/.test(k.code) ? 'Flammable liquid' : 'Hazards and handling',
         kh: 'tkh-' + t.id + k.id, kb: 'tkb-' + t.id + k.id, id: k.id, prod: p.label, sw: p.sw, swBd: p.kind === 'component' ? p.color : 'transparent', status: k.status, stIcon: I.st[D.statKind(k.status)], bund: k.bund, kindLabel: k.kind === 'component' ? 'Blend component' : 'Finished product',
         bar, cap, meas, measAt: `Updated ${D.tm(D.NOW, tz)}`,
         batch: k.batch || '—', q: k.q, qIcon: I.st[k.q === 'Released' ? 'ok' : k.q === 'On hold' ? 'hold' : 'pending'], sample: sample ? `${sample.id} · ${sample.status}` : 'No open sample',

@@ -372,6 +372,10 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
                 <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Activity log</span><span style="font-size:11px;color:var(--ink3)">{{ syncText }}</span></span>
                 <span style="flex:none;font-size:11px;color:var(--ink3)">Open</span>
               </button>
+              <button onClick="{{ openWall }}" aria-label="Wall mode: full-screen views that cycle on their own" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
+                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Wall mode</span><span style="font-size:11px;color:var(--ink3)">Full screen for a control-room TV</span></span>
+                <span style="flex:none;font-size:11px;color:var(--ink3)">Open</span>
+              </button>
               <button onClick="{{ signOut }}" class="tn-sh-seg" style="height:38px;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;font-weight:500;white-space:nowrap" style-hover="background:var(--surf2)">Sign out</button>
             </div>
           </sc-if>
@@ -472,6 +476,7 @@ class Component extends DCLogic {
     this.mnavRef = React.createRef();
   }
   componentDidMount() {
+    if (location.hash === '#wall') { location.replace('wall.html'); return; } // a TV can open the console straight into wall mode
     import(new URL('./gfx.js?v=1', document.baseURI).href).then(g => { this.G = g; const css = document.createElement('style'); css.textContent = g.GFX_CSS; document.head.appendChild(css); this.forceUpdate(); g.watch(() => this.forceUpdate()); });
     Promise.all([import(new URL('./data.js?v=17', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
@@ -696,7 +701,7 @@ class Component extends DCLogic {
       setLight: () => this.set({ theme: 'light' }), setDark: () => this.set({ theme: 'dark' }), lightOn: s.theme === 'light' ? 'true' : 'false', darkOn: s.theme === 'dark' ? 'true' : 'false', lightBd: s.theme === 'light' ? 'var(--ink)' : 'var(--line)', darkBd: s.theme === 'dark' ? 'var(--ink)' : 'var(--line)', lightBg: s.theme === 'light' ? 'var(--surf2)' : 'transparent', darkBg: s.theme === 'dark' ? 'var(--surf2)' : 'transparent',
       sdsOpen: !!(s.sds && this.SDS), sdsW: mobile ? '100%' : '520px', closeSds: () => this.setState({ sds: null }), sdsLabel: s.sds ? `Safety data sheet · ${D.prod(s.sds).label}` : 'Safety data sheet',
       sdsEl: s.sds && this.SDS ? this.SDS.sdsView(React.createElement, D, s.sds, { term: s.scope === 'terminal' ? s.terminalId : null, pdf: '' }) : null,
-      syncText: this.SY ? this.SY.describeStatus() : 'This browser only', openLog: () => this.setState({ logOpen: true, userOpen: false }), closeLog: () => this.setState({ logOpen: false }), logOpen: !!s.logOpen, logW: mobile ? '100%' : '420px',
+      syncText: this.SY ? this.SY.describeStatus() : 'This browser only', openLog: () => this.setState({ logOpen: true, userOpen: false }), openWall: () => { location.href = 'wall.html'; }, closeLog: () => this.setState({ logOpen: false }), logOpen: !!s.logOpen, logW: mobile ? '100%' : '420px',
       logEmpty: !(D.JOURNAL && D.JOURNAL.length), logRows: (D.JOURNAL || []).slice().reverse().slice(0, 200).map(a => { const tt = a.term && D.term(a.term); return { time: D.tm(a.at, tt ? tt.tz : 'WIB', { tz: false }), label: a.label, who: a.who, where: tt ? tt.short || tt.name : 'Network' }; }),
       cycleGfx: () => this.set({ gfx: s.gfx === 'auto' ? 'light' : s.gfx === 'light' ? 'full' : 'auto' }), gfxLabel: s.gfx === 'auto' ? `Auto · ${gfx === 'light' ? 'light' : 'full'} (${this.G ? this.G.autoReason() : 'detecting'})` : s.gfx === 'light' ? 'Light · no blur, glow or shadows' : 'Full · every effect',
       toggleContrast: () => this.set({ contrast: s.contrast === 'high' ? 'normal' : 'high' }), contrastLabel: s.contrast === 'high' ? 'On · stronger lines and text' : 'Off', contrastAria: s.contrast === 'high' ? 'true' : 'false', cBd: s.contrast === 'high' ? 'var(--ink)' : 'var(--ink4)', cBg: s.contrast === 'high' ? 'var(--ink)' : 'transparent', cKnob: s.contrast === 'high' ? 'var(--surf)' : 'var(--ink3)', cX: s.contrast === 'high' ? '14px' : '0px',

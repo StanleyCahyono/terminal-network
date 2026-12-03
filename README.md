@@ -36,6 +36,8 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `app/` | Mobile app (installable): `index.html`, `app.css`, `shell.js` (navigation), `screens.js`, `hub.js`, `kit.js`, `sw.js` (offline cache), `manifest.webmanifest`, icons |
 | `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
 | `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
+| `tank3d.js` | 3D tank view: one tank cut away, with the live level, roof, alarm marks, nozzles, flows and temperature layers |
+| `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and the busiest terminals |
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
 | `netmap-world.js` | The living layers of the network map: ships under way with trails, roads, fuel stations and road tankers, night shading and lights, rain and wind |
 | `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=2`), not through `data.js` |
@@ -227,6 +229,28 @@ The schematic draws the same trucks in the gantry and in the road unloading bays
 The side panels carry the live figures as text: rate, trucks done and to go, queue and average wait, completion time, and for the selected truck its plate, haulier, loading order or purchase order, destination (an SPBU for dispatches, the tank for receipts), compartments, preset, metered gross volume, volume at 15 °C, temperature, density, VCF, flow, meter and seals, plus supplier, certificate and receipt sample for road receipts. Drag to orbit, scroll to zoom, click a truck or a bay button; Esc closes. Without WebGL the panels still show every figure.
 
 Trucks, plates, hauliers, suppliers, loading orders, seals and SPBU numbers are made up for the simulation. They come from each transfer's id, so every device shows the same truck at the same bay at the same moment.
+
+**3D tank view.** *View in 3D* in the tank inspector (next to Safety data sheet), in a superhub tank drawer, and on the phone's tank screens opens the tank in 3D, with a quarter of the shell cut away. It shows:
+- **The product** at its live level in the product colour.
+- **The roof** as it really is: a fixed cone, an internal floating deck, or an external floating roof riding on the product, with its rolling ladder.
+- **The marks:** the high-level and operating-limit rings, and a level scale with a pointer.
+- **The fittings:** the inlet and outlet nozzles with their valves, and the radar gauge on its still well.
+- **Movements:** while the tank receives or dispatches, the line flows, a jet shows on the cut face and the level moves.
+- **Temperature layers:** top, middle and bottom bands on the cut face for any tank with a temperature. Heated lube tanks also show their heating coils.
+
+The HUD carries the tank id, product, volume against capacity, level, temperature, rate and the time to the high level or to the heel. The whole view updates every second. *Whole tank* swaps the cutaway for an x-ray shell. Drag to orbit, scroll to zoom; Esc closes it, and so does Back on the phone. The temperature layers are simulated around the tank's measured temperature.
+
+## Wall mode
+
+For a control-room TV. Open it from **Wall mode** in the user menu (beside Graphics and Activity log), or point the TV at `wall.html` (or `Terminal Network.dc.html#wall`); it uses the same sign-in as the console. It fills the screen and cycles on its own through five kinds of view:
+1. **The network:** the 3D network map, which visits the busiest terminal and pulls back.
+2. **Key figures:** network stock, flow coming in and going out, ships at berth, trucks loaded today, stock cover risks, and the lowest cover by terminal and product.
+3. **Ships:** every berth from 6 hours ago to 30 hours ahead.
+4. **The busiest terminals:** the schematics of the three busiest terminals, ranked by product moving in and out right now.
+
+A strip at the bottom shows progress, and the clock gives WIB, WITA and WIT.
+
+Keys: Space pauses or resumes, ← and → change view, F toggles full screen, Esc goes back to the console. Moving the mouse shows the same controls for a moment. `wall.html?dwell=30` holds every view for 30 seconds (the default is 15 to 20). Reduced motion swaps the crossfade for a cut and stops the map flying. Light graphics applies as in the console. The layout scales with the screen, so it reads the same at 1920 × 1080 and at 3840 × 2160.
 
 ## Mobile app
 
