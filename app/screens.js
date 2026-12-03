@@ -6,6 +6,7 @@ import { insightsModel, coverState } from '../insights.js?v=1';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
+import { PERF_SCREENS, perfTitle } from './perf.js';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -374,6 +375,7 @@ function Quality({ p, app }) {
   return h(Screen, { title: 'Quality', navTitle: T ? `${short(T)} quality` : 'Quality', large: true, sub: `${T ? short(T) + ' · ' : ''}${n('ready')} ready to release · ${n('test')} in test` },
     h(Chips, { value: f, onChange: setF, label: 'Sample filter', items: [['ready', 'Ready to release', n('ready')], ['test', 'In test', n('test')], ['fail', 'Failed or held', n('fail')], ['done', 'Decided', n('done')], ['all', 'All', base.length]] }),
     h(Section, null, list.length ? h(Group, null, ...list.map(x => h(SampleRow, { key: x.id, app, x }))) : h(Empty, { icon: 'shield', title: 'Nothing here', text: 'Samples appear when receipts and blends are tested.' })),
+    h(Section, { title: 'Trends', small: true }, h(Group, null, h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Quality trends', sub: 'Per-batch results against control limits, 60 days', onPress: () => app.push('qtrends', tid ? [tid] : []) }))),
     !T ? h(Section, { title: 'Maiza Lubrika', small: true }, h(Group, null, h(Row, { icon: 'lab', iconBg: '#1f8a8a', title: 'Superhub laboratory', sub: 'Release tests for blends, receipts and ISO tanks', onPress: () => app.push('hubArea', ['lab']) }))) : null);
 }
 function Sample({ p, app }) {
@@ -444,6 +446,7 @@ function More({ app }) {
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong', style: { fontSize: 19 } }, app.role.name), h('div', { className: 'row-s' }, app.role.label)), h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 }))))),
     h(Section, { title: 'Operations', small: true }, h(Group, null,
       h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Insights', sub: 'Stock cover, demurrage, losses, trucks', onPress: () => app.push('insights') }),
+      h(Row, { icon: 'gauge', iconBg: '#5a4fcf', title: 'Performance', sub: 'Money, equipment and safety, energy', onPress: () => app.push('perf') }),
       h(Row, { icon: 'shield', iconBg: '#3d9638', title: 'Quality', sub: 'Samples, results and release', value: wait ? String(wait) : null, valueSub: wait ? 'waiting' : null, onPress: () => app.push('quality') }),
       h(Row, { icon: 'flask', iconBg: '#c97a12', title: 'Blending', sub: 'Batches across the network', value: act ? String(act) : null, valueSub: act ? 'active' : null, onPress: () => app.push('blending') }),
       h(Row, { icon: 'factory', iconBg: '#1f8a8a', title: 'Maiza Lubrika', sub: 'Lubricant superhub, Kendal', value: S && S.kpi ? pct(S.kpi.out.pct) : null, valueSub: 'of plan', onPress: () => app.push('hub') }))),
@@ -514,13 +517,13 @@ function Insights({ app }) {
       h(Group, null, ...M.trucks.map(({ t, p }) => h(Row, { key: t.id, icon: 'truck', iconSoft: true, title: short(t), sub: `Wait ${p.wait} · load ${p.load} · gate ${p.gate} min`, sub2: `${fmt(p.today)} loaded · ${p.queue} in the queue`, value: `${p.tat} min`, onPress: () => app.push('terminal', [t.id]) })))) : null);
 }
 
-export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...HUB_SCREENS };
+export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...PERF_SCREENS, ...HUB_SCREENS };
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
     case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
-    default: return hubTitle(D, e) || 'Back';
+    default: return perfTitle(D, e) || hubTitle(D, e) || 'Back';
   }
 }

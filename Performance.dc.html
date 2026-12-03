@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div ref="{{ boxRef }}" style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<div style="padding:{{ pad }};display:flex;flex-direction:column;gap:24px;min-width:0;max-width:1680px">
+  <div class="tn-rise" style="display:flex;flex-direction:column;gap:4px;min-width:0">
+    <h1 style="margin:0;font-size:{{ h1 }};font-weight:500;letter-spacing:-.025em;line-height:1.1">{{ title }}</h1>
+    <div style="font-size:12px;color:var(--ink3);text-wrap:pretty">{{ sub }}</div>
+  </div>
+  <div class="tn-rise" style="animation-delay:40ms;min-width:0" data-perf-tab="{{ tab }}">{{ body }}</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const saved = p.d ? p.d.ui.load('perf', { tab: 'money', days: 30, prod: 'R92' }) : {};
+    this.state = { tab: saved.tab || 'money', days: saved.days === 90 ? 90 : 30, prod: saved.prod || 'R92', sel: null, hover: null, widths: {} };
+    this.boxRef = React.createRef();
+    this.refs_ = {}; this.els = {};
+    this.ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(es => {
+      let ch = null; es.forEach(e => { const id = e.target.dataset.pfw, w = Math.round(e.contentRect.width); if (id && w && Math.abs(w - (this.state.widths[id] || 0)) > 1) (ch = ch || {})[id] = w; });
+      if (ch) this.setState(s => ({ widths: { ...s.widths, ...ch } }));
+    });
+  }
+  componentDidMount() {
+    Promise.all([import(new URL('./sim/perf.js?v=1', document.baseURI).href), import(new URL('./perf-ui.js?v=1', document.baseURI).href)])
+      .then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e));
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  // a stable callback ref per chart: measures the chart's box so the SVG is drawn at its real width
+  wref(id) {
+    return this.refs_[id] || (this.refs_[id] = el => { const old = this.els[id]; if (old === el) return; if (old && this.ro) this.ro.unobserve(old); this.els[id] = el;
+      if (el && this.ro) { el.dataset.pfw = id; this.ro.observe(el); } });
+  }
+  save() { this.props.d.ui.save('perf', { tab: this.state.tab, days: this.state.days, prod: this.state.prod }); }
+  renderVals() {
+    const D = this.props.d, ctx = this.props.ctx;
+    if (!D || !ctx || !this.P) return { ready: false, boxRef: this.boxRef };
+    const s = this.state, mobile = !!ctx.mobile, wide = (ctx.vw || 1280) >= 1280, go = this.props.go;
+    const ids = this.P.scopeIds(ctx.scope, ctx.terminalId), t = ids ? D.term(ids[0]) : null;
+    // a selection from another terminal does not survive a change of scope
+    const sel = s.sel && (!ids || ids.includes(s.sel.term)) ? s.sel : null;
+    const set = patch => this.setState(patch, () => this.save());
+    const body = this.U.perfView(React.createElement, D, this.P, {
+      tab: s.tab, days: s.days, ids, prod: s.prod, sel,
+      w: id => s.widths[id] || 0, wref: id => this.wref(id),
+      hov: id => s.hover && s.hover.id === id ? s.hover.i : null,
+      setHov: (id, i) => { const c = this.state.hover; if (i == null ? (c && c.id === id) : !(c && c.id === id && c.i === i)) this.setState({ hover: i == null ? null : { id, i } }); },
+      setTab: tab => set({ tab, hover: null }), setDays: days => set({ days, hover: null }), setProd: prod => set({ prod, hover: null }),
+      setSel: v => this.setState({ sel: v, hover: null }),
+      onTerm: id => go('performance', { terminalId: id, scope: 'terminal' }),
+      openTerm: id => go('terminal', { terminalId: id, scope: 'terminal' }),
+      toast: this.props.toast,
+    });
+    const nT = D.TERMINALS.length;
+    return { ready: true, boxRef: this.boxRef, body, tab: s.tab,
+      title: t ? `Performance · ${t.name}` : 'Performance',
+      pad: mobile ? '20px 16px 48px' : wide ? '32px 40px 64px' : '26px 24px 56px', h1: mobile ? '26px' : '30px',
+      sub: `${t ? t.name : `All ${nT} terminals and the lubricant superhub`} · updated ${D.tm(D.NOW, 'WIB')} · prices, commercial terms, equipment condition and energy use are simulated` };
+  }
+}
+</script>
+</body>
+</html>
