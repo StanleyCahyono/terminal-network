@@ -619,7 +619,7 @@ export function afterRender() {
   const cur = (el.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number), start = cur.length === 4 && cur.every(isFinite) && el.dataset.anim === '1' ? cur : from, t0 = performance.now(), dur = 600;
   const ez = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   el.dataset.anim = '1'; el.setAttribute('viewBox', start.join(' '));
-  const step = now => { const k = Math.min(1, (now - t0) / dur), e = ez(k); el.setAttribute('viewBox', start.map((a, i) => (a + (tgt[i] - a) * e).toFixed(2)).join(' ')); if (k < 1) VB.raf = requestAnimationFrame(step); else { VB.raf = 0; el.dataset.anim = ''; } };
+  const step = now => { const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = ez(k); // rAF time can be earlier than t0 under load el.setAttribute('viewBox', start.map((a, i) => (a + (tgt[i] - a) * e).toFixed(2)).join(' ')); if (k < 1) VB.raf = requestAnimationFrame(step); else { VB.raf = 0; el.dataset.anim = ''; } };
   VB.raf = requestAnimationFrame(step);
 }
 const DRILL_CSS = '@keyframes shdIn{from{opacity:0}to{opacity:1}}.shd-in{animation:shdIn .5s cubic-bezier(.2,.7,.2,1) both}@keyframes shdFlow{to{stroke-dashoffset:-20}}.shd-pulse{animation:shdFlow .9s linear infinite}@keyframes shdAgit{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}100%{transform:scaleX(1)}}.shd-agit{transform-box:fill-box;transform-origin:center;animation:shdAgit .9s linear infinite}@keyframes shdBelt{from{transform:translateX(0)}to{transform:translateX(var(--p,36px))}}.shd-belt{animation:shdBelt 1.6s linear infinite}.shd-move{transition:transform 1.1s cubic-bezier(.4,0,.2,1)}@keyframes shdSpin{to{transform:rotate(360deg)}}.shd-spin{transform-box:fill-box;transform-origin:center;animation:shdSpin 2s linear infinite}';
