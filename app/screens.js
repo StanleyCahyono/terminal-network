@@ -233,6 +233,11 @@ function EquipSheet({ x }) {
 function SdsRow({ app, code, term }) {
   return h(Section, { title: 'Safety', small: true }, h(Group, null, h(Row, { icon: 'warn', iconBg: 'var(--crit)', title: 'Safety data sheet', sub: `${plabel(code)} · hazards, first aid, fire, spill, transport`, onPress: () => app.openSds(code, term) })));
 }
+// opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
+export function Tank3dRow({ app, term, tank }) {
+  const open = () => import('../tank3d.js?v=1').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
+}
 function Tank({ p, app }) {
   const D = app.D, t = D.term(p[0]), k = t && t.tanks.find(x => x.id === p[1]);
   if (!k) return h(Screen, { title: 'Tank' }, h(Empty, { icon: 'info', title: 'Tank not found' }));
@@ -249,6 +254,7 @@ function Tank({ p, app }) {
     h(Section, { title: 'Last 24 hours', small: true }, h('div', { className: 'card', style: { padding: '12px 10px 6px' } }, h(TrendChart, { pts: hist.map(x => ({ t: x.t, v: x.v })), color: swatch(k.code), unit: 'kL', tz, refs: [{ v: k.hla, label: 'High level', color: 'var(--crit)' }], y0: 0, y1: k.nominal }))),
     h(Section, { title: 'Quality', small: true }, h(Group, null, h(Row, { icon: 'shield', iconBg: qt === 'ok' ? 'var(--ok)' : qt === 'warn' ? 'var(--warn)' : 'var(--ink4)', title: k.q, sub: `Batch ${k.batch || '—'}` }), smp ? h(SampleRow, { app, x: smp }) : null)),
     wos.length ? h(Section, { title: 'Maintenance', small: true }, h(Group, null, ...wos.map(w => h(WORow, { key: w.id, app, t, w, asset: false })))) : null,
+    h(Tank3dRow, { app, term: t.id, tank: k.id }),
     h(SdsRow, { app, code: k.code, term: t.id }),
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Nominal capacity', kL(k.nominal)], ['Max operating (MOC)', kL(k.moc)], ['High-level alarm', kL(k.hla)], ['Heel', kL(k.heel)], ['Level', `${fmt(st.level / 1000, 2)} m of ${fmt(k.height, 1)} m`], ['Temperature', k.temp != null ? `${fmt(k.temp, 1)} °C${k.tempSrc && k.tempSrc !== 'measured' ? ' · ' + k.tempSrc : ''}` : null], ['Density @ 15 °C', k.dens15 ? `${fmt(k.dens15, 1)} kg/m³` : null], ['Water', k.water != null ? `${fmt(k.water)} mm` : null], ['Roof', k.roof], ['Shell', k.material], ['Coating', k.coating], ['Diameter', k.diam ? `${fmt(k.diam, 1)} m` : null]] })));
 }
