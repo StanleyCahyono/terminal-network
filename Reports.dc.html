@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Terminal Network">
 <script>
   // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
   (function () {
@@ -29,7 +32,7 @@ class Component extends DCLogic {
     this.boxRef = React.createRef();
   }
   componentDidMount() {
-    import(new URL('./reports.js?v=1', document.baseURI).href).then(m => { this.RP = m; this.forceUpdate(); }).catch(e => console.error(e));
+    import(new URL('./reports.js?v=2', document.baseURI).href).then(m => { this.RP = m; this.forceUpdate(); }).catch(e => console.error(e));
     const el = this.boxRef.current; if (el && typeof ResizeObserver !== 'undefined') { this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (Math.abs(w - this.state.w) > 2) this.setState({ w }); }); this.ro.observe(el); }
   }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
