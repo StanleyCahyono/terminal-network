@@ -317,7 +317,7 @@ const KW = {
   occupancy: [/\boccupancy\b/, /\butilisation\b/, /\bbusy are the berths\b|\bbusiest berths\b/],
   demurrage: [/\bdemurrage\b/, /\blaytime\b/],
   fees: [/\bfees?\b/, /\brevenue\b/, /\bearn/],
-  margin: [/\bmargin\b/, /\bprofit/, /\bmakes? the most money\b/],
+  margin: [/\bmargin\b/, /\bprofit/, /\bmakes? the most money\b/, /\b(SCREEN_)?(money|cash)\b.*\b(make|made|making|earn|earned)\b/, /\b(make|made|making|earn|earned)\b.*\b(SCREEN_)?money\b/, /\bbottom line\b/],
   cost: [/\bcosts?\b/, /\bopex\b/, /\bspending\b/, /\bexpensive\b/],
   value: [/\bworth\b/, /\bvalue\b/, /\bstock worth\b/],
   losses: [/\bloss/, /\bgains?\b/, /\btolerance\b/],

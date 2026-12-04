@@ -33,7 +33,7 @@ const PHRASES = [
   ['busiest terminal this week', 'throughput'], ['how many trucks has boyolali loaded today', 'trucks', ['BOY']], ['truck turnaround at boyolali', 'turnaround', ['BOY']],
   ['which ships are alongside', 'ships'], ['what ships arrive tonight', 'arrivals'], ['where is the kencana samudra', 'vessel'], ['is it late', 'late'],
   ['berth occupancy at surabaya', 'occupancy', ['SBY']], ['demurrage at jakarta', 'demurrage', ['PLM']], ['fees at pulau sambu this month', 'fees', ['SMB']], ['which terminal makes the best margin', 'margin'],
-  ['operating cost at balongan', 'cost', ['BLG']], ["what's the stock worth", 'value'], ['losses and gains at juanda', 'losses', ['JUA']], ['any quality issues', 'quality'],
+  ['operating cost at balongan', 'cost', ['BLG']], ['how much money did we make last month', 'margin'], ["what's the stock worth", 'value'], ['losses and gains at juanda', 'losses', ['JUA']], ['any quality issues', 'quality'],
   ['any pumps on watch', 'equipment'], ['any alarms', 'alarms'], ['near misses this year', 'safety'], ['energy use at balongan this week', 'energy', ['BLG']],
   ['how much steam is the superhub using', 'steam', ['MLB']], ['co2 per kilolitre at soekarno hatta', 'co2', ['CGK']], ["what's the weather at biak", 'weather', ['BIK']], ['are any berths closed for weather', 'closures'],
   ['which fuel stations are running low', 'stations'], ["what's the dollar rate", 'fx'], ['price of jet fuel', 'price'], ['which blends are running', 'blends'], ['what time is it in makassar', 'time', ['UPG']],
