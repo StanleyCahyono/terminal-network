@@ -17,7 +17,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | --- | --- |
 | `Terminal Network.dc.html` | Shell: navigation, top bar, roles, light/dark and high contrast |
 | `Network.dc.html` | Network overview, 3D network map with Present mode, and terminal registry |
-| `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export and print |
+| `Reports.dc.html`, `reports.js` | Daily history (7, 30 or 90 days) for a terminal or the network: stock, receipts, dispatch, trucks, ships, losses and gains; Excel export, and **Print or save PDF** (or Ctrl/Cmd+P on the page), which prints an A4 company report in the safety data sheets' style: the red flame, title and scope at the top of every page, and "Page X of N", the generation time in WIB and "Issued for internal reference use only" at the foot (Chrome and Edge; other browsers put the header on the first page and the footer at the end) |
 | `sites.js`, `site-fit.js` | Real site geometry from OpenStreetMap (tank positions and diameters, site boundary, filling sheds) and the fit of the modelled tanks onto it, shared by the simulation (tank sizes, bay counts) and the site plan |
 | `schematic.js` | The terminal schematic's renderer (site plan and process views); `sch-layout.js` places tanks, bunds, pumps and outlets and routes movements, `sch-tanks.js` draws tanks, `sch-base.js` holds the palette, text fitting and canvas geometry |
 | `Insights.dc.html`, `insights.js` | Insights: stock cover and 72-hour stock-out forecast, ships and demurrage, losses and gains, truck turnaround |
@@ -44,6 +44,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `app/stations.js` | Phone screen for fuel stations |
 | `tools/build-world.cjs`, `tools/land.cjs` | Rebuild `sim/world-geo.js` (sea lanes kept off land, road networks to the stations) from the coastlines (run by hand). `tools/world-probe*.mjs` print the voyages, station stock and weather of the current run for debugging |
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
+| `tools/build-icons.py` | Rebuilds `favicon.ico` and every icon in `app/icons/` (tab, iPhone and iPad home screen, installed app, maskable) from `assets/logo.png`: `python3 tools/build-icons.py` (needs Pillow) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
 | `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
