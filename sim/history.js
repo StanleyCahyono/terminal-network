@@ -21,7 +21,7 @@ export function dailyHistory(t, days = 30) {
     const lgPct = (lg.series.find(x => x.day === d) || { v: 0 }).v, lgKl = Math.round((rec + dis) * lgPct / 100);
     let open = close - rec + dis - lgKl;
     // keep the walk back inside a realistic band: a heavier receipt (or dispatch) day explains where the stock came from
-    if (open > cap * 0.88) { const x = open - cap * 0.88; ship2 += x; rec += x; open -= x; } else if (open < cap * 0.3) { const x = cap * 0.3 - open; dis2 += x; open += x; }
+    if (open > cap * 0.88) { const x = open - cap * 0.88; ship2 += x; rec += x; open -= x; } else if (open < cap * 0.16) { const x = cap * 0.16 - open; dis2 += x; open += x; }
     ship2 = Math.round(ship2); dis2 = Math.round(dis2); rec = Math.round(rec);
     rows.push({ day: d, date: tm((d * 1440) - zone(t.tz) - BASE + 720, t.tz, { date: true, tz: false }).replace(/ \d\d:\d\d$/, ''), open: Math.round(open), rec, dis: dis2, close: Math.round(close), lgKl, lgPct,
       shipIn: ship2, pipeIn, roadIn, ships: shipIn ? 1 + (r() < 0.25 ? 1 : 0) : 0, trucks: t.truck ? Math.round(Math.min(dis2 * 0.8 / 24, t.truck * 1440 / 30 * 0.88) * (0.9 + r() * 0.2)) : 0,

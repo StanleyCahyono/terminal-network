@@ -1,7 +1,7 @@
 // Insights: stock cover and stock-out forecast, demurrage, losses and gains, truck turnaround.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
 import { DIURNAL, NOW, clockMin, day, dayNo, dur, seeded, tm } from './clock.js?v=2';
-import { TERMINALS, prod, term } from './catalog.js?v=2';
+import { STOCK_F, TERMINALS, prod, term } from './catalog.js?v=2';
 import { TRANSFERS, stock } from './state.js?v=2';
 import { BLENDS, EXCEPTIONS, recipeFor } from './records.js?v=2';
 import { busy } from './engine.js?v=2';
@@ -14,10 +14,10 @@ export const DISPATCH = tr => ['Truck dispatch', 'Hydrant dispatch', 'Pipeline d
 export const RELEASE_LAG = 6 * 60; // received product is sellable about 6 h after the receipt completes (settling and laboratory release)
 export function coverProducts(t) { return [...new Set(t.tanks.filter(k => k.kind === 'product' || /FAME|HEFA/.test(k.code)).map(k => k.code))]; }
 // daily demand: a stable base for the product at this terminal (terminals plan to hold roughly 4 to 11 days), pulled toward what the outbound lines draw now
-const VOL_DEMAND = 0.44; // daily throughput per terminal, about half the earlier volumes
+const VOL_DEMAND = 0.465; // daily throughput per terminal, about half the earlier volumes
 export function demandDay(t, code) {
   const ks = t.tanks.filter(k => k.code === code && k.status !== 'Out of service'), held = ks.reduce((a, k) => a + Math.max(0, k.vol - k.heel), 0), nominal = ks.reduce((a, k) => a + k.nominal, 0);
-  const base = Math.max(held, nominal * 0.35) / (4 + seeded(`dem:${t.id}:${code}`)() * 7) * VOL_DEMAND; // the live draw below already runs at the lower rates
+  const base = Math.max(held / STOCK_F, nominal * 0.35) / (4 + seeded(`dem:${t.id}:${code}`)() * 7) * VOL_DEMAND; // the live draw below already runs at the lower rates
   const now = TRANSFERS.filter(tr => tr.term === t.id && tr.code === code && DISPATCH(tr) && tr.state === 'In progress').reduce((a, tr) => a + (tr.flow || 0), 0) * 20;
   let d = now > 0 ? base * 0.6 + now * 0.4 : base;
   if (/FAME|HEFA/.test(code)) { // components are drawn by the blender

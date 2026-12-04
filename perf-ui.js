@@ -162,7 +162,7 @@ function moneyTab(h, D, P, o) {
   const M = P.moneyModel(o.days, o.ids), one = o.ids && M.terms.length === 1 ? M.terms[0] : null, T = M.tot, days = o.days;
   const chFees = pctCh(T.fees, M.prev.fees);
   const items = [
-    { k: 'Stock value at market prices', v: money(M.value.usd), sub: `${idr(M.value.idr)} at ${nf(M.fx)} rupiah per US$ · ${nf(M.value.kl)} kL` },
+    { k: 'Stock value at market prices', v: money(M.value.usd), sub: `${idr(M.value.idr)} at ${nf(M.fx)} rupiah per US$ (${P.fxSource ? P.fxSource() : 'reference rate'}) · ${nf(M.value.kl)} kL` },
     { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Rp ' + P.FEE_IDR_L + ' a litre handled'} · ${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL` },
     { k: `Demurrage, ${days} days`, v: money(T.dem), st: T.dem > T.fees * 0.04 ? 'warn' : 'none', sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees · from ship laytime` },
     { k: `Losses and gains, ${days} days`, v: moneyS(T.lg), sub: `${sgnN(T.lgKl)} kL valued at the day's price` },

@@ -69,11 +69,12 @@ export const PLM_OVR = {
 };
 
 if (SH.TERMINAL) TDEF.push(SH.TERMINAL);
+export const STOCK_F = 0.40; // stock held above the heel, in step with the network's throughput
 export function mkTank(t, id, bundId, code, nominal, r) {
   const p = prod(code), dm = dims(nominal), moc = Math.round(nominal * (0.946 + r() * 0.008));
   return {
     id, term: t.id, bund: bundId, code, kind: p.kind, nominal, moc, hla: r10(nominal * 0.925), heel: r10(nominal * 0.035),
-    vol: Math.round(moc * (0.28 + r() * 0.58)), diam: dm.d, height: dm.h, roof: roofFor(code), material: 'Carbon steel shell', coating: 'Internal epoxy lining',
+    vol: Math.round(nominal * 0.035 + (moc * (0.28 + r() * 0.58) - nominal * 0.035) * STOCK_F), diam: dm.d, height: dm.h, roof: roofFor(code), material: 'Carbon steel shell', coating: 'Internal epoxy lining',
     status: 'Idle', q: 'Released', reserved: 0, alarm: null,
     temp: +(29.4 + r() * 2.6).toFixed(1), tempSrc: 'measured',
     dens15: +(p.dens + (r() - 0.5) * 3).toFixed(1),
@@ -90,7 +91,7 @@ export const TERMINALS = TDEF.map(t => {
     b.split(',').forEach(s => {
       const [code, k] = s.split(':'); n++;
       const id = 'T-' + pad(n), tank = mkTank(t, id, bund.id, code, +k * 1000, r);
-      if (t.id === 'PLM' && PLM_OVR[id]) { Object.assign(tank, PLM_OVR[id]); if (!['T-13', 'T-15'].includes(id)) tank.vol = Math.round(Math.max(tank.heel + 900, Math.min(tank.hla - 700, tank.vol * (0.72 + rv() * 0.5)))); }
+      if (t.id === 'PLM' && PLM_OVR[id]) { Object.assign(tank, PLM_OVR[id]); if (!['T-13', 'T-15'].includes(id)) tank.vol = Math.round(Math.max(tank.heel + 900, Math.min(tank.hla - 700, tank.heel + (tank.vol * (0.72 + rv() * 0.5) - tank.heel) * STOCK_F))); }
       tanks.push(tank); bund.tanks.push(id);
     });
     bunds.push(bund);
