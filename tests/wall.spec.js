@@ -1,5 +1,6 @@
 // Wall mode (wall.html, wall.js): opens from the console's user menu and from its own address, cycles through its views,
-// Space pauses, the arrows step, Esc goes back to the console.
+// Space pauses, the arrows step, Esc goes back to the console. Every terminal has a schematic view; the four aviation fuel
+// terminals share one, two by two.
 const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 const current = page => page.locator('.w-prog li[aria-current="step"]');
@@ -37,10 +38,10 @@ test('wall mode opens from its address, cycles, pauses on Space, steps with the 
   const held = await current(page).innerText();
   await page.waitForTimeout(3500);
   await expect(current(page)).toHaveText(held);
-  // arrows step while paused: on to the busiest terminal's schematic and back
+  // arrows step while paused: on to the busiest terminal's schematic (or the aviation grid, when an airport leads) and back
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.w-slide.on svg[aria-label^="Illustrative operational schematic"]')).toBeVisible({ timeout: 10000 });
-  await expect(page.locator('.w-ttl p')).toContainText('Busiest terminal now');
+  await expect(page.locator('.w-slide.on svg[aria-label^="Illustrative operational schematic"]').first()).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.w-ttl p')).toContainText('kL/h moving');
   await page.keyboard.press('ArrowLeft'); await expect(current(page)).toHaveText('Ships');
   // a mouse move shows the controls; they work like the keys
   await page.mouse.move(400, 400); await page.mouse.move(420, 410);
@@ -51,5 +52,52 @@ test('wall mode opens from its address, cycles, pauses on Space, steps with the 
   await page.keyboard.press('Escape');
   await page.waitForURL(/Terminal%20Network\.dc\.html/);
   await page.waitForSelector('nav[aria-label="Primary"]', { timeout: 20000 });
+  expect(errs).toEqual([]);
+});
+
+test('wall mode shows every terminal: one view each, the four aviation fuel terminals together, two views mounted at a time', async ({ page, context }) => {
+  test.setTimeout(120000);
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark' }); const errs = H.errors(page);
+  await H.signIn(page);
+  await page.goto('/wall.html?dwell=600');
+  await expect(current(page)).toHaveText('Network', { timeout: 20000 });
+  const T = await page.evaluate(async () => { const D = await import('./data.js?v=17'); return D.TERMINALS.map(t => ({ id: t.id, name: t.name, short: t.short, kind: t.kind })); });
+  const aft = T.filter(t => /^Aviation fuel/.test(t.kind)), others = T.filter(t => !/^Aviation fuel/.test(t.kind));
+  expect(aft.map(t => t.short).sort()).toEqual(['AFT Juanda', 'AFT Kualanamu', 'AFT Ngurah Rai', 'AFT Soekarno-Hatta']);
+  expect(others.map(t => t.id)).toContain('BLG'); // strategic aviation storage is a terminal of its own
+  // map, key figures, ships, one view per other terminal (the superhub included), one aviation grid
+  const n = 3 + others.length + 1;
+  await expect(page.locator('.w-prog li:not(.w-grp)')).toHaveCount(n);
+  const seen = [await page.locator('.w-ttl h1').innerText()];
+  for (let i = 1; i < n; i++) {
+    const before = await current(page).textContent();
+    await page.keyboard.press('ArrowRight');
+    await expect(current(page)).not.toHaveText(before);
+    const on = page.locator('.w-slide.on');
+    const k = await on.getAttribute('data-k');
+    if (k === 'aft') {
+      await expect(on.locator('svg[aria-label^="Illustrative operational schematic"]')).toHaveCount(4, { timeout: 15000 });
+      for (const t of aft) await expect(on.locator('.w-q h2', { hasText: t.short.replace(/^AFT /, '') })).toBeVisible();
+      await expect(on.locator('.w-q li')).toHaveCount(16);
+    } else if (k === 'term') {
+      await expect(on.locator('svg[aria-label^="Illustrative operational schematic"]')).toHaveCount(1, { timeout: 15000 });
+      await expect(on.locator('.w-tfigs')).toContainText('Tank farm');
+    } else if (k === 'hub') {
+      await expect(on.locator('svg[aria-label^="Site plan of the superhub"]')).toBeVisible({ timeout: 15000 });
+      await expect(on.locator('.w-tfigs')).toContainText('Output today');
+    }
+    seen.push(await page.locator('.w-ttl h1').innerText());
+  }
+  // every view was reached once, and one more step comes back round to the map
+  expect(new Set(seen).size).toBe(n);
+  expect(seen.slice(0, 3)).toEqual(['Network', 'Key figures', 'Ships']);
+  for (const t of others) expect(seen).toContain(t.name);
+  expect(seen).toContain('Aviation fuel terminals');
+  for (const t of aft) expect(seen).not.toContain(t.name);
+  // only the view on screen and the next one are kept, beside the map, key figures and ships
+  await page.waitForTimeout(1500);
+  expect(await page.locator('.w-slide').count()).toBeLessThanOrEqual(5);
+  await page.keyboard.press('ArrowRight'); await expect(current(page)).toHaveText('Network');
+  await expect(page.locator('.w-prog li.w-grp > span')).toHaveText('Terminals');
   expect(errs).toEqual([]);
 });
