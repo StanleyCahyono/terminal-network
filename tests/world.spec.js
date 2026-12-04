@@ -60,7 +60,9 @@ test('ships: tied to the transfers, at sea, heading somewhere, due within two da
   expect(r.V.filter(v => !v.trOk)).toEqual([]);
   expect(r.card).toBe(true);
   for (const v of sea) {
-    expect(onLand(v.pos[0], v.pos[1]), v.vessel + ' at ' + v.pos).toBe(false);
+    // river berths (IT Palembang sits 75 km up the Musi) are reached through an estuary the coastline data counts as land
+    const river = v.term === 'PLJ' && Math.hypot(v.pos[0] - 104.83, v.pos[1] + 3.0) < 0.85;
+    if (!river) expect(onLand(v.pos[0], v.pos[1]), v.vessel + ' at ' + v.pos).toBe(false);
     expect(v.hdg).toBeGreaterThanOrEqual(0); expect(v.hdg).toBeLessThan(360);
     expect(v.speed).toBeGreaterThanOrEqual(10); expect(v.speed).toBeLessThanOrEqual(14);
     expect(v.progress).toBeGreaterThanOrEqual(0); expect(v.progress).toBeLessThanOrEqual(1);

@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Terminal Network">
 <title>Network Wall</title>
-<meta name="description" content="Wall mode: the terminal network on a control-room screen, cycling through the map, key figures, ships and the busiest terminals.">
+<meta name="description" content="Wall mode: the terminal network on a control-room screen, cycling through the map, key figures, ships and every terminal.">
 <script>
   // sign-in first, as in the console: without a session in this browser, sign in and come back here
   (function () {
@@ -16,7 +19,6 @@
     try { var p = JSON.parse(localStorage.getItem('tnops:shell')) || {}, r = document.documentElement; r.dataset.theme = p.theme === 'light' ? 'light' : 'dark'; r.dataset.motion = p.motion === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'off' : 'on'; r.dataset.contrast = p.contrast === 'high' ? 'high' : 'normal'; } catch (e) {}
   })();
 </script>
-<link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap">
 <script src="app/vendor/react.production.min.js"></script>
@@ -37,6 +39,6 @@ body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-u
 <body>
 <div class="w-boot" id="wall-boot">Starting wall mode…</div>
 <div id="wall"></div>
-<script type="module" src="wall.js?v=1"></script>
+<script type="module" src="wall.js?v=2"></script>
 </body>
 </html>
