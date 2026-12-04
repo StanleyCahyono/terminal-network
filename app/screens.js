@@ -60,7 +60,42 @@ export function AlarmRow({ app, e }) {
       h('div', { style: { minWidth: 0, flex: 1 } }, h('div', { className: 'al-t', style: fresh ? null : { fontWeight: 500 } }, e.what), h('div', { className: 'al-s' }, `${short(T)} · ${e.asset} · ${ago(e.since)}${e.res ? ' · Resolved' : e.ack ? ' · Acknowledged' : ''}`))),
     h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 })));
 }
-const searchBtn = app => h('button', { className: 'nav-ic', onClick: () => app.push('search'), 'aria-label': 'Search' }, ic('search', 23, { w: 2 }));
+const searchBtn = app => h('span', { style: { display: 'flex', alignItems: 'center' } },
+  h('button', { className: 'nav-ic', onClick: () => openVoice(app), 'aria-label': 'Ask by voice', 'data-voice-btn': '1' }, h('span', { style: { display: 'flex' }, dangerouslySetInnerHTML: { __html: VOICE_MIC } })),
+  h('button', { className: 'nav-ic', onClick: () => app.push('search'), 'aria-label': 'Search' }, ic('search', 23, { w: 2 })));
+
+// ── voice assistant (../voice-ui.js): a bottom sheet; answers that open a screen go through the router like any tap ──
+const VOICE_MIC = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+export function openVoice(app, o = {}) { haptic(6); app.sheet({ title: o.settings ? 'Voice settings' : 'Ask', body: () => h(VoiceSheet, { app, settings: !!o.settings }) }); }
+export function voiceAct(app, a) {
+  const D = app.D, t = a.term && D.term(a.term) ? a.term : null;
+  if (a.type === 'tank3d' || (a.type === 'open' && a.screen === 'terminal' && a.focus && a.focus.type === 'tank')) { app.push('tank', [a.term, a.tank || a.focus.id]); return; }
+  if (a.type === 'ship') { app.push('map', ['all']); return; }
+  if (a.type !== 'open') return;
+  const s = a.screen, P = {
+    terminal: () => t === 'MLB' ? app.push('hub') : app.push('terminal', [t]), insights: () => app.push('insights'), network: () => app.push('map', ['all']),
+    performance: () => app.push('perf', t ? [t] : []), quality: () => a.view === 'trends' ? app.push('qtrends', t ? [t] : []) : app.push('quality'), blending: () => app.push('blending'), transfers: () => app.push('transfers'),
+    schedule: () => (t ? app.push('terminal', [t]) : app.push('transfers')), inventory: () => (t ? app.push('terminal', [t]) : app.push('terminals')), stations: () => app.push('stations', t ? [t] : []),
+    whatif: () => { D.ui.save('wif-app', { events: a.events || [], sel: null }); app.push('whatif'); },
+  }[s];
+  if (P) P(); else app.toast('That page is in the desktop console.');
+}
+function VoiceSheet({ app, settings }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    let v = null, dead = false;
+    import('../voice-ui.js?v=1').then(X => {
+      if (dead || !ref.current) return;
+      v = X.mountVoice({ surface: 'app', D: app.D, container: ref.current, keys: false, modelUrl: '../voice-model.json',
+        mods: () => Promise.all([import('../sim/world.js?v=2'), import('../insights.js?v=1')]).then(([W, I]) => ({ W, I })),
+        lazyMods: () => import('../sim/perf.js?v=3').then(P => ({ P })),
+        theme: () => document.documentElement.dataset.theme, act: a => voiceAct(app, a) });
+      v.open(settings ? { settings: true } : { noFocus: true });
+    }).catch(e => console.error(e));
+    return () => { dead = true; if (v) v.destroy(); };
+  }, []);
+  return h('div', { ref, className: 'voice-sheet', style: { padding: '0 var(--gut) 8px' } });
+}
 
 // ── Overview ──
 function Overview({ app }) {
@@ -460,6 +495,7 @@ function More({ app }) {
     h(Section, { title: 'Planning', small: true }, h(Group, null,
       h(Row, { icon: 'map', iconBg: '#2f6fc0', title: 'Network map', sub: 'Terminals and ships across Indonesia', onPress: () => app.push('map') }),
       h(Row, { icon: 'fork', iconBg: '#7a59c9', title: 'What if', sub: 'Test a disruption against 72 h of stock', value: wifN ? String(wifN) : null, valueSub: wifN ? (wifN === 1 ? 'event' : 'events') : null, onPress: () => app.push('whatif') }),
+      h(Row, { icon: 'search', iconBg: '#2b6cb0', title: 'Ask by voice', sub: 'Stock, ships, weather and more, out loud', onPress: () => openVoice(app) }),
       h(Row, { icon: 'history', iconBg: '#3b4450', title: 'Activity', sub: app.syncTxt, value: D.JOURNAL.length ? String(D.JOURNAL.length) : null, valueSub: D.JOURNAL.length ? 'this run' : null, onPress: () => app.push('activity') }))),
     h(Section, { title: 'App', small: true }, h(Group, null,
       h(Row, { icon: 'sliders', iconBg: '#6b737c', title: 'Settings', sub: 'Appearance, motion and contrast', onPress: () => app.push('settings') }),
@@ -483,7 +519,20 @@ function Settings({ app }) {
     h(Section, { title: 'Motion', small: true, foot: 'Reduced motion swaps slides and springs for quick fades.' }, h('div', { className: 'grp' }, opt('motion', 'system', 'Match the phone'), opt('motion', 'on', 'Full motion'), opt('motion', 'off', 'Reduced motion'))),
     h(Section, { title: 'Accessibility', small: true, foot: 'High contrast strengthens secondary text, hairlines and the site plan for bright rooms and sunlight.' }, h('div', { className: 'grp' }, h('button', { className: 'opt', role: 'switch', 'aria-checked': pr.contrast === 'high' ? 'true' : 'false', onClick: () => { haptic(5); app.setPref('contrast', pr.contrast === 'high' ? 'normal' : 'high'); } }, h('span', null, 'High contrast'), h(Switch, { on: pr.contrast === 'high' })))),
     h(Section, { title: 'Graphics', small: true, foot: 'Light drops blur, glows, shadows and animated flow pulses for smoother screens on older phones and light graphics cards. Auto chooses for this device.' }, h('div', { className: 'grp' }, opt('gfx', 'auto', 'Auto', `Now ${document.documentElement.dataset.gfx || 'full'}`), opt('gfx', 'full', 'Full'), opt('gfx', 'light', 'Light'))),
+    h(VoicePrefs, { app }),
     h(Section, { title: 'Account', small: true, foot: `Signed in as ${app.user.user} · ${app.user.roleLabel}` }, h(Group, null, h(Row, { icon: 'user', iconBg: 'var(--acc)', title: app.user.name, sub: 'Account details and sign out', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }) }))));
+}
+// voice settings: speak answers (on by default) and the voice, stored with the assistant's own settings
+const VKEY = 'tnops:voice', vLoad = () => { try { return { speak: true, voice: '', wake: false, ...JSON.parse(localStorage.getItem(VKEY) || '{}') }; } catch (e) { return { speak: true, voice: '', wake: false }; } };
+function VoicePrefs({ app }) {
+  const [p, setP] = useState(vLoad), [vs, setVs] = useState([]);
+  useEffect(() => { let off = false; import('../voice-ui.js?v=1').then(X => { const up = () => { if (!off) setVs(X.voices()); }; up(); try { window.speechSynthesis && window.speechSynthesis.addEventListener('voiceschanged', up); } catch (e) { /* no voices event */ } }).catch(() => {}); return () => { off = true; }; }, []);
+  const save = n => { setP(n); try { localStorage.setItem(VKEY, JSON.stringify(n)); } catch (e) { /* storage off */ } };
+  const tts = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return h(Section, { title: 'Voice', small: true, foot: tts ? 'The assistant answers on screen and, when this is on, out loud. Everything runs on this phone.' : 'This browser cannot speak, so answers appear on screen only.' }, h('div', { className: 'grp' },
+    h('button', { className: 'opt', role: 'switch', 'aria-checked': p.speak ? 'true' : 'false', onClick: () => { haptic(5); save({ ...p, speak: !p.speak }); } }, h('span', null, 'Speak answers'), h(Switch, { on: p.speak })),
+    tts && p.speak ? h('label', { className: 'opt', style: { gap: 12 } }, h('span', null, 'Voice'), h('select', { value: p.voice, onChange: e => save({ ...p, voice: e.target.value }), 'aria-label': 'Voice', style: { marginLeft: 'auto', maxWidth: '60%', font: 'inherit', color: 'var(--ink)', background: 'transparent', border: 0, textAlign: 'right' } },
+      h('option', { value: '' }, vs[0] ? `Automatic (${vs[0].name})` : 'Automatic'), ...vs.map(v => h('option', { key: v.voiceURI || v.name, value: v.voiceURI || v.name }, `${v.name} · ${v.lang}`)))) : null));
 }
 export function Switch({ on }) { return h('span', { className: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-hidden': true, style: { marginLeft: 'auto' } }, h('i')); }
 

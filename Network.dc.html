@@ -439,9 +439,20 @@ class Component extends DCLogic {
     this.onSel = e => { if (this.state.present) return; const id = String(e.detail || ''); if (id.includes(':')) this.setState({ pick: id }); else this.setState({ hover: id, pick: null }); };
     // the living map's simulation (ships, stations, weather) is its own module, shared with the map
     import(new URL('./sim/world.js?v=2', document.baseURI).href).then(W => { if (this.unmounted) return; this.W = W; this.setState({ wReady: true }); }).catch(e => console.error(e));
-    this.syncMap();
+    this.syncMap(); this.applyFocus();
   }
-  componentDidUpdate() { this.syncMap(); }
+  componentDidUpdate() { this.syncMap(); this.applyFocus(); }
+  // a jump from search or the voice assistant: a ship's card on the map, a terminal, or the fuel stations
+  applyFocus() {
+    const f = this.props.ctx && this.props.ctx.focus;
+    if (!f || f.n === this.lastFocus || !['ship', 'terminal', 'stations'].includes(f.type) || !this.W || !this.map) return;
+    this.lastFocus = f.n;
+    if (f.type === 'terminal') { this.focusTerminal(f.id); return; }
+    if (f.type === 'stations') { if (f.term) this.focusTerminal(f.term); const el = this.presRef.current; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return; }
+    const v = this.W.voyage(f.id);
+    this.setState({ pick: 'ship:' + f.id, hover: null });
+    if (v && v.pos) this.map.flyToPoint(v.pos[0], v.pos[1], 12); else if (f.term) this.map.flyTo(f.term);
+  }
   componentWillUnmount() {
     clearTimeout(this.hT); clearInterval(this.tour); this.unmounted = true; this.dropMap();
     if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs);
@@ -465,7 +476,7 @@ class Component extends DCLogic {
       // the map keeps land and terminals clear of the info card and picks the bottom corner the card takes
       this.map = m.createNetMap(host, { D: this.props.d, theme: this.props.ctx.theme, gfx: this.props.ctx.gfx, selected: st.selected, onSelect: id => host.dispatchEvent(new CustomEvent('terminalselect', { detail: id })),
         avoid: () => host.parentElement && host.parentElement.querySelector('.nm-card'), cardSide: this.state.cardSide || 'right', onCard: side => { if (!this.unmounted && side !== this.state.cardSide) this.setState({ cardSide: side }); } });
-      this.map.ready.then(() => this.syncMap());
+      this.map.ready.then(() => { this.syncMap(); this.applyFocus(); });
     }).catch(e => { this.mapLoading = false; console.error(e); });
   }
   dropMap() { if (!this.map) return; try { this.mapEl && this.mapEl.removeEventListener('terminalselect', this.onSel); this.map.dispose(); } catch (e) {} this.map = null; this.mapEl = null; }

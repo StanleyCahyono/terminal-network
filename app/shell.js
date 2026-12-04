@@ -144,7 +144,7 @@ export function App({ D, ses, onSignOut }) {
   const push = useCallback((s, p = []) => {
     const cur = navRef.current, stack = cur.stacks[cur.tab], top = stack[stack.length - 1], e = { s, p: p.map(String), k: s + ':' + seq() };
     if (same(top, e)) return;
-    if (sheetRef.current) { pendingAfterSheet.current = () => push(s, p); closeSheet(); return; }
+    if (sheetRef.current && !sheetRef.current.out) { pendingAfterSheet.current = () => push(s, p); closeSheet(); return; }
     const next = [...stack, e];
     history.pushState(stateOf(cur.tab, next), '', hashOf(cur.tab, next));
     setNav({ ...cur, stacks: { ...cur.stacks, [cur.tab]: next }, anim: { type: 'push', from: top, to: e, id: seq() }, drag: null });

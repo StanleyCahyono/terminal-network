@@ -46,6 +46,8 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
 | `tools/build-icons.py` | Rebuilds `favicon.ico` and every icon in `app/icons/` (tab, iPhone and iPad home screen, installed app, maskable) from `assets/logo.png`: `python3 tools/build-icons.py` (needs Pillow) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
+| `voice-nlu.js`, `voice.js`, `voice-ui.js`, `voice-model.json` | Voice assistant: the parser (names, products, times, the phonetic correction layer and the intent model), the answers from the live modules, and the panel, caption and speech; `voice-model.json` holds the trained weights (see Voice) |
+| `tools/voice-train.mjs`, `tools/voice-eval.mjs` | Build the question corpus and train the voice model; report its accuracy on the test split, the held-out templates and the noisy subset |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
 | `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
@@ -395,6 +397,30 @@ Plant equipment the simulation does not keep a record of (boilers, gensets, comp
 **Safety data sheets.** Tank, product grade, batch, grease hopper and ISO-tank drawers show Safety data sheet when the shell provides `ctx.openSds`; it is called with the product or component code.
 
 Recipes, additive treat rates and test results are assumptions made for the simulation. They are not product disclosures or plant data.
+
+## Voice
+
+Ask the network a question out loud, or type it: the typed box does exactly what speech does. It runs entirely in the browser. Speech in uses the Web Speech API, speech out uses `speechSynthesis`, and the understanding is our own parser and a small trained model. Nothing is sent to a language model or a cloud AI service, and the assistant makes no network calls of its own (the browser's speech engine may use its maker's service; Chrome asks it to stay on the device where it can).
+
+**Where.** Console: the mic beside the user menu, or press **V** (tap to open or close, hold to talk). It doesn't clash with **/**, which still opens search, and keys are ignored while you type. Wall: **M** turns the mic on and off (off by default). An optional "Hey Terminal" wake phrase is in its settings (right-click the mic). Answers appear as a large caption, and voice drives the cycle: "next view", "go back", "pause", "resume", "show the ships", "how's Surabaya" jumps to that terminal. Phone: the mic in the header and **Ask by voice** in More open a bottom sheet. Settings (in the panel's gear, the console's user menu and the phone's Settings) hold **Speak answers** (on by default) and the voice, kept in this browser.
+
+**What it answers.** Every figure comes from the live modules (`data.js`, `sim/world.js`, `sim/perf.js`, `insights.js`), exact on screen and rounded when spoken, with times in the terminal's local time.
+- Status of a terminal or the superhub, and the network brief (on the wall it flies through the terminals it mentions).
+- Stock, fill, room left, capacity, cover and what runs out first; flows in and out, throughput, trucks and turnaround.
+- Ships: alongside, arriving, where a ship is and whether it is late; berth occupancy and demurrage.
+- Money, energy and emissions: fees, margin, cost, stock value, losses and gains, energy, CO₂ per kilolitre, steam at the superhub.
+- Weather and berth closures, fuel stations running low, quality, equipment, alarms and safety, the dollar rate, running blends and local time.
+- What if (a ship late, a gantry or pipeline out, a storm, a berth closed, demand up), using the scenario planner, with an offer to open it.
+- Open any page, terminal, tank or 3D view. A report opens but never prints by itself: it offers **Print or save PDF**.
+- Questions combine: metric × terminal × product × time window, with compare ("Jakarta versus Surabaya"), rank ("top 3 busiest this week"), count and thresholds ("how many terminals are above 90 % full"), trends ("is margin trending up") and why ("why is cover low at Makassar").
+- Follow-ups carry on from the last question: "what about Surabaya", "and diesel?", "is it late", "why", "tell me more", and yes or no to an offer.
+- When it doesn't understand, it says so and shows the three closest questions it knows; when two readings are close, it asks which one you mean. Greetings and thanks work in Bahasa Indonesia too; questions in Bahasa are only partly understood.
+
+**Recognition.** The speech engine's alternatives (up to six) are rescored against the network, so "how is so rabaya doing" loses to "how is Surabaya doing". Where the browser supports them, phrase boosts (`SpeechRecognitionPhrase`) and a `SpeechGrammarList` carry the terminal, product and ship names, and `processLocally` keeps recognition on the device. A phonetic correction layer then repairs misheard names and products ("suck arnold hatter" → Soekarno-Hatta, "bally ongan" → Balongan, "be forty" → B40), and leaves ordinary words alone. Speaking: answers are split into sentences, figures are said the way people say them ("about 88 thousand kilolitres", "4:40 this afternoon", "tank seven"), the most natural installed voice is chosen, and anything you say or press stops it.
+
+**Browsers.** Speech in: Chrome, Edge and Safari (desktop and iOS); Firefox has no speech recognition, so it gets the typed box with a note. Speech out works in every current browser. A blocked microphone or a recognition error is explained in one line.
+
+**The model.** `node tools/voice-corpus.mjs` writes about 100,000 distinct questions (397 templates × synonyms × terminals, products, ships and time windows, with fillers and speech-engine noise) to `tools/voice-corpus/` (git-ignored), split 80/10/10 into train, dev and test, with 51 templates held out entirely. `node tools/voice-train.mjs` trains a softmax classifier over 54 intents (FTRL-Proximal with L1, so most weights are zero) and writes `voice-model.json` (about 350 KB, 97 KB compressed), the only part that ships; the service worker precaches it. `node tools/voice-eval.mjs` reports intent, slot and exact-match accuracy on the test split, the held-out templates and the noisy subset (`--fails` lists the misses). After changing `voice-nlu.js`, retrain.
 
 ## Connecting live data
 
