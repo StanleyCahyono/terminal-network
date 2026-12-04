@@ -692,7 +692,7 @@ class Component extends DCLogic {
       ex.forEach((e, i) => { e.key = 'e|' + i + '|' + e.title; });
       const pctNum = Math.min(100, done / (b.target || 1) * 100);
       return { ...out, ratioCols: 'minmax(0,1.3fr) minmax(52px,0.7fr) minmax(70px,0.8fr) minmax(58px,0.8fr) minmax(64px,0.8fr) minmax(62px,0.9fr) minmax(62px,0.9fr) minmax(90px,1.8fr)',
-        mo: { devLabel: s.dev ? 'Clear simulated deviation' : 'Simulate FAME flow deviation', done: D.fmt(done), target: D.fmt(b.target), pct: pctNum.toFixed(1) + ' %', pctNum: pctNum.toFixed(0), flow: D.fmt(fsum), elapsed: D.dur(elapsed), start: D.tm(b.start, tz), eta: D.tm(eta, tz), tol: R.tol,
+        mo: { devLabel: s.dev ? 'Clear the FAME flow deviation' : 'Test a FAME flow deviation', done: D.fmt(done), target: D.fmt(b.target), pct: pctNum.toFixed(1) + ' %', pctNum: pctNum.toFixed(0), flow: D.fmt(fsum), elapsed: D.dur(elapsed), start: D.tm(b.start, tz), eta: D.tm(eta, tz), tol: R.tol,
           progSegs: comps.map((c, i) => ({ w: (dones[i] / (b.target || 1) * 100) + '%', bg: D.prod(c.c).kind === 'component' ? `repeating-linear-gradient(135deg, ${D.prod(c.c).color} 0 5px, color-mix(in oklch, ${D.prod(c.c).color} 75%, white) 5px 10px)` : D.prod(c.c).color })),
           rows, chart, trendTitle: `${D.prod(comps[last].c).label} ratio`, trendHint, ex, dst: nb(b.dst), sample: nb(b.sample || 'to be taken at 50 %'),
           facts: [{ k: 'Mode', v: `${b.mode} · ratio control`, ff: 'var(--fsans)' }, { k: 'Route', v: nb(`${comps.map(c => c.tank).join(' + ')} → P-04 → BS-1 → ${b.dst}`), ff: 'var(--fnum)' }, { k: 'Batch state', v: 'In progress', ff: 'var(--fsans)' }, { k: 'Inventory', v: 'Tank figures update live as the batch runs', ff: 'var(--fsans)' }] },

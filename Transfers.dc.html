@@ -826,7 +826,7 @@ class Component extends DCLogic {
       mainCols: twoCol ? 'minmax(0,1fr) 360px' : 'minmax(0,1fr)', sideCol: twoCol ? 'display:flex;flex-direction:column' : 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start', h1Fs: narrow ? '24px' : '30px', numB: narrow ? '90px' : '110px', numFs: narrow ? '24px' : '28px', secPad: narrow ? '14px 14px 12px' : '18px 18px 16px',
       basisTable: colW >= 430, basisStack: colW < 430, basisCols: 'minmax(0,1.6fr) repeat(3,minmax(72px,1fr))',
       reconTable: colW >= 520 && recon.length > 0, reconStack: colW < 520 && recon.length > 0, reconCols: 'minmax(0,1.8fr) repeat(4,minmax(72px,.8fr))',
-      toggleLoss: () => this.upd({ loss: { ...s.loss, [tr.id]: !lossSim } }), lossLabel: lossSim ? 'Restore meter signal' : 'Simulate meter signal loss',
+      toggleLoss: () => this.upd({ loss: { ...s.loss, [tr.id]: !lossSim } }), lossLabel: lossSim ? 'Restore meter signal' : 'Test meter signal loss',
       logEvent: () => { D.act('transfer.note', { id: tr.id, text: 'Operator check logged' }, ctx.user, { term: tr.term }); this.forceUpdate(); this.props.toast && this.props.toast(`Event logged on ${tr.id} by ${ctx.user}.`); },
       noAct: !canAct, actOp: canAct ? 1 : 0.5, actCur: canAct ? 'pointer' : 'not-allowed', actIcon: canAct ? I.plus : I.lock, logLabel: 'Log event', actTitle: canAct ? 'Add an operator event to the timeline' : (tr.active ? `Requires operator role · current: ${ctx.roleLabel}` : 'Transfer is not active'),
       berthRange: `${D.tm(X0, tz, { date: true })} → ${D.tm(X1, tz, { date: true })} · next 60 h`, bLanes, noBerths: !(t.marine || []).length, hasBerths: !!(t.marine || []).length, bTicks, nowX: pos(D.NOW), goSchedule: () => this.props.go('schedule'),

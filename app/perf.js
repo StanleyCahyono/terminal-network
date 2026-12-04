@@ -3,8 +3,8 @@
 import { h, useState, useRef, useLayoutEffect, fmt, plabel, Section, Group, Row, KV, Stat, Seg, Chips, Empty, StateText, Sw } from './kit.js';
 import { Screen } from './shell.js';
 import { useMem, short } from './screens.js';
-import * as P from '../sim/perf.js?v=1';
-import { money, idr, PROP_SHORT, ST_WORD, lineChart, barChart, iChart, ENERGY_SERIES, PF_CSS } from '../perf-ui.js?v=1';
+import * as P from '../sim/perf.js?v=2';
+import { money, idr, PROP_SHORT, ST_WORD, lineChart, barChart, iChart, ENERGY_SERIES, PF_CSS } from '../perf-ui.js?v=2';
 
 // the chart styles are shared with the console; injected once
 function css() { if (typeof document === 'undefined' || document.getElementById('pf-css')) return; const st = document.createElement('style'); st.id = 'pf-css'; st.textContent = PF_CSS + PHONE_CSS; document.head.appendChild(st); }
@@ -26,7 +26,7 @@ const day = (D, m, tz) => D.tm(m, tz, { date: true, tz: false }).replace(/ \d\d:
 function Perf({ p, app }) {
   const D = app.D, tid = p[0] || null, T = tid ? D.term(tid) : null, ids = tid ? [tid] : null;
   const [tab, setTab] = useMem('tab', 'money'), [days, setDays] = useMem('days', 30);
-  return h(Screen, { title: 'Performance', navTitle: T ? `${short(T)} performance` : 'Performance', large: true, sub: `${T ? short(T) : 'All terminals and the superhub'} · simulated figures` },
+  return h(Screen, { title: 'Performance', navTitle: T ? `${short(T)} performance` : 'Performance', large: true, sub: `${T ? short(T) : 'All terminals and the superhub'} · updated ${D.tm(D.NOW, 'WIB')}` },
     h(Section, null, h(Seg, { value: tab, onChange: setTab, label: 'Section', items: [['money', 'Money'], ['equip', 'Equipment'], ['energy', 'Energy']] })),
     tab !== 'equip' ? h(Section, null, h(Chips, { value: String(days), onChange: v => setDays(+v), label: 'Period', items: [['30', 'Last 30 days'], ['90', 'Last 90 days']] })) : null,
     tab === 'money' ? h(MoneyBody, { app, ids, days }) : tab === 'equip' ? h(EquipBody, { app, ids }) : h(EnergyBody, { app, ids, days }));
@@ -38,14 +38,14 @@ function MoneyBody({ app, ids, days }) {
   return h(React.Fragment, null,
     h(Section, null, h('div', { className: 'grid2' },
       h(Stat, { label: 'Stock value', icon: 'tank', value: money(M.value.usd), sub: `${idr(M.value.idr)} at ${fmt(M.fx)}` }),
-      h(Stat, { label: 'Throughput fees', icon: 'transfer', value: money(T.fees), sub: `${fmt(T.thr)} kL handled` }),
+      h(Stat, { label: 'Throughput fees', icon: 'transfer', value: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Rp ' + P.FEE_IDR_L + ' a litre handled'} · ${fmt(T.thr)} kL` }),
       h(Stat, { label: 'Demurrage', icon: 'ship', value: money(T.dem), sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees`, t: T.dem > T.fees * 0.04 ? 'warn' : undefined }),
       h(Stat, { label: 'Margin', icon: 'chart', value: money(T.margin), sub: `${perKl(T.perKl)} per kL`, t: T.margin < 0 ? 'warn' : undefined }))),
     h(Section, { title: 'Margin per day', small: true, foot: `Fees less operating cost, energy and demurrage, plus losses and gains (${(T.lg >= 0 ? '+' : '') + money(T.lg)} over ${days} days) at market value.` },
       h(Chart, { render: (w, hi, set) => barChart(h, { W: w, H: 190, L: 48, rows, fmt: v => money(v), tick: v => money(v, 1), aria: `Margin per day over ${days} days`, hi, onHi: set, tip: i => [rows[i].date, `Margin ${money(rows[i].margin)}`, `Fees ${money(rows[i].fees)}`, rows[i].dem ? `Demurrage ${money(-rows[i].dem)}` : null] }) })),
     one ? h(Section, { title: 'Stock value by product', small: true }, h(Group, null, ...one.value.rows.map(r => h(Row, { key: r.code, lead: h(Sw, { c: r.code }), title: plabel(r.code), sub: `${fmt(r.kl)} kL at US$ ${fmt(r.usdKl)} a kL`, value: money(r.usd) }))))
       : h(Section, { title: 'Terminals by margin', small: true }, h(Group, null, ...M.terms.map(x => h(Row, { key: x.t.id, title: short(x.t), sub: `Fees ${money(x.fees)}${x.dem ? ` · demurrage ${money(x.dem)}` : ''}`, sub2: x.margin < 0 ? h(StateText, { t: 'warn' }, 'Loss over the period') : null, value: money(x.margin), valueSub: `${perKl(x.perKl)}/kL`, onPress: () => app.push('perf', [x.t.id]) })))),
-    h(Section, { title: 'Market price', small: true, foot: `Simulated daily assessments in the style of MOPS, US$ a barrel. Today Rp ${fmt(ph[ph.length - 1].idrL)} a litre at ${fmt(ph[ph.length - 1].fx)} rupiah per US$.` },
+    h(Section, { title: 'Market price', small: true, foot: `Daily assessments in the style of MOPS, US$ a barrel. Today Rp ${fmt(ph[ph.length - 1].idrL)} a litre at ${fmt(ph[ph.length - 1].fx)} rupiah per US$.` },
       h(Chips, { value: code, onChange: setCode, label: 'Product', items: D.PRODUCTS.map(x => [x.code, x.short]) }),
       h(Chart, { render: (w, hi, set) => lineChart(h, { W: w, H: 180, L: 44, pts: ph.map(r => ({ x: r.date, v: r.usdBbl })), color: Pp.color, unit: 'US$/bbl', fmt: v => v.toFixed(1), aria: `${Pp.label} price`, hi, onHi: set, tip: i => [ph[i].date, `US$ ${ph[i].usdBbl.toFixed(2)} a barrel`, `Rp ${fmt(ph[i].idrL)} a litre`] }) })));
 }
@@ -118,7 +118,7 @@ function QTrends({ p, app }) {
       h(Stat, { label: 'Drifting', icon: 'chart', value: fmt(Q.drifting.length - Q.outSpec.length), sub: 'control rule in the last 5 batches', t: Q.drifting.length > Q.outSpec.length ? 'warn' : 'ok' }),
       h(Stat, { label: 'Off specification', icon: 'shield', value: fmt(Q.outSpec.length), sub: `of ${list.length} products`, t: Q.outSpec.length ? 'crit' : 'ok' }))),
     h(Chips, { value: f, onChange: setF, label: 'Show', items: [['flag', 'Flagged', Q.drifting.length], ['all', 'All', list.length]] }),
-    h(Section, { foot: 'A batch beyond the three-sigma control limits, or seven in a row on one side of the average, means the process has moved. Results before this run are simulated.' },
+    h(Section, { foot: 'A batch beyond the three-sigma control limits, or seven in a row on one side of the average, means the process has moved.' },
       shown.length ? h(Group, null, ...shown.map(s => { const bad = s.props.filter(q => q.st !== 'ok');
         return h(Row, { key: s.id, lead: h(Sw, { c: s.code }), title: `${s.label} · ${short(s.t)}`, sub: h(StateText, { t: tone(s.st) }, s.st === 'crit' ? 'Outside specification' : s.st === 'warn' ? bad.map(q => PROP_SHORT[q.k]).join(', ') : 'In control'), value: String(s.batches), valueSub: 'batches', onPress: () => app.push('qseries', [s.id]) }); }))
         : h(Empty, { icon: 'check', title: 'Nothing flagged', text: 'Every product is in control and within specification.' })));

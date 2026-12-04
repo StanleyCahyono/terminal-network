@@ -41,7 +41,7 @@ export function reportView(h, D, o) {
   const kpis = [['Closing stock', D.fmt(M.last.close), 'kL'], ['Received', D.fmt(M.rec), 'kL'], ['Dispatched', D.fmt(M.dis), 'kL'], ['Losses and gains', pct(M.lgPct, 3), `${D.sgn(M.lg)} kL`], ['Ships', String(M.ships), 'calls'], ['Trucks loaded', D.fmt(M.trucks), ''], ['Demurrage', usd(M.dem), '']];
   return h('div', { className: 'rp-root' }, h('style', null, RP_CSS),
     h('header', { className: 'rp-head' },
-      h('div', { className: 'rp-ti' }, h('h1', null, `${M.title} · last ${o.days} days`), h('p', null, `${M.rows[0].date} to ${M.last.date} · generated ${D.tm(D.NOW, tz, { date: true })} · figures are simulated`)),
+      h('div', { className: 'rp-ti' }, h('h1', null, `${M.title} · last ${o.days} days`), h('p', null, `${M.rows[0].date} to ${M.last.date} · generated ${D.tm(D.NOW, tz, { date: true })}`)),
       h('div', { className: 'rp-ctl rp-noprint' },
         h('span', { className: 'rp-seg', role: 'group', 'aria-label': 'Period' }, ...[7, 30].map(d => h('button', { key: d, type: 'button', 'aria-pressed': o.days === d ? 'true' : 'false', onClick: () => o.setDays(d) }, `${d} days`))),
         h('span', { className: 'rp-seg', role: 'group', 'aria-label': 'Scope' }, h('button', { type: 'button', 'aria-pressed': M.net ? 'true' : 'false', onClick: () => o.setNet(true) }, 'Network'), h('button', { type: 'button', 'aria-pressed': M.net ? 'false' : 'true', onClick: () => o.setNet(false), disabled: !o.canTerm }, o.termLabel)),
@@ -59,7 +59,7 @@ export function reportView(h, D, o) {
       h('div', { className: 'rp-tw' }, h('table', { className: 'rp-t' },
         h('thead', null, h('tr', null, ...['Terminal', 'Closing kL', 'Received kL', 'Dispatched kL', 'Gain or loss', 'Demurrage'].map(x => h('th', { key: x }, x)))),
         h('tbody', null, ...M.byTerm.map(x => h('tr', { key: x.t.id, className: 'rp-click', onClick: () => o.onTerm(x.t.id) }, h('td', null, x.t.short || x.t.name), h('td', null, D.fmt(x.close)), h('td', null, D.fmt(x.rec)), h('td', null, D.fmt(x.dis)), h('td', { className: Math.abs(x.lgPct) > D.LG_TOL ? 'rp-bad' : '' }, `${pct(x.lgPct, 3)} · ${D.sgn(x.lg)}`), h('td', null, x.dem ? usd(x.dem) : '—'))))))) : null,
-    h('p', { className: 'rp-note' }, `Losses and gains tolerance ±${D.LG_TOL.toFixed(2)}% of the volume moved. Demurrage in US dollars from charter rates. Past days are simulated, seeded per terminal and day; today is live.`));
+    h('p', { className: 'rp-note' }, `Losses and gains tolerance ±${D.LG_TOL.toFixed(2)}% of the volume moved. Demurrage in US dollars from charter rates.`));
 }
 
 // Excel: one workbook, one sheet per table. SheetJS loads on first use; without it the daily table downloads as CSV.
@@ -67,7 +67,7 @@ function load(src) { return new Promise((res, rej) => { if (window.XLSX) return 
 function sheetRows(D, M) {
   const daily = [['Date', 'Opening kL', 'Received kL', 'Ship kL', 'Pipeline kL', 'Road kL', 'Dispatched kL', 'Gain or loss kL', 'Gain or loss %', 'Closing kL', 'Ships', 'Trucks', 'Demurrage USD'], ...M.rows.map(r => [r.date, r.open, r.rec, r.shipIn, r.pipeIn, r.roadIn, r.dis, r.lgKl, +r.lgPct.toFixed(3), r.close, r.ships, r.trucks, r.demurrage])];
   const terms = [['Terminal', 'Closing kL', 'Received kL', 'Dispatched kL', 'Gain or loss kL', 'Gain or loss %', 'Demurrage USD'], ...M.byTerm.map(x => [x.t.name, x.close, x.rec, x.dis, x.lg, +x.lgPct.toFixed(3), x.dem])];
-  const summary = [['Report', `${M.title} · last ${M.rows.length} days`], ['Period', `${M.rows[0].date} to ${M.last.date}`], ['Generated', D.tm(D.NOW, 'WIB', { date: true })], [], ['Closing stock kL', M.last.close], ['Received kL', M.rec], ['Dispatched kL', M.dis], ['Gain or loss kL', M.lg], ['Gain or loss %', +M.lgPct.toFixed(3)], ['Ship calls', M.ships], ['Trucks loaded', M.trucks], ['Demurrage USD', M.dem], [], ['Note', 'Simulated figures. Past days are seeded per terminal and day; today is live.']];
+  const summary = [['Report', `${M.title} · last ${M.rows.length} days`], ['Period', `${M.rows[0].date} to ${M.last.date}`], ['Generated', D.tm(D.NOW, 'WIB', { date: true })], [], ['Closing stock kL', M.last.close], ['Received kL', M.rec], ['Dispatched kL', M.dis], ['Gain or loss kL', M.lg], ['Gain or loss %', +M.lgPct.toFixed(3)], ['Ship calls', M.ships], ['Trucks loaded', M.trucks], ['Demurrage USD', M.dem]];
   return { summary, daily, terms };
 }
 async function exportXlsx(D, M, o) {

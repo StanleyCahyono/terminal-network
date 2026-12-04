@@ -165,7 +165,7 @@ test.describe('phone', () => {
     expect(await page.locator('.nm-ship.sea').count()).toBeGreaterThan(5);
     await page.locator('.nm-hit[data-voyage]').first().dispatchEvent('click');
     const sheet = page.getByRole('dialog');
-    await expect(sheet).toContainText(/simulated/); await expect(sheet).toContainText('Due');
+    await expect(sheet).toContainText(/planned times|nominated/); await expect(sheet).toContainText('Due');
     await page.goto('/app/#/home/stations');
     await expect(page.getByRole('heading', { name: 'Fuel stations' })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Lowest stock', { exact: true })).toBeVisible();

@@ -59,7 +59,7 @@ class Component extends DCLogic {
     const n = M.terms.length;
     return { ready: true, boxRef: this.boxRef, body,
       pad: mobile ? '20px 16px 48px' : wide ? '32px 40px 64px' : '26px 24px 56px', h1: mobile ? '26px' : '30px',
-      sub: `All ${n} fuel terminals · live, updated ${D.tm(D.NOW, 'WIB')} · demand, laytime terms and loss history are simulated` };
+      sub: `All ${n} fuel terminals · live, updated ${D.tm(D.NOW, 'WIB')}` };
   }
 }
 </script>

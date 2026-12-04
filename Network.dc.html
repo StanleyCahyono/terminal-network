@@ -50,7 +50,7 @@
       <span style="font-size:12.5px;color:var(--ink3);min-width:0">{{ nm.sub }}</span>
       <div style="flex:1"></div>
       <div style="display:flex;gap:8px;align-items:center;align-self:center">
-        <button onClick="{{ nm.toggleWx }}" aria-pressed="{{ nm.wxOn }}" title="Show or hide the simulated rain and wind on the map" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">{{ nm.wxLabel }}</button>
+        <button onClick="{{ nm.toggleWx }}" aria-pressed="{{ nm.wxOn }}" title="Show or hide the rain and wind on the map" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">{{ nm.wxLabel }}</button>
         <button onClick="{{ nm.reset }}" title="Fit the whole network again" style="height:30px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Reset view</button>
         <button onClick="{{ nm.startPresent }}" title="Full screen presentation that tours the network (Esc to leave)" style="height:30px;padding:0 15px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
       </div>
@@ -535,7 +535,7 @@ class Component extends DCLogic {
     const wx = v.kind === 'alongside' || v.kind === 'anchor' ? W.weather(v.term, D.NOW) : null;
     const open = tr ? () => this.props.go('transfers', { terminalId: v.term, scope: 'terminal', focus: { type: 'transfer', id: tr.id } }) : v.hub ? () => this.props.go('terminal', { terminalId: 'MLB', scope: 'terminal' }) : null;
     return { id: v.id, name: v.vessel, sub, big, bigL, pct, w: pct + '%', barL, barR, rows, warn: v.closureText || (wx && wx.closed ? wx.closedText + '.' : ''), open: open || (() => {}), openL: tr ? 'Open transfer' : v.hub ? 'Open superhub' : '',
-      note: v.kind === 'planned' ? 'Next call, not yet nominated as a transfer. Position simulated.' : v.atSea ? 'Position worked out from the planned times (simulated).' : '' };
+      note: v.kind === 'planned' ? 'Next call, not yet nominated as a transfer.' : v.atSea ? 'Position worked out from the planned times.' : '' };
   }
   stationCard(D, W, sid) {
     const T = D.term(sid.split('-')[0]); if (!T) return null; const S = W.stationState(T.id, D.NOW), s = S && S.stations.find(x => x.id === sid); if (!s) return null;
@@ -670,7 +670,7 @@ class Component extends DCLogic {
       ready: !!NW, headPad: mob ? '18px 16px 12px' : '20px 24px 14px', cols: wideFs && ctx.vw >= 1180 ? 'minmax(0,1.6fr) minmax(280px,1fr)' : 'minmax(0,1fr)', tPad: mob ? '4px 6px 8px' : '4px 14px 12px', lPad: mob ? '14px 16px 16px' : '14px 24px 16px',
       lBd: wideFs && ctx.vw >= 1180 ? '1px solid var(--line2)' : '0', lBdT: wideFs && ctx.vw >= 1180 ? '0' : '1px solid var(--line2)', wideD: wideFs ? 'block' : 'none',
       tcols: wideFs ? 'minmax(0,1.3fr) 64px 90px minmax(130px,1.3fr) 84px 100px' : 'minmax(0,1fr) 58px 80px minmax(96px,1fr)',
-      sub: NW ? `${NW.n} stations supplied by road from ${NW.terms.length} fuel terminals · ${NW.low ? NW.low + ' running low' : 'none running low'} · simulated` : 'Working out the stations…',
+      sub: NW ? `${NW.n} stations supplied by road from ${NW.terms.length} fuel terminals · ${NW.low ? NW.low + ' running low' : 'none running low'}` : 'Working out the stations…',
       rows: NW ? NW.terms.map(x => { const T = D.term(x.term); return { name: T.short || T.name, title: `${T.name}: ${x.n} stations, ${x.low} running low, ${x.delivered} of ${x.planned} deliveries made today (terminal time)`, n: x.n, low: x.low || '—', lowFg: x.low ? 'var(--warnInk)' : 'var(--ink3)', lowIcon: x.low ? I.st.attention : null, del: `${x.delivered} of ${x.planned}`, delW: Math.round(x.delivered / Math.max(1, x.planned) * 100) + '%', road: x.onRoad, avg: x.avgDays.toFixed(1) + ' days', onClick: () => this.focusTerminal(x.term) }; }) : [],
       lowest: NW ? NW.lowest.slice(0, 6).map(st => ({ name: st.name, place: `${st.town} · ${st.tName}`, days: st.days < 10 ? st.days.toFixed(1) : '10+', fg: st.status === 'dry' ? 'var(--critInk)' : st.status === 'low' ? 'var(--warnInk)' : 'var(--ink)', state: st.status === 'dry' ? 'Dry' : st.status === 'low' ? 'Running low' : st.next && st.next.onRoad ? 'Truck on the way' : '',
         title: `${st.name}, ${st.town}: ${D.fmt(st.stock)} of ${D.fmt(st.cap)} kL, about ${st.days.toFixed(1)} days of sales`, onClick: () => this.focusStation(st) })) : [],

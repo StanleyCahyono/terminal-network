@@ -238,7 +238,7 @@ function stationSim(id) {
     const t = T0 + j * STEP, hr = Math.floor(clockMin(t, g.T.tz) / 60) % 24;
     st.forEach(x => {
       const s = x.s;
-      if (x.pending && x.pending.arr <= t && !x.pending.done) { x.stock = Math.min(s.cap, x.stock + x.pending.kl); x.pending.done = true; }
+      if (x.pending && x.pending.arr <= t && !x.pending.done) { const s0 = x.stock; x.stock = Math.min(s.cap, x.stock + x.pending.kl); x.pending.done = true; (x.drop = x.drop || {})[j] = { arr: x.pending.arr, add: x.stock - s0 }; }
       if (x.pending && x.pending.back <= t) x.pending = null;
       x.stock = Math.max(0, x.stock - s.sales / 1440 * STEP * DIURNAL[hr] * x.noise * (x.surge && t >= x.surge[0] && t < x.surge[0] + 720 ? x.surge[1] : 1));
       if (!x.pending) {
@@ -255,7 +255,10 @@ function stationSim(id) {
   }
   return (SIM[k] = { T0, n, st, trips });
 }
-const stockAt = (x, sim, t) => { const f = (t - sim.T0) / STEP, j = clamp(Math.floor(f), 0, sim.n - 1), j2 = Math.min(sim.n - 1, j + 1), k = clamp(f - j, 0, 1); return x.series[j] * (1 - k) + x.series[j2] * k; };
+// between two steps the stock follows sales smoothly; a delivery lands in one go at the truck's arrival, not spread over the step
+const stockAt = (x, sim, t) => { const f = (t - sim.T0) / STEP, j = clamp(Math.floor(f), 0, sim.n - 1), j2 = Math.min(sim.n - 1, j + 1), k = clamp(f - j, 0, 1), dl = x.drop && x.drop[j2];
+  if (!dl || j2 === j) return x.series[j] * (1 - k) + x.series[j2] * k;
+  const lin = x.series[j] * (1 - k) + (x.series[j2] - dl.add) * k; return t >= dl.arr ? lin + dl.add : lin; };
 export const stationStatus = days => days <= 0.08 ? 'dry' : days < 0.7 ? 'low' : 'ok';
 // every station of a terminal at time t, with the terminal's delivery figures for its local day
 export function stationState(id, t = NOW) {

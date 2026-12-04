@@ -201,7 +201,7 @@ function VoyageSheet({ app, id }) {
     h(KV, { rows: rows.filter(Boolean) }),
     v.closureText ? h('div', { style: { margin: '12px var(--gut) 0', display: 'flex', gap: 8, color: 'var(--warnInk)', fontSize: 14, lineHeight: 1.4 } }, h('span', { style: { flex: 'none', marginTop: 1 } }, ic('warn', 16, { w: 2.2 })), v.closureText) : null,
     tr ? h('div', { style: { padding: '14px var(--gut) 0' } }, h('button', { className: 'btn secondary', onClick: () => app.push('transfer', [tr.id]) }, 'Open transfer')) : null,
-    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, v.kind === 'planned' ? 'Next call, not yet nominated as a transfer. Position simulated.' : 'Position worked out from the planned times (simulated).'));
+    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, v.kind === 'planned' ? 'Next call, not yet nominated as a transfer.' : 'Position worked out from the planned times.'));
 }
 export const openVoyage = (app, id) => { const v = W.voyage(id, app.D.NOW); app.sheet({ title: v ? v.vessel : 'Ship', body: () => h(VoyageSheet, { app, id }) }); };
 function StationSheet({ app, id }) {
@@ -212,7 +212,7 @@ function StationSheet({ app, id }) {
     h('div', { style: { padding: '0 var(--gut) 12px' } }, h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6 } }, h('b', { className: 'num', style: { fontSize: 34, fontWeight: 300, letterSpacing: '-.03em', color: s.status === 'ok' ? 'var(--ink)' : s.status === 'dry' ? 'var(--critInk)' : 'var(--warnInk)' } }, s.days < 10 ? s.days.toFixed(1) : '10+'), h('span', { style: { color: 'var(--ink3)' } }, 'days of stock')),
       h(Bar, { v: s.fill, color: s.status === 'dry' ? 'var(--crit)' : s.status === 'low' ? 'var(--warn)' : 'var(--ink2)' })),
     h(KV, { rows: [['Stock', `${fmt(s.stock)} of ${fmt(s.cap)} kL`], ['Sales', `About ${fmt(s.sales)} kL a day`], ['Supplied from', `${name} · ${s.km} km`], ['Next delivery', n ? (n.onRoad ? `On the road, arrives ${at(n.arr)}` : `Leaves ${at(n.dep)}, arrives ${at(n.arr)}`) + ` · ${n.kl} kL${n.late ? ' · late' : ''}` : 'Not ordered yet'], ['Last delivery', s.last ? `${s.last.kl} kL at ${at(s.last.arr)}` : 'None in the last day']] }),
-    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, `${s.town}. Simulated station.`));
+    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, `${s.town}.`));
 }
 export const openStation = (app, id) => { const s = W.stationById(id); app.sheet({ title: s ? s.name : 'Fuel station', body: () => h(StationSheet, { app, id }) }); };
 
@@ -238,7 +238,7 @@ export function MapScreen({ p, app }) {
     h('div', { className: 'card nm-card nm-full' }, h(NetMap, { app, preset: v, onPreset: setV, focus, interactive: true, height: 'min(440px, 54vh)', label: 'Network map. Drag to pan, pinch to zoom, tap a terminal, ship or station to open it.' })),
     h(MapLegend, { M }),
     h(Section, { small: true }, h(Group, null, h(Row, { icon: 'drop', iconBg: NW.low ? 'var(--warn)' : '#2f6fc0', title: 'Fuel stations', sub: `${NW.n} stations · ${NW.delivered} of ${NW.planned} deliveries today`, value: NW.low ? String(NW.low) : null, valueSub: NW.low ? 'running low' : null, onPress: () => app.push('stations') }))),
-    sea.length ? h(Section, { title: `Under way · ${sea.length}`, small: true, foot: 'Ships due in the next two days, on their sea lanes. Positions are simulated from the planned times.' }, h(Group, null, ...sea.slice(0, 12).map(x => { const dT = D.term(x.to);
+    sea.length ? h(Section, { title: `Under way · ${sea.length}`, small: true, foot: 'Ships due in the next two days, on their sea lanes. Positions are worked out from the planned times.' }, h(Group, null, ...sea.slice(0, 12).map(x => { const dT = D.term(x.to);
       return h(Row, { key: x.id, icon: 'ship', iconSoft: !x.closure, iconBg: x.closure ? 'var(--warn)' : undefined, title: x.vessel, sub: `${x.fromName} → ${x.toName}`, sub2: x.closure ? h(StateText, { t: 'warn' }, 'Berths closed for weather on arrival') : `${fmt(x.left)} nm to go · ${x.speedNow.toFixed(1)} kn`, value: D.tm(x.etaAt, dT ? dT.tz : 'WIB', { tz: false }), valueSub: 'due', onPress: () => openVoyage(app, x.id) }); }))) : null,
     h(Section, { title: `At the terminals · ${ships.length}`, small: true, foot: 'Ships alongside and at anchor.' }, ships.length ? h(Group, null, ...ships.map(sh => { const T = D.term(sh.term);
       return h(Row, { key: sh.term + sh.vessel, lead: h(Sw, { c: sh.code }), title: sh.vessel, sub: `${T.short || T.name}${sh.berth ? ' · ' + sh.berth : ''}`, sub2: h(StateText, { t: sh.along ? (sh.state === 'Paused' ? 'warn' : 'ok') : sh.state === 'Delayed' ? 'warn' : 'idle' }, sh.along ? (sh.state === 'Paused' ? 'Paused alongside' : 'Alongside') : sh.due ? 'Due' : sh.state === 'Delayed' ? 'Delayed at anchor' : 'At anchor'), onPress: () => app.push('transfer', [sh.id]) }); }))

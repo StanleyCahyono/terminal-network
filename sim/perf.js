@@ -72,17 +72,19 @@ export function stockValue(t) {
   });
 }
 // tariff and cost profile per terminal (simulated commercial terms)
+export const FEE_IDR_L = 16.8; // handling fee, rupiah per litre of throughput
 function terms(t) {
   const cap = sum(t.tanks, k => k.nominal || 0);
   const k = t.superhub ? 'hub' : /Third-party/.test(t.kind) ? 'tps' : /Strategic/.test(t.kind) ? 'str' : /Aviation/.test(t.kind) ? 'avi' : 'fuel';
   const P = {
-    fuel: { out: 3.6, in: 0.9, rent: 0, var: 0.95 },
-    avi: { out: 7.8, in: 0.9, rent: 0, var: 1.6 },
-    str: { out: 1.6, in: 1.6, rent: 0.16, var: 0.7 },
-    tps: { out: 2.2, in: 2.2, rent: 0.19, var: 0.85 },
-    hub: { out: 58, in: 1.2, rent: 0, var: 6.5 }, // blending and filling tolls on top of handling
+    // terminals charge one handling fee on every litre of throughput (in and out), in rupiah
+    fuel: { idrL: FEE_IDR_L, var: 0.56 },
+    avi: { idrL: FEE_IDR_L, var: 0.6 },
+    str: { idrL: FEE_IDR_L, var: 0.52 },
+    tps: { idrL: FEE_IDR_L, var: 0.54 },
+    hub: { out: 58, in: 1.2, var: 6.5 }, // blending is charged differently: blending and filling tolls per kL out, plus handling in
   }[k];
-  return { ...P, kind: k, cap, fixed: 1600 + cap * 0.01 + (t.superhub ? 18000 : 0) };
+  return { ...P, kind: k, cap, fixed: (t.superhub ? 1600 + cap * 0.01 + 18000 : 850 + cap * 0.0036) };
 }
 // the superhub's bulk throughput history (its own simulation keeps only today), seeded per day
 function hubDay(t, d) {
@@ -105,7 +107,7 @@ export function moneyHistory(t, days = 30) {
     const P = terms(t), sv = stockValue(t), avgKl = sv.kl ? sv.usd / sv.kl : 700;
     const E = energyHistory(t, days);
     return history(t, days).map((r, i) => {
-      const fx = fxRate(r.day), thr = r.rec + r.dis, fees = r.dis * P.out + r.rec * P.in + P.cap * P.rent;
+      const fx = fxRate(r.day), thr = r.rec + r.dis, fees = P.idrL ? thr * 1000 * P.idrL / fx : r.dis * P.out + r.rec * P.in;
       const opex = P.fixed * (0.94 + seeded(`opx:${t.id}:${r.day}`)() * 0.12) + thr * P.var;
       const e = E[i] || { elec: 0, heat: 0 }, energy = e.elec * 1115 / fx + e.heat * 0.036;
       const lg = r.lgKl * avgKl * (1 + 0.45 * crude(r.day)) / (1 + 0.45 * crude(today(t.tz)));
