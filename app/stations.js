@@ -20,7 +20,7 @@ export function StationsScreen({ p, app }) {
       h(Section, null, h('div', { className: 'grid2' },
         h(Stat, { label: 'Stations', icon: 'drop', value: fmt(one.n), sub: one.low ? `${one.low} running low` : 'none running low', t: one.low ? 'warn' : undefined }),
         h(Stat, { label: 'Deliveries today', icon: 'truck', value: `${one.delivered}`, unit: `of ${one.planned}`, sub: `${one.onRoad} road tankers out now` }))),
-      h(Section, { title: 'Lowest stock first', small: true, foot: `Days of stock at each station's usual sales. ${tname(T)} time. Simulated stations.` }, h(Group, null, ...list.map(s => stationRow(app, D, s, false)))));
+      h(Section, { title: 'Lowest stock first', small: true, foot: `Days of stock at each station's usual sales. ${tname(T)} time.` }, h(Group, null, ...list.map(s => stationRow(app, D, s, false)))));
   }
   return h(Screen, { title: 'Fuel stations' },
     h(Section, null, h('div', { className: 'grid2' },
@@ -30,7 +30,7 @@ export function StationsScreen({ p, app }) {
       h(Stat, { label: 'On the road', icon: 'map', value: fmt(N.terms.reduce((a, x) => a + x.onRoad, 0)), sub: 'road tankers to stations', onPress: () => app.push('map', ['java']) }))),
     h(Section, { title: 'By fuel terminal', small: true }, h(Group, null, ...N.terms.map(x => { const T = D.term(x.term);
       return h(Row, { key: x.term, icon: 'truck', iconSoft: !x.low, iconBg: x.low ? 'var(--warn)' : undefined, title: tname(T), sub: `${x.n} stations · ${x.delivered} of ${x.planned} deliveries today`, sub2: x.low ? h(StateText, { t: 'warn' }, `${x.low} running low`) : `Average ${x.avgDays.toFixed(1)} days of stock`, value: x.low ? String(x.low) : '—', valueSub: 'low', onPress: () => app.push('stations', [x.term]) }); }))),
-    h(Section, { title: 'Lowest stock', small: true, foot: 'Tap a station to see it on the map. Stations, stock and road tankers are simulated.' },
+    h(Section, { title: 'Lowest stock', small: true, foot: 'Tap a station to see it on the map.' },
       N.lowest.length ? h(Group, null, ...N.lowest.slice(0, 8).map(s => stationRow(app, D, s, true))) : h(Empty, { icon: 'check', title: 'No stations', text: 'No fuel terminal supplies stations by road.' })));
 }
 export const WORLD_SCREENS = { stations: StationsScreen };

@@ -163,7 +163,7 @@ function moneyTab(h, D, P, o) {
   const chFees = pctCh(T.fees, M.prev.fees);
   const items = [
     { k: 'Stock value at market prices', v: money(M.value.usd), sub: `${idr(M.value.idr)} at ${nf(M.fx)} rupiah per US$ · ${nf(M.value.kl)} kL` },
-    { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL handled` },
+    { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Rp ' + P.FEE_IDR_L + ' a litre handled'} · ${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL` },
     { k: `Demurrage, ${days} days`, v: money(T.dem), st: T.dem > T.fees * 0.04 ? 'warn' : 'none', sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees · from ship laytime` },
     { k: `Losses and gains, ${days} days`, v: moneyS(T.lg), sub: `${sgnN(T.lgKl)} kL valued at the day's price` },
     { k: `Margin, ${days} days`, v: money(T.margin), st: T.margin < 0 ? 'warn' : 'none', sub: `${perKl(T.perKl)} per kL handled · after operating, energy and demurrage costs` },
@@ -193,9 +193,9 @@ function moneyTab(h, D, P, o) {
       rows: M.terms.map(x => ({ key: x.t.id, on: () => o.onTerm(x.t.id), title: `Show ${x.t.name}`, st: x.margin < 0 ? 'warn' : undefined, cells: [two(h, tName(x.t), `${nf(x.thr / days)} kL a day`), money(x.value.usd), money(x.fees), x.dem ? money(x.dem) : '—', moneyS(x.lg), money(x.opex + x.energy), h('b', null, money(x.margin)), perKl(x.perKl)] })),
       foot: ['Network', money(M.value.usd), money(T.fees), money(T.dem), moneyS(T.lg), money(T.opex + T.energy), money(T.margin), perKl(T.perKl)] });
   return h('div', { className: 'pf-tab' }, strip(h, items),
-    sec(h, 'margin', 'Margin', 'Throughput fees less operating cost, energy and demurrage, plus losses and gains at market value. Commercial terms are simulated.',
+    sec(h, 'margin', 'Margin', 'Throughput fees less operating cost, energy and demurrage, plus losses and gains at market value. Terminals charge Rp ' + P.FEE_IDR_L + ' a litre of throughput; the superhub charges blending and filling tolls.',
       h('div', { className: 'pf-2' }, card(h, 'Margin per day', `US$, last ${days} days`, null, h('div', { ref: o.wref('m-margin') }, margin)), card(h, 'Stock value by product', 'At today\'s market price', null, valueBars))),
-    sec(h, 'prices', 'Market prices', `Simulated daily assessments in the style of MOPS (Mean of Platts Singapore), with the rupiah rate of the day: ${nf(Math.min(...fxH))} to ${nf(Math.max(...fxH))} per US$ over ${days} days.`,
+    sec(h, 'prices', 'Market prices', `Daily assessments in the style of MOPS (Mean of Platts Singapore), with the rupiah rate of the day: ${nf(Math.min(...fxH))} to ${nf(Math.max(...fxH))} per US$ over ${days} days.`,
       h('div', { className: 'pf-2' }, card(h, `${Pp.label}`, 'US$ a barrel', chips, h('div', { ref: o.wref('m-price') }, price)), card(h, 'Today', `Change over ${days} days`, null, priceTbl))),
     sec(h, 'rank', one ? `Stock at ${one.t.name}` : 'Terminals by margin', one ? 'Every tank valued at today\'s market price for its product.' : `Over the last ${days} days, highest margin first. Select a terminal to see it alone.`,
       h('div', { className: 'pf-tw' }, h('div', { className: 'pf-tb' }, csvBtn(h, one ? `Stock value ${one.t.short || one.t.name}` : `Terminal margin ${days} days`, one ? () => [['Product', 'Stock kL', 'Price US$/kL', 'Value US$'], ...one.value.rows.map(r => [D.prod(r.code).label, r.kl, r.usdKl, r.usd])] : rankRows, o)), ranked)));
@@ -231,7 +231,7 @@ function eqDetail(h, D, P, E, o) {
   if (s.kind === 'near') { const N = P.nearMisses(t), x = N.list[s.id]; if (!x) return null;
     return h('div', { className: 'pf-card pf-det' }, h('div', { className: 'pf-deth' }, h('div', null, h('h3', null, 'Near miss'), h('span', null, `${t.name} · ${x.date}`)), close),
       h('p', { className: 'pf-detq' }, x.what), h('div', { className: 'pf-figs' }, fig(h, 'Where', x.where, ''), fig(h, 'Status', x.closed ? 'Closed' : 'Open', x.closed ? 'actions done' : 'actions open', x.closed ? null : 'warn'), fig(h, 'Without a lost-time injury', nf(N.ltiDays), 'days')),
-      h('p', { className: 'pf-detn' }, 'Reported through the site safety system. The record is simulated.')); }
+      h('p', { className: 'pf-detn' }, 'Reported through the site safety system.')); }
   if (s.kind === 'permit') { const w = P.permits(t).find(x => x.id === s.id); if (!w) return null;
     return h('div', { className: 'pf-card pf-det' }, h('div', { className: 'pf-deth' }, h('div', null, h('h3', null, `${w.type} permit`), h('span', null, `${t.name} · ${w.id}`)), close),
       h('div', { className: 'pf-figs' }, fig(h, 'Where', w.where, ''), fig(h, 'Issued', D.tm(w.issued, t.tz), ''), fig(h, 'Valid until', D.tm(w.until, t.tz), '')), h('p', { className: 'pf-detn' }, w.why + '.')); }
@@ -367,7 +367,7 @@ export function trendsView(h, D, P, o) {
   }
   return h('div', { className: 'pf-root' }, h('style', null, PF_CSS), strip(h, items),
     h('div', { className: 'pf-q' }, listEl, chart || h('div', { className: 'pf-card pf-empty' }, 'No products to trend here.')),
-    h('p', { className: 'pf-note' }, 'Individuals chart: the centre line is the average of the batches shown, the control limits are three sigma from the average moving range. A batch beyond the limits, or seven in a row on one side of the average, means the process has moved, even inside the specification. Results before this run are simulated.'));
+    h('p', { className: 'pf-note' }, 'Individuals chart: the centre line is the average of the batches shown, the control limits are three sigma from the average moving range. A batch beyond the limits, or seven in a row on one side of the average, means the process has moved, even inside the specification.'));
 }
 
 export const PF_CSS = `

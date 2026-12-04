@@ -270,7 +270,7 @@ function recipeOf(G) {
 export const RECIPES = {};
 GRADES.forEach(G => {
   G.recipe = recipeOf(G);
-  RECIPES[G.code] = { comps: G.recipe, tol: G.P.fam === 'GR' ? 1.0 : 0.5, basis: '% m/m', note: 'Recipe in % m/m of finished product. Additive treat rates and thickener contents are formulation assumptions for this simulation, not product disclosures; release depends on laboratory results.', props: [['Kinematic viscosity @ 40 °C', 'mm²/s', null], ['Density @ 15 °C', 'kg/m³', null]] };
+  RECIPES[G.code] = { comps: G.recipe, tol: G.P.fam === 'GR' ? 1.0 : 0.5, basis: '% m/m', note: 'Recipe in % m/m of finished product. Additive treat rates and thickener contents are formulation assumptions, not product disclosures; release depends on laboratory results.', props: [['Kinematic viscosity @ 40 °C', 'mm²/s', null], ['Density @ 15 °C', 'kg/m³', null]] };
 });
 
 // ── 5. Demand model ───────────────────────────────────────────────────────────────────────────

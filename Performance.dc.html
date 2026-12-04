@@ -40,7 +40,7 @@ class Component extends DCLogic {
     });
   }
   componentDidMount() {
-    Promise.all([import(new URL('./sim/perf.js?v=1', document.baseURI).href), import(new URL('./perf-ui.js?v=1', document.baseURI).href)])
+    Promise.all([import(new URL('./sim/perf.js?v=2', document.baseURI).href), import(new URL('./perf-ui.js?v=2', document.baseURI).href)])
       .then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e));
   }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
@@ -73,7 +73,7 @@ class Component extends DCLogic {
     return { ready: true, boxRef: this.boxRef, body, tab: s.tab,
       title: t ? `Performance · ${t.name}` : 'Performance',
       pad: mobile ? '20px 16px 48px' : wide ? '32px 40px 64px' : '26px 24px 56px', h1: mobile ? '26px' : '30px',
-      sub: `${t ? t.name : `All ${nT} terminals and the lubricant superhub`} · updated ${D.tm(D.NOW, 'WIB')} · prices, commercial terms, equipment condition and energy use are simulated` };
+      sub: `${t ? t.name : `All ${nT} terminals and the lubricant superhub`} · updated ${D.tm(D.NOW, 'WIB')}` };
   }
 }
 </script>
