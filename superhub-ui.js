@@ -2400,6 +2400,8 @@ function prime(h_, D_, ctx_, st, act) {
 }
 // details of one asset ({ sel: { kind, id } }) or zone ({ zone }) for another host, such as the mobile app (ctx.embed hides links to desktop tabs)
 export function detail(h_, D_, ctx_, st, act) { return prime(h_, D_, ctx_, st, act) ? parts() : null; }
+// the whole site plan on its own, for a host that only shows it (wall mode): nothing on it opens anything
+export function sitePlan(h_, D_, ctx_) { const none = () => {}; return prime(h_, D_, ctx_, {}, { sel: none, zone: none, drill: none, tab: none, set: none, hover: none, close: none, back: none, go: none }) ? plan() : null; }
 export function view(h_, D_, ctx_, st, act) {
   if (!prime(h_, D_, ctx_, st, act)) return null;
   const tab = TABS.some(([id]) => id === ST.tab) ? ST.tab : 'plan';

@@ -1,8 +1,10 @@
 // Wall mode: the terminal network on a control-room screen. Full screen, no menus; it cycles on its own through the
-// 3D network map, the key figures, the ship berths and the schematics of the three busiest terminals, with a crossfade
-// between views, a progress strip, and the time in WIB, WITA and WIT. Space pauses, the arrows change view, Esc goes
-// back to the console, F toggles full screen. Moving the mouse shows a few controls, which hide again on their own.
-// Reduced motion: views cut instead of fading and the map does not fly. Light graphics: the map and schematics drop
+// 3D network map, the key figures, the ship berths and then every terminal's schematic, busiest first (the four aviation
+// fuel terminals share one view, two by two, and the lubricant superhub shows its site plan), with a crossfade between
+// views, a progress strip, and the time in WIB, WITA and WIT. Only the view on screen and the next one are mounted.
+// Space pauses, the arrows change view, Esc goes back to the console, F toggles full screen. Moving the mouse shows a few
+// controls, which hide again on their own. Reduced motion: views cut instead of fading, the map does not fly and the
+// drawings hold still. Light graphics: the map and schematics drop
 // their costly effects (gfx.js), and nothing here blurs.
 // Sizes are in rem, and the root font size follows the screen (16px on a 1080p screen, 32px on 4K), so the wall
 // reads the same from across the room on either.
@@ -25,8 +27,9 @@ const shortName = t => t.short || t.name;
 const hhmm = (min, tz) => (D.tm(min, tz, { tz: false }) || '').split(' ').pop();
 
 // ── data for the views ──
-function busiest(n = 3) { // terminals ranked by product moving in and out right now (the superhub has its own wall)
-  return D.TERMINALS.filter(t => !t.superhub).map(t => { const f = D.networkFlow({ terms: [t.id] }); return { t, rate: f.inRate + f.outRate, f }; }).sort((a, b) => b.rate - a.rate).slice(0, n);
+const isAFT = t => /^Aviation fuel/.test(t.kind || ''); // Kualanamu, Soekarno-Hatta, Juanda, Ngurah Rai (Balongan's aviation storage is not one)
+function busiest() { // terminals ranked by product moving in and out right now (the superhub's tonnes are not comparable)
+  return D.TERMINALS.filter(t => !t.superhub).map(t => { const f = D.networkFlow({ terms: [t.id] }); return { t, rate: f.inRate + f.outRate, f }; }).sort((a, b) => b.rate - a.rate);
 }
 function trucksToday(ts = D.TERMINALS) { return ts.reduce((a, t) => { const g = D.gantryBoard(t); return a + (g ? g.today : 0); }, 0); }
 function coverRisks() {
@@ -65,6 +68,14 @@ const CSS = `
 .w-prog i{display:block;height:3px;border-radius:3px;background:var(--line);overflow:hidden}
 .w-prog i b{display:block;height:100%;background:var(--ink);transform-origin:0 50%;transform:scaleX(0)}
 .w-prog li.done i b{transform:scaleX(1);background:var(--ink3)}
+/* the terminal views share one labelled group of short segments; the title names the one on screen */
+.w-prog li.w-grp{flex:3.4;color:var(--ink4)}
+.w-prog li.w-grp[data-on="true"]{color:var(--ink)}
+.w-prog li.w-grp.done{color:var(--ink3)}
+.w-prog li.w-grp > span em{font-style:normal;color:var(--ink3)}
+.w-prog .w-grp ol{gap:.375rem}
+.w-prog .w-grp li{gap:0}
+.w-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .w-state{flex:none;font-size:1.0625rem;color:var(--ink3);white-space:nowrap}
 .w-state[data-paused="true"]{color:var(--ink)}
 .w-state[data-paused="true"]::before{content:'';display:inline-block;width:.55rem;height:.55rem;margin-right:.6rem;border-radius:50%;background:var(--warn);vertical-align:.08em}
@@ -131,11 +142,28 @@ const CSS = `
 .w-bar u{position:absolute;left:0;top:0;bottom:0;text-decoration:none}
 .w-wait{position:absolute;bottom:5%;height:2px;background:repeating-linear-gradient(90deg,var(--ink3) 0 .3rem,transparent .3rem .6rem)}
 .w-bar[data-st="done"]{opacity:.42}
-/* terminal */
-.w-sch{position:absolute;top:8.75rem;left:2.75rem;right:2.75rem;bottom:15.75rem}
+/* terminal: the schematic, cropped to its drawing, fills the screen beside a column of figures */
+.w-sch,.w-hub{position:absolute;top:7.25rem;left:2.75rem;right:20.25rem;bottom:5.75rem;pointer-events:none}
 .w-sch svg{border-radius:.75rem}
-.w-tfigs{position:absolute;left:2.75rem;right:2.75rem;bottom:7.75rem;display:flex;gap:4.5rem}
-.w-tfigs .w-n b{font-size:3.25rem}
+.w-hub{display:flex;align-items:center;justify-content:flex-start;--r-p:.75rem}
+.w-hub svg{width:auto!important;height:100%;max-width:100%;aspect-ratio:3/2}
+.w-tfigs{position:absolute;top:9.75rem;right:2.75rem;width:15rem;display:flex;flex-direction:column;gap:1.75rem}
+.w-tfigs .w-n{border-top:1px solid var(--line);padding-top:1rem}
+.w-tfigs .w-n b{font-size:3rem}
+.w-tfigs .w-n p{margin-top:.5rem;font-size:1.125rem}
+/* the four aviation fuel terminals, two by two */
+.w-aft{position:absolute;top:7.25rem;left:2.75rem;right:2.75rem;bottom:5.75rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1.5rem 2rem}
+.w-q{display:grid;grid-template-columns:10rem minmax(0,1fr);gap:1.25rem;min-width:0;min-height:0}
+.w-qh{display:flex;flex-direction:column;gap:1.25rem;min-width:0;padding-top:.25rem}
+.w-qh h2{margin:0;font-size:1.375rem;font-weight:500;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.w-qh ul{display:flex;flex-direction:column;gap:.875rem;margin:0;padding:1rem 0 0;border-top:1px solid var(--line);list-style:none;font-size:1rem;color:var(--ink3);white-space:nowrap}
+.w-qh li b{font-size:1.75rem;font-weight:300;letter-spacing:-.03em;color:var(--ink);margin-right:.35rem}
+.w-qs{grid-column:2;grid-row:1;min-height:0;position:relative;pointer-events:none}
+.w-qs > svg{position:absolute;inset:0;border-radius:.6rem}
+.w-qh{grid-column:1;grid-row:1}
+.w-qh h2 span{white-space:nowrap}
+/* reduced motion: the drawings hold still too */
+[data-motion="off"] .w-slide *{animation:none!important;transition:none!important}
 `;
 
 const ICON = {
@@ -144,10 +172,12 @@ const ICON = {
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   exit: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
+const qname = t => { const [w, ...rest] = shortName(t).split(' '); return rest.length ? `${esc(w)} <span>${esc(rest.join(' '))}</span>` : esc(w); }; // AFT / Soekarno-Hatta: breaks at the space, never the hyphen
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-let el, S = null, MAP = null, BUSY = [], cur = -1, elapsed = 0, paused = false, last = performance.now(), awakeT = 0;
-const SLIDES = [];
+let el, host, S = null, HUBUI = null, MAP = null, RANK = [], cur = -1, elapsed = 0, paused = false, last = performance.now(), awakeT = 0, pruneT = 0, nextT = 0;
+let SLIDES = []; // the views in their order for this cycle
+const V = {};    // every view, by key: the first three stay mounted, a terminal view is mounted only while it is on screen or next
 
 function build() {
   const st = document.createElement('style'); st.textContent = CSS + G.GFX_CSS; document.head.appendChild(st);
@@ -162,12 +192,18 @@ function build() {
       <button data-a="full" aria-label="Full screen" title="Full screen (F)">${svg('full')}</button>
       <button data-a="exit" aria-label="Exit wall mode" title="Back to the console (Esc)">${svg('exit')}</button>
     </div>`;
-  const host = el.querySelector('.w-slides');
-  const add = (k, label, html, o) => { const s = document.createElement('section'); s.className = 'w-slide'; s.dataset.k = k; s.setAttribute('aria-label', label); s.innerHTML = html; host.appendChild(s); SLIDES.push({ k, el: s, ...o }); };
-  add('map', 'Network map', '<div class="w-map"></div><div class="w-mapfigs"></div>', { dwell: 20, label: () => 'Network', enter: enterMap, leave: () => MAP && MAP.stop(), render: renderMap, cues: [[0.36, () => tour(0)], [0.72, () => tour(null)]] });
-  add('figures', 'Key figures', '<div class="w-figs"></div>', { dwell: 15, label: () => 'Key figures', render: renderFigures });
-  add('ships', 'Ships', '<div class="w-ships"></div>', { dwell: 16, label: () => 'Ships', render: renderShips });
-  [0, 1, 2].forEach(i => add('term', 'Terminal schematic', '<div class="w-sch"></div><div class="w-tfigs"></div>', { i, dwell: 15, label: () => BUSY[i] ? shortName(BUSY[i].t) : 'Terminal', render: function () { renderTerm(this); } }));
+  host = el.querySelector('.w-slides');
+  const view = (key, k, aria, html, o) => { V[key] = { key, k, aria, html, ...o }; };
+  view('map', 'map', 'Network map', '<div class="w-map"></div><div class="w-mapfigs"></div>', { keep: true, dwell: 20, label: 'Network', enter: enterMap, leave: () => MAP && MAP.stop(), render: renderMap, cues: [[0.36, () => tour(0)], [0.72, () => tour(null)]] });
+  view('figures', 'figures', 'Key figures', '<div class="w-figs"></div>', { keep: true, dwell: 15, label: 'Key figures', render: renderFigures });
+  view('ships', 'ships', 'Ships', '<div class="w-ships"></div>', { keep: true, dwell: 16, label: 'Ships', render: renderShips });
+  D.TERMINALS.filter(t => !t.superhub && !isAFT(t)).forEach(t => view('t:' + t.id, 'term', `${t.name} schematic`, '<div class="w-sch"></div><div class="w-tfigs"></div>', { id: t.id, dwell: 15, label: shortName(t), render: renderTerm }));
+  const afts = D.TERMINALS.filter(isAFT).sort((a, b) => (a.lon || 0) - (b.lon || 0)); // west to east: Kualanamu, Soekarno-Hatta, Juanda, Ngurah Rai
+  if (afts.length) view('aft', 'aft', 'Aviation fuel terminals', `<div class="w-aft">${afts.map(t => `<div class="w-q" data-id="${esc(t.id)}"><div class="w-qh"><h2>${qname(t)}</h2><ul></ul></div><div class="w-qs"></div></div>`).join('')}</div>`, { ids: afts.map(t => t.id), dwell: 20, label: 'Aviation fuel terminals', render: renderAFT });
+  const hub = D.TERMINALS.find(t => t.superhub);
+  if (hub) view('hub', 'hub', `${hub.name} site plan`, '<div class="w-hub"></div><div class="w-tfigs"></div>', { id: hub.id, dwell: 15, label: shortName(hub), render: renderHub });
+  ['map', 'figures', 'ships'].forEach(k => mount(V[k]));
+  order();
   el.querySelector('.w-ctl').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; ({ prev: () => go(cur - 1), next: () => go(cur + 1), pause: () => setPaused(!paused), full: toggleFull, exit })[b.dataset.a](); wake(); });
   window.addEventListener('keydown', onKey);
   ['mousemove', 'pointerdown', 'touchstart'].forEach(t => window.addEventListener(t, wake, { passive: true }));
@@ -200,16 +236,45 @@ function setPaused(p) {
 function renderState() { const s = el.querySelector('.w-state'); s.dataset.paused = String(paused); s.textContent = paused ? 'Paused · Space resumes' : el.dataset.awake === 'true' ? 'Space pauses · arrows change view · Esc exits' : ''; }
 
 // ── cycle ──
+// The order for a cycle: map, key figures, ships, then the terminals busiest first. The aviation grid takes the place of
+// its busiest airport; the superhub, measured in tonnes rather than kL/h, comes last.
+function order() {
+  RANK = busiest();
+  const seen = new Set(), terms = [];
+  RANK.forEach(r => { const k = isAFT(r.t) ? 'aft' : 't:' + r.t.id; if (V[k] && !seen.has(k)) { seen.add(k); terms.push(V[k]); } });
+  SLIDES = [V.map, V.figures, V.ships, ...terms, ...(V.hub ? [V.hub] : [])];
+}
+function mount(v) {
+  if (v.el) return v;
+  const s = document.createElement('section'); s.className = 'w-slide'; s.dataset.k = v.k; s.setAttribute('aria-label', v.aria); s.innerHTML = v.html;
+  host.appendChild(s); v.el = s; v.roots = [];
+  return v;
+}
+function unmount(v) {
+  if (v.keep || !v.el) return;
+  (v.roots || []).forEach(r => { try { r.root.unmount(); } catch (e) {} });
+  v.el.remove(); v.el = null; v.roots = [];
+}
+function prune() { // keep what is on screen and what comes next; let go of the rest
+  const keep = new Set([SLIDES[cur], SLIDES[(cur + 1) % SLIDES.length]]);
+  Object.values(V).forEach(v => { if (!keep.has(v)) unmount(v); });
+}
 function go(i) {
   const n = SLIDES.length; i = ((i % n) + n) % n;
   const prev = SLIDES[cur];
-  if (i === 0 || !BUSY.length) BUSY = busiest(3); // re-rank once a cycle
+  if (i === 0 && cur !== 0) order(); // re-rank once a cycle (the number of views stays the same)
   cur = i; elapsed = 0; last = performance.now();
   const s = SLIDES[i]; s.fired = new Set();
-  try { s.enter && s.enter(); s.render(); } catch (e) { console.error(e); }
-  if (prev && prev !== s) { prev.el.classList.remove('on'); if (prev.leave) setTimeout(() => { if (SLIDES[cur] !== prev) prev.leave(); }, reduced() ? 0 : FADE + 50); }
+  const fresh = !s.el; mount(s);
+  if (fresh) void s.el.offsetWidth; // a section that has just been added still fades in
+  try { s.enter && s.enter(); s.render(s); } catch (e) { console.error(e); }
+  if (prev && prev !== s) { prev.el && prev.el.classList.remove('on'); if (prev.leave) setTimeout(() => { if (SLIDES[cur] !== prev) prev.leave(); }, reduced() ? 0 : FADE + 50); }
   s.el.classList.add('on'); el.dataset.slide = s.k;
   renderTitle(); renderProgress();
+  // once the fade is over: let the old view go and draw the next one out of sight, so it is ready when its turn comes
+  clearTimeout(pruneT); clearTimeout(nextT);
+  pruneT = setTimeout(prune, reduced() ? 0 : FADE + 50);
+  nextT = setTimeout(() => { const nx = SLIDES[(cur + 1) % SLIDES.length]; if (nx && !nx.keep && nx !== SLIDES[cur]) { mount(nx); try { nx.render(nx); } catch (e) { console.error(e); } } }, (reduced() ? 0 : FADE) + 250);
 }
 function step() {
   const now = performance.now(), s = SLIDES[cur]; if (!s) return;
@@ -223,21 +288,30 @@ function live() { // every few seconds: the simulation moves on, the visible vie
   if (!A.session()) { location.replace(A.loginUrl()); return; }
   if (D.runChanged()) { location.reload(); return; }
   D.tick(); renderClock();
-  const s = SLIDES[cur]; try { s && s.render(); } catch (e) { console.error(e); }
-  if (s && s.k === 'term') renderTitle();
+  const s = SLIDES[cur]; try { s && s.render(s); } catch (e) { console.error(e); }
+  if (s && !s.keep) renderTitle();
 }
 
 // ── chrome ──
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 function renderTitle() {
   const s = SLIDES[cur], h1 = el.querySelector('.w-ttl h1'), p = el.querySelector('.w-ttl p');
   const T = { map: ['Network', `${D.TERMINALS.filter(t => !t.superhub).length} terminals and the lubricant superhub · live`], figures: ['Key figures', 'Across the network, now'], ships: ['Ships', 'Every berth, from 6 hours ago to 30 hours ahead'] }[s.k];
   if (T) { h1.textContent = T[0]; p.textContent = T[1]; return; }
-  const b = BUSY[s.i]; if (!b) return;
-  h1.textContent = b.t.name; p.textContent = `${s.i === 0 ? 'Busiest terminal now' : `Busiest terminal ${s.i + 1} of 3`} · ${nf(b.rate)} kL/h moving · ${D.tm(D.NOW, b.t.tz)}`;
+  if (s.k === 'aft') {
+    const rs = RANK.filter(r => isAFT(r.t)), rate = rs.reduce((a, r) => a + r.rate, 0), names = s.ids.map(id => shortName(D.term(id)).replace(/^AFT /, ''));
+    h1.textContent = 'Aviation fuel terminals'; p.textContent = `AFT ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} · ${nf(rate)} kL/h moving`; return;
+  }
+  const t = D.term(s.id); if (!t) return;
+  if (s.k === 'hub') { const K = hubKpi(); h1.textContent = t.name; p.textContent = `Site plan · ${K ? `${nf(K.out.today)} t made today · ` : ''}${D.tm(D.NOW, t.tz || 'WIB')}`; return; }
+  const n = RANK.findIndex(r => r.t.id === t.id), b = RANK[n];
+  h1.textContent = t.name; p.textContent = `${n === 0 ? 'Busiest terminal now' : `${ordinal(n + 1)} busiest of ${RANK.length}`} · ${nf(b ? b.rate : 0)} kL/h moving · ${D.tm(D.NOW, t.tz)}`;
 }
-function renderProgress() {
-  const ol = el.querySelector('.w-prog ol');
-  ol.innerHTML = SLIDES.map((s, j) => `<li${j === cur ? ' aria-current="step"' : ''}${j < cur ? ' class="done"' : ''}><span>${esc(s.label())}</span><i><b></b></i></li>`).join('');
+function renderProgress() { // the first three views by name; the terminals as one group of short segments, numbered in its label
+  const ol = el.querySelector('.w-prog ol'), li = (s, j) => `<li${j === cur ? ' aria-current="step"' : ''}${j < cur ? ' class="done"' : ''}>${s.keep ? `<span>${esc(s.label)}</span>` : `<span class="w-sr">${esc(s.label)}</span>`}<i><b></b></i></li>`;
+  const first = SLIDES.filter(s => s.keep).length, n = SLIDES.length - first, at = cur - first;
+  ol.innerHTML = SLIDES.slice(0, first).map(li).join('') +
+    `<li class="w-grp${at >= n ? ' done' : ''}" data-on="${at >= 0 && at < n}"><span>Terminals${at >= 0 && at < n ? ` <em>· ${at + 1} of ${n}</em>` : ''}</span><ol aria-label="Terminals">${SLIDES.slice(first).map((s, j) => li(s, j + first)).join('')}</ol></li>`;
 }
 function renderClock() {
   const N = D.NOW, d = (D.tm(N, 'WIB', { date: true, tz: false }) || '').split(' ').slice(0, -1).join(' ');
@@ -248,22 +322,22 @@ const big = (label, v, u, sub, cls = '') => `<div class="w-n ${cls}"><span>${lab
 // ── 1 · network map ──
 async function enterMap() {
   if (MAP) { MAP.start(); MAP.update({ theme: THEME, present: true, selected: null, prods: [] }); MAP.flyTo(null, reduced() ? 0 : 1400); return; }
-  const host = SLIDES[0].el.querySelector('.w-map');
+  const host = V.map.el.querySelector('.w-map');
   try {
     const m = await import('./netmap3d.js?v=2');
     MAP = m.createNetMap(host, { D, theme: THEME, gfx: GFX, selected: null, onSelect: () => {} });
     await MAP.ready; MAP.update({ theme: THEME, present: true, selected: null, prods: [] }); MAP.flyTo(null, 0);
-    if (SLIDES[cur] !== SLIDES[0]) MAP.stop();
+    if (SLIDES[cur] !== V.map) MAP.stop();
   } catch (e) { console.warn('wall: map unavailable', e); host.innerHTML = '<div class="w-msg">The 3D map needs WebGL, which this screen has turned off.</div>'; }
 }
 function tour(i) { // the map visits the busiest terminal, then pulls back (not with reduced motion)
   if (!MAP || reduced()) return;
-  const id = i == null ? null : BUSY[i] && BUSY[i].t.id; MAP.update({ selected: id }); MAP.flyTo(id, 2200);
+  const id = i == null ? null : RANK[i] && RANK[i].t.id; MAP.update({ selected: id }); MAP.flyTo(id, 2200);
 }
 function renderMap() {
   if (MAP) MAP.update({ theme: THEME, present: true, prods: [] });
   const f = D.networkFlow();
-  SLIDES[0].el.querySelector('.w-mapfigs').innerHTML = big('Stock', nf(f.inv), 'kL', `${nf(f.cap ? f.inv / f.cap * 100 : 0, 1)}% full`) + big('Coming in', nf(f.inRate), 'kL/h') + big('Going out', nf(f.outRate), 'kL/h');
+  V.map.el.querySelector('.w-mapfigs').innerHTML = big('Stock', nf(f.inv), 'kL', `${nf(f.cap ? f.inv / f.cap * 100 : 0, 1)}% full`) + big('Coming in', nf(f.inRate), 'kL/h') + big('Going out', nf(f.outRate), 'kL/h');
 }
 
 // ── 2 · key figures ──
@@ -274,7 +348,7 @@ function renderFigures() {
   const risks = coverRisks(), crit = risks.filter(r => r.st === 'crit').length, warn = risks.filter(r => r.st === 'warn').length;
   const inn = f.inn.filter(x => x.rate > 0).map(x => `${x.label.toLowerCase()} ${nf(x.rate)}`).join(' · '), out = f.out.filter(x => x.rate > 0).map(x => `${x.label.toLowerCase()} ${nf(x.rate)}`).join(' · ');
   const list = risks.slice(0, 6).map(r => `<li><i class="w-dot" data-st="${r.st}"></i><span>${esc(shortName(r.t))} <em>· ${esc(r.c.prod.label)}</em></span><b>${r.c.heldNow ? 'on hold' : nf(r.c.days, 1)}<small>${r.c.heldNow ? '' : 'days'}</small></b></li>`).join('');
-  SLIDES[1].el.querySelector('.w-figs').innerHTML =
+  V.figures.el.querySelector('.w-figs').innerHTML =
     big('Stock in the network', nf(f.inv), 'kL', `${nf(pct * 100, 1)}% of ${nf(f.cap)} kL tank capacity<div class="w-fill" role="img" aria-label="${nf(pct * 100, 1)}% full"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>`, 'w-hero') +
     big('Coming in', nf(f.inRate), 'kL/h', inn ? `By ${inn}` : 'Nothing receiving') +
     big('Going out', nf(f.outRate), 'kL/h', out ? `By ${out}` : 'Nothing dispatching') +
@@ -304,7 +378,7 @@ function renderShips() {
     }).join('');
     rows += `<div class="w-row${j === 0 ? ' w-g' : ''}"><div class="w-rl">${j === 0 ? `<b>${esc(g.short)}</b>` : ''}<span>${esc(b.name)}</span></div><div class="w-trk">${items}</div></div>`;
   }));
-  SLIDES[2].el.querySelector('.w-ships').innerHTML =
+  V.ships.el.querySelector('.w-ships').innerHTML =
     `<div class="w-shsum">${big('Alongside', nf(ss.totals.alongside), ss.totals.alongside === 1 ? 'ship' : 'ships')}${big('At anchor', nf(ss.totals.anchor), '')}${big('Arriving in 30 h', nf(soon), soon === 1 ? 'ship' : 'ships')}${big('Still to pump', nf(pumped), 'kL')}</div>
     <div class="w-tl"><div class="w-axis" aria-hidden="true">${ticks.filter(m => m < N - 40 || m > N + 170).map(m => { const t = tlab(m); return `<span class="${t.day ? 'w-day' : ''}" style="left:${x(m)}">${esc(t.l)}</span>`; }).join('')}</div>
       <div class="w-over" aria-hidden="true">${ticks.map(m => `<i class="${tlab(m).day ? 'w-day' : ''}" style="left:${x(m)}"></i>`).join('')}</div>
@@ -312,20 +386,79 @@ function renderShips() {
       <div class="w-over" aria-hidden="true"><div class="w-now" style="left:${x(N)}"><span>Now ${hhmm(N, 'WIB')}</span></div></div></div>`;
 }
 
-// ── 4–6 · busiest terminals ──
+// ── 4 on · terminals ──
 async function loadSchematic() { if (!S) S = await import('./schematic.js?v=27'); return S; }
-function renderTerm(s) {
-  const b = BUSY[s.i], host = s.el.querySelector('.w-sch'); if (!b) { host.innerHTML = '<div class="w-msg">No terminal is moving product right now.</div>'; return; }
-  const t = D.term(b.t.id), f = D.networkFlow({ terms: [t.id] }), sm = D.tsum(t, []), active = D.TRANSFERS.filter(tr => tr.term === t.id && tr.active), g = D.gantryBoard(t), run = active.filter(x => x.state === 'In progress').length;
-  s.el.querySelector('.w-tfigs').innerHTML = big('Tank farm', nf(sm.cap ? sm.inv / sm.cap * 100 : 0, 1), '% full', `${nf(sm.inv)} of ${nf(sm.cap)} kL`) + big('Coming in', nf(f.inRate), 'kL/h') + big('Going out', nf(f.outRate), 'kL/h') +
-    big('Moving now', nf(run), run === 1 ? 'transfer' : 'transfers', active.length > run ? `${active.length - run} paused` : '') + (g ? big('Trucks today', nf(g.today), '', `${nf(g.loading)} loading now`) : '');
-  if (!React || !ReactDOM) { host.innerHTML = '<div class="w-msg">The schematic could not load.</div>'; return; }
-  loadSchematic().then(S => {
-    if (!s.root || s.rootEl !== host) { host.innerHTML = ''; s.root = ReactDOM.createRoot(host); s.rootEl = host; s.ref = React.createRef(); }
-    if (s.tid !== t.id || !s.L || Date.now() - s.Lat > 60000) { s.L = S.layout(D, t, { plan: true }); s.tid = t.id; s.Lat = Date.now(); }
+// the drawing's own extent: the union of what is drawn, leaving out the ground, water and fence layers that run past the
+// canvas, plus a small margin. The view box is cropped to it, so the plant fills the screen and its labels read larger.
+function contentBox(svg, W, H) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const walk = (node, depth) => {
+    for (const c of node.children) {
+      if (c.tagName === 'defs' || c.tagName === 'title' || c.tagName === 'style') continue;
+      let b; try { b = c.getBBox(); } catch (e) { continue; }
+      if (!b.width && !b.height) continue;
+      if (b.width > W * 0.9 || b.height > H * 0.9 || b.x < -40 || b.y < -40 || b.x + b.width > W + 40 || b.y + b.height > H + 40) { if (depth < 3 && c.tagName === 'g') walk(c, depth + 1); continue; }
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height);
+    }
+  };
+  walk(svg, 0);
+  if (!isFinite(x0) || x1 - x0 < W * 0.3 || y1 - y0 < H * 0.3) return null; // nothing sensible measured: keep the whole canvas
+  const pad = 8; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W, x1 + pad); y1 = Math.min(H, y1 + pad);
+  return [x0, y0, x1 - x0, y1 - y0].map(v => Math.round(v));
+}
+// draw one terminal's schematic into a host. React keeps the view box attribute it was given, so the crop set here stays.
+function drawSchematic(v, hostEl, t, active) {
+  return loadSchematic().then(S => {
+    if (!v.el || !v.el.contains(hostEl)) return; // the view has been let go meanwhile
+    let r = v.roots.find(x => x.host === hostEl);
+    if (!r) { hostEl.innerHTML = ''; r = { host: hostEl, root: ReactDOM.createRoot(hostEl), ref: React.createRef() }; v.roots.push(r); }
+    if (r.tid !== t.id || !r.L || Date.now() - r.Lat > 60000) { r.L = S.layout(D, t, { plan: true }); r.tid = t.id; r.Lat = Date.now(); r.fit = null; }
     const none = () => {}, focus = new Set();
-    s.root.render(S.render(React.createElement, D, t, s.L, { svgRef: s.ref, theme: THEME, active, selIds: [], selTank: null, selEq: null, related: focus, focus, has: () => true, mode: 'level', plan: true, contrast: CONTRAST, gfx: GFX, present: true, hover: null, view: { x: 0, y: 0, w: S.W }, onTank: none, onEq: none, onHover: none, onBg: none }));
-  }).catch(e => { console.error(e); host.innerHTML = '<div class="w-msg">The schematic could not load.</div>'; });
+    ReactDOM.flushSync(() => r.root.render(S.render(React.createElement, D, t, r.L, { svgRef: r.ref, theme: THEME, active, selIds: [], selTank: null, selEq: null, related: focus, focus, has: () => true, mode: 'level', plan: true, contrast: CONTRAST, gfx: GFX, present: true, hover: null, view: { x: 0, y: 0, w: S.W }, onTank: none, onEq: none, onHover: none, onBg: none })));
+    const svg = r.ref.current; if (!svg) return;
+    if (!r.fit) r.fit = contentBox(svg, S.W, S.H) || [0, 0, S.W, S.H];
+    svg.setAttribute('viewBox', r.fit.join(' '));
+  });
+}
+function termFacts(t) {
+  const f = D.networkFlow({ terms: [t.id] }), sm = D.tsum(t, []), active = D.TRANSFERS.filter(tr => tr.term === t.id && tr.active), g = D.gantryBoard(t);
+  return { f, sm, active, g, run: active.filter(x => x.state === 'In progress').length, pct: sm.cap ? sm.inv / sm.cap * 100 : 0 };
+}
+const noSchematic = hostEl => e => { console.error(e); hostEl.innerHTML = '<div class="w-msg">The schematic could not load.</div>'; };
+function renderTerm(v) {
+  const t = D.term(v.id), hostEl = v.el.querySelector('.w-sch'), x = termFacts(t);
+  v.el.querySelector('.w-tfigs').innerHTML = big('Tank farm', nf(x.pct, 1), '% full', `${nf(x.sm.inv)} of ${nf(x.sm.cap)} kL`) + big('Coming in', nf(x.f.inRate), 'kL/h') + big('Going out', nf(x.f.outRate), 'kL/h') +
+    big('Moving now', nf(x.run), x.run === 1 ? 'transfer' : 'transfers', x.active.length > x.run ? `${x.active.length - x.run} paused` : '') + (x.g ? big('Trucks today', nf(x.g.today), '', `${nf(x.g.loading)} loading now`) : '');
+  if (!React || !ReactDOM) { hostEl.innerHTML = '<div class="w-msg">The schematic could not load.</div>'; return; }
+  drawSchematic(v, hostEl, t, x.active).catch(noSchematic(hostEl));
+}
+function renderAFT(v) {
+  v.ids.forEach(id => {
+    const t = D.term(id), q = v.el.querySelector(`.w-q[data-id="${id}"]`); if (!t || !q) return;
+    const x = termFacts(t), hostEl = q.querySelector('.w-qs');
+    q.querySelector('ul').innerHTML = `<li><b>${nf(x.pct, 1)}%</b>full</li><li><b>${nf(x.f.inRate)}</b>kL/h in</li><li><b>${nf(x.f.outRate)}</b>kL/h out</li><li><b>${nf(x.run)}</b>${x.run === 1 ? 'transfer' : 'transfers'}</li>`;
+    if (!React || !ReactDOM) { hostEl.innerHTML = '<div class="w-msg">The schematic could not load.</div>'; return; }
+    drawSchematic(v, hostEl, t, x.active).catch(noSchematic(hostEl));
+  });
+}
+// the lubricant superhub: its own site plan (superhub-ui.js), figures in tonnes
+const hubKpi = () => { const s = D.HUB && D.HUB.state; return s && s.ready && s.kpi && s.kpi.out ? s.kpi : null; };
+async function loadHubUI() { if (!HUBUI) HUBUI = await import('./superhub-ui.js?v=7'); return HUBUI; }
+function renderHub(v) {
+  const hostEl = v.el.querySelector('.w-hub'), K = hubKpi();
+  if (!K) { if (!v.roots.length) { hostEl.innerHTML = '<div class="w-msg">The superhub plan is still loading.</div>'; v.el.querySelector('.w-tfigs').innerHTML = ''; } return; }
+  v.el.querySelector('.w-tfigs').innerHTML = big('Output today', nf(K.out.today), 't', K.out.pct != null ? `${nf(K.out.pct * 100)}% of plan to now` : '') +
+    big('Dispatched', nf(K.disp.road + K.disp.rail + K.disp.sea), 't', `Sea ${nf(K.disp.sea)} · road ${nf(K.disp.road)}<br>Rail ${nf(K.disp.rail)}`) +
+    big('Blended today', nf(K.blend.t), 't', `${nf(K.blend.batches)} batches · ${nf(K.blend.inProcess)} blending`) +
+    big('Filling lines', nf(K.lines.running), `of ${nf(K.lines.of)}`, 'running now') +
+    big('Ships at berth', nf(K.berths.busy), '', `${nf(K.berths.anchorage)} at anchorage`);
+  if (!React || !ReactDOM) { hostEl.innerHTML = '<div class="w-msg">The site plan could not load.</div>'; return; }
+  loadHubUI().then(M => {
+    if (!v.el || !v.el.contains(hostEl)) return;
+    let r = v.roots[0]; if (!r) { hostEl.innerHTML = ''; r = { host: hostEl, root: ReactDOM.createRoot(hostEl) }; v.roots.push(r); }
+    const plan = M.sitePlan(React.createElement, D, { theme: THEME, gfx: GFX, mobile: false, tablet: false });
+    if (plan) r.root.render(plan);
+  }).catch(e => { console.error(e); hostEl.innerHTML = '<div class="w-msg">The site plan could not load.</div>'; });
 }
 
 // ── start ──

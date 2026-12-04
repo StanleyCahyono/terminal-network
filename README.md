@@ -37,7 +37,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `data.js`, `sim/` | The simulation, split by concern: `clock` (run clock, formatting, seeded randomness), `catalog` (products, terminals, tanks), `state` (transfers and stock), `records` (equipment, blending, quality, scheduling), `summary`, `engine` (generators and `tick()`), `ui` (icons, charts, live flow), `bays`, `forecast` (insights), `airports` and `history`. `data.js` re-exports the public API, so pages keep importing it. The modules import each other with a `?v=N` query for cache busting: after changing any of them, raise N in every `sim/*.js`, in `data.js` and in `app/sw.js` |
 | `bay3d.js` | 3D bay view: the truck gantry, the road-tanker unloading bays and the jetty of a live transfer |
 | `tank3d.js` | 3D tank view: one tank cut away, with the live level, roof, alarm marks, nozzles, flows and temperature layers |
-| `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and the busiest terminals |
+| `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and every terminal's schematic, busiest first |
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
 | `netmap-world.js` | The living layers of the network map: ships under way with trails, roads, fuel stations and road tankers, night shading and lights, rain and wind |
 | `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=2`), not through `data.js` |
@@ -243,15 +243,17 @@ The HUD carries the tank id, product, volume against capacity, level, temperatur
 
 ## Wall mode
 
-For a control-room TV. Open it from **Wall mode** in the user menu (beside Graphics and Activity log), or point the TV at `wall.html` (or `Terminal Network.dc.html#wall`); it uses the same sign-in as the console. It fills the screen and cycles on its own through five kinds of view:
+For a control-room TV. Open it from **Wall mode** in the user menu (beside Graphics and Activity log), or point the TV at `wall.html` (or `Terminal Network.dc.html#wall`); it uses the same sign-in as the console. It fills the screen and cycles on its own through these views:
 1. **The network:** the 3D network map, which visits the busiest terminal and pulls back.
 2. **Key figures:** network stock, flow coming in and going out, ships at berth, trucks loaded today, stock cover risks, and the lowest cover by terminal and product.
 3. **Ships:** every berth from 6 hours ago to 30 hours ahead.
-4. **The busiest terminals:** the schematics of the three busiest terminals, ranked by product moving in and out right now.
+4. **The terminals:** every terminal's schematic, one per view and busiest first (ranked by product moving in and out right now). Each is cropped to its drawing so it fills the screen beside a column of figures: tank farm fill, flow in and out, transfers moving and trucks today.
+5. **The aviation fuel terminals:** AFT Kualanamu, Soekarno-Hatta, Juanda and Ngurah Rai share one view, two by two, each with its name and four figures. It comes where the busiest of the four ranks.
+6. **The lubricant superhub:** its site plan with output, dispatch, blending, filling lines and ships at berth, last in the cycle.
 
-A strip at the bottom shows progress, and the clock gives WIB, WITA and WIT.
+A strip at the bottom shows progress (the terminal views as one numbered group), and the clock gives WIB, WITA and WIT. Only the view on screen and the next one are drawn; the others are let go until their turn.
 
-Keys: Space pauses or resumes, ← and → change view, F toggles full screen, Esc goes back to the console. Moving the mouse shows the same controls for a moment. `wall.html?dwell=30` holds every view for 30 seconds (the default is 15 to 20). Reduced motion swaps the crossfade for a cut and stops the map flying. Light graphics applies as in the console. The layout scales with the screen, so it reads the same at 1920 × 1080 and at 3840 × 2160.
+Keys: Space pauses or resumes, ← and → change view, F toggles full screen, Esc goes back to the console. Moving the mouse shows the same controls for a moment. `wall.html?dwell=30` holds every view for 30 seconds (the default is 15 to 20). Reduced motion swaps the crossfade for a cut, stops the map flying and stills the drawings. Light graphics applies as in the console. The layout scales with the screen, so it reads the same at 1920 × 1080 and at 3840 × 2160.
 
 ## Mobile app
 
