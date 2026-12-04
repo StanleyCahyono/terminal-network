@@ -78,13 +78,13 @@ function terms(t) {
   const k = t.superhub ? 'hub' : /Third-party/.test(t.kind) ? 'tps' : /Strategic/.test(t.kind) ? 'str' : /Aviation/.test(t.kind) ? 'avi' : 'fuel';
   const P = {
     // terminals charge one handling fee on every litre of throughput (in and out), in rupiah
-    fuel: { idrL: FEE_IDR_L, var: 0.56 },
-    avi: { idrL: FEE_IDR_L, var: 0.6 },
-    str: { idrL: FEE_IDR_L, var: 0.52 },
-    tps: { idrL: FEE_IDR_L, var: 0.54 },
+    fuel: { idrL: FEE_IDR_L, var: 0.5 },
+    avi: { idrL: FEE_IDR_L, var: 0.54 },
+    str: { idrL: FEE_IDR_L, var: 0.46 },
+    tps: { idrL: FEE_IDR_L, var: 0.48 },
     hub: { out: 58, in: 1.2, var: 6.5 }, // blending is charged differently: blending and filling tolls per kL out, plus handling in
   }[k];
-  return { ...P, kind: k, cap, fixed: (t.superhub ? 1600 + cap * 0.01 + 18000 : 850 + cap * 0.0036) };
+  return { ...P, kind: k, cap, fixed: (t.superhub ? 1600 + cap * 0.01 + 18000 : 420 + cap * 0.0018) };
 }
 // the superhub's bulk throughput history (its own simulation keeps only today), seeded per day
 function hubDay(t, d) {

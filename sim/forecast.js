@@ -14,9 +14,10 @@ export const DISPATCH = tr => ['Truck dispatch', 'Hydrant dispatch', 'Pipeline d
 export const RELEASE_LAG = 6 * 60; // received product is sellable about 6 h after the receipt completes (settling and laboratory release)
 export function coverProducts(t) { return [...new Set(t.tanks.filter(k => k.kind === 'product' || /FAME|HEFA/.test(k.code)).map(k => k.code))]; }
 // daily demand: a stable base for the product at this terminal (terminals plan to hold roughly 4 to 11 days), pulled toward what the outbound lines draw now
+const VOL_DEMAND = 0.44; // daily throughput per terminal, about half the earlier volumes
 export function demandDay(t, code) {
   const ks = t.tanks.filter(k => k.code === code && k.status !== 'Out of service'), held = ks.reduce((a, k) => a + Math.max(0, k.vol - k.heel), 0), nominal = ks.reduce((a, k) => a + k.nominal, 0);
-  const base = Math.max(held, nominal * 0.35) / (4 + seeded(`dem:${t.id}:${code}`)() * 7);
+  const base = Math.max(held, nominal * 0.35) / (4 + seeded(`dem:${t.id}:${code}`)() * 7) * VOL_DEMAND; // the live draw below already runs at the lower rates
   const now = TRANSFERS.filter(tr => tr.term === t.id && tr.code === code && DISPATCH(tr) && tr.state === 'In progress').reduce((a, tr) => a + (tr.flow || 0), 0) * 20;
   let d = now > 0 ? base * 0.6 + now * 0.4 : base;
   if (/FAME|HEFA/.test(code)) { // components are drawn by the blender
