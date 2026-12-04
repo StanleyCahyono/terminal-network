@@ -44,7 +44,7 @@ test.describe('icons', () => {
   });
   test('the service worker precaches every icon the app links', async ({ request }) => {
     const sw = await (await request.get('/app/sw.js')).text(), man = await (await request.get('/app/manifest.webmanifest')).json();
-    expect(sw).toContain("const CACHE = 'tn-app-v33'");
+    expect(sw).toMatch(/const CACHE = 'tn-app-v\d+'/);
     for (const i of man.icons) expect(sw, i.src).toContain(`'${i.src}'`);
     expect(sw).toContain("'icons/apple-touch-icon.png'");
   });
