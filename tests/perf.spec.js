@@ -31,7 +31,7 @@ test('performance model: every figure is finite', () => {
 test('stock value is the sum of volume times price, and the network is the sum of its terminals', () => {
   const r = inNode(`D.tick(); const out = [];
     for (const t of D.TERMINALS) { const v = P.stockValue(t); let s = 0;
-      for (const k of t.tanks) { const vol = Math.max(0, k.vol || 0); if (vol) s += vol * P.priceUsdKl(k.code); }
+      for (const k of t.tanks) { const vol = Math.max(0, k.vol || 0); if (vol) s += vol * P.priceUsdKl(k.code, P.today(t.tz)); }
       if (Math.abs(s - v.usd) > 1e-6 * Math.max(1, s)) out.push(t.id + ' ' + s + ' vs ' + v.usd);
       if (Math.abs(v.idr - v.usd * v.fx) > 1) out.push(t.id + ' idr'); }
     const M = P.moneyModel(30), net = D.TERMINALS.reduce((a, t) => a + P.stockValue(t).usd, 0);

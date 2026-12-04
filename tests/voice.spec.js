@@ -277,3 +277,43 @@ test('phone: the mic opens the voice sheet and a command navigates', async ({ pa
   await expect.poll(() => spoken(page)).toMatch(/Balongan can take about/);
   expect(errs).toEqual([]);
 });
+
+// Chrome fails every start with "phrases-not-supported" when phrase boosts are set outside on-device mode, and turning on
+// on-device mode can take a tab down. The mic must start plain, show it is starting at once, and give the button back
+// if the engine never starts.
+test('console: the mic starts without phrase boosts, shows it is starting, and recovers when the engine never starts', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, {}); await H.signIn(page);
+  await context.addInitScript(() => {
+    window.__log = [];
+    class Rec {
+      constructor() { this.phrases = []; window.__rec = this; }
+      start() { window.__log.push({ phrases: this.phrases.length, local: !!this.processLocally }); if (window.__never) return; setTimeout(() => { if (this.phrases.length) { this.onerror && this.onerror({ error: 'phrases-not-supported' }); this.onend && this.onend(); } else { this.on = true; this.onstart && this.onstart(); } }, 30); }
+      stop() { if (!this.on) return; this.on = false; setTimeout(() => this.onend && this.onend(), 0); }
+      abort() { window.__log.push('abort'); this.on = false; }
+    }
+    window.SpeechRecognition = Rec; window.webkitSpeechRecognition = Rec; window.SpeechRecognitionPhrase = class { constructor(p, b) { this.phrase = p; this.boost = b; } };
+  });
+  const err = H.errors(page);
+  await H.openConsole(page);
+  await page.click('[data-voice-btn]'); await page.waitForSelector('.tv-panel:not([hidden])');
+  await page.click('.tv-mic');
+  await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tv-status')).toContainText('Listening');
+  const log = await page.evaluate(() => window.__log);
+  expect(log[0]).toEqual({ phrases: 0, local: false });
+  await expect(page.locator('.tv-note')).toHaveText('');
+  // a second press stops it
+  await page.click('.tv-mic'); await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'false');
+  // an engine that never starts: pressed at once, then the button comes back with a one-line note
+  await page.evaluate(() => { window.__never = true; });
+  await page.click('.tv-mic');
+  await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tv-status')).toContainText('Starting the microphone');
+  await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'false', { timeout: 12000 });
+  await expect(page.locator('.tv-note')).toContainText('didn’t start');
+  // pressing during the start cancels it straight away
+  await page.click('.tv-mic'); await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('.tv-mic'); await expect(page.locator('.tv-mic')).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => window.__log.filter(x => x === 'abort').length)).toBeGreaterThanOrEqual(2);
+  expect(err).toEqual([]);
+});

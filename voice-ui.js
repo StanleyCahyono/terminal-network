@@ -2,7 +2,7 @@
 // (a small mic indicator and a large caption). Speech in: the browser's SpeechRecognition. Speech out: speechSynthesis.
 // Understanding and answers: voice.js, in the page. Every spoken question can also be typed and does exactly the same.
 //   const v = mountVoice({ surface, D, mods, act, theme, anchor })   v.open() v.close() v.toggle() v.listen() v.ask(text)
-import { interpret, speakable, sentences, buildLexicon, EXAMPLES } from './voice.js?v=1';
+import { interpret, speakable, sentences, buildLexicon } from './voice.js?v=1';
 
 const KEY = 'tnops:voice';
 export function loadPrefs() { const d = { speak: true, voice: '', wake: false }; try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return d; } }
@@ -116,16 +116,15 @@ function speaker() {
 }
 
 // ── speech in ─────────────────────────────────────────────────────────────
-// N-best alternatives (rescored against the domain in voice.js), phrase boosts where the browser supports them, on-device
-// recognition where it is available. Everything is feature-detected; a browser without recognition gets the typed box.
+// N-best alternatives, rescored against the domain in voice.js (names, products, tanks), do the domain biasing.
+// Chrome's phrase boosts are left off on purpose: outside on-device mode they fail every start with
+// "phrases-not-supported", and switching on on-device recognition can take the tab down on some builds.
 function recogniser(o) {
   const C = SR(); if (!C) return null;
-  const rec = new C();
+  let rec; try { rec = new C(); } catch (e) { return null; }
   rec.lang = o.lang || 'en-US'; rec.interimResults = true; rec.maxAlternatives = 6; rec.continuous = !!o.continuous;
-  try { if ('phrases' in rec && typeof window.SpeechRecognitionPhrase === 'function') rec.phrases = o.phrases.slice(0, 120).map(p => new window.SpeechRecognitionPhrase(p, 6)); } catch (e) { /* phrase boosts unsupported */ }
-  try { const G = window.SpeechGrammarList || window.webkitSpeechGrammarList; if (G) { const g = new G(); g.addFromString('#JSGF V1.0; grammar tn; public <name> = ' + o.phrases.slice(0, 200).map(p => p.replace(/[^a-z0-9 ]/gi, '')).filter(Boolean).join(' | ') + ' ;', 1); rec.grammars = g; } } catch (e) { /* grammars unsupported */ }
-  try { if (typeof C.available === 'function' && 'processLocally' in rec) C.available({ langs: [rec.lang], processLocally: true }).then(st => { if (st === 'available') rec.processLocally = true; }).catch(() => {}); } catch (e) { /* on-device recognition unsupported */ }
   rec.onstart = () => o.onStart && o.onStart();
+  rec.onaudiostart = () => o.onStart && o.onStart();
   rec.onspeechstart = () => o.onSpeech && o.onSpeech();
   rec.onresult = e => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -144,6 +143,7 @@ const ERR = {
   'network': 'Speech recognition couldn’t reach its service. Type your question instead.',
   'no-speech': 'I didn’t hear anything. Press the mic and try again.',
   'language-not-supported': 'Speech recognition doesn’t support English here. Type your question instead.',
+  'start': 'The microphone didn’t start. Press it again, or type your question.',
 };
 
 // the model file is fetched once per page; the conversation carries over when the phone sheet is closed and opened again
@@ -152,14 +152,13 @@ let MODEL_P = null; const CONV = {};
 export function mountVoice(o) {
   const surface = o.surface || 'console', D = o.D, prefs = loadPrefs(), tts = speaker(), sup = support();
   if (!document.getElementById('tv-css')) { const st = document.createElement('style'); st.id = 'tv-css'; st.textContent = VOICE_CSS; document.head.appendChild(st); }
-  let M = { surface }, model = null, lex = null, conv = CONV[surface] || {}, rec = null, listening = false, ptt = false, denied = false, open = false, view = 'main', last = null, keepOn = false, capT = 0, retryT = 0, lazyP = null;
+  let M = { surface }, model = null, lex = null, conv = CONV[surface] || {}, rec = null, listening = false, starting = false, startT = 0, gotFinal = false, ptt = false, denied = false, open = false, view = 'main', last = null, keepOn = false, capT = 0, retryT = 0, lazyP = null;
   // the trained model and the live modules load once, in the background; questions work before (keyword scorer)
   const ready = Promise.all([
     (MODEL_P = MODEL_P || fetch(new URL(o.modelUrl || 'voice-model.json', document.baseURI).href).then(r => r.ok ? r.json() : null).catch(() => null)),
     (o.mods ? o.mods().catch(() => ({})) : Promise.resolve({})),
   ]).then(([m, mods]) => { model = m; M = { ...M, ...mods, model }; lex = null; return M; });
   const getLex = () => { if (!lex) { try { lex = buildLexicon(D, M.W && M.W.voyages ? M.W.voyages().map(v => v.vessel) : []); } catch (e) { lex = buildLexicon(D); } } return lex; };
-  const phrases = () => { const L = getLex(), seen = new Set(), out = []; L.P.forEach(p => { if (p.tier === 1 && p.n.length > 2 && !seen.has(p.n)) { seen.add(p.n); out.push(p.n); } }); EXAMPLES.forEach(([, q]) => out.push(q.replace(/[?.,']/g, ''))); return out; };
 
   // ── DOM ──
   const root = document.createElement('div'); root.className = 'tv-panel'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Voice assistant'); root.hidden = true; root.dataset.surface = surface;
@@ -222,25 +221,30 @@ ${surface === 'wall' ? '<button type="button" class="tv-row" role="switch" data-
 
   // ── listening ──
   const setListening = on => {
-    listening = on; micB.setAttribute('aria-pressed', String(on)); micB.setAttribute('aria-label', on ? 'Stop listening' : 'Start listening'); idle();
+    listening = on; if (on) { starting = false; clearTimeout(startT); }
+    micB.setAttribute('aria-pressed', String(on || starting)); micB.setAttribute('aria-label', on ? 'Stop listening' : 'Start listening'); idle();
     if (ind) { ind.dataset.on = String(keepOn); ind.dataset.live = String(on); ind.querySelector('span').textContent = keepOn ? (prefs.wake ? 'Listening for “Hey Terminal”' : 'Mic on · press M to stop') : 'Mic off · press M'; }
     if (o.onListen) o.onListen(on);
   };
   const wakeOk = alts => !prefs.wake || alts.some(a => /^\s*(hey|ok|okay|halo|hi)\s+terminal\b/i.test(a.transcript || ''));
   const listen = () => {
-    if (!sup.rec || listening) return;
+    if (!sup.rec || listening || starting) return;
     tts.stop(); // barge-in: the mic stops the answer
-    rec = recogniser({ lang: 'en-US', continuous: surface === 'wall' && keepOn, phrases: phrases(),
-      onStart: () => setListening(true), onSpeech: () => tts.stop(),
+    gotFinal = false; setNote('');
+    const r = recogniser({ lang: 'en-US', continuous: surface === 'wall' && keepOn,
+      onStart: () => { if (rec === r && !listening) setListening(true); }, onSpeech: () => tts.stop(),
       onInterim: t => { heardEl.innerHTML = `<i>${esc(t)}</i>`; if (cap && t && (!prefs.wake || /terminal/i.test(t))) { cap.querySelector('.tv-cap-q').textContent = t; } },
-      onFinal: alts => { if (surface === 'wall' && !wakeOk(alts)) return; run(alts, false); },
-      onError: code => { if (code === 'aborted') return; if (code === 'not-allowed' || code === 'service-not-allowed') { denied = true; keepOn = false; } if (code === 'no-speech' && surface === 'wall') return; setNote(ERR[code] || 'Speech recognition stopped. Try again, or type your question.', code !== 'no-speech'); },
-      onEnd: () => { setListening(false); rec = null; if (surface === 'wall' && keepOn && !denied) setTimeout(() => { if (keepOn && !listening) listen(); }, 300); } });
-    if (!rec) return;
-    try { rec.start(); } catch (e) { setNote('Speech recognition could not start. Type your question instead.', true); rec = null; }
+      onFinal: alts => { if (surface === 'wall' && !wakeOk(alts)) return; gotFinal = true; run(alts, false); },
+      onError: code => { if (code === 'aborted') return; if (code === 'not-allowed' || code === 'service-not-allowed') { denied = true; keepOn = false; } if (code === 'no-speech' && surface === 'wall') return; setNote(ERR[code] || 'Speech recognition stopped. Press the mic to try again, or type your question.', code !== 'no-speech'); },
+      onEnd: () => { if (rec !== r) return; const was = listening; starting = false; if (was && !gotFinal && surface !== 'wall' && !note.textContent) setNote(ERR['no-speech']); clearTimeout(startT); rec = null; setListening(false); if (surface === 'wall' && keepOn && !denied) setTimeout(() => { if (keepOn && !listening && !starting) listen(); }, 300); } });
+    if (!r) { setNote(ERR.start, true); return; }
+    rec = r; starting = true; micB.setAttribute('aria-pressed', 'true'); setStatus('Starting the microphone…', 'Allow it if the browser asks');
+    // a start that never arrives (permission prompt ignored, engine stuck) gives the button back after a few seconds
+    clearTimeout(startT); startT = setTimeout(() => { if (starting && rec === r) { starting = false; try { r.abort(); } catch (e) { /* gone */ } rec = null; setListening(false); setNote(ERR.start, true); } }, 8000);
+    try { r.start(); } catch (e) { starting = false; clearTimeout(startT); rec = null; setListening(false); setNote(ERR.start, true); }
   };
-  const stopListening = () => { if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } } };
-  const toggleMic = () => { if (listening) { keepOn = false; stopListening(); } else listen(); };
+  const stopListening = () => { if (!rec) return; const r = rec; if (starting) { starting = false; clearTimeout(startT); rec = null; try { r.abort(); } catch (e) { /* already stopped */ } setListening(false); return; } try { r.stop(); } catch (e) { /* already stopped */ } };
+  const toggleMic = () => { if (listening || starting) { keepOn = false; stopListening(); } else listen(); };
 
   // ── panel ──
   const show = v => { view = v; setEl.hidden = v !== 'settings'; [heardEl, ans, chipsEl, form].forEach(el => { el.style.display = v === 'settings' ? 'none' : ''; }); if (v === 'settings') renderSet(); };
