@@ -84,7 +84,7 @@ function VoiceSheet({ app, settings }) {
   const ref = useRef(null);
   useEffect(() => {
     let v = null, dead = false;
-    import('../voice-ui.js?v=1').then(X => {
+    import('../voice-ui.js?v=2').then(X => {
       if (dead || !ref.current) return;
       v = X.mountVoice({ surface: 'app', D: app.D, container: ref.current, keys: false, modelUrl: '../voice-model.json',
         mods: () => Promise.all([import('../sim/world.js?v=2'), import('../insights.js?v=1')]).then(([W, I]) => ({ W, I })),
@@ -526,7 +526,7 @@ function Settings({ app }) {
 const VKEY = 'tnops:voice', vLoad = () => { try { return { speak: true, voice: '', wake: false, ...JSON.parse(localStorage.getItem(VKEY) || '{}') }; } catch (e) { return { speak: true, voice: '', wake: false }; } };
 function VoicePrefs({ app }) {
   const [p, setP] = useState(vLoad), [vs, setVs] = useState([]);
-  useEffect(() => { let off = false; import('../voice-ui.js?v=1').then(X => { const up = () => { if (!off) setVs(X.voices()); }; up(); try { window.speechSynthesis && window.speechSynthesis.addEventListener('voiceschanged', up); } catch (e) { /* no voices event */ } }).catch(() => {}); return () => { off = true; }; }, []);
+  useEffect(() => { let off = false; import('../voice-ui.js?v=2').then(X => { const up = () => { if (!off) setVs(X.voices()); }; up(); try { window.speechSynthesis && window.speechSynthesis.addEventListener('voiceschanged', up); } catch (e) { /* no voices event */ } }).catch(() => {}); return () => { off = true; }; }, []);
   const save = n => { setP(n); try { localStorage.setItem(VKEY, JSON.stringify(n)); } catch (e) { /* storage off */ } };
   const tts = typeof window !== 'undefined' && 'speechSynthesis' in window;
   return h(Section, { title: 'Voice', small: true, foot: tts ? 'The assistant answers on screen and, when this is on, out loud. Everything runs on this phone.' : 'This browser cannot speak, so answers appear on screen only.' }, h('div', { className: 'grp' },
