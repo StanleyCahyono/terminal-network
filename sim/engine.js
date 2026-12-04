@@ -7,6 +7,7 @@ import { TRANSFERS, derive, mark, srcsOf, stock } from './state.js?v=2';
 import { BLENDS, EXCEPTIONS, MAINT, SAMPLES, SCHEDULE, TRACE, activeWO, pumpCount, recipeFor, woNote } from './records.js?v=2';
 import { LOG } from './summary.js?v=2';
 // ── Live clock (simulation only; no equipment is controlled) ───────────
+const VOL = 0.52; // network throughput: trucks, hydrant and pipeline rates (fewer trucks an hour, same truck sizes)
 // The network runs in 5-minute slots. Product moves continuously; at every slot boundary new activity is
 // generated: vessels, truck loading, pipeline and hydrant runs, blends, lab results, releases and the odd
 // pump trip. Random draws are keyed to the run and the slot, so a reopened console replays the same story.
@@ -137,7 +138,7 @@ export function genTruck(t, s, r) {
   TRANSFERS.filter(x => x.term === t.id && x.active && x.node === 'gantry').forEach(x => (x.dst.match(/\d+(?:\s*[–-]\s*\d+)?/g) || []).forEach(g => { const [a, b] = g.split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) used.add(i); }));
   EXCEPTIONS.forEach(e => { const m = e.term === t.id && e.status !== 'Resolved' && /Gantry bay (\d+)/.exec(e.asset); if (m) used.add(+m[1]); });
   const k = pick(r, t.tanks.filter(x => x.kind === 'product' && free(t, x) && spare(x) >= 1500).sort((a, b) => spare(b) - spare(a)).slice(0, 4)); if (!k) return;
-  const truck = /^B/.test(k.code) ? 32 : t.truck <= 4 ? 16 : 24, flow0 = Math.max(20, Math.round(between(r, 80, 170) * (t.truckRate ?? 1))), n = flow0 > 135 ? 2 : 1;
+  const truck = /^B/.test(k.code) ? 32 : t.truck <= 4 ? 16 : 24, flow0 = Math.max(20, Math.round(between(r, 80, 170) * (t.truckRate ?? 1) * VOL)), n = flow0 > 70 ? 2 : 1;
   // any free bay (or pair of bays) along the shed, not always the first ones
   const starts = []; for (let i = 1; i + n - 1 <= t.truck; i++) { let ok = true; for (let j = i; j < i + n; j++) if (used.has(j)) ok = false; if (ok) starts.push(i); }
   const a = starts.length ? (t.busy ? starts[Math.floor(r() * starts.length)] : starts[0]) : 0;
@@ -148,12 +149,12 @@ export function genTruck(t, s, r) {
 export function genFeed(t, s, r, node) { // hydrant or outbound pipeline, run back to back, rotating across tanks
   const k = pick(r, t.tanks.filter(x => x.kind === 'product' && free(t, x) && spare(x) >= 600).sort((a, b) => spare(b) - spare(a)).slice(0, 3)); if (!k) return;
   const size = Math.min(1, t.tanks.reduce((a, x) => a + x.nominal, 0) / 30000); // small airport depots draw less
-  const flow0 = node === 'hydrant' ? Math.round(between(r, 150, 420) * size) : between(r, 280, 420);
+  const flow0 = Math.round((node === 'hydrant' ? between(r, 150, 420) * size : between(r, 280, 420)) * VOL);
   add({ id: trfId(t, s), term: t.id, type: node === 'hydrant' ? 'Hydrant dispatch' : 'Pipeline dispatch', code: k.code, src: k.id, dst: node === 'hydrant' ? 'Hydrant network' : t.pipeOut, node, pump: dutyPump(t, node === 'hydrant' ? 'P-01' : 'P-02'), planned: Math.min(Math.round(spare(k)), between(r, 800, 2500)), flow: flow0, flow0, start: s, state: 'In progress' });
 }
 export function genInflow(t, s, r, type, comp) { // pipeline or road receipt into the emptiest tank; comp: bio components by road
   const k = t.tanks.filter(x => (comp ? x.code === comp : x.kind === 'product') && free(t, x) && room(x) >= (comp ? 400 : Math.max(300, x.nominal * 0.25))).sort((a, b) => a.vol / a.nominal - b.vol / b.nominal)[0]; if (!k) return;
-  const flow0 = comp ? between(r, 150, 300) : between(r, 250, 450); // components unload from several road tankers at once
+  const flow0 = Math.round((comp ? between(r, 150, 300) : between(r, 250, 450)) * VOL); // components unload from several road tankers at once
   add({ id: trfId(t, s), term: t.id, type, code: k.code, src: type === 'Road receipt' ? 'Road tankers' : 'Pipeline', dst: k.id, planned: between(r, room(k) * 0.5, room(k) * 0.85), flow: flow0, flow0, start: s, state: 'In progress' });
 }
 export function genBlend(t, s, r, ev) {
