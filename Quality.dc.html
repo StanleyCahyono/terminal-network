@@ -208,7 +208,7 @@ class Component extends DCLogic {
     this.onKey = e => { if (e.key === 'Escape' && this.state.open) this.setState({ open: false }); };
   }
   componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey);
-    Promise.all([import(new URL('./sim/perf.js?v=2', document.baseURI).href), import(new URL('./perf-ui.js?v=2', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
+    Promise.all([import(new URL('./sim/perf.js?v=3', document.baseURI).href), import(new URL('./perf-ui.js?v=3', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
 
   componentDidUpdate() { this.observe(); this.applyFocus(); this.sheetFocus(); }
   // phone sheet: focus moves into the sheet when it opens and back to the selected sample when it closes

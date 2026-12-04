@@ -32,11 +32,49 @@ function cached(key, f) { const k = Math.floor(NOW); if (memoAt !== k) { memo.cl
 // ── 9. Money: market prices, FX, stock value, fees, costs and margin ──────
 const BBL = 6.28981; // litres per barrel / 1000 · kL per barrel inverse
 // market prices in US$ per barrel, MOPS-style (Singapore assessments); terminal-gate prices for blends and components
-const BASE_BBL = { R90: 78.5, R92: 81.0, R95: 85.2, R98: 89.6, B0: 88.4, B40: 110.6, J2: 92.3, J53: 101.8, FAME: 147.0, HOMC: 94.5, NAP: 71.8, HEFA: 289.0, JFC: 91.4 };
+// calibrated to Brent near US$92 a barrel (December 2026): gasoline cracks US$4–15, gasoil and jet about US$16–19, B40 = 60 % B0 + 40 % FAME
+const BASE_BBL = { R90: 95.5, R92: 98.0, R95: 102.5, R98: 107.0, B0: 108.0, B40: 116.8, J2: 111.0, J53: 113.5, FAME: 130.0, HOMC: 104.0, NAP: 74.0, HEFA: 295.0, JFC: 107.0 };
 const LUBE_KL = { G1: 820, G2: 985, G3: 1150, PAO: 3200, EST: 3650, PAG: 4200, WO: 1900 }; // base oils, US$ per kL
-export const FX_BASE = 16250; // IDR per US$
-// IDR per US$ on local day d (WIB)
-export function fxRate(d = today()) { return Math.round(FX_BASE * (1 + wave(d, 'fx', 0.014) + jitter(d, 'fxj', 0.0018))); }
+export const FX_BASE = 16250; // IDR per US$, used only until a live rate has been fetched
+// ── live rupiah rate: fetched in the browser (sources that allow cross-origin requests), kept for 6 hours ──
+// ECB reference rates by day (Frankfurter) give the history; the latest market rate comes from ExchangeRate-API,
+// with the jsDelivr currency feed as a fallback. Days with no fixing (weekends, holidays) use the last fixing before them.
+export const FX = { days: {}, latest: null, at: 0, asOf: null, src: null, state: 'idle' };
+const FX_KEY = 'tnops:fx', FX_TTL = 6 * 3600e3;
+const isoOf = d => new Date(noonOf(d) * 60e3 + BASE * 60e3).toISOString().slice(0, 10);
+try { const c = JSON.parse(localStorage.getItem(FX_KEY) || 'null'); if (c && c.latest > 1000) Object.assign(FX, c, { state: 'cached' }); } catch (e) {}
+export function fxRate(d = today()) {
+  if (FX.latest) {
+    if (d >= today()) return Math.round(FX.latest);
+    const iso = isoOf(d); let best = null;
+    for (const k in FX.days) if (k <= iso && (!best || k > best)) best = k;
+    if (best) return Math.round(FX.days[best]);
+    return Math.round(FX.latest * (1 + wave(d, 'fx', 0.014) - wave(today(), 'fx', 0.014))); // before the history starts
+  }
+  return Math.round(FX_BASE * (1 + wave(d, 'fx', 0.014) + jitter(d, 'fxj', 0.0018)));
+}
+const getJson = async (u, ms = 8000) => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(k); } };
+export async function loadLiveFx(force = false) {
+  if (typeof fetch !== 'function' || typeof document === 'undefined') return FX;
+  if (!force && FX.latest && Date.now() - FX.at < FX_TTL) return FX;
+  FX.state = 'loading';
+  const from = isoOf(today() - 200), next = { days: {}, latest: null, asOf: null, src: null };
+  try { const j = await getJson(`https://api.frankfurter.dev/v1/${from}..?base=USD&symbols=IDR`); for (const k in j.rates || {}) if (j.rates[k].IDR > 1000) next.days[k] = j.rates[k].IDR; } catch (e) {}
+  try { const j = await getJson('https://open.er-api.com/v6/latest/USD'); if (j.rates && j.rates.IDR > 1000) { next.latest = j.rates.IDR; next.asOf = j.time_last_update_unix * 1000; next.src = 'ExchangeRate-API'; } } catch (e) {}
+  if (!next.latest) try { const j = await getJson('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json'); if (j.usd && j.usd.idr > 1000) { next.latest = j.usd.idr; next.asOf = Date.parse(j.date + 'T00:00:00Z'); next.src = 'jsDelivr currency feed'; } } catch (e) {}
+  const ks = Object.keys(next.days).sort();
+  if (!next.latest && ks.length) { next.latest = next.days[ks[ks.length - 1]]; next.asOf = Date.parse(ks[ks.length - 1] + 'T16:00:00Z'); next.src = 'European Central Bank'; }
+  if (next.latest) { Object.assign(FX, next, { at: Date.now(), state: 'live' }); memo.clear(); try { localStorage.setItem(FX_KEY, JSON.stringify({ days: FX.days, latest: FX.latest, at: FX.at, asOf: FX.asOf, src: FX.src })); } catch (e) {} }
+  else FX.state = FX.latest ? 'cached' : 'offline';
+  return FX;
+}
+// a short line for the screens: where today's rate comes from
+export function fxSource() {
+  if (!FX.latest) return 'reference rate';
+  const t = FX.asOf ? new Date(FX.asOf) : null, when = t ? t.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB' : '';
+  return `${FX.src}${when ? ', ' + when : ''}`;
+}
+if (typeof document !== 'undefined') { loadLiveFx(); setInterval(() => loadLiveFx(), 30 * 60e3); }
 // the crude-driven move every fuel price shares, plus a smaller product crack of its own
 const crude = d => wave(d, 'crude', 0.075) + jitter(d, 'crudej', 0.008);
 export function priceUsdBbl(code, d = today()) {
@@ -224,7 +262,7 @@ export function equipmentModel(ids = null) {
 }
 
 // ── 11. Energy and emissions ──────────────────────────────────────────────
-// grid emission factors (kg CO₂e per kWh, PLN systems, simulated round figures) and gas-fired steam for heating
+// grid emission factors (kg CO₂e per kWh, PLN systems, round figures) and gas-fired steam for heating
 const GRID = { JAMALI: 0.87, SUM: 0.80, SUL: 0.62, PAP: 0.71 };
 const gridOf = t => t.lon > 130 ? 'PAP' : t.lon > 117 ? 'SUL' : t.lat > -5.5 && t.lon < 106 ? 'SUM' : 'JAMALI';
 export const EF_HEAT = 0.23; // kg CO₂e per kWh of steam (natural gas at 88 % boiler efficiency)
@@ -239,7 +277,7 @@ export function energyHistory(t, days = 30) {
       let pumps, lighting, heating, other;
       if (t.superhub) {
         // the superhub runs from its own utilities: power for the filling lines, warehouse and pumps, steam for heated tanks and blending
-        const mw = r.day === t0 && U ? U.power.mw : 12.2 + rr() * 2.6, steam = r.day === t0 && U ? U.steam.demand : 13 + rr() * 4.5, elec = mw * 1000 * 24;
+        const mw = r.day === t0 && U ? U.power.mw : 4.3 + rr() * 1.2, steam = r.day === t0 && U ? U.steam.demand : 4.6 + rr() * 1.8, elec = mw * 1000 * 24;
         pumps = elec * 0.17; lighting = elec * 0.06; other = elec - pumps - lighting; heating = steam * 0.72 * 1000 * 24;
       } else {
         pumps = thr * spec * (0.92 + rr() * 0.16) + (hasVru ? 75 * (14 + rr() * 6) : 0);

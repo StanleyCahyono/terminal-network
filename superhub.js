@@ -715,7 +715,7 @@ export function createSuperhub(api) {
     iso: { cap: 250, occ: 0, byCat: { EC: 0, ED: 0, FO: 0, IF: 0, ER: 0, RP: 0 }, slots: new Int32Array(250).fill(-1), heatCap: 30, heatUsed: 0, wash: ['TW-1', 'TW-2', 'TW-3', 'TW-4'].map(id => ({ id, iso: null, until: null })), orders: [], divert: 0, fillsToday: 0, dischToday: 0 },
     isoCranes: ISO_CRANES.map(c => ({ ...c, state: 'Free', iso: null, op: null, step: null, since: REF, until: null, movesToday: 0, fault: null, pm: null })),
     rail: { tracks: TRACKS.map(x => ({ ...x, train: null })), cranes: RMGS.map(id => ({ id, state: 'Idle', train: null, movesHour: 0, movesToday: 0, fault: null })), icy: { cap: 900, dryEmpty: 0, full: { JKT: 0, SUB: 0, FDR: 0 }, fullT: { JKT: 0, SUB: 0, FDR: 0 }, isoRail: 0, isoSea: 0, teu: 0 }, movesToday: 0, movesHour: 0 },
-    utilities: { steam: { demand: 0, cap: 30, boilers: [{ id: 'BLR-1', state: 'Running', load: 0 }, { id: 'BLR-2', state: 'Running', load: 0 }, { id: 'BLR-3', state: 'Standby', load: 0 }] }, power: { mw: 0, source: 'PLN grid', gens: 0 }, n2: { nm3h: 0, ln2Days: 9 }, air: { bar: 7.5 }, thermal: { mw: 0 }, events: [] },
+    utilities: { steam: { demand: 0, cap: 18, boilers: [{ id: 'BLR-1', state: 'Running', load: 0 }, { id: 'BLR-2', state: 'Running', load: 0 }, { id: 'BLR-3', state: 'Standby', load: 0 }] }, power: { mw: 0, source: 'PLN grid', gens: 0 }, n2: { nm3h: 0, ln2Days: 9 }, air: { bar: 7.5 }, thermal: { mw: 0 }, events: [] },
     kpi: {}, today: null, hist: {},
   };
   const TR_BY_ID = {};
@@ -2050,10 +2050,10 @@ export function createSuperhub(api) {
     if (r() < 2 * 5 / (700 * 60)) { const b = B.find(x => x.state === 'Running'); const sb = B.find(x => x.state === 'Standby'); if (b) { b.state = 'Trip'; b.fault = { until: s + Math.round(U(r, 120, 360)) }; const e = alarm(s, 'attention', 'Utilities', b.id, `Boiler ${b.id} trip — standby boiler starting`, sb ? `${sb.id} on line in about 45 min` : 'No standby boiler', 'Utilities operator'); if (sb) later(s + 45, at => { sb.state = 'Running'; clear(e, at, 'Utilities operator', `${sb.id} on line.`); }); } }
     let heatedTanks = 0; for (const k of T.tanks) if (k.heated) heatedTanks++;
     const sbbHeat = S.blenders.filter(b => b.batch && /Heating|Charging/.test(b.step || '')).length;
-    U_.steam.demand = +(4.2 + heatedTanks * .09 + sbbHeat * .8 + S.iso.heatUsed * .06 + (S.night || S.weather.state !== 'Clear' ? 1.8 : 0)).toFixed(1);
-    const running = B.filter(b => b.state === 'Running').length; U_.steam.cap = running * 10; B.forEach(b => { b.load = b.state === 'Running' ? +(U_.steam.demand / Math.max(1, running)).toFixed(1) : 0; });
+    U_.steam.demand = +(1.6 + heatedTanks * .035 + sbbHeat * .35 + S.iso.heatUsed * .03 + (S.night || S.weather.state !== 'Clear' ? .7 : 0)).toFixed(1); // t/h: tropical site, only heavy grades and blending need heat
+    const running = B.filter(b => b.state === 'Running').length; U_.steam.cap = running * 6; B.forEach(b => { b.load = b.state === 'Running' ? +(U_.steam.demand / Math.max(1, running)).toFixed(1) : 0; });
     const runL = S.lines.filter(l => l.state === 'Running').length, runB = S.blenders.filter(b => b.batch).length;
-    U_.power.mw = +(3.2 + runL * .14 + runB * .22 + S.blow.filter(m => m.state === 'Running').length * .2 + .6 + S.rail.cranes.filter(c => c.state === 'Working').length * .4 + S.isoCranes.filter(c => c.iso).length * .06 + .3).toFixed(1);
+    U_.power.mw = +(1.5 + runL * .06 + runB * .09 + S.blow.filter(m => m.state === 'Running').length * .09 + .25 + S.rail.cranes.filter(c => c.state === 'Working').length * .18 + S.isoCranes.filter(c => c.iso).length * .03 + .15).toFixed(1); // MW: about 45 kWh per kL blended and filled
     U_.power.source = S.gridDown ? 'Gensets GEN-1..4' : 'PLN grid · 150/20 kV'; U_.power.gens = S.gridDown ? 4 : 0;
     U_.n2.nm3h = Math.round(280 + runB * 8 + T.tanks.filter(k => k.state === 'Receiving').length * 15);
     U_.thermal.mw = +(1.2 + S.grease.units.filter(u => u.kind !== 'Finishing kettle' && u.batch).length * .45).toFixed(1);

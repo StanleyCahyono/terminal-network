@@ -90,6 +90,16 @@ test.describe('console', () => {
     expect(errs).toEqual([]);
   });
 
+  test('the rupiah rate is fetched live and shown with its source', async ({ page, context }) => {
+    const errs = H.errors(page);
+    await context.route(/api\.frankfurter\.dev/, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ base: 'USD', rates: { '2026-11-20': { IDR: 16611 }, '2026-11-27': { IDR: 16642 } } }) }));
+    await context.route(/open\.er-api\.com/, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ result: 'success', time_last_update_unix: 1796342400, rates: { IDR: 16789.5 } }) }));
+    await H.shell(context, { screen: 'performance', scope: 'network' });
+    await H.openConsole(page);
+    await expect(page.getByText(/16,790 rupiah per US\$ \(ExchangeRate-API/)).toBeVisible({ timeout: 20000 });
+    expect(errs).toEqual([]);
+  });
+
   test('the shell scope filters Performance to one terminal', async ({ page, context }) => {
     const errs = H.errors(page);
     await H.shell(context, { screen: 'performance', scope: 'network' });
