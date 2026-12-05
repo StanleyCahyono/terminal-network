@@ -173,7 +173,6 @@ const ICON = {
   pause: '<path d="M8.5 5v14M15.5 5v14"/>', play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke-linejoin="round"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   exit: '<path d="M6 6l12 12M18 6L6 18"/>',
-  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
 };
 const qname = t => { const [w, ...rest] = shortName(t).split(' '); return rest.length ? `${esc(w)} <span>${esc(rest.join(' '))}</span>` : esc(w); }; // AFT / Soekarno-Hatta: breaks at the space, never the hyphen
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -192,7 +191,6 @@ function build() {
       <button data-a="prev" aria-label="Previous view" title="Previous view (←)">${svg('prev')}</button>
       <button data-a="pause" aria-label="Pause" title="Pause (Space)">${svg('pause')}</button>
       <button data-a="next" aria-label="Next view" title="Next view (→)">${svg('next')}</button><hr>
-      <button data-a="mic" aria-label="Voice: microphone on or off" aria-pressed="false" title="Voice (M) · hold for settings">${svg('mic')}</button>
       <button data-a="full" aria-label="Full screen" title="Full screen (F)">${svg('full')}</button>
       <button data-a="exit" aria-label="Exit wall mode" title="Back to the console (Esc)">${svg('exit')}</button>
     </div>`;
@@ -208,8 +206,7 @@ function build() {
   if (hub) view('hub', 'hub', `${hub.name} site plan`, '<div class="w-hub"></div><div class="w-tfigs"></div>', { id: hub.id, dwell: 15, label: shortName(hub), render: renderHub });
   ['map', 'figures', 'ships'].forEach(k => mount(V[k]));
   order();
-  el.querySelector('.w-ctl').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; ({ prev: () => go(cur - 1), next: () => go(cur + 1), pause: () => setPaused(!paused), full: toggleFull, exit, mic: () => voiceMic() })[b.dataset.a](); wake(); });
-  el.querySelector('[data-a="mic"]').addEventListener('contextmenu', e => { e.preventDefault(); if (VOICE) VOICE.settings(); });
+  el.querySelector('.w-ctl').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; ({ prev: () => go(cur - 1), next: () => go(cur + 1), pause: () => setPaused(!paused), full: toggleFull, exit })[b.dataset.a](); wake(); });
   window.addEventListener('keydown', onKey);
   ['mousemove', 'pointerdown', 'touchstart'].forEach(t => window.addEventListener(t, wake, { passive: true }));
   el.addEventListener('focusin', wake);
@@ -466,43 +463,10 @@ function renderHub(v) {
   }).catch(e => { console.error(e); hostEl.innerHTML = '<div class="w-msg">The site plan could not load.</div>'; });
 }
 
-// ── voice (voice-ui.js): off until M is pressed; answers show as a large caption for a few seconds and are spoken; a
-// question about a terminal brings up its view, the brief flies the map through the terminals it names, and next, back,
-// pause and resume drive the cycle. With the wake phrase on, only questions that start “Hey Terminal” are answered.
-let VOICE = null, VTOUR = 0, VHOLD = 0;
-const jumpTo = key => { const i = SLIDES.findIndex(s => s.key === key); if (i < 0) return false; if (i !== cur) go(i); return true; };
-const viewFor = id => { const t = D.term(id); return !t ? null : t.superhub ? 'hub' : isAFT(t) ? 'aft' : 't:' + id; };
-const hold = () => { setPaused(true); clearTimeout(VHOLD); VHOLD = setTimeout(() => { if (paused) setPaused(false); }, 60000); }; // a voice jump holds the view for a minute, then the cycle carries on
-function voiceTour(ids) {
-  clearTimeout(VTOUR); if (!jumpTo('map')) return; hold(); let k = 0;
-  const nx = () => { if (!MAP || SLIDES[cur] !== V.map) return; if (k >= ids.length) { MAP.update({ selected: null }); MAP.flyTo(null, reduced() ? 0 : 1800); return; } const id = ids[k++]; MAP.update({ selected: id }); MAP.flyTo(id, reduced() ? 0 : 2000); VTOUR = setTimeout(nx, 5200); };
-  VTOUR = setTimeout(nx, 900);
-}
-function voiceAct(a, r) {
-  if (a.type === 'wall') { if (a.cmd === 'next') go(cur + 1); else if (a.cmd === 'prev') go(cur - 1); else if (a.cmd === 'pause') setPaused(true); else if (a.cmd === 'resume') { clearTimeout(VHOLD); setPaused(false); } else if (a.cmd === 'view' && a.view && jumpTo(a.view)) hold(); return; }
-  if (a.type === 'tour') { if (a.terms && a.terms.length) voiceTour(a.terms); return; }
-  if (a.type === 'ship' || (a.type === 'open' && a.screen === 'schedule')) { if (jumpTo('ships')) hold(); return; }
-  if (a.type === 'open' && (a.screen === 'network' || a.screen === 'insights' || a.screen === 'stations')) { if (jumpTo('map')) hold(); return; }
-  if ((a.type === 'open' && a.screen === 'terminal') || a.type === 'tank3d') { const k = viewFor(a.term); if (k && jumpTo(k)) hold(); }
-  void r;
-}
-function voiceAnswer(r) { // a question about one terminal brings up its view (the brief tours instead)
-  if (!r || r.intent === 'brief' || (r.actions || []).length || !r.tour || !r.tour.length) return;
-  const k = r.tour.length === 1 ? viewFor(r.tour[0]) : null; if (k && jumpTo(k)) hold(); else if (r.tour.length > 1) voiceTour(r.tour);
-}
-function voiceMic() { if (!VOICE) return; window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); }
-function voiceSetup() {
-  import('./voice-ui.js?v=3').then(X => {
-    VOICE = X.mountVoice({ surface: 'wall', D, theme: () => THEME, act: voiceAct, onAnswer: voiceAnswer,
-      mods: () => Promise.all([import('./sim/world.js?v=2'), import('./insights.js?v=1')]).then(([W, I]) => ({ W, I })), lazyMods: () => import('./sim/perf.js?v=3').then(P => ({ P })),
-      onListen: () => { const b = el.querySelector('[data-a="mic"]'); if (b) b.setAttribute('aria-pressed', String(!!(VOICE && VOICE.listening))); } });
-  }).catch(e => console.error(e));
-}
-
 // ── start ──
 A.ready.then(() => {
   if (!A.session()) { location.replace(A.loginUrl()); return; }
-  D.tick(); build(); renderClock(); setPaused(false); voiceSetup();
+  D.tick(); build(); renderClock(); setPaused(false);
   const boot = document.getElementById('wall-boot'); if (boot) boot.remove();
   go(0);
   setInterval(step, 200); setInterval(live, 3000);
