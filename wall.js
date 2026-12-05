@@ -492,7 +492,7 @@ function voiceAnswer(r) { // a question about one terminal brings up its view (t
 }
 function voiceMic() { if (!VOICE) return; window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); }
 function voiceSetup() {
-  import('./voice-ui.js?v=2').then(X => {
+  import('./voice-ui.js?v=3').then(X => {
     VOICE = X.mountVoice({ surface: 'wall', D, theme: () => THEME, act: voiceAct, onAnswer: voiceAnswer,
       mods: () => Promise.all([import('./sim/world.js?v=2'), import('./insights.js?v=1')]).then(([W, I]) => ({ W, I })), lazyMods: () => import('./sim/perf.js?v=3').then(P => ({ P })),
       onListen: () => { const b = el.querySelector('[data-a="mic"]'); if (b) b.setAttribute('aria-pressed', String(!!(VOICE && VOICE.listening))); } });

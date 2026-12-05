@@ -15,12 +15,13 @@ const CONTRACT = [[/\bwhat's\b/g, 'what is'], [/\bhow's\b/g, 'how is'], [/\bwher
   [/\blet's\b/g, 'let us'], [/\bwhat're\b/g, 'what are'], [/\b(\w+)n't\b/g, '$1 not'], [/\bi'm\b/g, 'i am'], [/\b(\w+)'re\b/g, '$1 are'], [/\b(\w+)'ll\b/g, '$1 will'], [/\b(\w+)'ve\b/g, '$1 have'], [/\b(\w+)'d\b/g, '$1 would']];
 // words a speech engine hears for the domain's own: applied after number words, before matching
 const FIXES = [
-  [/\b(?:b|be|bee|bea|b\.)\s*(?:40|forty|for tea|for t|4 0|fourty)\b/g, 'b40'], [/\b(?:b|be|bee)\s*(?:0|zero|nought|oh|o)\b/g, 'b0'], [/\bb\s?100\b/g, 'b100'],
-  [/\b(?:ron|rons|ronn|rhon|rom|wrong|run|are|r|iron)\s*(90|92|95|98)\b/g, 'ron $1'], [/\br(90|92|95|98)\b/g, 'ron $1'], [/\boctane\s*(90|92|95|98)\b/g, 'ron $1'], [/\b(90|92|95|98)\s*octane\b/g, 'ron $1'],
+  [/\b(?:b|be|bee|bea|b\.|bead|beat)\s*(?:40|forty|for tea|for t|4 0|fourty|fort|forties|4 zero|four zero|four oh)\b/g, 'b40'], [/\bb4 ?0\b/g, 'b40'], [/\b(?:b|be|bee)\s*(?:0|zero|nought|oh|o)\b/g, 'b0'], [/\bb\s?100\b/g, 'b100'],
+  [/\br o n\b/g, 'ron'], [/\b(?:ron|rons|ronn|rhon|rom|wrong|run|are|r|iron|aaron|rhone|roan|ran|rome|ronnie)\s*(90|92|95|98)\b/g, 'ron $1'], [/\bron (9) (0|2|5|8)\b/g, 'ron $1$2'], [/\br(90|92|95|98)\b/g, 'ron $1'], [/\boctane\s*(90|92|95|98)\b/g, 'ron $1'], [/\b(90|92|95|98)\s*octane\b/g, 'ron $1'],
   [/\bjet a\s?1\b/g, 'jet a1'], [/\bjet a one\b/g, 'jet a1'], [/\bco 2 e\b|\bco2 e\b|\bco2e\b|\bc o 2\b|\bco2\b|\bcarbon dioxide\b/g, 'co2'],
   [/\bk ?l\b(?! ?h)/g, 'kilolitres'], [/\bkiloliters?\b|\bkilolitres?\b|\bkilo litres?\b|\bkilo liters?\b/g, 'kilolitres'], [/\bper ?cent\b/g, 'percent'],
   [/\b(?:thank|thanks|tang|tanc)\s+(\d{1,2})\b/g, 'tank $1'], [/\b(?:tanks?|tank number|t)\s*(?:#|no\.?|number)?\s*(\d{1,2})\b/g, (m, n) => 'tank ' + (+n)], [/\b(?:tank|tanks)\s+(?:to|too)\b/g, 'tank 2'], [/\b(?:tank|tanks)\s+for\b/g, 'tank 4'], [/\btank won\b/g, 'tank 1'],
   [/\btank tank\b/g, 'tank'], [/\b3 ?d\b|\bthree d\b/g, '3d'],
+  [/\b(much|does|of|the|any|price of) after (?=(is|at|in|run|runs|stock|cover|price|left|do|does|have)\b)/g, '$1 avtur '], [/\bhow much (effort|heifer|heva|hever|have a)\b(?= (is|at|in|do|does)\b)/g, 'how much hefa'],
   [/^ ?(?:hey|hi|ok|okay|halo|hello|yo) terminal\b/g, ' '],
 ];
 function numberWords(toks) { // "ninety two" → 92, "two hundred and fifty" → 250, "three point five" → 3.5; "two three" stays two numbers
@@ -99,13 +100,66 @@ const TERM_ALIASES = {
   BLG: ['balongan', 'indramayu'], VPK: ['vopak', 'vopak jakarta', 'tanjung priok', 'priok', 'vopak terminal'],
   MLB: ['maiza', 'maiza lubrika', 'lube plant', 'lubricant plant', 'superhub', 'super hub', 'the superhub', 'lubricant superhub', 'kendal', 'lube hub', 'lubrika'],
 };
-// misheard forms collected from speech engines (the phonetic matcher catches most others)
+// misheard forms: what English speech engines (the browser's and Whisper) write for each name, by hand: phonetic
+// neighbours, split and merged words and English look-alikes. Generated variants (syllable splits, spelling swaps) are
+// added to these in buildLexicon, and the phonetic matcher catches most of the rest.
 const HEARD = {
-  CGK: ['suck arnold hatter', 'sukarno hatter', 'soekarno hatter', 'so karno hatta', 'sue karno hatta', 'sukarnohatta', 'soekarnohatta', 'suekarno hata', 'soccer no hatta'],
-  BLG: ['bally ongan', 'ballon gun', 'balloon gun', 'bal ongan', 'baloongan', 'ballongan'], DPS: ['new rah rye', 'ngura rai', 'nurah rai', 'ngurai rai', 'gurah rai'],
-  KNO: ['koala namu', 'kuala noo', 'quala namu'], UPG: ['mac assar', 'makaser'], BOY: ['boy oh lolly', 'boyo lolly', 'boy lolly', 'boyolally'], PLJ: ['palem bang', 'palm bang'],
-  SMB: ['pulau sambo', 'pulo sambu', 'sambo'], BIK: ['bee ak', 'biac'], PNJ: ['pan jang', 'panjan'], MLB: ['maser lubrika', 'maiza lubricant', 'my za', 'meiza'], JUA: ['wanda', 'juan da'],
+  CGK: ['suck arnold hatter', 'sukarno hatter', 'soekarno hatter', 'so karno hatta', 'sue karno hatta', 'sukarnohatta', 'soekarnohatta', 'suekarno hata', 'soccer no hatta', 'sukarno hata', 'soekarno hata',
+    'sukarno hotter', 'soekarno hotter', 'sue carno hatta', 'so carno hatta', 'sucarno hatta', 'sukarno hutta', 'sukarno harta', 'soekarno harta', 'sukarno', 'sukarno airport', 'sue karno', 'soccer no hata', 'suck are no hatta'],
+  BLG: ['bally ongan', 'ballon gun', 'balloon gun', 'bal ongan', 'baloongan', 'ballongan', 'balloon gan', 'balon gun', 'balong an', 'belong an', 'belongan', 'bellongan', 'belong gun', 'balloon gone', 'balloon again',
+    'bal longan', 'baloon gan', 'barlongan', 'balon gan', 'blongan', 'ba longan', 'balloon go', 'palongan', 'palomgan', 'balomgan', 'belonging', 'balanggan'],
+  DPS: ['new rah rye', 'ngura rai', 'nurah rai', 'ngurai rai', 'gurah rai', 'ngurah rye', 'gura rai', 'nura rai', 'ngura ray', 'new ra rai', 'new rah rai', 'gura rye', 'nooraj rai'],
+  KNO: ['koala namu', 'kuala noo', 'quala namu', 'kuala namoo', 'koala name you', 'koala namoo', 'kwala namu', 'kuala na mu', 'qualanamu', 'koalanamu', 'kuala nemu', 'koala new', 'koala nam you', 'kuala namu airport',
+    'koala gnamu', 'qual a namu', 'kuala name you', 'koala namo', 'kuala namo'],
+  UPG: ['mac assar', 'makaser', 'make a sir', 'make a sar', 'make assar', 'mac a sir', 'mac a sar', 'macasar', 'makka sar', 'maka sar', 'mak assar', 'my cassar', 'mccasar', 'macassa', 'mukassar', 'make us are',
+    'make a star', 'makassa', 'makasser', 'mccassar'],
+  BOY: ['boy oh lolly', 'boyo lolly', 'boy lolly', 'boyolally', 'boy ola lee', 'boyo lali', 'boy o lally', 'boyolalli', 'boy a lolly', 'boy olly', 'boil alley', 'boyolaly', 'bo yo lali', 'boy o lali',
+    'boy holy', 'boyo lally', 'boy lali', 'boil ali', 'boy allie'],
+  PLJ: ['palem bang', 'palm bang', 'palembank', 'palemban', 'pa lembang', 'pallam bang', 'pal and bang', 'pelembang'],
+  SMB: ['pulau sambo', 'pulo sambu', 'sambo', 'polo sambu', 'pull out sambu', 'pula sambu', 'pulau some boo', 'pulau sam boo', 'paula sambu', 'pool out sambu', 'pulao sambu', 'pull ow sambu', 'pulau samba',
+    'pulo sambo', 'polo sambo', 'pull out some boo', 'pulau sambu island', 'pulau sumbu'],
+  BIK: ['bee ak', 'biac', 'biack', 'bee yak', 'bee ack', 'be yak', 'biyak', 'beyak', 'bi ak', 'bee ach', 'bia k', 'bee a k', 'viac', 'viak', 'bioch', 'biok', 'byak', 'beak'],
+  PNJ: ['pan jang', 'panjan', 'pan young', 'pan jung', 'panjung', 'pan yang', 'pan jan', 'panjing', 'punjang', 'pan jeng', 'pang jang'],
+  PLM: ['plum pang', 'plump ang', 'plumpung', 'plum pan', 'pull them pang', 'pulm pang', 'plom pang', 'plumpong', 'plump hang', 'plum bang', 'plum pong', 'blum pang'],
+  SBY: ['sura baya', 'sir a buyer', 'sir about ya', 'sir about yeah', 'sura buyer', 'surah baya', 'sora baya', 'so rabaya', 'sue rabaya', 'surabia', 'surabaja', 'soerabaja', 'soerabaya', 'sura by a', 'sir a by a',
+    'sura bayer', 'surra baya', 'sir a baya', 'sure a buyer', 'sir rabaya'],
+  MLB: ['maser lubrika', 'maiza lubricant', 'my za', 'meiza', 'maiza lubrica', 'maisa lubrika', 'my sa lubrika', 'mesa lubrika', 'maiza lub rika', 'maize a lubrika', 'mice a lubrika', 'maya za', 'meiza lubrika'],
+  JUA: ['wanda', 'juan da', 'juwanda', 'jew anda', 'hwanda', 'juan dah'],
+  VPK: ['vo pack', 'vowpack', 'fopak', 'vote pack', 'vopack', 'vo pak', 'foe pack', 'vo pac'],
 };
+// products: the same for codes and brand names (tier-2 phrases; the spoken number forms are in FIXES)
+const PROD_HEARD = {
+  J2: ['a fur', 'av tour', 'av tur', 'af tour', 'of tour', 'afture', 'avture', 'aftur', 'avtour', 'abtur', 'avatar', 'av two', 'jet a one', 'jet a 1'],
+  HEFA: ['heifer', 'hefer', 'hey fa', 'hey far', 'heffa', 'he fa', 'hayfa', 'haifa', 'h e f a', 'hey for', 'heva', 'hever', 'heffer', 'effa', 'hefer s'],
+  FAME: ['f a m e', 'faim', 'fayme', 'b 100'],
+  R92: ['pert a max', 'pertamacs', 'perta max', 'pertamex', 'pertermax', 'pert to max', 'pertamaks', 'pertemax', 'party max', 'pert max'],
+  R90: ['perta lite', 'pertalight', 'pert a light', 'party light', 'pertelite', 'perta light'],
+  R98: ['pert a max turbo', 'party max turbo', 'pertamex turbo'],
+  B40: ['bio sola', 'biosola'],
+  B0: ['dex light', 'dexlight', 'decks light'],
+};
+// spelling swaps for generated variants: how an English engine often writes each sound
+const SWAPS = [[/oe/g, 'u'], [/u/g, 'oe'], [/k/g, 'c'], [/c/g, 'k'], [/ss/g, 's'], [/([^s])s([aeiou])/g, '$1ss$2'], [/ng$/g, 'n'], [/j/g, 'y'], [/y/g, 'j'], [/au/g, 'ow'], [/a$/g, 'er'], [/u$/g, 'oo'], [/^b/g, 'p'], [/^p/g, 'b'], [/^v/g, 'f']];
+// "surabaya" → "su rabaya", "sura baya", "suraba ya": a name split where an engine hears two words (before a consonant
+// that starts a syllable; "ng" stays together)
+export function splits(w) {
+  const out = [];
+  for (let i = 2; i < w.length - 1; i++) { if (/[aeiou]/.test(w[i]) || !/[aeiou]/.test(w[i + 1]) || (w[i] === 'g' && w[i - 1] === 'n')) continue; const a = w.slice(0, i), b = w.slice(i); if (a.length >= 2 && b.length >= 2) out.push(a + ' ' + b); }
+  return out;
+}
+// systematic variants of a name: merged words, a split at a syllable, one spelling swap; never only common words
+export function variants(name, common = new Set()) {
+  const n = String(name).toLowerCase().replace(/-/g, ' ').replace(/[^a-z ]/g, '').trim(), ws = n.split(' '), out = new Set();
+  if (ws.length > 1) out.add(ws.join(''));
+  ws.forEach((w, k) => { if (w.length >= 5) splits(w).forEach(x => out.add([...ws.slice(0, k), x, ...ws.slice(k + 1)].join(' '))); });
+  ws.forEach((w, k) => { if (w.length >= 4) SWAPS.forEach(([re, r]) => { const v = w.replace(re, r); if (v !== w && v.length >= 3) out.add([...ws.slice(0, k), v, ...ws.slice(k + 1)].join(' ')); }); });
+  out.delete(n); return [...out].filter(v => v.length >= 4 && !v.split(' ').every(x => common.has(x)));
+}
+// ships: the words of the names, and how they come out
+const SHIP_SWAPS = { samudra: ['samudera', 'samodra', 'sam udra', 'samudro', 'samoodra'], kencana: ['kenchana', 'kenkana', 'ken chana', 'kencanna', 'ken jana', 'kenzana', 'kanchana'], bahari: ['bahary', 'ba hari', 'bajari'],
+  selatan: ['selatin', 'sela tan', 'salatan'], timur: ['timor', 'teamur'], jaya: ['jaia', 'jayah'], lestari: ['lestary', 'les tari', 'lustari'], kartika: ['cartika', 'kartica'], mutiara: ['mootiara', 'mutiyara', 'muti ara'],
+  arunika: ['aronica', 'arunica', 'a runika'], surya: ['suria', 'soorya'], dewi: ['devi', 'dewey'], segara: ['segarra'], kusuma: ['kusoma'], nusantara: ['nusan tara', 'noosantara'] };
+
 // products by code; the spoken names, Indonesian brand names and families
 const PROD_ALIASES = {
   R92: ['ron 92', 'pertamax', 'pertamax 92', '92'], R90: ['ron 90', 'pertalite', '90'], R95: ['ron 95', 'pertamax green', 'pertamax 95', '95'], R98: ['ron 98', 'pertamax turbo', '98'],
@@ -124,24 +178,28 @@ export const SCREEN_WORDS = {
 
 let LEX = null;
 const strip = s => normalize(s).replace(/^(mt|spob|the)\s+/, '');
-export function buildLexicon(D, extraVessels = []) {
+// o.exact leaves out the misheard forms (the benchmark's "no correction" baseline)
+export function buildLexicon(D, extraVessels = [], o = {}) {
   const key = (D.TRANSFERS || []).length + '|' + extraVessels.length + '|' + (D.TERMINALS || []).length;
-  if (LEX && LEX.key === key && LEX.D === D) return LEX;
-  const P = [];
-  const add = (kind, id, phrase, tier = 1) => { const n = normalize(phrase); if (!n) return; P.push({ kind, id, n, toks: n.split(' '), flat: n.replace(/ /g, ''), ph: phonetic(n), tier }); };
+  if (!o.exact && LEX && LEX.key === key && LEX.D === D) return LEX;
+  const P = [], heard = !o.exact, seen = new Set();
+  const add = (kind, id, phrase, tier = 1) => { const n = normalize(phrase); if (!n) return; const k = kind + '|' + id + '|' + n; if (seen.has(k)) return; seen.add(k); P.push({ kind, id, n, toks: n.split(' '), flat: n.replace(/ /g, ''), ph: phonetic(n), tier }); };
   (D.TERMINALS || []).forEach(t => {
     add('term', t.id, t.name); if (t.short) { add('term', t.id, t.short); add('term', t.id, t.short.replace(/^(IT|FT|AFT)\s+/, '') + (t.superhub ? '' : '')); }
-    add('term', t.id, t.id.toLowerCase(), 1); (TERM_ALIASES[t.id] || []).forEach(a => add('term', t.id, a)); (HEARD[t.id] || []).forEach(a => add('term', t.id, a, 2));
+    add('term', t.id, t.id.toLowerCase(), 1); (TERM_ALIASES[t.id] || []).forEach(a => add('term', t.id, a));
+    if (heard) { (HEARD[t.id] || []).forEach(a => add('term', t.id, a, 2)); [t.short && t.short.replace(/^(IT|FT|AFT)\s+/, ''), ...(TERM_ALIASES[t.id] || []).slice(0, 2)].filter(Boolean).forEach(nm => variants(nm, COMMON).forEach(v => add('term', t.id, v, 2))); }
   });
-  Object.entries(PROD_ALIASES).forEach(([c, as]) => { if (!D.prod || !D.prod(c)) return; add('prod', c, c.toLowerCase()); as.forEach(a => add('prod', c, a, /^\d+$/.test(a) ? 3 : 1)); const L = D.prod(c).label; if (L) add('prod', c, L); });
+  Object.entries(PROD_ALIASES).forEach(([c, as]) => { if (!D.prod || !D.prod(c)) return; add('prod', c, c.toLowerCase()); as.forEach(a => add('prod', c, a, /^\d+$/.test(a) ? 3 : 1)); const L = D.prod(c).label; if (L) add('prod', c, L); if (heard) (PROD_HEARD[c] || []).forEach(a => add('prod', c, a, 2)); });
   Object.keys(PROD_FAMILIES).forEach(f => add('fam', f, f));
   const vs = new Set([...(D.TRANSFERS || []).map(x => x.vessel).filter(Boolean), ...extraVessels]);
   const firsts = {}; vs.forEach(v => { const w = strip(v).split(' ')[0]; firsts[w] = (firsts[w] || 0) + 1; });
-  vs.forEach(v => { const s = strip(v); add('vessel', v, s); const ws = s.split(' '); if (ws.length > 1) { add('vessel', v, ws[0], firsts[ws[0]] === 1 ? 1 : 3); ws.slice(1).forEach(w => { if (!/^\d+$/.test(w)) add('vessel', v, w, 3); }); } });
+  vs.forEach(v => { const s = strip(v); add('vessel', v, s); const ws = s.split(' '); if (ws.length > 1) { add('vessel', v, ws[0], firsts[ws[0]] === 1 ? 1 : 3); ws.slice(1).forEach(w => { if (!/^\d+$/.test(w)) add('vessel', v, w, 3); }); }
+    if (heard) { ws.forEach((w, k) => (SHIP_SWAPS[w] || []).forEach(x => add('vessel', v, [...ws.slice(0, k), x, ...ws.slice(k + 1)].join(' '), 2))); if (ws.length > 1) add('vessel', v, ws.join(''), 2); if (ws.length > 1 && firsts[ws[0]] === 1) (SHIP_SWAPS[ws[0]] || []).forEach(x => add('vessel', v, x, 3)); } });
   Object.entries(SCREEN_WORDS).forEach(([k, ws]) => ws.forEach(w => add('screen', k, w)));
   const exact = new Map(); P.forEach(p => { p.phf = phonetic(p.flat); if (!exact.has(p.n)) exact.set(p.n, []); exact.get(p.n).push(p); });
-  LEX = { key, D, P, exact, vessels: [...vs] };
-  return LEX;
+  const L = { key, D, P, exact, vessels: [...vs] };
+  if (!o.exact) LEX = L;
+  return L;
 }
 
 // ordinary words never fuzzy-matched to a name (the model's vocabulary joins them at runtime)
@@ -162,15 +220,16 @@ function nearKnown(x, known) {
   c.m.set(x, best); return best;
 }
 function windows(toks, maxN = 4) { const out = []; for (let i = 0; i < toks.length; i++) for (let n = 1; n <= maxN && i + n <= toks.length; n++) out.push({ i, n, s: toks.slice(i, i + n).join(' ') }); return out; }
-export function matchEntities(text, lex, known = COMMON) {
+export function matchEntities(text, lex, known = COMMON, o = {}) {
   const toks = tokens(text), cands = [], W = windows(toks), hit = new Array(toks.length).fill(false);
   const push = (p, w, sc) => cands.push({ kind: p.kind, id: p.id, i: w.i, n: w.n, sc: sc - (p.tier - 1) * 0.06 + w.n * 0.02, tier: p.tier, phrase: p.n, heard: w.s });
   // exact phrases first (a map lookup); then fuzzy and phonetic matching only where nothing matched and a word is unfamiliar
-  for (const w of W) { const ps = lex.exact.get(w.s); if (ps) { ps.forEach(p => push(p, w, 1)); for (let k = 0; k < w.n; k++) hit[w.i + k] = true; } }
-  for (const w of W) {
+  for (const w of W) { const ps = lex.exact.get(w.s); if (ps) { ps.forEach(p => push(p, w, 1 + (w.n - 1) * 0.03)); for (let k = 0; k < w.n; k++) hit[w.i + k] = true; } }
+  for (const w of (o.exact ? [] : W)) {
     let free = true, unknown = false;
     for (let k = 0; k < w.n; k++) { const x = toks[w.i + k]; if (hit[w.i + k]) free = false; if (!known.has(x) && !/^\d/.test(x)) unknown = true; }
     if (!free || !unknown) continue;
+    if (w.n > 1 && (known.has(toks[w.i]) || known.has(toks[w.i + w.n - 1]))) continue; // a fuzzy phrase never starts or ends on an ordinary word ("after run out at" is not "AFT Soekarno-Hatta")
     const flat = w.s.replace(/ /g, ''); if (flat.length < 4) continue;
     const A = flat.length >= 5 ? phonetic(flat) : '';
     // a misspelt ordinary word ("birth", "paws", "rapport", "daiily") is that word, not a name: only a closer name wins
@@ -183,12 +242,14 @@ export function matchEntities(text, lex, known = COMMON) {
         const jw = jaroWinkler(flat, p.flat);
         if (kn >= 0.86 && jw <= kn + 0.02) continue;
         if (jw >= 0.92 && Math.abs(flat.length - p.flat.length) <= 3) sc = 0.85 + (jw - 0.92);
+        // a short name one sound off ("biek", "maeza"): same first letter and length, one letter different, and not near an ordinary word
+        else if (w.n === 1 && p.toks.length === 1 && flat.length >= 4 && flat.length <= 6 && flat[0] === p.flat[0] && Math.abs(flat.length - p.flat.length) <= 1 && lev(flat, p.flat) === 1 && kn < 0.86 && p.kind !== "vessel") sc = 0.8;
         else if (A.length >= 3 && p.phf && A[0] === p.phf[0] && jw >= 0.72) { const ps = 1 - lev(A, p.phf) / Math.max(A.length, p.phf.length); if (ps >= 0.8 || (ps >= 0.66 && A.length >= 6)) sc = 0.7 + ps * 0.15; }
       }
       if (sc > 0) push(p, w, sc);
     }
   }
-  // greedy: longest, best first; overlapping spans give way. Ties of the same span are kept as alternatives (ambiguity).
+  // greedy: best first (a longer exact phrase beats a shorter one: "boy oh lolly" is Boyolali, not "boy"); overlapping spans give way. Ties of the same span are kept as alternatives (ambiguity).
   cands.sort((a, b) => b.sc - a.sc || b.n - a.n);
   const used = new Array(toks.length).fill(null), picked = [];
   for (const c of cands) {
@@ -355,7 +416,7 @@ export let ENS = 0.6; // the keyword scorer's share in the ensemble (tuned on th
 export const setEnsemble = v => { ENS = v; };
 export function parse(text, lex, model, o = {}) {
   if (model && !model._known) model._known = new Set([...COMMON, ...(model.known || [])]);
-  const norm = normalize(text), ents = matchEntities(norm, lex, o.known || (model && model._known) || COMMON);
+  const norm = normalize(text), ents = matchEntities(norm, lex, o.known || (model && model._known) || COMMON, o);
   const words = delex(norm, ents);
   const terms = [], prods = [], vessels = [], screens = [], ambiguous = [];
   ents.forEach(e => {
@@ -377,14 +438,34 @@ export function parse(text, lex, model, o = {}) {
   return { text, norm, words, intent, conf, second, scored: scored.slice(0, 4), ents, terms, prods, vessels, tank, screens, ambiguous, time: parseTime(norm), dur: parseDuration(norm), mods: parseMods(norm), rule: !!rule };
 }
 // how well a transcript fits the domain: used to pick among the speech engine's alternatives
+// A name the engine wrote correctly counts for more than one repaired from a misheard form, so when two alternatives
+// read the same, the one that spelt it right wins.
 export function domainScore(p) {
-  const e = p.ents.reduce((a, x) => a + x.sc * (x.kind === 'screen' ? 0.4 : 1), 0);
+  const e = p.ents.reduce((a, x) => a + (x.sc - (x.tier === 2 ? 0.4 : 0)) * (x.kind === 'screen' ? 0.4 : 1), 0);
   return Math.min(1, p.conf) * 1.2 + Math.min(2, e) * 0.5 + (p.intent === 'unknown' ? -1 : 0);
 }
+// alts: the speech engines' readings, best first: strings, or { transcript, confidence, source }. Whisper's reading
+// (source 'whisper') arrives with its own confidence; the browser's come with theirs.
 export function pickAlternative(alts, lex, model, o = {}) {
   if (!alts || !alts.length) return null;
-  const rows = alts.map((a, k) => { const t = typeof a === 'string' ? a : a.transcript, c = typeof a === 'string' ? 1 - k * 0.1 : (a.confidence || Math.max(0.05, 0.9 - k * 0.15)); const p = parse(t, lex, model, o); return { t, asr: c, p, score: domainScore(p) + c * 0.6 - k * 0.04 }; });
+  const rows = alts.filter(a => (typeof a === 'string' ? a : a && a.transcript || '').trim()).map((a, k) => { const t = typeof a === 'string' ? a : a.transcript, c = typeof a === 'string' ? 1 - k * 0.1 : (a.confidence || Math.max(0.05, 0.9 - k * 0.15)); const p = parse(t, lex, model, o); return { t, asr: c, p, source: (a && a.source) || 'browser', score: domainScore(p) + c * 0.6 - k * 0.04 }; });
+  if (!rows.length) return null;
   rows.sort((a, b) => b.score - a.score);
   return rows[0];
 }
-export const NLU = { COMMON, PROD_FAMILIES, TERM_ALIASES, PROD_ALIASES };
+// Whisper's prompt: the names it should expect, written the way the network writes them. Whisper reads it as text
+// said just before, so the spellings carry over. Kept well under Whisper's limit of 223 prompt tokens.
+export function domainPrompt(lex, style = 'question') {
+  const ships = lex && lex.vessels ? [...new Set(lex.vessels.map(v => v.replace(/^(MT|SPOB) /, '')))] : [];
+  if (style === 'list') {
+    const words = [...new Set(ships.flatMap(v => v.split(' ')))].filter(w => /^[A-Z][a-z]{3,}$/.test(w));
+    const common = words.map(w => [w, ships.filter(v => v.split(' ').includes(w)).length]).sort((x, y) => y[1] - x[1]).slice(0, 10).map(x => x[0]);
+    return 'Plumpang, Surabaya, Makassar, Balongan, Boyolali, Panjang, Biak, Pulau Sambu, Palembang, Juanda, Soekarno-Hatta, Ngurah Rai, Kualanamu, Vopak, Maiza Lubrika. '
+      + 'RON 92, Pertamax, Pertalite, B40, FAME, HEFA, avtur, Jet A-1, SAF, ullage, demurrage. MT Kencana Samudra' + (common.length ? ', ' + common.join(', ') : '') + '.';
+  }
+  // questions like the ones people ask, so the punctuation and casing carry over too
+  const named = ['Kencana Samudra', ...ships.filter(v => v !== 'Kencana Samudra')].slice(0, 5);
+  return 'How much RON 92, Pertamax, Pertalite, B40, FAME, HEFA and avtur is at Plumpang, Surabaya, Makassar, Balongan, Boyolali, Panjang, Biak and Pulau Sambu? '
+    + 'Weather at Palembang, Juanda, Soekarno-Hatta, Ngurah Rai, Kualanamu, Vopak and Maiza Lubrika. Where is the ' + named.join(', the ') + '?';
+}
+export const NLU = { COMMON, PROD_FAMILIES, TERM_ALIASES, PROD_ALIASES, HEARD, PROD_HEARD, SHIP_SWAPS };
