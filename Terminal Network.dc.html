@@ -339,8 +339,6 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
 
 
 
-        <button ref="{{ micRef }}" onClick="{{ toggleVoice }}" aria-label="Voice assistant (V, hold to talk)" title="Voice assistant · press V, hold V to talk" aria-pressed="{{ voiceOn }}" aria-haspopup="dialog" data-voice-btn="1" class="tn-sh-tb" style="width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid {{ micBd }};border-radius:99px;background:{{ micBg }};color:{{ micFg }};transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out),color var(--t-med) var(--ease-out)">{{ micIcon }}</button>
-
         <div style="position:relative;flex:none;display:flex">
           <button onClick="{{ toggleUser }}" aria-haspopup="dialog" aria-expanded="{{ userExp }}" aria-label="{{ userAria }}" title="{{ userAria }}" class="tn-sh-tb" style="height:38px;display:flex;align-items:center;gap:8px;padding:{{ userPad }};border:1px solid transparent;border-radius:99px;background:var(--surf2);white-space:nowrap">
             <span style="width:26px;height:26px;flex:none;border-radius:var(--r-c);background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:11px;font-weight:500">{{ userInitials }}</span>
@@ -376,10 +374,6 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
               <button onClick="{{ openLog }}" aria-label="Activity log: {{ syncText }}" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
                 <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Activity log</span><span style="font-size:11px;color:var(--ink3)">{{ syncText }}</span></span>
                 <span style="flex:none;font-size:11px;color:var(--ink3)">Open</span>
-              </button>
-              <button onClick="{{ openVoiceSettings }}" aria-label="Voice assistant settings: {{ voiceSetLabel }}" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
-                <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Voice assistant</span><span style="font-size:11px;color:var(--ink3)">{{ voiceSetLabel }}</span></span>
-                <span style="flex:none;font-size:11px;color:var(--ink3)">Settings</span>
               </button>
               <button onClick="{{ openWall }}" aria-label="Wall mode: full-screen views that cycle on their own" style="min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r-c);background:transparent;text-align:left" style-hover="background:var(--surf2)">
                 <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25"><span>Wall mode</span><span style="font-size:11px;color:var(--ink3)">Full screen for a control-room TV</span></span>
@@ -481,17 +475,17 @@ class Component extends DCLogic {
       scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, searchOpen: false, searchExpanded: false, q: '', hi: 0,
       focus: null, toast: null, toastOut: false, rev: 0, vw: window.innerWidth, switching: false, settling: false, tick: 0,
     };
-    this.searchRef = React.createRef(); this.micRef = React.createRef();
+    this.searchRef = React.createRef();
     this.mnavRef = React.createRef();
   }
   componentDidMount() {
+    try { localStorage.removeItem('tnops:voice'); localStorage.removeItem('tnops:whisper'); if (window.caches) caches.delete('transformers-cache').catch(() => {}); } catch (e) { /* storage off */ } // the retired voice assistant's settings and speech model
     if (location.hash === '#wall') { location.replace('wall.html'); return; } // a TV can open the console straight into wall mode
     import(new URL('./gfx.js?v=1', document.baseURI).href).then(g => { this.G = g; const css = document.createElement('style'); css.textContent = g.GFX_CSS; document.head.appendChild(css); this.forceUpdate(); g.watch(() => this.forceUpdate()); });
     Promise.all([import(new URL('./data.js?v=17', document.baseURI).href), import(new URL('./auth.js', document.baseURI).href).then(a => a.ready.then(() => a))]).then(([m, a]) => {
       this.A = a; const ses = a.session(); if (!ses) { location.replace(a.loginUrl()); return; } // the role and name come from the account
       import(new URL('./sds.js?v=2', document.baseURI).href).then(X => { this.SDS = X; if (!document.getElementById('sds-css')) { const st = document.createElement('style'); st.id = 'sds-css'; st.textContent = X.SDS_CSS; document.head.appendChild(st); } this.idx = [...(this.idx || []), ...X.sdsCodes(m).map(c => ({ type: 'Safety data sheet', label: m.prod(c).label, sub: `${c} · SDS (MSDS) · hazards, first aid, fire, spill, transport`, go: ['sds', c] }))]; this.bump(); }).catch(e => console.error(e));
       this.D = m; this.I = m.icons(React.createElement); this.idx = m.searchIndex(); this.settle({ ready: true, ses, role: ses.role });
-      this.mountVoice();
       // shared actions (sync.js): replay this run's journal, share with other tabs and devices, and tell people what others did
       import(new URL('./sync.js?v=1', document.baseURI).href).then(S => { this.SY = S; S.onSync(() => this.bump()); m.onAction((a, src) => { this.bump(); if (src === 'remote' || src === 'tab') this.toast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(m); }).then(() => this.bump()).catch(e => console.error(e));
     });
@@ -523,38 +517,7 @@ class Component extends DCLogic {
     };
     window.addEventListener('keydown', this.onKey);
   }
-  // voice assistant (voice-ui.js): the panel opens under the mic button; V opens it, holding V talks. Answers that open a
-  // page come back here as neutral actions and go through go(), like a search jump.
-  mountVoice() {
-    if (this.V || this.voiceLoading) return; this.voiceLoading = true;
-    const u = f => new URL(f, document.baseURI).href;
-    import(u('./voice-ui.js?v=3')).then(X => {
-      if (this.unmounted) return;
-      this.V = X.mountVoice({ surface: 'console', D: this.D,
-        mods: () => Promise.all([import(u('./sim/world.js?v=2')), import(u('./insights.js?v=1'))]).then(([W, I]) => ({ W, I })),
-        lazyMods: () => import(u('./sim/perf.js?v=3')).then(P => ({ P })),
-        theme: () => this.state.theme, anchor: () => (this.micRef.current ? this.micRef.current.getBoundingClientRect() : null),
-        act: a => this.voiceAct(a), onOpen: on => this.setState({ voiceOpen: on, userOpen: on ? false : this.state.userOpen }), onListen: l => this.setState({ voiceListen: l }) });
-    }).catch(e => { this.voiceLoading = false; console.error(e); });
-  }
-  voiceAct = a => {
-    const D = this.D, s = this.state; if (!D || !a) return;
-    const bump = () => this.setState(x => ({ voiceRev: (x.voiceRev || 0) + 1 })), u = f => new URL(f, document.baseURI).href;
-    if (a.type === 'tank3d') { import(u('./tank3d.js?v=1')).then(m => m.openTank3D({ D, termId: a.term, tankId: a.tank, theme: s.theme, reduced: this.reduced() })).catch(e => { console.error(e); this.toast('The 3D view could not open in this browser.'); }); return; }
-    if (a.type === 'print') { setTimeout(() => window.print(), 200); return; } // only ever after the person asked for it
-    if (a.type === 'ship') { this.go('network', { focus: { type: 'ship', id: a.id, term: a.term } }); return; }
-    if (a.type !== 'open') return;
-    const t = a.term && D.term(a.term) ? a.term : null, sc = a.screen, at = t ? { terminalId: t, scope: 'terminal' } : {};
-    if (sc === 'terminal') { this.go('terminal', { terminalId: t, ...(a.focus ? { focus: a.focus } : {}) }); return; }
-    if (sc === 'reports') { D.ui.save('rep', { days: a.days === 30 ? 30 : 7, net: !t }); bump(); this.go('reports', t ? at : { scope: 'network' }); return; }
-    if (sc === 'whatif') { D.ui.save('wif', { events: a.events || [], sel: null }); bump(); this.go('whatif', {}); return; }
-    if (sc === 'performance') { const cur = D.ui.load('perf', { tab: 'money', days: 30, prod: 'R92' }); D.ui.save('perf', { ...cur, tab: a.tab || cur.tab }); bump(); this.go('performance', at); return; }
-    if (sc === 'quality') { const cur = D.ui.load('qa', { filter: 'All', sel: null, net: false, traceBatch: null, view: 'samples', series: null, prop: null }); D.ui.save('qa', { ...cur, view: a.view || cur.view }); bump(); this.go('quality', at); return; }
-    if (sc === 'stations') { this.go('network', { focus: { type: 'stations', term: t } }); return; }
-    if (['transfers', 'blending', 'schedule', 'inventory'].includes(sc)) { this.go(sc, t ? { terminalId: t } : {}); return; }
-    if (['network', 'insights', 'config'].includes(sc)) this.go(sc, {});
-  };
-  componentWillUnmount() { this.unmounted = true; if (this.V) this.V.destroy(); clearInterval(this.timer); [this.mt, this.tt, this.tt2, this.at, this.sw, this.sw2].forEach(clearTimeout); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); }
+  componentWillUnmount() { this.unmounted = true; clearInterval(this.timer); [this.mt, this.tt, this.tt2, this.at, this.sw, this.sw2].forEach(clearTimeout); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); }
   componentDidUpdate(pp) {
     if (pp.demoState !== this.props.demoState && this.props.demoState) this.setState({ demo: this.props.demoState });
     if (pp.role !== this.props.role && this.props.role) this.setState({ role: this.props.role });
@@ -735,11 +698,6 @@ class Component extends DCLogic {
       shiftOptions: shifts.map(([id, sub]) => ({ label: 'Shift ' + id, sub, onClick: () => this.set({ shift: id, range: 'Current shift' }), ...sel(shift === id) })),
       showProdFilter: !tablet, prodOpen: s.prodOpen, prodExp: s.prodOpen ? 'true' : 'false', toggleProd: () => this.setState({ prodOpen: !s.prodOpen, scopeOpen: false, rangeOpen: false, userOpen: false, searchExpanded: false }), prodOptions, prodLabel, prodTitle: s.products.length ? 'Product filter: ' + s.products.map(c => D.prod(c).label).join(', ') : 'Product filter: all products', clearProd: () => this.set({ products: [] }), prodBd: s.products.length ? 'var(--ink)' : 'var(--line)', prodBg: s.products.length ? 'var(--surf2)' : 'var(--surf)',
       freshL1: freshLines[0], freshL2: freshLines[1], freshFg: fresh.fg, freshBg: fresh.bg, freshBd: fresh.bd, freshIcon: fresh.icon, freshPad: mobile ? '0' : '10px', freshMinW: mobile ? '34px' : '0', freshTitle: `${fresh.full[0]} · ${fresh.full[1]} · terminal local time ${localNow}`,
-      micRef: this.micRef, voiceOn: s.voiceOpen ? 'true' : 'false', micBg: s.voiceListen ? 'var(--acc)' : s.voiceOpen ? 'var(--accSoft)' : 'var(--surf2)', micBd: s.voiceOpen ? 'var(--accLine)' : 'transparent', micFg: s.voiceListen ? 'var(--accInk)' : s.voiceOpen ? 'var(--ink)' : 'var(--ink2)',
-      micIcon: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, React.createElement('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }), React.createElement('path', { d: 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21' })),
-      toggleVoice: () => { this.closeMenus(); if (this.V) this.V.toggle(); else this.mountVoice(); },
-      openVoiceSettings: () => { this.setState({ userOpen: false }); if (this.V) this.V.settings(); },
-      voiceSetLabel: (() => { let p = { speak: true }; try { p = { ...p, ...JSON.parse(localStorage.getItem('tnops:voice') || '{}') }; } catch (e) { /* defaults */ } return p.speak ? 'Speaks answers · V to open' : 'Answers on screen only · V to open'; })(),
       userOpen: s.userOpen, userExp: s.userOpen ? 'true' : 'false', toggleUser: () => this.setState({ userOpen: !s.userOpen, scopeOpen: false, rangeOpen: false, prodOpen: false, searchExpanded: false }), userName: role.name, roleLabel: role.label, userInitials, userAria: `${role.name} · ${role.label}`,
       showPhoneText: tier >= 3, phonePad: tier >= 3 ? '10px' : '8px',
       showUserText: tier >= 4, showUserChev: !mobile, userPad: mobile ? '0 3px' : tier >= 4 ? '0 8px 0 4px' : '0 6px 0 3px',
@@ -755,7 +713,7 @@ class Component extends DCLogic {
       swBd: s.motion === 'off' ? 'var(--ink)' : 'var(--ink4)', swBg: s.motion === 'off' ? 'var(--ink)' : 'transparent', swKnob: s.motion === 'off' ? 'var(--surf)' : 'var(--ink3)', swX: s.motion === 'off' ? '14px' : '0',
       demoOptions: [['normal', 'Normal'], ['loading', 'Loading'], ['stale', 'Stale data'], ['disconnected', 'Disconnected']].map(([id, label]) => ({ label, onClick: () => this.setState({ demo: id, userOpen: false }), bd: s.demo === id ? 'var(--ink)' : 'var(--line)', bg: s.demo === id ? 'var(--surf2)' : 'transparent' })),
       banner: !!B, bannerIcon: B && B[0], bannerTitle: B && B[1], bannerText: B && B[2], bannerBg: B && B[3], bannerBd: B && B[4], bannerFg: B && B[5], clearDemo: () => { if (bn) this.setState({ demo: 'normal' }); else this.go('network', { scope: 'network' }); },
-      showSkeleton: loadingView || s.settling, showPage: !loadingView, pageKey: 'page-' + s.screen + (s.voiceRev ? '-v' + s.voiceRev : ''), skelTextVis: loadingView ? 'visible' : 'hidden', loadingText: s.demo === 'loading' ? 'Waiting for terminal data service…' : 'Loading workspace…',
+      showSkeleton: loadingView || s.settling, showPage: !loadingView, pageKey: 'page-' + s.screen, skelTextVis: loadingView ? 'visible' : 'hidden', loadingText: s.demo === 'loading' ? 'Waiting for terminal data service…' : 'Loading workspace…',
       show, phIcon: phx && phx[0], phTitle: phx && phx[1], phText: phx && phx[2], goNetwork: () => this.go('network'),
       anyMenu: s.scopeOpen || s.rangeOpen || s.prodOpen || s.userOpen || (s.searchOpen && q.length > 0) || searchOverlay, closeMenus: this.closeMenus,
       toastOn: !!tw, toastWrapStyle, toastCls: s.toastOut ? 'tn-sh-toastout' : 'tn-sh-toast', toastKey: tw ? 't' + tw.id : 't0', toastText: tw && tw.text, toastTitle: tw && tw.title, toastIcon: tw && tw.live ? I.signal : I.check,
