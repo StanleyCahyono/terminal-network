@@ -11,8 +11,8 @@
 //     Fast until then.
 // Speech out: speechSynthesis. Understanding and answers: voice.js, in the page.
 //   const v = mountVoice({ surface, D, mods, act, theme, anchor })   v.open() v.close() v.toggle() v.listen() v.ask(text)
-import { interpret, speakable, sentences, buildLexicon } from './voice.js?v=2';
-import { domainPrompt } from './voice-nlu.js?v=2';
+import { interpret, speakable, sentences, buildLexicon, pickAlternative } from './voice.js?v=2';
+import { domainPrompt, confident } from './voice-nlu.js?v=2';
 import { createSession, openMic, micPermission, micSupported, micState, releaseMic, startCue, isIOS, LANGS, suggestLang, SR } from './voice-listen.js?v=1';
 import { whisper, mayDownload, SIZE_MB } from './voice-whisper.js?v=1';
 
@@ -342,7 +342,11 @@ ${surface === 'wall' ? '<button type="button" class="tv-row" role="switch" data-
     const code = res.reason, browserAlts = res.alts || [];
     if (code === 'start' || (ERR[code] && code !== 'no-speech')) { if (code === 'not-allowed' || code === 'service-not-allowed') { denied = true; keepOn = false; } setPhase('idle'); setNote(ERR[code], true); return; }
     // Whisper reads the audio; its reading goes first, the browser's alternatives after it, and the parser picks
-    if (t.whisper && audio && audio.length > 16000 * 0.25) {
+    // the browser's reading, when it is sure and every name in it matches exactly, answers at once; Whisper (a few
+    // seconds on most devices) is for readings that look shaky
+    const sure = () => { const a = browserAlts[0]; if (!a || (a.confidence || 0) < 0.75) return false; let b = null; try { b = pickAlternative([a], getLex(), M.model || null); } catch (e) { return false; }
+      return !!b && confident(b.p, M.model); };
+    if (t.whisper && audio && audio.length > 16000 * 0.25 && !sure()) {
       setPhase('transcribing');
       whisper.transcribe(audio, { prompt: domainPrompt(getLex()), lang: prefs.lang === 'id-ID' ? 'id' : 'en' })
         .then(r => deliver(r.text ? [{ transcript: r.text, confidence: 0.92, source: 'whisper' }, ...browserAlts] : browserAlts, code, t))

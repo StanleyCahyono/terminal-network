@@ -112,6 +112,13 @@ test('Automatic: the first mic use downloads the model in the background; then W
   await expect(panel.locator('.tv-answer')).toContainText(/Makassar/, { timeout: 5000 });
   await expect(panel.locator('.tv-heard')).toContainText('Makassar');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tnops:whisper')).model)).toBe('onnx-community/whisper-base');
+  // third question: the browser hears it clearly (sure, every word known, the name exact): answered at once, no Whisper wait
+  await mic.click(); await expect(panel.locator('.tv-status b')).toHaveText('Listening…');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { window.__phases = []; new MutationObserver(() => window.__phases.push(document.querySelector('.tv-panel').getAttribute('data-phase'))).observe(document.querySelector('.tv-panel'), { attributes: true, attributeFilter: ['data-phase'] }); window.__say('how full is surabaya'); });
+  await expect(panel.locator('.tv-heard')).toContainText('surabaya', { timeout: 4000 });
+  await expect(panel.locator('.tv-answer')).toContainText(/Surabaya/);
+  expect(await page.evaluate(() => window.__phases)).not.toContain('transcribing');
   expect(errs).toEqual([]);
 });
 

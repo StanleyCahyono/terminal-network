@@ -468,4 +468,12 @@ export function domainPrompt(lex, style = 'question') {
   return 'How much RON 92, Pertamax, Pertalite, B40, FAME, HEFA and avtur is at Plumpang, Surabaya, Makassar, Balongan, Boyolali, Panjang, Biak and Pulau Sambu? '
     + 'Weather at Palembang, Juanda, Soekarno-Hatta, Ngurah Rai, Kualanamu, Vopak and Maiza Lubrika. Where is the ' + named.join(', the ') + '?';
 }
+// whether a reading can be answered without a second opinion: a clear question, every name matched exactly (not
+// through a mishearing), and no word the assistant doesn't know (a misheard name usually leaves one: "how full is my car")
+export function confident(p, model) {
+  if (!p || p.intent === 'unknown' || p.conf < 0.8 || (p.ambiguous && p.ambiguous.length)) return false;
+  if (!p.ents.every(x => x.tier === 1 && x.sc >= 0.95)) return false;
+  const kw = model && model.w ? model.w : {}, kn = new Set(model && model.known || []);
+  return p.words.every(w => /^[A-Z_]+$/.test(w) || /^\d/.test(w) || COMMON.has(w) || kn.has(w) || ('w:' + w) in kw || ('w:' + w.replace(/s$/, '')) in kw);
+}
 export const NLU = { COMMON, PROD_FAMILIES, TERM_ALIASES, PROD_ALIASES, HEARD, PROD_HEARD, SHIP_SWAPS };
