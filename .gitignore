@@ -4,3 +4,4 @@ playwright-report/
 .claude/worktrees/
 console-sweep-report.json
 tools/voice-corpus/
+tools/voice-asr/work/

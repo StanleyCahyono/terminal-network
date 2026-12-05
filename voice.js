@@ -4,7 +4,7 @@
 // are neutral descriptors each host maps to its own navigation (console go(), app router, wall views). `state` carries the
 // conversation: the last question, an offer waiting for yes or no, and more detail for "tell me more".
 // mods: { W: sim/world.js, P: sim/perf.js (optional; loaded lazily by the page), I: insights.js (optional), model, surface }
-import { parse, pickAlternative, buildLexicon, NLU } from './voice-nlu.js?v=1';
+import { parse, pickAlternative, buildLexicon, NLU } from './voice-nlu.js?v=2';
 export { pickAlternative, buildLexicon };
 
 // ── speaking ──────────────────────────────────────────────────────────────

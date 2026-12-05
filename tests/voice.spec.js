@@ -14,7 +14,7 @@ function inNode(body) {
     const fs = await import('fs');
     const D = await import(${url('data.js')}); D.tick();
     const W = await import(${url('sim/world.js')} + '?v=2'), P = await import(${url('sim/perf.js')} + '?v=3'), I = await import(${url('insights.js')} + '?v=1');
-    const N = await import(${url('voice-nlu.js')} + '?v=1'), V = await import(${url('voice.js')} + '?v=1');
+    const N = await import(${url('voice-nlu.js')} + '?v=2'), V = await import(${url('voice.js')} + '?v=2');
     const model = JSON.parse(fs.readFileSync(new URL(${url('voice-model.json')}), 'utf8'));
     const M = { W, P, I, model, surface: 'console' }; M.lex = N.buildLexicon(D, W.voyages().map(v => v.vessel));
     let st = {}; const ask = (q, s = st) => { const r = V.interpret(q, D, M, s); st = r.state; return r; };
@@ -151,6 +151,8 @@ test('spoken text is pronounced properly', () => {
 // speech stubs: a recogniser the test talks through, and a speech synthesiser that records what it was asked to say
 const STUBS = () => {
   window.__spoken = []; window.__recs = 0; window.__cancel = 0;
+  // a metered connection: Automatic never starts the speech-model download in these tests (voice-whisper.spec.js covers it)
+  Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
   class Rec { constructor() { window.__rec = this; this.maxAlternatives = 1; } start() { window.__recs++; this.on = true; setTimeout(() => this.onstart && this.onstart(), 0); } stop() { if (!this.on) return; this.on = false; setTimeout(() => this.onend && this.onend(), 0); } abort() { this.stop(); } }
   window.SpeechRecognition = Rec; window.webkitSpeechRecognition = Rec;
   window.__say = alts => { const r = window.__rec, res = alts.map(t => ({ transcript: t, confidence: 0.8 })); res.isFinal = true; r.onresult({ resultIndex: 0, results: [res] }); if (!r.continuous) r.stop(); };
@@ -195,13 +197,14 @@ test('console: the mic opens the panel, a typed question answers and navigates, 
   await panel.locator('.tv-gear').click();
   const sw = panel.locator('.tv-row[data-k="speak"]'); await expect(sw).toHaveAttribute('aria-checked', 'true'); await sw.click(); await expect(sw).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tnops:voice')).speak)).toBe(false);
-  await expect(panel.locator('.tv-sel option')).toHaveCount(3);
+  await expect(panel.locator('.tv-voice option')).toHaveCount(3);
   expect(errs).toEqual([]);
 });
 
-test('console: without speech recognition the typed box still answers and says why the mic is off', async ({ page, context }) => {
+test('console: without speech recognition or a microphone the typed box still answers and says why the mic is off', async ({ page, context }) => {
   await H.vendorReact(context); await H.shell(context, { theme: 'light', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
-  await context.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true }); });
+  // no recogniser and no way to record (with a microphone, the on-device model would take over: voice-whisper.spec.js)
+  await context.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }); });
   await H.signIn(page); await H.openConsole(page);
   await page.waitForFunction(() => !!window.tnVoice, null, { timeout: 15000 });
   await page.locator('[data-voice-btn]').click();
@@ -284,7 +287,7 @@ test('phone: the mic opens the voice sheet and a command navigates', async ({ pa
 test('console: the mic starts without phrase boosts, shows it is starting, and recovers when the engine never starts', async ({ page, context }) => {
   await H.vendorReact(context); await H.shell(context, {}); await H.signIn(page);
   await context.addInitScript(() => {
-    window.__log = [];
+    window.__log = []; Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
     class Rec {
       constructor() { this.phrases = []; window.__rec = this; }
       start() { window.__log.push({ phrases: this.phrases.length, local: !!this.processLocally }); if (window.__never) return; setTimeout(() => { if (this.phrases.length) { this.onerror && this.onerror({ error: 'phrases-not-supported' }); this.onend && this.onend(); } else { this.on = true; this.onstart && this.onstart(); } }, 30); }

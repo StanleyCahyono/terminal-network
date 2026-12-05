@@ -528,7 +528,7 @@ class Component extends DCLogic {
   mountVoice() {
     if (this.V || this.voiceLoading) return; this.voiceLoading = true;
     const u = f => new URL(f, document.baseURI).href;
-    import(u('./voice-ui.js?v=2')).then(X => {
+    import(u('./voice-ui.js?v=3')).then(X => {
       if (this.unmounted) return;
       this.V = X.mountVoice({ surface: 'console', D: this.D,
         mods: () => Promise.all([import(u('./sim/world.js?v=2')), import(u('./insights.js?v=1'))]).then(([W, I]) => ({ W, I })),

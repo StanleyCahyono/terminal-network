@@ -84,7 +84,7 @@ function VoiceSheet({ app, settings }) {
   const ref = useRef(null);
   useEffect(() => {
     let v = null, dead = false;
-    import('../voice-ui.js?v=2').then(X => {
+    import('../voice-ui.js?v=3').then(X => {
       if (dead || !ref.current) return;
       v = X.mountVoice({ surface: 'app', D: app.D, container: ref.current, keys: false, modelUrl: '../voice-model.json',
         mods: () => Promise.all([import('../sim/world.js?v=2'), import('../insights.js?v=1')]).then(([W, I]) => ({ W, I })),
@@ -526,13 +526,14 @@ function Settings({ app }) {
 const VKEY = 'tnops:voice', vLoad = () => { try { return { speak: true, voice: '', wake: false, ...JSON.parse(localStorage.getItem(VKEY) || '{}') }; } catch (e) { return { speak: true, voice: '', wake: false }; } };
 function VoicePrefs({ app }) {
   const [p, setP] = useState(vLoad), [vs, setVs] = useState([]);
-  useEffect(() => { let off = false; import('../voice-ui.js?v=2').then(X => { const up = () => { if (!off) setVs(X.voices()); }; up(); try { window.speechSynthesis && window.speechSynthesis.addEventListener('voiceschanged', up); } catch (e) { /* no voices event */ } }).catch(() => {}); return () => { off = true; }; }, []);
+  useEffect(() => { let off = false; import('../voice-ui.js?v=3').then(X => { const up = () => { if (!off) setVs(X.voices()); }; up(); try { window.speechSynthesis && window.speechSynthesis.addEventListener('voiceschanged', up); } catch (e) { /* no voices event */ } }).catch(() => {}); return () => { off = true; }; }, []);
   const save = n => { setP(n); try { localStorage.setItem(VKEY, JSON.stringify(n)); } catch (e) { /* storage off */ } };
   const tts = typeof window !== 'undefined' && 'speechSynthesis' in window;
-  return h(Section, { title: 'Voice', small: true, foot: tts ? 'The assistant answers on screen and, when this is on, out loud. Everything runs on this phone.' : 'This browser cannot speak, so answers appear on screen only.' }, h('div', { className: 'grp' },
+  return h(Section, { title: 'Voice', small: true, foot: (tts ? 'The assistant answers on screen and, when this is on, out loud.' : 'This browser cannot speak, so answers appear on screen only.') + ' The accurate speech engine keeps your audio on this phone.' }, h('div', { className: 'grp' },
     h('button', { className: 'opt', role: 'switch', 'aria-checked': p.speak ? 'true' : 'false', onClick: () => { haptic(5); save({ ...p, speak: !p.speak }); } }, h('span', null, 'Speak answers'), h(Switch, { on: p.speak })),
     tts && p.speak ? h('label', { className: 'opt', style: { gap: 12 } }, h('span', null, 'Voice'), h('select', { value: p.voice, onChange: e => save({ ...p, voice: e.target.value }), 'aria-label': 'Voice', style: { marginLeft: 'auto', maxWidth: '60%', font: 'inherit', color: 'var(--ink)', background: 'transparent', border: 0, textAlign: 'right' } },
-      h('option', { value: '' }, vs[0] ? `Automatic (${vs[0].name})` : 'Automatic'), ...vs.map(v => h('option', { key: v.voiceURI || v.name, value: v.voiceURI || v.name }, `${v.name} · ${v.lang}`)))) : null));
+      h('option', { value: '' }, vs[0] ? `Automatic (${vs[0].name})` : 'Automatic'), ...vs.map(v => h('option', { key: v.voiceURI || v.name, value: v.voiceURI || v.name }, `${v.name} · ${v.lang}`)))) : null,
+    h('button', { className: 'opt', onClick: () => { haptic(5); openVoice(app, { settings: true }); } }, h('span', null, 'Speech engine and language'), h('span', { style: { marginLeft: 'auto', color: 'var(--ink3)' } }, ({ auto: 'Automatic', accurate: 'Accurate', fast: 'Fast' })[p.engine] || 'Automatic'))));
 }
 export function Switch({ on }) { return h('span', { className: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-hidden': true, style: { marginLeft: 'auto' } }, h('i')); }
 
