@@ -64,11 +64,33 @@ test('every mapped tank is modelled and sized from its real diameter; gantries h
   // every mapped tank is modelled, so the sites add up to their published capacity (within rounding)
   [324535, 144000, 320000].forEach((pub, i) => expect(Math.abs(r.caps[i] - pub) / pub).toBeLessThan(0.02));
   expect(r.counts).toEqual([26, 28, 24, 36, 12]); // Plumpang, Surabaya, Makassar and Biak traced from satellite imagery
-  expect(r.bays).toEqual([30, 11, 14]);
+  expect(r.bays).toEqual([12, 11, 14]); // Plumpang's published 12 filling points; Surabaya and Makassar as mapped
+});
+// published truck-loading figures (README, Gantry bays): road-tanker bays and sheds, and the airports' fleets
+const PUBLISHED = { PLM: { bays: 12, sheds: 1 }, PNJ: { bays: 6 }, JUA: { dispensers: 7, refuellers: 9 }, DPS: { dispensers: 14, refuellers: 9 } };
+test('every gantry matches the published bay and shed counts, and every view draws that many bays', () => {
+  const r = inNode(`D.tick(); const out = {};
+    for (const t of D.TERMINALS.filter(t => !t.superhub)) { const g = t.truck ? D.gantryBoard(t) : null, A = D.AIRPORTS[t.id];
+      out[t.id] = { bays: t.truck, sheds: t.sheds ?? (t.truck ? 1 : 0), geo: t.shedGeo ? t.shedGeo.reduce((a, s) => a + s[5], 0) : null, board: g ? g.bays.length : 0,
+        busy: t.busy ?? t.truck, dispensers: A ? A.dispensers : null, refuellers: A ? A.refuellers : null, aviation: /Aviation fuel/.test(t.kind) }; }
+    return { out, table: D.GANTRY };`);
+  for (const [id, p] of Object.entries(PUBLISHED)) {
+    const m = r.out[id];
+    for (const k of Object.keys(p)) expect(m[k], `${id} ${k}`).toBe(p[k]);
+    for (const k of Object.keys(p)) expect(r.table[id][k], `GANTRY ${id} ${k}`).toBe(p[k]);
+    expect(r.table[id].src, `${id} source`).toMatch(/^https:\/\//);
+  }
+  expect(Object.keys(r.table).sort()).toEqual(Object.keys(PUBLISHED).sort());
+  for (const [id, m] of Object.entries(r.out)) {
+    if (m.geo != null) expect(m.geo, `${id} sheds add up`).toBe(m.bays);
+    expect(m.board, `${id} gantry board`).toBe(m.bays);
+    if (m.bays) expect(m.busy, `${id} busy bays`).toBeLessThanOrEqual(m.bays);
+    if (m.aviation) expect(m.bays, `${id} loads refuellers and dispensers, not road tankers`).toBe(0);
+  }
 });
 test('the split simulation keeps its public API', () => {
   const keys = inNode(`return Object.keys(D).length;`);
-  expect(keys).toBe(97); // 82 from the split, the what-if API (4), the action journal (7) and the operations models (4)
+  expect(keys).toBe(98); // 82 from the split, the what-if API (4), the action journal (7), the operations models (4) and the published gantry figures (1)
 });
 test('every product in the catalogue has a full 16-section safety data sheet PDF', () => {
   const r = inNode(`return { codes: sdsDocCodes(D, ALL), all: Object.keys(ALL).length, files: sdsDocCodes(D, ALL).map(c => S.sdsPdf(c)),

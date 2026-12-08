@@ -2,7 +2,7 @@
 // The simulation lives in sim/: clock, catalog, state, records, summary, engine, ui, bays, forecast, airports and history.
 // This file re-exports their public API, so every page keeps importing data.js.
 export { runChanged, NOW, SNAPSHOT, tm, clockMin, dayStart, grid, shiftNow, shiftSpan, dur, fmt, sgn, ago } from './sim/clock.js?v=2';
-export { PRODUCTS, COMPONENTS, prod, TERMINALS, term, tank } from './sim/catalog.js?v=2';
+export { PRODUCTS, COMPONENTS, prod, TERMINALS, term, tank, GANTRY } from './sim/catalog.js?v=2';
 export { TRANSFERS, flowText, moved, tankFlows, ADJ, movements, volAt, tankHistory, stock, vcf } from './sim/state.js?v=2';
 export { EXCEPTIONS, SEV, equipment, RECIPES, recipeFor, bioShare, BLENDS, BLEND_STATES, SAMPLES, TRACE, SCHEDULE, scheduleFor, MAINT, maintFor } from './sim/records.js?v=2';
 export { tsum, invTrend, caps, searchIndex, LOG, ackEx, resolveEx } from './sim/summary.js?v=2';
