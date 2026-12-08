@@ -145,9 +145,9 @@ function planReal(D, t, L, rowsB, F) {
     ks.forEach(k => { const c = assign[k.id].c, d = c.est ? k.diam : c.d, r = d / 2 * sc, cx = X(c, ri), cy = Y(c, ri); tanks[k.id] = { k, cx, cy, r, row: ri, dm: d, est: c.est, x0: cx - r, x1: cx + r, top: cy - r, base: cy + r, tw: 2 * r, th: 2 * r, slot: 2 * r + 10, s0: cx - r - 5 }; });
     // legibility floor: a tank too small to read at this scale is drawn larger, and its neighbours are eased apart
     // just enough to keep the fire gap (positions stay true to within a few metres)
-    const rowT = ks.map(k => tanks[k.id]), rowX = extra.filter(e => e.row === ri), items = rowT.concat(rowX), RMIN = 13;
+    const rowT = ks.map(k => tanks[k.id]), rowX = extra.filter(e => e.row === ri), items = rowT.concat(rowX), RMIN = S.exact ? 6 : 13;
     rowT.forEach(a => { if (a.r < RMIN) { a.r = RMIN; enlarged = true; } });
-    for (let it = 0; it < 40; it++) { let moved = false;
+    for (let it = 0; it < (S.exact ? 0 : 40); it++) { let moved = false;
       for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const p = items[i], q = items[j], need2 = p.r + q.r + (p.k && q.k ? 18 : 6); let dx = q.cx - p.cx, dy = q.cy - p.cy, dd = Math.hypot(dx, dy);
         if (dd >= need2) continue; if (dd < 0.01) { dx = 1; dy = 0; dd = 1; } const m = (need2 - dd) / 2; p.cx -= dx / dd * m; p.cy -= dy / dd * m; q.cx += dx / dd * m; q.cy += dy / dd * m; moved = true; }
       items.forEach(a => { a.cy = ri === 0 ? Math.min(a.cy, RACK0 - 18 - a.r) : Math.max(a.cy, RACK1 + 18 + a.r); });
@@ -177,9 +177,21 @@ function planReal(D, t, L, rowsB, F) {
     const ya = O.yr[0][1], yb = O.yr[1][0];
     outline = S.o.map(([x, y]) => { const sx = (TX0 + TX1) / 2 + (x - (O.xr[0][0] + O.xr[0][1]) / 2) * sc; const sy = y <= ya ? RACK0 - 18 + (y - ya) * sc : y >= yb ? RACK1 + 18 + (y - yb) * sc : RACK0 - 18 + (y - ya) / (yb - ya) * (RACK1 - RACK0 + 36); return [sx, sy]; });
   }
+  // traced farms: each tank in its own square bund, as on site; walls meet halfway to a neighbour that is too close
+  let cells = null;
+  if (S.exact) {
+    const all = Object.values(tanks).map(a => ({ cx: a.cx, cy: a.cy, r: a.r, row: a.row })).concat(extra);
+    cells = all.map(a => { let x0 = a.cx - a.r * 1.38 - 3, x1 = a.cx + a.r * 1.38 + 3, y0 = a.cy - a.r * 1.38 - 3, y1 = a.cy + a.r * 1.38 + 3;
+      all.forEach(b => { if (b === a || b.row !== a.row) return; const dx = b.cx - a.cx, dy = b.cy - a.cy, ex = a.r + b.r, gap = Math.max(Math.abs(dx), Math.abs(dy));
+        if (gap > (a.r + b.r) * 1.38 + 6) return;
+        if (Math.abs(dx) >= Math.abs(dy)) { const m = a.cx + dx * (a.r + 3 + (Math.abs(dx) - ex) / 2) / Math.abs(dx); if (dx > 0) x1 = Math.min(x1, Math.max(a.cx + a.r + 2, m)); else x0 = Math.max(x0, Math.min(a.cx - a.r - 2, m)); }
+        else { const m = a.cy + dy * (a.r + 3 + (Math.abs(dy) - ex) / 2) / Math.abs(dy); if (dy > 0) y1 = Math.min(y1, Math.max(a.cy + a.r + 2, m)); else y0 = Math.max(y0, Math.min(a.cy - a.r - 2, m)); } });
+      if (a.row === 0) y1 = Math.min(y1, RACK0 - 6); else y0 = Math.max(y0, RACK1 + 6);
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; });
+  }
   const nEst = Object.values(tanks).filter(a => a.est).length;
   if (S.g && S.g.length && L.top && L.top.kind === 'gantry' && !L.bot) L.top.h = 330; // room to draw the real sheds
-  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: `Tank positions from OpenStreetMap${S.q ? ` (${S.q})` : ''}${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
+  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, cells, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: S.src === 'photo' ? 'Tank layout traced from satellite imagery' : `Tank positions from OpenStreetMap${S.q ? ` (${S.q})` : ''}${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
 }
 
 export function route(L, tr) {

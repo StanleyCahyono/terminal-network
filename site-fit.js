@@ -5,9 +5,14 @@
 // in two), at one scale in metres. Modelled tanks take a compact group of the larger real tanks, bund by bund from left
 // to right; real tanks the model does not carry stay unassigned. Where the map has fewer tanks than the model, the rest
 // are placed on a fire-spaced grid beside the mapped ones and marked approximate.
-import { SITES } from './sites.js';
+import { SITES as MAPPED } from './sites.js';
+import { PHOTO } from './site-photo.js';
 import { TX0, TX1, RACK0, RACK1, UY } from './sch-base.js';
-export { SITES };
+// traced farms (site-photo.js) take the place of the mapped tanks; Pulau Sambu keeps its mapped tanks but is drawn
+// unfolded, as the long shore strip it is
+export const SITES = { ...MAPPED };
+Object.entries(PHOTO).forEach(([id, P]) => { SITES[id] = { ...(MAPPED[id] || { pub: null, g: [] }), ...P, q: null, conf: 'traced', src: 'photo', exact: true }; });
+if (SITES.SMB) SITES.SMB = { ...SITES.SMB, exact: true };
 export const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
 // rough capacity of a vertical tank from its diameter: shell height grows with diameter (about 10 m on a small tank,
 // 18 m on the largest), and about 92 % of the geometric volume is usable below the roof or floating deck
@@ -48,12 +53,12 @@ export function siteFit(t) {
     for (let k = need[0]; k <= N - need[1]; k++) {
       const rows = [srt.slice(0, k), srt.slice(k)], xr = fold ? rows.map(r => ext(r, 'x')) : [ext(cand, 'x'), ext(cand, 'x')], yr = rows.map(r => ext(r, 'y'));
       const sc = Math.min(4.2, ...xr.map(([a, b]) => (TX1 - TX0 - 24) / Math.max(1, b - a)), ...yr.map(([a, b], i) => roomY[i] / Math.max(1, b - a)));
-      const g = k > 0 && k < N ? (fold ? srt[k].x - srt[k - 1].x : (srt[k].y - fr(srt[k])) - (srt[k - 1].y + fr(srt[k - 1]))) : 0, sel = rows.map((r, i) => r.map(c => c.d).sort((a, b) => b - a).slice(0, need[i])).flat(), minD = Math.min(...sel), meanD = sel.reduce((a, d) => a + d, 0) / sel.length, score = sc * (meanD + minD) * (1 + Math.min(0.4, Math.max(0, g) / 150));
+      const g = S.exact && !fold && k > 0 && k < N ? ext(rows[1], 'y')[0] - ext(rows[0], 'y')[1] : k > 0 && k < N ? (fold ? srt[k].x - srt[k - 1].x : (srt[k].y - fr(srt[k])) - (srt[k - 1].y + fr(srt[k - 1]))) : 0, sel = rows.map((r, i) => r.map(c => c.d).sort((a, b) => b - a).slice(0, need[i])).flat(), minD = Math.min(...sel), meanD = sel.reduce((a, d) => a + d, 0) / sel.length, score = S.exact ? sc * (g >= 4 ? 1 + Math.min(1, g / 30) : g >= 0 ? 1 : 0.35) : sc * (meanD + minD) * (1 + Math.min(0.4, Math.max(0, g) / 150));
       if (!best || score > best.score) best = { fold, rows, xr, yr, sc, score };
     }
     return best;
   };
-  const A = option(false), B = option(true), O = B.sc > A.sc * 1.3 ? B : A, sc = O.sc;
+  const A = option(false), B = S.exact ? null : option(true), O = B && B.sc > A.sc * 1.3 ? B : A, sc = O.sc;
   const assign = {}, extra = [];
   O.rows.forEach((row, ri) => {
     const n = need[ri], dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y); let pick = row.slice(), bestC = Infinity;

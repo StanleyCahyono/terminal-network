@@ -14,9 +14,9 @@ test.describe('terminal schematic', () => {
   test.beforeEach(async ({ page, context }) => { await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal' }); await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]'); });
   test('site plan and process views both draw every tank', async ({ page }) => {
     const n = await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]').count();
-    expect(n).toBe(25); // every tank OpenStreetMap has at Plumpang
+    expect(n).toBe(26); // every tank on the satellite image of Plumpang
     await page.getByRole('button', { name: 'Process', exact: true }).click();
-    await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(25);
+    await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(26);
   });
   test('zoom goes below 100 %', async ({ page }) => {
     for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: 'Zoom out' }).click(); await page.waitForTimeout(400); }
@@ -32,7 +32,7 @@ test.describe('terminal schematic', () => {
   });
   test('present mode writes a caption per area', async ({ page }) => {
     await page.getByRole('button', { name: 'Present', exact: true }).click();
-    await expect(page.getByText(/kL in 25 tanks/)).toBeVisible();
+    await expect(page.getByText(/kL in 26 tanks/)).toBeVisible();
     await page.getByRole('button', { name: 'Next area' }).click();
     await expect(page.getByText(/(discharging .* kL\/h|is free\.)/).first()).toBeVisible();
     await page.keyboard.press('Escape');
@@ -77,7 +77,7 @@ test('light graphics drops filters and glows and keeps the schematic', async ({ 
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal', gfx: 'light' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   await expect(page.locator('html')).toHaveAttribute('data-gfx', 'light');
-  await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(25);
+  await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(26);
   expect(await page.locator('svg[aria-label^="Illustrative"] [filter="url(#scBloom)"]').count()).toBe(0);
   // the user menu cycles Auto → Light → Full
   await page.locator('button[aria-haspopup="dialog"][aria-expanded]').last().click();
@@ -93,7 +93,7 @@ test('the site plan replays the last 24 hours', async ({ page, context }) => {
   await expect(page.getByText('6 h ago')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time' }); await slider.fill('-1200');
   await expect(page.getByText('20 h ago')).toBeVisible();
-  await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(25);
+  await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(26);
   await page.getByRole('button', { name: 'Back to live' }).click();
   await expect(page.getByRole('slider', { name: 'Time' })).toHaveCount(0);
   expect(errs).toEqual([]);
