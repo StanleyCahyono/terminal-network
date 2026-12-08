@@ -102,7 +102,7 @@ export function layout(D, t, opt = {}) {
 // Each bund holds a grid of cells sized for its largest tank with fire spacing (about half a diameter shell to shell);
 // one scale (px per metre) fits the widest row, so tank sizes compare truthfully across the terminal.
 function planGeometry(D, t, L, rowsB) {
-  const F = siteFit(t); if (F) return planReal(D, t, L, rowsB, F);
+  const F = siteFit(t); if (F) return planReal(D, t, L, F.rowsB || rowsB, F);
   const geo = rowsB.map(row => row.map(b => { const ks = b.tanks.map(id => t.tanks.find(z => z.id === id)), n = ks.length, cols = n <= 2 ? n : Math.ceil(n / 2), rows = n <= 2 ? 1 : 2, dm = Math.max(...ks.map(k => k.diam)), cell = dm * 1.55, mg = dm * 0.32;
     return { b, ks, n, cols, rows, cell, mg, wm: cols * cell + 2 * mg, hm: rows * cell + 2 * mg }; }));
   let sc = Infinity;
@@ -173,25 +173,15 @@ function planReal(D, t, L, rowsB, F) {
   });
   // the site boundary, mapped with the same cut (drawn only when the cut is clean)
   let outline = null;
-  if (!O.fold && S.o.length > 2 && O.yr[0][1] < O.yr[1][0]) {
+  const emptyRow = !O.fold && S.o.length > 2 ? (!O.rows[1].length ? 1 : !O.rows[0].length ? 0 : -1) : -1;
+  if (emptyRow >= 0) { const ri = 1 - emptyRow; outline = S.o.map(([x, y]) => [X({ x }, ri), Y({ y }, ri)]); }
+  else if (!O.fold && S.o.length > 2 && O.yr[0][1] < O.yr[1][0]) {
     const ya = O.yr[0][1], yb = O.yr[1][0];
     outline = S.o.map(([x, y]) => { const sx = (TX0 + TX1) / 2 + (x - (O.xr[0][0] + O.xr[0][1]) / 2) * sc; const sy = y <= ya ? RACK0 - 18 + (y - ya) * sc : y >= yb ? RACK1 + 18 + (y - yb) * sc : RACK0 - 18 + (y - ya) / (yb - ya) * (RACK1 - RACK0 + 36); return [sx, sy]; });
   }
-  // traced farms: each tank in its own square bund, as on site; walls meet halfway to a neighbour that is too close
-  let cells = null;
-  if (S.exact) {
-    const all = Object.values(tanks).map(a => ({ cx: a.cx, cy: a.cy, r: a.r, row: a.row })).concat(extra);
-    cells = all.map(a => { let x0 = a.cx - a.r * 1.38 - 3, x1 = a.cx + a.r * 1.38 + 3, y0 = a.cy - a.r * 1.38 - 3, y1 = a.cy + a.r * 1.38 + 3;
-      all.forEach(b => { if (b === a || b.row !== a.row) return; const dx = b.cx - a.cx, dy = b.cy - a.cy, ex = a.r + b.r, gap = Math.max(Math.abs(dx), Math.abs(dy));
-        if (gap > (a.r + b.r) * 1.38 + 6) return;
-        if (Math.abs(dx) >= Math.abs(dy)) { const m = a.cx + dx * (a.r + 3 + (Math.abs(dx) - ex) / 2) / Math.abs(dx); if (dx > 0) x1 = Math.min(x1, Math.max(a.cx + a.r + 2, m)); else x0 = Math.max(x0, Math.min(a.cx - a.r - 2, m)); }
-        else { const m = a.cy + dy * (a.r + 3 + (Math.abs(dy) - ex) / 2) / Math.abs(dy); if (dy > 0) y1 = Math.min(y1, Math.max(a.cy + a.r + 2, m)); else y0 = Math.max(y0, Math.min(a.cy - a.r - 2, m)); } });
-      if (a.row === 0) y1 = Math.min(y1, RACK0 - 6); else y0 = Math.max(y0, RACK1 + 6);
-      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; });
-  }
   const nEst = Object.values(tanks).filter(a => a.est).length;
   if (S.g && S.g.length && L.top && L.top.kind === 'gantry' && !L.bot) L.top.h = 330; // room to draw the real sheds
-  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, cells, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: S.src === 'photo' ? 'Tank layout traced from satellite imagery' : `Tank positions from OpenStreetMap${S.q ? ` (${S.q})` : ''}${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
+  Object.assign(L, { tanks, planBunds: bunds, scale: sc, real: { extra, outline, sheds: S.g || [], north: S.n, fold: O.fold, nEst, mapped: S.t.length, note: S.src === 'photo' ? 'Tank layout traced from satellite imagery' : `Tank positions from OpenStreetMap${S.q ? ` (${S.q})` : ''}${nEst ? ` · ${nEst} placed approximately` : ''}${O.fold ? ' · farm folded in two' : ''}${enlarged ? ' · small tanks enlarged to read' : ''}` } });
 }
 
 export function route(L, tr) {

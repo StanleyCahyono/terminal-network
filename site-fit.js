@@ -26,8 +26,8 @@ export function siteFit(t) {
   const S = SITES[t.id]; if (!S || !t.bunds || !t.tanks) return null;
   if (t.fit) return t.fit; // the simulation has pinned the fit after modelling the remaining mapped tanks
   const key = t.id + '|' + t.tanks.map(k => k.id + (k.diam0 || k.diam)).join(','); if (FIT.has(key)) return FIT.get(key);
-  const nb = t.bunds.length, topN = Math.ceil(nb / 2), rowsB = [t.bunds.slice(0, topN), t.bunds.slice(topN)];
-  const need = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0)), nSim = need[0] + need[1];
+  const nb = t.bunds.length, topN = Math.ceil(nb / 2); let rowsB = [t.bunds.slice(0, topN), t.bunds.slice(topN)];
+  let need = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0)), nSim = need[0] + need[1];
   const ds = t.tanks.map(k => k.diam0 || k.diam).sort((a, b) => a - b), medD = ds[ds.length >> 1];
   let cand = S.t.map(([x, y, d], i) => ({ x, y, d, i, est: false }));
   if (cand.length < nSim) {
@@ -44,13 +44,23 @@ export function siteFit(t) {
     grid.sort((a, b) => a.k2 - b.k2); cand = cand.concat(grid.slice(0, nSim - cand.length));
   }
   const N = cand.length, fr = c => c.d / 2;
+  // the rack where it really runs (site-photo.js `rack`): tanks north of it above the rack, the rest below; the bunds are
+  // shared between the two sides to fit, and a rack along the fence leaves one side empty
+  let forced = null;
+  if (S.cut != null) {
+    const k0 = cand.filter(c => c.y < S.cut).length, sizes = t.bunds.map(b => b.tanks.length), tot = sizes.reduce((a, n) => a + n, 0);
+    let best = null;
+    for (let j = 0; j <= nb; j++) { const n0 = sizes.slice(0, j).reduce((a, n) => a + n, 0), n1 = tot - n0; if (n0 > k0 || n1 > N - k0) continue;
+      const cost = Math.abs(n0 / Math.max(1, tot) - k0 / Math.max(1, N)); if (!best || cost < best.cost) best = { j, cost }; }
+    if (best) { forced = k0; rowsB = [t.bunds.slice(0, best.j), t.bunds.slice(best.j)]; need = rowsB.map(row => row.reduce((a, b) => a + b.tanks.length, 0)); }
+  }
   // two ways to make two rows: cut across (rows keep their true offset) or fold a long strip end to end
   const option = fold => {
     const srt = cand.slice().sort((a, b) => fold ? a.x - b.x : a.y - b.y), roomY = [RACK0 - 18 - 72, UY - 92 - (RACK1 + 18)];
     const ext = (a, f) => a.length ? [Math.min(...a.map(c => c[f] - fr(c))), Math.max(...a.map(c => c[f] + fr(c)))] : [0, 0];
     let best = null;
     // the cut that gives the largest common scale, then the widest natural gap (a road between tank groups)
-    for (let k = need[0]; k <= N - need[1]; k++) {
+    for (let k = forced != null && !fold ? forced : need[0]; k <= (forced != null && !fold ? forced : N - need[1]); k++) {
       const rows = [srt.slice(0, k), srt.slice(k)], xr = fold ? rows.map(r => ext(r, 'x')) : [ext(cand, 'x'), ext(cand, 'x')], yr = rows.map(r => ext(r, 'y'));
       const sc = Math.min(4.2, ...xr.map(([a, b]) => (TX1 - TX0 - 24) / Math.max(1, b - a)), ...yr.map(([a, b], i) => roomY[i] / Math.max(1, b - a)));
       const g = S.exact && !fold && k > 0 && k < N ? ext(rows[1], 'y')[0] - ext(rows[0], 'y')[1] : k > 0 && k < N ? (fold ? srt[k].x - srt[k - 1].x : (srt[k].y - fr(srt[k])) - (srt[k - 1].y + fr(srt[k - 1]))) : 0, sel = rows.map((r, i) => r.map(c => c.d).sort((a, b) => b - a).slice(0, need[i])).flat(), minD = Math.min(...sel), meanD = sel.reduce((a, d) => a + d, 0) / sel.length, score = S.exact ? sc * (g >= 4 ? 1 + Math.min(1, g / 30) : g >= 0 ? 1 : 0.35) : sc * (meanD + minD) * (1 + Math.min(0.4, Math.max(0, g) / 150));
@@ -61,7 +71,7 @@ export function siteFit(t) {
   const A = option(false), B = S.exact ? null : option(true), O = B && B.sc > A.sc * 1.3 ? B : A, sc = O.sc;
   const assign = {}, extra = [];
   O.rows.forEach((row, ri) => {
-    const n = need[ri], dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y); let pick = row.slice(), bestC = Infinity;
+    const n = need[ri], dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y); let pick = n ? row.slice() : [], bestC = Infinity;
     if (row.length > n) row.forEach(s0 => { const g = row.slice().sort((a, c) => dist(a, s0) - dist(c, s0)).slice(0, n), cost = g.reduce((a, c) => a + dist(c, s0), 0) / (n * medD) - g.reduce((a, c) => a + c.d, 0) / (n * medD) * 10 + g.filter(c => c.est).length * 0.5; if (cost < bestC) { bestC = cost; pick = g; } });
     const taken = new Set(pick);
     row.forEach(c => { if (!taken.has(c)) extra.push({ c, ri }); });
