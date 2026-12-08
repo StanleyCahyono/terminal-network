@@ -240,9 +240,9 @@ class BayView {
     const cx0 = G.reduce((a, g) => a + g[0], 0) / G.length, cz0 = G.reduce((a, g) => a + g[1], 0) / G.length;
     this.roofMats = [this.mat(P.roofUnder, { m: 0.3, r: 0.6, t: 1 }), this.mat(P.light ? 0xffffff : 0x2a2e33, { m: 0.2, r: 0.4, t: 1 })];
     const plat = this.mat(P.light ? 0x9aa0a7 : 0x3a3f46, { m: 0.6, r: 0.45 }); this.bayG = {}; this.arms = {}; let no = 0; const sheds = [];
-    G.forEach(([x, y, l, w, a, nb], si) => {
+    G.forEach(([x, y, l, w, a, nb, opt], si) => {
       const shed = new THREE.Group(); shed.position.set(x - cx0, 0, y - cz0); shed.rotation.y = -a * Math.PI / 180; sc.add(shed); sheds.push(shed);
-      const along = w < 18, pitch = l / nb;
+      const along = w < 18 && !(opt && opt.across), pitch = l / nb;
       this.box(l + 1.2, 0.9, w + 1, this.roofMats[0], 0, 7.85, 0, shed); this.box(l + 1.4, 0.32, w + 1.2, this.roofMats[1], 0, 8.45, 0, shed);
       const step = along ? Math.min(pitch, 8) : pitch; for (let u = -l / 2; u <= l / 2 + 0.01; u += step) [-1, 1].forEach(s2 => this.box(0.45, 7.4, 0.45, steel, u, 3.7, s2 * (w / 2 - 0.4), shed));
       this.label('b3d-tag', `Filling shed ${String.fromCharCode(65 + si)} · ${nb} bays · ${Math.round(l)} × ${Math.round(w)} m`).group = shed;

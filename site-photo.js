@@ -11,6 +11,7 @@ const raw = {
       [272.5, 202.5, 27.5], [340, 243.8, 37.5], [246.3, 265, 40], [186.3, 270, 37.5], [290, 300, 40], [346.3, 300, 41], [196.3, 318.8, 37.5], [243.8, 317.5, 35],
       [318.8, 335, 17], [342.5, 338.8, 18], [367.5, 343.8, 16], [501.3, 122.5, 17.5]],
     o: [[148, 24], [400, 24], [393, 366], [158, 360]],
+    g: [[520, 330, 62, 10, -25, 11]], // filling shed from close-up photos: 11 lanes across a 62 m canopy, turned 25° off east-west
   },
   PLM: {
     rot: -13.8, // the rack runs on the road between the two long rows
@@ -58,6 +59,7 @@ function place(r) {
   const mx = P.reduce((q, p) => q + p[0], 0) / P.length, my = P.reduce((q, p) => q + p[1], 0) / P.length;
   const R = ([x, y]) => [+((x - mx) * c - (y - my) * s).toFixed(1), +((x - mx) * s + (y - my) * c).toFixed(1)];
   const out = { t: r.t.map(p => [...R(p), p[2]]), o: r.o.map(R), n: [+(s).toFixed(3), +(-c).toFixed(3)] };
+  if (r.g) out.g = r.g.map(([x, y, l, w, a, nb]) => [...R([x, y]), l, w, +(a + rot).toFixed(1), nb, { across: true, src: 'photo' }]);
   if (r.rack) out.cut = R(r.rack[0] === 'x' ? [r.rack[1], my] : [mx, r.rack[1]])[1];
   return out;
 }

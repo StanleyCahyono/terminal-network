@@ -73,6 +73,18 @@ test('the 3D gantry builds from the real filling sheds', async ({ page, context 
   await expect(page.getByText(/Filling shed B · 5 bays · 52 × 14 m/)).toBeAttached({ timeout: 15000 });
   expect(errs).toEqual([]);
 });
+test('a gantry bay on the site plan opens that bay in 3D, and no panel box frames the gantry', async ({ page, context }) => {
+  await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'SBY', scope: 'terminal' }); const errs = H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
+  const svg = page.locator('svg[aria-label^="Illustrative"]');
+  // the gantry is drawn open: its bays are buttons, and the gantry group holds no framing rectangle
+  await expect(svg.locator('rect[role="button"][aria-label^="Bay "]')).toHaveCount(11);
+  expect(await svg.locator('g[aria-label^="Truck loading gantry"] > rect').count()).toBe(0);
+  await svg.locator('rect[role="button"][aria-label^="Bay 7 "]').click();
+  await expect(page.locator('.b3d canvas')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.b3d-bays button[data-bay="7"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  expect(errs).toEqual([]);
+});
 test('light graphics drops filters and glows and keeps the schematic', async ({ page, context }) => {
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal', gfx: 'light' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');

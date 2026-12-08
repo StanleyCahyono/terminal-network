@@ -64,6 +64,7 @@ export function layout(D, t, opt = {}) {
   const lowerKind = t.hydrant ? 'hydrant' : t.pipeOut ? 'pipeout' : t.shipOut ? 'ship' : null;
   let outBot = lowerKind ? { id: lowerKind === 'hydrant' ? 'HYD' : lowerKind === 'pipeout' ? 'PL-OUT' : 'SHIP', kind: lowerKind, x: OX, y: 560, w: OW, h: 150 } : null;
   const nAp = lowerKind === 'hydrant' && D.AIRPORTS && D.AIRPORTS[t.id] ? D.AIRPORTS[t.id].aprons.length : 0;
+  if (outTop && outBot) Object.assign(outBot, { y: 604, h: 140 }); // below the gantry's truck queue and gate
   let top = outTop; if (!top && outBot) { top = { ...outBot, y: 74, h: lowerKind === 'hydrant' ? 214 + nAp * 56 + 26 : 200 }; outBot = null; }
   const blend = !!t.blend;
   const half = Math.ceil(pumps.length / 2);
@@ -134,6 +135,56 @@ const hull = P => { const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1
   for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
   for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
   return lo.slice(0, -1).concat(up.slice(0, -1)); };
+// ── pipe routing for true layouts: a shortest path on a 4-unit grid, turns cost extra, ground already carrying a line is
+// cheaper (so lines share a run), and ground hard against a shell is dearer (so runs keep to the middle of a gap).
+// Each tank leaves from the point of its shell that gives the shortest run; the run ends on the rack edge.
+const PIPES = new Map();
+function pipeRoutes(id, tanks, extra) {
+  const all = Object.values(tanks), key = id + '|' + all.map(a => `${a.k.id}:${a.cx.toFixed(0)},${a.cy.toFixed(0)},${a.r.toFixed(0)}`).join(';');
+  let R = PIPES.get(key);
+  if (!R) {
+    R = {}; const obst = all.map(a => ({ cx: a.cx, cy: a.cy, r: a.r })).concat(extra.map(e => ({ cx: e.cx, cy: e.cy, r: e.r }))), G = 4, gx0 = M1X + 14, gx1 = M2X - 6;
+    [0, 1].forEach(ri => {
+      const row = all.filter(a => a.row === ri); if (!row.length) return;
+      const ya = ri === 0 ? Math.max(8, Math.min(...row.map(a => a.top)) - 40) : RACK1, yb = ri === 0 ? RACK0 : Math.min(UY - 12, Math.max(...row.map(a => a.base)) + 40);
+      const xa = Math.max(M1X + 2, Math.min(...row.map(a => a.x0)) - 48), xb = Math.min(M2X - 2, Math.max(...row.map(a => a.x1)) + 48);
+      const nx = Math.ceil((xb - xa) / G) + 1, ny = Math.ceil((yb - ya) / G) + 1, N = nx * ny, cost = new Float32Array(N), used = new Uint8Array(N);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = xa + i * G, y = ya + j * G; let c = 1;
+        for (const o of obst) { const d = Math.hypot(x - o.cx, y - o.cy) - o.r; if (d < 2.5) { c = Infinity; break; } if (d < 9) c += (9 - d) * 0.35; }
+        cost[j * nx + i] = c; }
+      const goal = j => ri === 0 ? j === ny - 1 : j === 0, toward = ri === 0 ? 1 : -1;
+      const cell = (x, y) => [Math.max(0, Math.min(nx - 1, Math.round((x - xa) / G))), Math.max(0, Math.min(ny - 1, Math.round((y - ya) / G)))];
+      // tanks nearest the rack first, so the farther lines can join theirs
+      row.slice().sort((p, q) => Math.abs(p.cy - RY) - Math.abs(q.cy - RY)).forEach(a => {
+        const S = N * 4, dist = new Float32Array(S).fill(Infinity), prev = new Int32Array(S).fill(-1), heap = [];
+        const push = (s, d) => { heap.push([d, s]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+        const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+        const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        // four nozzles: the shell's rack-side point costs nothing extra, the sides a little, the back more
+        const noz = [[0, toward, 0], [1, 0, 6], [-1, 0, 6], [0, -toward, 18]];
+        const starts = {};
+        noz.forEach(([ux, uy, pen]) => { const [i, j] = cell(a.cx + ux * (a.r + 4), a.cy + uy * (a.r + 4)), c = j * nx + i; if (cost[c] === Infinity) return; const d = DIRS.findIndex(q => q[0] === ux && q[1] === uy), s = c * 4 + d; if (pen < dist[s]) { dist[s] = pen; starts[s] = [a.cx + ux * a.r, a.cy + uy * a.r]; push(s, pen); } });
+        let end = -1;
+        while (heap.length) { const [d0, s] = pop(); if (d0 > dist[s]) continue; const c = s >> 2, dir = s & 3, i = c % nx, j = (c / nx) | 0;
+          if (goal(j) && xa + i * G >= gx0 && xa + i * G <= gx1) { end = s; break; }
+          DIRS.forEach(([di, dj], nd) => { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return; const cc = jj * nx + ii; if (cost[cc] === Infinity) return;
+            const w = (used[cc] ? 0.45 : cost[cc]) + (nd === dir ? 0 : 5), s2 = cc * 4 + nd; if (d0 + w < dist[s2]) { dist[s2] = d0 + w; prev[s2] = s; push(s2, d0 + w); } }); }
+        if (end < 0) { a.path = [[a.cx, a.cy + toward * a.r], [a.cx, ri === 0 ? RACK0 : RACK1]]; R[a.k.id] = a.path; return; }
+        const cells = []; let s = end, first = end; while (s >= 0) { cells.push(s >> 2); first = s; s = prev[s]; }
+        cells.reverse(); cells.forEach(c => { used[c] = 1; });
+        const pts = [starts[first], ...cells.map(c => [xa + (c % nx) * G, ya + ((c / nx) | 0) * G])];
+        // keep only the corners
+        const out = [pts[0]]; for (let k = 1; k < pts.length - 1; k++) { const [p0, p1, p2] = [out[out.length - 1], pts[k], pts[k + 1]]; if ((p1[0] - p0[0]) * (p2[1] - p1[1]) !== (p1[1] - p0[1]) * (p2[0] - p1[0])) out.push(p1); }
+        out.push(pts[pts.length - 1]); out[out.length - 1] = [out[out.length - 1][0], ri === 0 ? RACK0 : RACK1];
+        R[a.k.id] = out;
+      });
+    });
+    if (PIPES.size > 30) PIPES.clear(); PIPES.set(key, R);
+  }
+  all.forEach(a => { const p = R[a.k.id]; if (!p) return; a.path = p; const [n0, n1] = p; const v = n0[0] === n1[0];
+    Object.assign(a, { nozX: n0[0], nozY: n0[1], gapX: p[p.length - 1][0], far: !v, valve: [n0[0] + Math.sign(n1[0] - n0[0]) * Math.min(10, Math.abs(n1[0] - n0[0]) / 2), n0[1] + Math.sign(n1[1] - n0[1]) * Math.min(10, Math.abs(n1[1] - n0[1]) / 2), v] }); });
+}
+
 function planReal(D, t, L, rowsB, F) {
   const { S, O, sc, assign } = F;
   const X = (c, ri) => (TX0 + TX1) / 2 + (c.x - (O.xr[ri][0] + O.xr[ri][1]) / 2) * sc;
@@ -162,15 +213,10 @@ function planReal(D, t, L, rowsB, F) {
       bunds.push({ id: b.id, hull: hull(hp), x: x0, y: y0, w: x1 - x0, h: y1 - y0, row: ri, cols: 1, rows: 1, cell: 0, mg: 0, codes: [...new Set(ks2.map(k => D.prod(k.code).short))], nom: ks2.reduce((a, k) => a + k.nominal, 0), n: ks2.length });
     });
   });
-  // each tank's line leaves on the rack side, or runs out beside the shell to the nearest clear lane between tanks
-  const obst = Object.values(tanks).map(a => ({ cx: a.cx, cy: a.cy, r: a.r, row: a.row })).concat(extra);
-  Object.values(tanks).forEach(a => {
-    const dir = a.row === 0 ? 1 : -1, b = bunds.find(z => z.id === t.bunds.find(bb => bb.tanks.includes(a.k.id)).id), edge = a.row === 0 ? b.y + b.h : b.y;
-    const blocked = x => obst.some(o => o.row === a.row && (o.cy - a.cy) * dir > 1 && Math.abs(o.cx - x) < o.r + 3);
-    const lanes = [0, 1, -1, 1.6, -1.6, 2.4, -2.4].map(f => f ? a.cx + Math.sign(f) * (a.r + 5 + (Math.abs(f) - 1) * 12) : a.cx);
-    const lane = lanes.find(x => !blocked(x)) ?? a.cx, side = lane !== a.cx;
-    Object.assign(a, { gapX: lane, far: side, nozX: side ? a.cx + Math.sign(lane - a.cx) * a.r : a.cx, nozY: side ? a.cy : a.cy + dir * a.r, edge });
-  });
+  // each tank's line runs on the ground between the tanks to the pipe rack: orthogonal runs that keep off every shell
+  // and join a neighbour's line where they meet, as tank lines join a common run on site
+  pipeRoutes(t.id, tanks, extra);
+  Object.values(tanks).forEach(a => { const b = bunds.find(z => z.id === t.bunds.find(bb => bb.tanks.includes(a.k.id)).id); a.edge = a.row === 0 ? b.y + b.h : b.y; });
   // the site boundary, mapped with the same cut (drawn only when the cut is clean)
   let outline = null;
   const emptyRow = !O.fold && S.o.length > 2 ? (!O.rows[1].length ? 1 : !O.rows[0].length ? 0 : -1) : -1;
@@ -185,8 +231,8 @@ function planReal(D, t, L, rowsB, F) {
 }
 
 export function route(L, tr) {
-  const into = id => { const a = L.tanks[id]; return a ? [[a.gapX, a.row === 0 ? RY : RY], [a.gapX, a.nozY], [a.nozX, a.nozY]] : []; };
-  const outOf = id => { const a = L.tanks[id]; return a ? [[a.nozX, a.nozY], [a.gapX, a.nozY], [a.gapX, DY]] : []; };
+  const into = id => { const a = L.tanks[id]; if (a && a.path) return [[a.gapX, RY], ...a.path.slice().reverse()]; return a ? [[a.gapX, a.row === 0 ? RY : RY], [a.gapX, a.nozY], [a.nozX, a.nozY]] : []; };
+  const outOf = id => { const a = L.tanks[id]; if (a && a.path) return [...a.path, [a.gapX, DY]]; return a ? [[a.nozX, a.nozY], [a.gapX, a.nozY], [a.gapX, DY]] : []; };
   if (tr.marine) { const b = L.berths.find(x => x.name === tr.berth) || L.berths[0]; if (!b) return []; return [[[112, b.y], [312, b.y], [312, RY], [M1X + 10, RY], ...into(tr.dst)]]; }
   if (tr.type === 'Road receipt' && L.marine) return [[[ROADX, UY - 30], [ROADX, RY], [M1X + 10, RY], ...into(tr.dst)]];
   if (tr.type === 'Road receipt') return [[[150, RY + 96], [150, RY], [M1X + 10, RY], ...into(tr.dst)]];

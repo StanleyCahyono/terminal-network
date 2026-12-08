@@ -9,6 +9,34 @@ import { tank, planTank } from './sch-tanks.js?v=1';
 export { W, H } from './sch-base.js?v=1';
 export { layout, route } from './sch-layout.js?v=1';
 
+// Shed geometry for the plan: fit the sheds into the gantry area at one scale (turned 90° when that fits better), and for every
+// bay its lane centre, its loading arm and the point on the shed's header above it, in shed and in plan coordinates.
+function shedGeo(n, sheds, real) {
+  const pad = 8, ax0 = n.x + pad, ay0 = n.y + 8, aw = n.w - 2 * pad, ah = n.h - 8 - 22;
+  const corners = (g, rot) => { const [x, y, l, w, a] = g, an = (a + rot) * Math.PI / 180, c = Math.cos(an), s2 = Math.sin(an), [X, Y] = rot ? [-y, x] : [x, y];
+    return [[-l / 2, -w / 2 - 8], [l / 2, -w / 2 - 8], [l / 2, w / 2 + 8], [-l / 2, w / 2 + 8]].map(([u, v]) => [X + u * c - v * s2, Y + u * s2 + v * c]); };
+  const fit = rot => { const P = sheds.flatMap(g => corners(g, rot)), xs = P.map(p => p[0]), ys = P.map(p => p[1]), bw2 = Math.max(...xs) - Math.min(...xs), bh2 = Math.max(...ys) - Math.min(...ys);
+    return { rot, s: Math.min(aw / bw2, ah / bh2, 4.5), x0: Math.min(...xs), y0: Math.min(...ys), bw2, bh2 }; };
+  // mapped sheds keep their true angle to the plan's north; a modelled shed turns to whichever way fits best
+  const f0 = fit(0), f1 = fit(90), F = real || f1.s <= f0.s * 1.15 ? f0 : f1, s2 = F.s;
+  const ox = ax0 + (aw - F.bw2 * s2) / 2 - F.x0 * s2, oy = ay0 + (ah - F.bh2 * s2) / 2 - F.y0 * s2, cxCol = n.x - 8;
+  const out = { s2, cx: cxCol, sh: [], bay: {} }; let no0 = 0;
+  sheds.forEach((g, si) => {
+    const [x, y, l, w, a, nb, opt] = g, [X, Y] = F.rot ? [-y, x] : [x, y], cx = ox + X * s2, cy = oy + Y * s2, lp = l * s2, wp = w * s2, pitch = lp / nb, ang = a + F.rot, along = w < 18 && !(opt && opt.across);
+    const an = ang * Math.PI / 180, c = Math.cos(an), sn = Math.sin(an), toG = (u, v) => [cx + u * c - v * sn, cy + u * sn + v * c];
+    // the header runs along the long side that faces the pumps (to the left on the plan)
+    const side = toG(0, -wp / 2)[0] <= toG(0, wp / 2)[0] ? -1 : 1, hv = side * (wp / 2 + 5);
+    const lanes = along ? Math.max(1, Math.round(w / 7)) : 1, slots = Math.ceil(nb / lanes), pA = along ? lp / slots : pitch, lw = wp / lanes;
+    const endU = toG(-lp / 2, hv)[0] <= toG(lp / 2, hv)[0] ? -lp / 2 : lp / 2, feed = toG(endU, hv);
+    out.sh.push({ cx, cy, ang, lp, wp, pitch, along, lanes, slots, pA, lw, nb, no0, hv, side, feed });
+    for (let j = 0; j < nb; j++) { const lane = Math.floor(j / slots), mm = along ? j % slots : j, lx = -lp / 2 + (mm + 0.5) * pA, ly = along ? (lane - (lanes - 1) / 2) * lw : 0;
+      const av = along ? ly + side * lw * 0.36 : side * (wp / 2 - 2.5);
+      out.bay[no0 + j + 1] = { si, lx, ly, av, arm: toG(lx, av), hp: toG(lx, hv) }; }
+    no0 += nb;
+  });
+  return out;
+}
+
 export function render(h, D, t, L, o) {
   setNow(D.NOW);
   const dark = o.theme === 'dark', C = o.contrast === 'high' ? { ...PAL[dark ? 'dark' : 'light'], ...PAL[dark ? 'darkHC' : 'lightHC'] } : PAL[dark ? 'dark' : 'light'];
@@ -55,11 +83,11 @@ export function render(h, D, t, L, o) {
   else {
     const fx0 = L.marine ? QUAY + 6 : 6;
     K.push(h('rect', { key: 'land', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: C.land }));
-    K.push(h('rect', { key: 'fence', x: fx0 + 4, y: 10, width: W - 14 - fx0, height: UY - 24, rx: 22, fill: 'none', stroke: C.fence, strokeWidth: 1.2, strokeDasharray: '6 4' }));
+    if (!(L.real && L.real.outline)) K.push(h('rect', { key: 'fence', x: fx0 + 4, y: 10, width: W - 14 - fx0, height: UY - 24, rx: 22, fill: 'none', stroke: C.fence, strokeWidth: 1.2, strokeDasharray: '6 4' }));
     const rd = (key, x, y, w, hh) => K.push(h('rect', { key, x, y, width: w, height: hh, rx: Math.min(w, hh) / 2, fill: C.road }));
     // the perimeter road hugs the bunds (fire-truck access on every side); the rack road runs from the receipt manifold to the pump house
     const PB = L.planBunds || [], fx = PB.length ? Math.min(...PB.map(b => b.x)) - 40 : TX0, fX = PB.length ? Math.max(...PB.map(b => b.x + b.w)) + 24 : TX1, fy = PB.length ? Math.min(...PB.map(b => b.y)) - 40 : 14, fY = PB.length ? Math.max(...PB.map(b => b.y + b.h)) + 26 : UY - 30;
-    rd('r-ring-t', fx, fy, fX - fx + 16, 16); rd('r-ring-b', fx, fY, fX - fx + 16, 16); rd('r-ring-l', fx, fy, 16, fY - fy + 16); rd('r-ring-r', fX, fy, 16, fY - fy + 16);
+    if (!L.real) { rd('r-ring-t', fx, fy, fX - fx + 16, 16); rd('r-ring-b', fx, fY, fX - fx + 16, 16); rd('r-ring-l', fx, fy, 16, fY - fy + 16); rd('r-ring-r', fX, fy, 16, fY - fy + 16); }
     rd('r-rack', M1X - 6, RACK0 + 2, M2X + 30 - M1X, RACK1 - RACK0 - 4);
     K.push(h('line', { key: 'r-cl', x1: M1X + 30, x2: M2X, y1: (RACK0 + RACK1) / 2 + 22, y2: (RACK0 + RACK1) / 2 + 22, stroke: C.roadLine, strokeWidth: 1, strokeDasharray: '10 8' }));
     L.farm = [fx, fy, fX + 16, fY + 16];
@@ -177,6 +205,9 @@ export function render(h, D, t, L, o) {
   const live = new Map(); o.active.forEach(tr => { if (tr.state !== 'In progress') return; const c = D.prod(tr.code).color; (tr.srcs || [[tr.src]]).forEach(([s]) => s && live.set(s, c)); if (tr.dst && L.tanks[tr.dst]) live.set(tr.dst, c); });
 
   const tanksArr = Object.values(L.tanks);
+  // the gantry on the plan: real sheds where mapped, otherwise one modelled shed with a lane per bay
+  const gTr = o.active.find(x => x.term === t.id && x.node === 'gantry' && x.state !== 'Completed');
+  const GX = plan && L.top && L.top.kind === 'gantry' && t.truck ? shedGeo(L.top, L.real && L.real.sheds.length ? L.real.sheds : [[0, 0, Math.max(40, t.truck * 6.5), 22, 0, t.truck, { across: true }]], !!(L.real && L.real.sheds.length)) : null;
   cached('B', () => {
   const bundTitles = [];
   if (plan) (L.planBunds || []).forEach(b => {
@@ -211,7 +242,7 @@ export function render(h, D, t, L, o) {
   });
 
   // ── pipework ──
-  tanksArr.forEach(a => pipe('tp-' + a.k.id, [[a.nozX, a.nozY], [a.gapX, a.nozY], [a.gapX, a.row === 0 ? DY : RY]]));
+  tanksArr.forEach(a => pipe('tp-' + a.k.id, a.path ? [...a.path, [a.gapX, a.row === 0 ? DY : RY]] : [[a.nozX, a.nozY], [a.gapX, a.nozY], [a.gapX, a.row === 0 ? DY : RY]]));
   if (L.marine) {
     L.berths.forEach((b, bi) => pipe('bp-' + bi, [[150, b.y], [312, b.y], [312, RY], [M1X, RY]], 2));
     pipe('road', [[ROADX, UY - 30], [ROADX, RY]]);
@@ -220,17 +251,25 @@ export function render(h, D, t, L, o) {
   header('hdr-r', [[M1X + 10, RY], [M2X + 8, RY]]);
   header('hdr-d', [[M1X + 10, DY], [M2X + 8, DY]]);
   if (L.pys.length) { pipe('ph-in', [[M2X + 8, DY], [SUCX, DY]], 2); pipe('ph-col', [[SUCX, Math.min(...L.pys)], [SUCX, Math.max(...L.pys)]], 2); }
-  L.pr.forEach(p => { pipe('pi-' + p.id, [[SUCX, p.py], [PCX - 12, p.py]]); if (p.node) pipe('po-' + p.id, [[PCX + 14, p.py], [p.lx, p.py], [p.lx, p.ey], [p.node.x, p.ey]]); });
+  L.pr.forEach(p => { pipe('pi-' + p.id, [[SUCX, p.py], [PCX - 12, p.py]]); if (p.node && GX && p.node === L.top) pipe('po-' + p.id, [[PCX + 14, p.py], [GX.cx, p.py]]); else if (p.node) pipe('po-' + p.id, [[PCX + 14, p.py], [p.lx, p.py], [p.lx, p.ey], [p.node.x, p.ey]]); });
+  // gantry collector: up from the pumps, then a feed into each shed's header
+  if (GX) { const ys = GX.sh.map(S2 => S2.feed[1]).concat(L.pr.filter(p => p.node === L.top).map(p => p.py)); pipe('gty-col', [[GX.cx, Math.min(...ys)], [GX.cx, Math.max(...ys)]], 2); GX.sh.forEach((S2, si) => pipe('gty-feed' + si, [[GX.cx, S2.feed[1]], S2.feed], 2)); }
   if (L.blend) { const bb = L.blendBox, pb = L.pr.find(p => p.out === 'blend'); if (pb) pipe('pb-' + pb.id, [[PCX + 14, pb.py], [1272, pb.py], [1272, bb.y + bb.h / 2], [bb.x + bb.w, bb.y + bb.h / 2]]); pipe('blend-ret', [[bb.x, bb.y + bb.h / 2], [M2X + 8, bb.y + bb.h / 2], [M2X + 8, RY]]); }
   K.push(T('hdr-rt', M1X + 30, RY - 10, plan ? (fine ? 'Pipe rack · receipt header 16"' : 'Pipe rack') : fine ? 'Receipt header · 16"' : 'Receipt header', { fontSize: 11, fill: C.faint }));
   K.push(T('hdr-dt', M1X + 30, DY + 20, fine ? 'Dispatch header · 14"' : plan ? '' : 'Dispatch header', { fontSize: 11, fill: C.faint }));
   });
   // tank inlet / outlet valves (MOV) on each nozzle
-  tanksArr.forEach(a => { const col = live.get(a.k.id), vx = plan ? a.gapX : (a.nozX + a.gapX) / 2, vy = plan ? (a.row === 0 ? a.edge + 9 : a.edge - 9) : a.nozY; K.push(h('g', { key: 'movg-' + a.k.id, style: col ? { opacity: 1 } : FINE }, valve('mov', vx, vy, !!col, col || C.act, plan))); });
+  tanksArr.forEach(a => { const col = live.get(a.k.id), vx = a.valve ? a.valve[0] : plan ? a.gapX : (a.nozX + a.gapX) / 2, vy = a.valve ? a.valve[1] : plan ? (a.row === 0 ? a.edge + 9 : a.edge - 9) : a.nozY; K.push(h('g', { key: 'movg-' + a.k.id, style: col ? { opacity: 1 } : FINE }, valve('mov', vx, vy, !!col, col || C.act, a.valve ? a.valve[2] : plan))); });
 
   // ── movements: each in its product colour, flowing; the selected one in the selection blue with a halo ──
   const drawn = [];
-  o.active.forEach(tr => { const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color; route(L, tr).forEach((pp, i) => { if (pp.length) drawn.push({ id: tr.id + '-' + i, pp, sel, col, paused: tr.state !== 'In progress' }); }); });
+  const gBoard = GX && D.gantryBoard ? D.gantryBoard(t) : null;
+  o.active.forEach(tr => { const sel = o.selIds.includes(tr.id), col = D.prod(tr.code).color;
+    let rs = route(L, tr);
+    if (GX && tr.node === 'gantry' && gBoard) { const myBays = gBoard.bays.filter(b => b.tr === tr.id && /Loading|Earth/.test(b.phase || '')).map(b => b.bay);
+      rs = rs.flatMap(pp => { const k = pp.findIndex(q => q[0] === PCX + 14); if (k < 0) return [pp]; const head = pp.slice(0, k + 1), py = pp[k][1];
+        return (myBays.length ? myBays : []).map(no => { const B = GX.bay[no], S2 = GX.sh[B.si]; return [...head, [GX.cx, py], [GX.cx, S2.feed[1]], S2.feed, B.hp, B.arm]; }); }); }
+    rs.forEach((pp, i) => { if (pp.length) drawn.push({ id: tr.id + '-' + i, pp, sel, col, paused: tr.state !== 'In progress' }); }); });
   const head = (pp, col, key) => { const n = pp.length; if (n < 2) return null; const [ax, ay] = pp[n - 2], [bx, by] = pp[n - 1], ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
     return h('path', { key, d: 'M-6 -4.5L2 0L-6 4.5Z', fill: col, transform: `translate(${bx - Math.cos(ang * Math.PI / 180) * 3},${by - Math.sin(ang * Math.PI / 180) * 3}) rotate(${ang})` }); };
   drawn.forEach(d => { const dd = rpath(d.pp); K.push(h('g', { key: 'mv-' + d.id, style: { opacity: dim && !d.sel ? 0.35 : 1, transition: tx(['opacity']) } }, d.paused || lite ? null : h('path', { key: 'glow', d: dd, fill: 'none', stroke: d.col, strokeWidth: 10, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: dark ? 0.16 : 0.12, filter: 'url(#scBloom)' }), head(d.pp, d.paused ? C.pause : d.col, 'hd'),
@@ -300,46 +339,36 @@ export function render(h, D, t, L, o) {
       // canopy: the roof edge and columns behind the bays
       const bayState = b => b.idle ? null : b.phase === 'Isolated' ? 'crit' : /Loading/.test(b.phase) ? 'run' : /Stopped/.test(b.phase || '') ? 'warn' : 'idle';
       const bayTitle = (b, no) => `Bay ${no} · ${b.idle ? 'Idle' : b.phase}${b.truck ? ' · ' + b.truck.plate + (b.phase === 'Loading' ? ' · ' + Math.round(b.frac * 100) + '%' : '') : ''}`;
-      const sheds = plan && L.real && L.real.sheds.length ? L.real.sheds : null;
-      if (sheds) {
-        // the real filling sheds (OpenStreetMap), each at its own angle and place, at the site plan's scale where it fits;
-        // trucks drive through across the canopy, one lane per bay, each truck's compartments filling in the product colour
-        const pad = 12, ax0 = n.x + pad, ay0 = n.y + 24, aw = n.w - 2 * pad, ah = n.h - 24 - 30;
-        const corners = (g, rot) => { const [x, y, l, w, a] = g, an = (a + rot) * Math.PI / 180, c = Math.cos(an), s2 = Math.sin(an), [X, Y] = rot ? [-y, x] : [x, y];
-          return [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]].map(([u, v]) => [X + u * c - v * s2, Y + u * s2 + v * c]); };
-        const fit = rot => { const P = sheds.flatMap(g => corners(g, rot)), xs = P.map(p => p[0]), ys = P.map(p => p[1]), bw2 = Math.max(...xs) - Math.min(...xs), bh2 = Math.max(...ys) - Math.min(...ys);
-          return { rot, s: Math.min(aw / bw2, ah / bh2), x0: Math.min(...xs), y0: Math.min(...ys), bw2, bh2 }; };
-        const f0 = fit(0), f1 = fit(90), F = f1.s > f0.s * 1.15 ? f1 : f0, s2 = F.s;
-        const ox = ax0 + (aw - F.bw2 * s2) / 2 - F.x0 * s2, oy = ay0 + (ah - F.bh2 * s2) / 2 - F.y0 * s2;
-        let no0 = 0;
-        sheds.forEach((g, si) => {
-          const [x, y, l, w, a, nb] = g, [X, Y] = F.rot ? [-y, x] : [x, y], cx = ox + X * s2, cy = oy + Y * s2, lp = l * s2, wp = w * s2, pitch = lp / nb, ang = a + F.rot, along = w < 18;
-          const sk = [h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 3, fill: C.building, stroke: C.shellBd, strokeWidth: 1 })];
-          // a narrow shed holds one or two lanes down its length, each with truck-length slots (as in the 3D view)
-          const lanes = along ? Math.max(1, Math.round(w / 7)) : 1, slots = Math.ceil(nb / lanes), pA = along ? lp / slots : pitch, lw = wp / lanes;
+      if (GX) {
+        // the filling sheds drawn straight on the plan (no panel): each at its own angle, every bay its own button that opens
+        // that bay in 3D; the gantry header runs along the shed's pump side with a drop to each bay's loading arm
+        GX.sh.forEach((S2, si) => {
+          const { lp, wp, pitch, ang, along, lanes, slots, pA, lw, nb, no0, hv, side } = S2, sk = [h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 2, fill: C.building, stroke: C.shellBd, strokeWidth: 1 })];
           if (lanes > 1) sk.push(h('line', { key: 'ld', x1: -lp / 2 + 2, x2: lp / 2 - 2, y1: 0, y2: 0, stroke: C.bayLine, strokeWidth: 0.8, strokeDasharray: '3 2' }));
           for (let m = 1; m < (along ? slots : nb); m++) sk.push(h('line', { key: 'is' + m, x1: -lp / 2 + m * pA, x2: -lp / 2 + m * pA, y1: -wp / 2 + 2, y2: wp / 2 - 2, stroke: C.bayLine, strokeWidth: 0.8 }));
+          sk.push(h('path', { key: 'hdr', d: `M${-lp / 2} ${hv}H${lp / 2}`, fill: 'none', stroke: C.pipe, strokeWidth: 1.6, strokeLinecap: 'round' }));
           for (let j = 0; j < nb; j++) {
-            const no = no0 + j + 1, b = board ? board.bays[no - 1] || { idle: true } : { idle: true }, lane = Math.floor(j / slots), mm = along ? j % slots : j, lx = -lp / 2 + (mm + 0.5) * pA, ly = along ? (lane - (lanes - 1) / 2) * lw : 0, st = bayState(b);
+            const no = no0 + j + 1, b = board ? board.bays[no - 1] || { idle: true } : { idle: true }, B = GX.bay[no], st = bayState(b), loading = /Loading/.test(b.phase || '') && !b.stopped, col = b.prod ? b.prod.color : C.mute;
+            const { lx, ly } = B;
+            // the drop from the header to the bay's loading arm
+            sk.push(h('path', { key: 'drop' + j, d: `M${lx} ${hv}V${B.av}`, stroke: loading ? col : C.pipe, strokeWidth: loading ? 1.8 : 1.2, strokeLinecap: 'round' }), h('circle', { key: 'arm' + j, cx: lx, cy: B.av, r: 2.1, fill: loading ? C.pulse : C.eq, stroke: loading ? col : C.eqBd, strokeWidth: 1 }));
             if (b.truck && b.phase !== 'Isolated') {
-              // a truck seen from above: cab, then its compartments filling in the product colour (drawn along +v, then turned)
-              const tw2 = along ? Math.max(3, lw * 0.55) : Math.max(2.5, pitch * 0.58), tl2 = along ? pA * 0.86 : wp * 0.8, comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, col = b.prod ? b.prod.color : C.mute, v0 = -tl2 / 2 + tw2;
+              const tw2 = along ? Math.max(3, lw * 0.55) : Math.max(2.5, pitch * 0.58), tl2 = along ? pA * 0.86 : Math.max(wp * 0.8, 11 * GX.s2), comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, v0 = -tl2 / 2 + tw2;
               const tk = [h('rect', { key: 'cab', x: -tw2 / 2, y: -tl2 / 2, width: tw2, height: tw2 * 0.9, rx: 1, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.6 }),
                 h('rect', { key: 'tk', x: -tw2 / 2, y: v0, width: tw2, height: tl2 - tw2, rx: Math.min(2, tw2 / 2), fill: C.bund, stroke: C.shellBd, strokeWidth: 0.6 })];
               comps.forEach((c, ci) => { const fr = c.cap ? c.v / c.cap : 0; if (fr > 0.02) tk.push(h('rect', { key: 'c' + ci, x: -tw2 / 2 + 0.6, y: v0 + ci * ch + ch * (1 - fr) + 0.4, width: tw2 - 1.2, height: Math.max(0, ch * fr - 0.8), fill: col, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
-              if (/Loading/.test(b.phase) && !b.stopped) tk.push(h('circle', { key: 'arm', cx: 0, cy: v0 + ((b.truck.active ?? 0) + 0.5) * ch, r: Math.max(1.2, tw2 * 0.28), fill: C.pulse, stroke: col, strokeWidth: 0.8 }));
-              sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} ${ly.toFixed(1)})${along ? ' rotate(-90)' : ''}` }, ...tk));
+              sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} ${ly.toFixed(1)})${along ? ' rotate(-90)' : side < 0 ? '' : ' rotate(180)'}` }, ...tk));
             } else if (b.phase === 'Isolated') sk.push(h('path', { key: 'x' + j, d: `M${lx - pA * 0.3} ${ly - lw * 0.3}L${lx + pA * 0.3} ${ly + lw * 0.3}M${lx + pA * 0.3} ${ly - lw * 0.3}L${lx - pA * 0.3} ${ly + lw * 0.3}`, stroke: C.crit, strokeWidth: 1.2 }));
-            const edge = lane === lanes - 1 && lanes > 1 ? 1 : -1, ny = edge > 0 ? wp / 2 + 11 : -wp / 2 - 4;
-            if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx, cy: edge > 0 ? wp / 2 + 3 : (lanes > 1 ? -wp / 2 - 3 : wp / 2 + 4), r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
+            const ny = -side * (wp / 2 + 4) + (side < 0 ? 7 : 0);
+            if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx + Math.min(4, pA * 0.3), cy: B.av, r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
             if (pA >= 11 || j === 0 || (j + 1) % 5 === 0 || j === nb - 1) sk.push(h('text', { key: 'n' + j, x: lx, y: ny, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.faint, transform: `rotate(${-ang} ${lx} ${ny - 3})` }, String(no)));
-            sk.push(h('rect', { key: 'hit' + j, x: lx - pA / 2, y: ly - (along ? lw : wp) / 2, width: pA, height: along ? lw : wp, fill: 'transparent', style: { cursor: b.tr && o.on3d ? 'pointer' : 'default' }, onClick: b.tr && o.on3d ? ev => { ev.stopPropagation(); o.on3d(b.tr, no); } : undefined }, h('title', null, bayTitle(b, no))));
+            const trg = b.tr || (gTr && gTr.id), go = ev => { ev.stopPropagation(); if (trg && o.on3d) o.on3d(trg, no); else o.onEq('GTY'); };
+            sk.push(h('rect', { key: 'hit' + j, x: lx - pA / 2, y: along ? ly - lw / 2 : -wp / 2 - 6, width: pA, height: along ? lw : wp + 12, fill: 'transparent', role: 'button', tabIndex: 0, 'aria-label': `${bayTitle(b, no)} · open bay ${no} in 3D`, style: { cursor: 'pointer' }, onClick: go, onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(ev); } } }, h('title', null, `${bayTitle(b, no)} · open in 3D`)));
           }
-          kids.push(h('g', { key: 'shed' + si, transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${ang})` }, ...sk));
-          no0 += nb;
+          kids.push(h('g', { key: 'shed' + si, transform: `translate(${S2.cx.toFixed(1)} ${S2.cy.toFixed(1)}) rotate(${ang})` }, ...sk));
         });
-        const longest = Math.max(...sheds.map(g => g[2]));
-        kids.push(h('text', { key: 'src', x: n.x + 12, y: n.y + n.h - 12, fontFamily: SANS, fontSize: 10, fill: C.faint }, clip(`${sheds.length > 1 ? sheds.length + ' filling sheds' : 'Filling shed'}, real shape · ${sheds.length > 1 ? 'longest ' : ''}${longest} m · OpenStreetMap`, n.w - 24, 10)));
+        if (L.real && L.real.sheds.length) { const sheds = L.real.sheds, longest = Math.max(...sheds.map(g => g[2]));
+          kids.push(h('text', { key: 'src', x: n.x, y: n.y + n.h - 4, fontFamily: SANS, fontSize: 10, fill: C.faint }, clip(`${sheds.length > 1 ? sheds.length + ' filling sheds' : 'Filling shed'}, real shape · ${sheds.length > 1 ? 'longest ' : ''}${longest} m · ${sheds.some(g => g[6] && g[6].src === 'photo') ? 'satellite imagery' : 'OpenStreetMap'}`, n.w, 10))); }
       } else if ((n.h - 16) / bays < 20) {
         // many bays: a compact grid, each cell the bay number, its truck's progress in the product colour and its state
         const cols = Math.ceil(bays / Math.floor((n.h - 20) / 20)), rows = Math.ceil(bays / cols), cw = (n.w - 16) / cols, rh = (n.h - 16) / rows;
@@ -374,7 +403,8 @@ export function render(h, D, t, L, o) {
         if (b.tr && o.on3d) kids.push(h('rect', { key: 'hit' + i, x: n.x + 2, y: y + 1, width: n.w - 4, height: bh - 2, rx: 6, fill: 'transparent', style: { cursor: 'pointer' }, onClick: ev => { ev.stopPropagation(); o.on3d(b.tr, no); } }, h('title', null, `Bay ${no} · ${b.phase}${b.truck ? ' · ' + b.truck.plate : ''}${/Loading|Earth/.test(b.phase) ? ' · earth OK · overfill OK · vapour hose connected' : ''} · open 3D view`)));
       }
       }
-      box(n, kids, `Truck loading gantry · ${bays} bays`);
+      if (GX) { late.push(G(n.id, [kids[0]], `Truck loading gantry · ${bays} bays`)); late.push(h('g', { key: 'gty-open' }, ...kids.slice(1))); }
+      else box(n, kids, `Truck loading gantry · ${bays} bays`);
       // vapour recovery: vapour collected from every bay goes to the VRU; additive is injected at each bay's meter
       const vy = n.y + n.h + 22, vru = eqById('VRU-1'), add = eqById('ADD-1');
       if (vru) { K.push(h('path', { key: 'vap', d: rpath([[n.x + 60, n.y + n.h], [n.x + 60, vy + 14]]), fill: 'none', stroke: C.mute, strokeWidth: 1.3, strokeDasharray: '4 3' }));
