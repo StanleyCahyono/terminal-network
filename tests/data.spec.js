@@ -63,7 +63,7 @@ test('every mapped tank is modelled and sized from its real diameter; gantries h
   expect(r.bad).toEqual([]);
   // every mapped tank is modelled, so the sites add up to their published capacity (within rounding)
   [324535, 144000, 320000].forEach((pub, i) => expect(Math.abs(r.caps[i] - pub) / pub).toBeLessThan(0.02));
-  expect(r.counts).toEqual([25, 24, 28, 36, 11]);
+  expect(r.counts).toEqual([26, 28, 24, 36, 12]); // Plumpang, Surabaya, Makassar and Biak traced from satellite imagery
   expect(r.bays).toEqual([30, 11, 14]);
 });
 test('the split simulation keeps its public API', () => {
