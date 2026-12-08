@@ -166,9 +166,9 @@ test('with a hosted table configured, actions reach another device', async ({ br
   await expect(b.getByRole('dialog', { name: 'Activity log' }).getByText(/time zone set to WIT/)).toBeVisible({ timeout: 8000 });
   await c1.close(); await c2.close();
 });
-// Process view with many tanks (Pulau Sambu 36, Vopak 31): every tank drawn with its line to the headers, and at the
+// Process view with many tanks (Pulau Sambu 36, Vopak 39): every tank drawn with its line to the headers, and at the
 // fitted zoom no tank label is cut short with an ellipsis.
-for (const [id, n] of [['SMB', 36], ['VPK', 31]]) {
+for (const [id, n] of [['SMB', 36], ['VPK', 39]]) {
   test(`process view at ${id} draws all ${n} tanks with whole labels`, async ({ page, context }) => {
     await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: id, scope: 'terminal' }); const errs = H.errors(page);
     await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
