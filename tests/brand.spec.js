@@ -1,6 +1,7 @@
 // Brand tests: every page shows the red flame as its tab and home-screen icon, and Reports prints as an A4 company document.
 const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
+const BASE = `http://localhost:${+(process.env.PORT || 4173)}`;
 
 const PAGES = ['Terminal Network.dc.html', 'Blending.dc.html', 'Configuration.dc.html', 'Insights.dc.html', 'Inventory.dc.html', 'Network.dc.html', 'Performance.dc.html', 'Quality.dc.html', 'Reports.dc.html', 'Scenarios.dc.html', 'Scheduling.dc.html', 'Superhub.dc.html', 'Terminal Workspace.dc.html', 'Transfers.dc.html', 'wall.html', 'login.html', 'index.html', 'app/index.html', 'tools/password.html'];
 const links = (html, rel) => [...html.matchAll(/<link\b[^>]*>/g)].map(m => m[0]).filter(t => new RegExp(`rel="${rel}"`).test(t)).map(t => /href="([^"]+)"/.exec(t)[1]);
@@ -10,7 +11,7 @@ const measure = (page, url) => page.evaluate(async u => { const im = new Image()
 test.describe('icons', () => {
   for (const p of PAGES) {
     test(`${p} links the flame as its tab and home-screen icon`, async ({ request }) => {
-      const base = new URL(encodeURI(p), 'http://localhost:4173/'), res = await request.get(base.href); expect(res.status()).toBe(200);
+      const base = new URL(encodeURI(p), BASE + '/'), res = await request.get(base.href); expect(res.status()).toBe(200);
       const html = await res.text(), head = html.slice(0, html.indexOf('</head>'));
       const icons = links(head, 'icon'), touch = links(head, 'apple-touch-icon');
       expect(icons.length).toBeGreaterThan(0); expect(touch.length).toBe(1);
@@ -31,7 +32,7 @@ test.describe('icons', () => {
     const man = await (await request.get('/app/manifest.webmanifest')).json();
     expect(man.icons.filter(i => i.purpose === 'maskable').length).toBeGreaterThan(0);
     for (const i of man.icons) {
-      const url = new URL(i.src, 'http://localhost:4173/app/').href, r = await request.get(url); expect(r.status(), i.src).toBe(200);
+      const url = new URL(i.src, BASE + '/app/').href, r = await request.get(url); expect(r.status(), i.src).toBe(200);
       const m = await measure(page, url), [w, h] = i.sizes.split('x').map(Number);
       expect([m.w, m.h], i.src).toEqual([w, h]);
       if (i.purpose === 'maskable') expect(m.corner, i.src).toBe(255); // full bleed: the launcher crops it
@@ -39,7 +40,7 @@ test.describe('icons', () => {
   });
   test('the apple-touch-icon is a solid 180 × 180 square', async ({ page }) => {
     await page.goto('/app/manifest.webmanifest');
-    const m = await measure(page, 'http://localhost:4173/app/icons/apple-touch-icon.png');
+    const m = await measure(page, BASE + '/app/icons/apple-touch-icon.png');
     expect(m).toEqual({ w: 180, h: 180, corner: 255 }); // iOS fills transparency with black, so none
   });
   test('the service worker precaches every icon the app links', async ({ request }) => {
