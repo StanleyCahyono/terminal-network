@@ -103,7 +103,7 @@ test('weather closes berths above the limits, and the what-if planner can apply 
   expect(r.worse).toBeGreaterThan(0);
   expect(r.one).toBeGreaterThan(0); expect(r.nowx).toBe(0);
   expect(r.text).toBe('Wind and waves close IT Surabaya berths for 24 h');
-  expect(r.keys).toBe(97); // sim/world.js is imported directly, never re-exported by data.js
+  expect(r.keys).toBe(98); // sim/world.js is imported directly, never re-exported by data.js
   for (const p of r.dl) expect(['Day', 'Dawn', 'Dusk', 'Night']).toContain(p);
   expect(Math.abs(r.sun.lat)).toBeLessThan(23.5);
 });
