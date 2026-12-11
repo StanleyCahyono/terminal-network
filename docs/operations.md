@@ -9,7 +9,7 @@ The console runs a fictional scenario on a shared clock. Use these screens to re
 ![Vessel alongside the berth and connected loading arms](previews/berth.webp)
 
 1. In **Terminals & Tanks**, select Jakarta or Surabaya. Use **3D site** on the site plan and select a berth, tank or bay. Fit the entire site, orbit, pan, zoom or change the lighting. Occupancy varies as the scenario runs.
-2. In the 2D plan, inspect available volume, temperature or quality. Follow the vessel to its destination tank. The site and process views show the same assets. The process view prioritizes flow connections.
+2. In the 2D plan, inspect available volume, temperature or quality. Follow the vessel to its destination tank. In the phone app, choose a plan layer and tap **Explore 3D site**. Back dismisses the current view. The site and process views show the same assets. The process view prioritizes flow connections.
 3. Open a tank to compare the current surface, usable and reserved quantities, quality holds and the projection after active movements. Switch between Cutaway, X-ray and Exterior. The forecast stops at the modelled transfer quantity.
 4. Open a gantry bay and follow the load through to the dispatch desk. For the lubricant superhub, select a production zone and inspect work orders, packaging and lot allocations.
 

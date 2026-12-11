@@ -105,3 +105,32 @@ test('the app opens a tank\'s safety data sheet', async ({ page, context }) => {
   expect(res.status()).toBe(200); expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(errs).toEqual([]);
 });
+
+test('phone site atlas changes layers, opens a tank and returns to the plan', async ({page,context})=>{
+  await H.vendorReact(context);const errors=H.errors(page);await H.signIn(page);
+  await page.setViewportSize({width:390,height:895});
+  await page.goto('/app/#/terminals/terminal~PLM');
+  const layer=page.getByRole('tablist',{name:'Plan layer'}).getByRole('tab',{name:'Available'});
+  await layer.click();
+  await expect(layer).toHaveAttribute('aria-selected','true');
+  const entry=page.getByRole('button',{name:'Explore 3D site'});
+  await entry.click();
+  const site=page.locator('dialog.tn-site3d');
+  await expect(site).toBeVisible();
+  const select=site.locator('select');
+  await expect(select.locator('option').nth(4)).toBeAttached();
+  const tank=await select.locator('option').evaluateAll(os=>os.find(o=>o.label.includes('T-01'))?.value);
+  expect(tank).toBeTruthy();
+  await select.selectOption(tank);
+  await site.getByRole('button',{name:'Cutaway'}).click();
+  await expect(page.getByRole('button',{name:'Whole tank'})).toBeVisible({timeout:15000});
+  await page.goBack();
+  await expect(site).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Whole tank'})).toHaveCount(0);
+  await entry.click();
+  await expect(site).toBeVisible();
+  await page.goBack();
+  await expect(site).toHaveCount(0);
+  await expect(page.locator('.siteplan svg')).toBeVisible();
+  expect(errors).toEqual([]);
+});
