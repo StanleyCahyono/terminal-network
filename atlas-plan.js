@@ -36,24 +36,24 @@ function mapGround(h,A,C,dark,lite){
   const polygon=(id,pts,fill,extra={})=>h('path',{key:id,d:path(pts)+'Z',fill,...extra});
   const stroke=(id,d,col,w,extra={})=>h('path',{key:id,d,fill:'none',stroke:col,strokeWidth:w,strokeLinejoin:'round',...extra});
   const defs=h('defs',{key:'def'},
-    h('linearGradient',{id:'at-water',x1:0,y1:0,x2:.75,y2:1},
+    h('linearGradient',{id:'at-water-'+A.id,x1:0,y1:0,x2:.75,y2:1},
       h('stop',{offset:'0%',stopColor:dark?'#0c293b':'#7dbbce'}),h('stop',{offset:'100%',stopColor:cyan})),
-    h('radialGradient',{id:'at-steel',cx:'.34',cy:'.23',r:'.83'},
+    h('radialGradient',{id:'at-steel-'+A.id,cx:'.34',cy:'.23',r:'.83'},
       h('stop',{offset:'0%',stopColor:dark?'#586977':'#ffffff'}),h('stop',{offset:'80%',stopColor:dark?'#344550':'#eff2ef'}),h('stop',{offset:'100%',stopColor:dark?'#263641':'#c3cfd3'})),
-    h('pattern',{id:'at-point',patternUnits:'userSpaceOnUse',width:25,height:25},
+    h('pattern',{id:'at-point-'+A.id,patternUnits:'userSpaceOnUse',width:25,height:25},
       h('circle',{cx:1.5,cy:1.5,r:.9,fill:C.mute,opacity:.17})),
-    h('pattern',{id:'at-wave',patternUnits:'userSpaceOnUse',width:78,height:46,patternTransform:'rotate(-12)'},
+    h('pattern',{id:'at-wave-'+A.id,patternUnits:'userSpaceOnUse',width:78,height:46,patternTransform:'rotate(-12)'},
       stroke('foam','M6 12h11m5 0h16m-8 21h22m4 0h9',dark?'#98dfef':'#ffffff',1.4,{opacity:dark?.14:.37})),
-    h('pattern',{id:'at-rib',patternUnits:'userSpaceOnUse',width:7,height:8},
+    h('pattern',{id:'at-rib-'+A.id,patternUnits:'userSpaceOnUse',width:7,height:8},
       stroke('fold','M1 0v8',C.txt,.75,{opacity:.23})),
-    h('pattern',{id:'at-hatch',patternUnits:'userSpaceOnUse',width:7,height:7,patternTransform:'rotate(35)'},
+    h('pattern',{id:'at-hatch-'+A.id,patternUnits:'userSpaceOnUse',width:7,height:7,patternTransform:'rotate(35)'},
       stroke('hatch','M1 0v7',C.warn,2,{opacity:.58})));
-  K.push(defs,h('rect',{key:'base',width:W,height:H,fill:bg}),h('rect',{key:'grid',width:W,height:H,fill:'url(#at-point)'}));
+  K.push(defs,h('rect',{key:'base',width:W,height:H,fill:bg}),h('rect',{key:'grid',width:W,height:H,fill:'url(#at-point-'+A.id+')'}));
   if(A.boundary.length>2)K.push(polygon('yard',A.boundary,lawn,{stroke:dark?'#335057':'#afc3b5',strokeWidth:8,strokeLinejoin:'round'}));
   A.water.forEach((pts,i)=>{
     const remote=A.berths.some(b=>b.remote&&inside(b.x,b.y,pts));
-    K.push(polygon('water'+i,pts,'url(#at-water)',{stroke:remote?C.faint:C.waterBd,strokeWidth:remote?3:5,strokeDasharray:remote?'9 7':null,strokeLinejoin:'round'}));
-    if(!lite)K.push(polygon('foam'+i,pts,'url(#at-wave)'));
+    K.push(polygon('water'+i,pts,'url(#at-water-'+A.id+')',{stroke:remote?C.faint:C.waterBd,strokeWidth:remote?3:5,strokeDasharray:remote?'9 7':null,strokeLinejoin:'round'}));
+    if(!lite)K.push(polygon('foam'+i,pts,'url(#at-wave-'+A.id+')'));
     if(!remote)K.push(polygon('bank'+i,pts,'none',{stroke:dark?'#6095a0':'#d7f1f2',strokeWidth:1.7}));
   });
   // Roads are traced polylines. Aprons and rails have separate surface rules.
@@ -76,7 +76,7 @@ function mapGround(h,A,C,dark,lite){
     const rect=(dx,dy,fill,attrs={})=>h('rect',{x:dx-w/2,y:dy-ht/2,width:w,height:ht,fill,...attrs});
     K.push(h('g',{key:'b'+i,transform:xy(x,y,angle)},
       !apron&&rect(4,5,'#061623',{opacity:.18}),rect(0,0,body,{stroke:edge,strokeWidth:1.2}),
-      !apron&&!lite&&rect(0,0,'url(#at-rib)'),
+      !apron&&!lite&&rect(0,0,'url(#at-rib-'+A.id+')'),
       !apron&&h('rect',{x:-w/2,y:-ht/2,width:w,height:ht/2,fill:'white',opacity:.14}),
       !apron&&stroke('ridge','M'+(-w/2)+' 0h'+w,edge,1.2),
       apron&&stroke('taxi','M'+(-w*.4)+' 0h'+(w*.7)+'v'+(ht*.24),'#fce090',1.5,{opacity:.95})));
@@ -217,10 +217,10 @@ function markers(h,D,t,A,C,o,K,labels,live,blocked,z){
     const children=[
       (sel||related||hov)&&h('circle',{r:ring+7*z,fill:C.selSoft,stroke:C.sel,strokeWidth:2*z,strokeDasharray:sel?null:'5 3'}),
       h('circle',{cx:2*z,cy:3*z,r:ring+1.2,fill:'#071825',opacity:.25}),
-      h('circle',{r,fill:'url(#at-steel)',stroke:C.shellBd,strokeWidth:1.2*z}),
+      h('circle',{r,fill:'url(#at-steel-'+A.id+')',stroke:C.shellBd,strokeWidth:1.2*z}),
       h('circle',{r:r*.925,fill:col,fillOpacity:.11,stroke:C.shellBd,strokeWidth:.82*z}),
       h('circle',{r:r*.77,fill:'none',stroke:C.mute,strokeDasharray:'1 3',strokeWidth:.7*z}),
-      h('circle',{r:r*.66,fill:k.q!=='Released'?'url(#at-hatch)':C.shell,fillOpacity:k.q!=='Released'?.65:.32}),
+      h('circle',{r:r*.66,fill:k.q!=='Released'?'url(#at-hatch-'+A.id+')':C.shell,fillOpacity:k.q!=='Released'?.65:.32}),
       h('path',{d:'M'+(-r*.68)+' '+(-r*.35)+'Q'+(-r*.4)+' '+(-r*.87)+' '+(r*.22)+' '+(-r*.74),fill:'none',stroke:'#fff',strokeOpacity:.35,strokeWidth:1.6*z}),
       est&&h('circle',{r:ring+5*z,fill:'none',stroke:o.theme==='light'?'#7141a8':'#d1adff',strokeWidth:2*z,strokeDasharray:'4 3'}),
       fill>.0001&&h('circle',{r:ring,fill:'none',stroke:col,strokeWidth:width,transform:'rotate(-90)',strokeLinecap:'round',strokeDasharray:(2*Math.PI*ring*fill)+' '+(2*Math.PI*ring),opacity:faded?.45:1}),
@@ -313,5 +313,5 @@ export function renderAtlas(h,D,t,L,o){
   placeLabels(h,A,C,o,labels,blocked,K,z);
   K.push(compass(h,A,C,view,z));
   const style={display:'block',fontFamily:SANS,fontVariantNumeric:'tabular-nums',background:C.bg,...(o.present?{width:'100%',height:'100%'}:{aspectRatio:W+' / '+H})};
-  return h('svg',{ref:o.svgRef,className:'at-plan',role:'group','aria-label':'Illustrative operational site plan of '+t.name,viewBox:[view.x,view.y,view.w,view.w*H/W].join(' '),width:'100%',style},...K);
+  return h('svg',{ref:o.svgRef,className:'at-plan',role:'group','aria-label':'Illustrative operational schematic · Site plan of '+t.name,viewBox:[view.x,view.y,view.w,view.w*H/W].join(' '),width:'100%',style},...K);
 }
