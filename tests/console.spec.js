@@ -70,7 +70,27 @@ test('schematic tanks are reachable with the keyboard', async ({ page, context }
   const tank = page.locator('g[role="button"][aria-label^="T-01"]'); await tank.focus(); await page.keyboard.press('Enter');
   await expect(tank).toHaveAttribute('aria-pressed', 'true');
 });
+test('the idle Makassar gantry opens without a loading transfer', async ({page,context}) => {
+  // The first minutes of the 05:20 WIB shift have no truck assignments here.
+  await page.clock.setFixedTime(new Date('2026-12-11T22:22:00Z'));
+  await H.vendorReact(context);
+  await H.shell(context, {theme:'dark',screen:'terminal',terminalId:'UPG',scope:'terminal'});
+  const errors=H.errors(page);
+  await H.signIn(page); await H.openConsole(page, 'svg.at-plan');
+  const button=page.locator('section[aria-label="Truck loading gantry"] button[title="Inspect idle bays in 3D"]');
+  await expect(button).toContainText('14 bays idle');
+  await button.click();
+  const site=page.locator('dialog.tn-site3d');
+  await expect(site.locator('select')).toHaveValue('gantry');
+  await expect(site.locator('option[value^="bay:"]')).toHaveCount(14);
+  await page.keyboard.press('Escape');
+  await expect(site).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D gantry builds from the real filling sheds', async ({ page, context }) => {
+  // Use an occupied shift so this test always inspects the dedicated load view.
+  await page.clock.setFixedTime(new Date('2026-12-11T00:00:00Z'));
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'UPG', scope: 'terminal' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   const tile = page.locator('section[aria-label="Truck loading gantry"] button.op-tile[title*="3D"]').first(); await tile.scrollIntoViewIfNeeded(); await tile.click();
@@ -79,6 +99,7 @@ test('the 3D gantry builds from the real filling sheds', async ({ page, context 
   expect(errs).toEqual([]);
 });
 test('a gantry bay on the site plan opens that bay in 3D, and no panel box frames the gantry', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-11T00:00:00Z'));
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'SBY', scope: 'terminal' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   const svg = page.locator('svg[aria-label^="Illustrative"]');

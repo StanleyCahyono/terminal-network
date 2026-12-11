@@ -48,10 +48,19 @@ test('shift summaries include every unresolved event exactly once', () => {
 test('true site layouts place every modelled tank on the plan without overlaps', () => {
   const bad = inNode(`const bad = [];
     for (const id of Object.keys(SITES)) { const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
-      if (!L.real) bad.push(id + ' not real'); if (A.length !== t.tanks.length) bad.push(id + ' count');
-      for (const a of A) { if (!(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0)) bad.push(id + a.k.id + ' nan'); if (!(a.cy + a.r <= 404 || a.cy - a.r >= 474)) bad.push(id + a.k.id + ' on rack'); }
+      if (!L.atlas) { bad.push(id + ' missing plan'); continue; }
+      if (A.length !== t.tanks.length) bad.push(id + ' count');
+      for (const a of A) {
+        if (!(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0)) bad.push(id + a.k.id + ' nan');
+        // Check the rendered paths. Each site now has a different pipe layout.
+        for (const {pts} of L.atlas.links) for (let j=1; j<pts.length; j++) {
+          const [x,y] = pts[j-1], dx = pts[j][0]-x, dy = pts[j][1]-y;
+          const u = Math.max(0, Math.min(1, ((a.cx-x)*dx + (a.cy-y)*dy)/(dx*dx+dy*dy || 1)));
+          if (Math.hypot(a.cx-x-u*dx, a.cy-y-u*dy) < a.r - 1e-6) bad.push(id + a.k.id + ' crosses pipe');
+        }
+      }
       for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy) <= A[i].r + A[j].r) bad.push(id + A[i].k.id + '/' + A[j].k.id + ' overlap'); }
-    return bad;`, { mods: `const S = await import(${url('schematic.js')}), { SITES } = await import(${url('sites.js')});` });
+    return bad;`, { mods: `const S = await import(${url('schematic.js')}), { SITES } = await import(${url('site-fit.js')});` });
   expect(bad).toEqual([]);
 });
 test('every mapped tank is modelled and sized from its real diameter; gantries have the real sheds\' bays', () => {
