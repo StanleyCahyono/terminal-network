@@ -1602,6 +1602,7 @@ function planTab() {
   const planBox = h('section', { key: 'planbox', 'aria-label': 'Site plan', 'data-plan-box': '1', className: 'tn-rise', style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, scrollMarginTop: 8 } },
     dg ? crumbs : div({ display: 'flex', alignItems: 'baseline', gap: '6px 14px', flexWrap: 'wrap', minWidth: 0 },
       h('h2', { style: { margin: 0, fontSize: 17, fontWeight: 500, letterSpacing: '-.01em', flex: '1 1 auto' } }, 'Site plan'),
+      h('a', {href:'https://cjip.jatengprov.go.id/detail-kawasan-industri/kek-kendal',target:'_blank',rel:'noopener noreferrer',style:{color:'var(--ink2)',fontSize:12.5}},'Kendal · Fictional plant layout'),
       span({ fontSize: 12.5, color: 'var(--ink3)' }, ctx.mobile ? 'Tap a zone or an asset for details' : 'Press a zone to zoom in, or an asset for its details'),
       ctx.mobile ? seg([['cards', 'Zones'], ['map', 'Plan']], ST.pv || 'cards', v => A.set({ pv: v }), 'Plan view') : null),
     cards ? zoneCards() : dg && ctx.mobile && (ST.dv || 'list') === 'list' ? h('div', { 'data-drill-list': dg, style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 } }, ...drillList(dg)) : div({ overflowX: ctx.mobile || ctx.tablet || dg ? 'auto' : 'visible', minWidth: 0, borderRadius: 'var(--r-p)' }, div({ minWidth: ctx.mobile || ctx.tablet || dg ? 1200 : 0, maxWidth: dg ? 'max(1200px, min(1640px, calc((100vh - 250px) * 1.5)))' : 1640, margin: '0 auto' }, plan())),

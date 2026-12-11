@@ -21,6 +21,8 @@ The console runs a fictional scenario on a shared clock. Use these screens to re
 
 Equipment details, surrounding buildings, pipe runs, access roads, vessel shapes and trees are illustrative. Positions use the existing site records where available. A site with no marine berth retains its actual modelled facilities. WebGL availability depends on the device. The schematic remains available if 3D cannot run.
 
+Open **Sources** under each map or above it on your phone for the [site evidence and limitations](site-atlas.md). The dashed violet rings in 2D identify tanks with no mapped position. Switch to **Process** for the standard flow diagram.
+
 ## Work a shift
 
 | Screen | What to check |

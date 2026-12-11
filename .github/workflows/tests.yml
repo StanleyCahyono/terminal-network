@@ -17,6 +17,7 @@ jobs:
       - name: Check simulation and local pilot
         run: |
           node tests/control-check.mjs
+          node tests/atlas-check.mjs
           node tests/dispatch-check.mjs
           node tests/marine-check.mjs
           node tests/lube-check.mjs

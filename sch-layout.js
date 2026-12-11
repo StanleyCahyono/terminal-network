@@ -1,6 +1,7 @@
 // Schematic geometry: where every tank, bund, pump, outlet and berth sits in the process and site plan views,
 // and the polyline each live movement follows.
 import { siteFit } from './site-fit.js';
+import { attachAtlas } from './site-atlas.js?v=1';
 import { pick, W, H, RY, DY, TX0, TX1, M1X, M2X, PCX, SUCX, OX, OW, UY, ROADX, hashS, ROADW, RACK0, RACK1, PROW } from './sch-base.js?v=42';
 
 export function layout(D, t, opt = {}) {
@@ -96,7 +97,7 @@ export function layout(D, t, opt = {}) {
   if (outBot) ar.push({ id: outBot.kind, label: outBot.kind === 'hydrant' ? 'Hydrant' : outBot.kind === 'pipeout' ? 'Pipeline out' : 'Ship loading', box: [OX - 28, outBot.y - 30, W - 4, outBot.y + outBot.h + 20] });
   ar.push({ id: 'util', label: 'Utilities', box: [0, UY - 30, W, H] });
   L.areas = ar;
-  return L;
+  return opt.plan ? attachAtlas(t,L) : L;
 }
 
 // ── site plan geometry: tanks to their real diameter, in bund grids along the central road and its pipe rack ──

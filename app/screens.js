@@ -161,7 +161,7 @@ function showBay(app,trId,bay){
 }
 function showSite(app,t,asset){
   const hash=location.hash;
-  return import('../site3d.js?v=1').then(m=>{
+  return import('../site3d.js?v=44').then(m=>{
     if(location.hash!==hash||history.state?.site3d)return;
     const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
     let next=null;
@@ -180,7 +180,7 @@ function SitePlan({ app, t }) {
   const [mode,setMode]=useMem('siteMode','level');
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
   const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
-  useEffect(() => { let on = true; import('../schematic.js?v=42').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=44').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   const stop = () => { clearInterval(timer.current); setPlaying(false); };
   const play = () => {
@@ -205,6 +205,7 @@ function SitePlan({ app, t }) {
     at==null?h('div',{style:{display:'grid',gap:8,margin:'0 var(--gut) 10px'}},
       h(Seg,{label:'Plan layer',value:mode,onChange:setMode,items:[['level','Level'],['temp','Temp'],['status','Quality'],['available','Available']]}),
       h(Btn,{icon:'layers',onPress:()=>showSite(app,t)},'Explore 3D site')):null,
+    S?.mapSources?.(h,t),
     h('div', { className: cx('card siteplan', rp != null && 'replaying'), style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
       svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…'),
       rp != null ? h('span', { className: 'rp-badge' }, ic('history', 14, { w: 2.2 }), `Replay · ${hm(at, tz)}`) : null),

@@ -15,7 +15,12 @@ test.describe('terminal schematic', () => {
   test('site plan and process views both draw every tank', async ({ page }) => {
     const n = await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]').count();
     expect(n).toBe(26); // every tank on the satellite image of Plumpang
+    const sources=page.locator('[data-map-sources=PLM]');
+    await sources.locator('summary').click();
+    await expect(sources).toContainText('Tanjung Priok');
+    await expect(sources.locator('a').first()).toHaveAttribute('href',/^https:/);
     await page.getByRole('button', { name: 'Process', exact: true }).click();
+    await expect(page.locator('[data-map-sources]')).toHaveCount(0);
     await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(26);
   });
   test('zoom goes below 100 %', async ({ page }) => {
