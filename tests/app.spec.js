@@ -113,6 +113,7 @@ test('phone site atlas changes layers, opens a tank and returns to the plan', as
   const layer=page.getByRole('tablist',{name:'Plan layer'}).getByRole('tab',{name:'Available'});
   await layer.click();
   await expect(layer).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('[data-map-sources=PLM] summary')).toContainText('26 tank positions');
   const entry=page.getByRole('button',{name:'Explore 3D site'});
   await entry.click();
   const site=page.locator('dialog.tn-site3d');

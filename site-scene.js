@@ -1,7 +1,7 @@
 // Shared site-plan coordinates.  The farm, routes and shed axes are the same as
 // the 2D plan.  Structures around the farm are illustrative, not a survey.
 import * as T from './vendor/three.module.min.js';
-import { route, siteSheds, siteMargins } from './schematic.js?v=42';
+import { route, siteSheds, siteMargins } from './schematic.js?v=44';
 import { W, H, PCX, RY, DY, UY, WATER, OX, hashS } from './sch-base.js?v=42';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -32,11 +32,19 @@ function parts(group, lite) {
   };
   const mat = new T.MeshStandardMaterial({ roughness:.7, metalness:.12 });
   const pieces = new Map(), yAxis=V(0,1,0), q=new T.Quaternion(), scale=new T.Vector3();
-  let owner;
+  let owner, frame;
+  // Reuse ship, vehicle and pier geometry at each berth's own scale and angle.
+  function local(x,z,yaw,size,draw) {
+    const saved=frame;
+    frame=new T.Matrix4().makeRotationY(yaw).scale(V(size,size,size)).setPosition(x,0,z);
+    if(saved)frame.premultiply(saved);
+    try{draw();}finally{frame=saved;}
+  }
   function put(name, clr, p, x,y,z,rot=0) {
     if (!pieces.has(name)) pieces.set(name,[]);
     const a = rot.isQuaternion ? rot : q.setFromAxisAngle(yAxis,rot);
-    pieces.get(name).push([new T.Matrix4().compose(p,a,scale.set(x,y,z)),clr,owner]);
+    const m=new T.Matrix4().compose(p,a,scale.set(x,y,z));
+    pieces.get(name).push([frame?m.premultiply(frame):m,clr,owner]);
   }
   const box = (x,y,z,w,h,d,c,r=0) => put('box',c,V(x,y,z),w,h,d,r);
   const cyl = (x,y,z,r,h,c,form='post') => put(form,c,V(x,y,z),r,h,r);
@@ -61,7 +69,9 @@ function parts(group, lite) {
     }
     pieces.clear();
   }
-  return { put, box, cyl, pipe, run, finish, tag:key=>{owner=key;} };
+  return { put, box, cyl, pipe, run, finish, local, attach:mesh=>{
+    if(frame)mesh.applyMatrix4(frame);group.add(mesh);
+  }, tag:key=>{owner=key;} };
 }
 
 function yardTexture(L, gx, lite) {
@@ -125,7 +135,7 @@ function yardTexture(L, gx, lite) {
 
 // Three local wave bands, broken highlights and quay foam. Simulation time only
 // affects the artwork. No claim is made about actual water or weather.
-function basin(group) {
+function basin(group,polygons=null) {
   const shader=new T.ShaderMaterial({
     uniforms:{time:{value:0},night:{value:0}},
     vertexShader:'varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -142,12 +152,22 @@ function basin(group) {
       #include <colorspace_fragment>
     }`
   });
+  if(polygons) {
+    for(const poly of polygons){
+      const geo=surface(poly);
+      const uv=geo.getAttribute('uv');
+      // The shimmer is world aligned across all portions of the water.
+      for(let i=0;i<uv.count;i++)uv.setX(i,.12+uv.getX(i)*.77);
+      const sea=new T.Mesh(geo,shader);sea.position.y=-1.5;group.add(sea);
+    }
+    return shader.uniforms;
+  }
   const sea=new T.Mesh(new T.PlaneGeometry(WATER+112,H),shader);
   sea.rotation.x=-Math.PI/2;sea.position.set((WATER-112)/2,-5,H/2);group.add(sea);
   return shader.uniforms;
 }
 
-function tanker(A,x,z,len,tr,accent) {
+function tanker(A,x,z,len,tr,accent,mooringX=118) {
   const {box,cyl,pipe,put}=A;
   const r=23, stern=z+len*.5, bow=z-len*.5;
   // Hull profile tapers at the bow and ends in a squared transom.
@@ -159,7 +179,7 @@ function tanker(A,x,z,len,tr,accent) {
   const hull=new T.Mesh(new T.ExtrudeGeometry(h,{depth:17,bevelThickness:1,bevelSize:1,bevelSegments:2}).rotateX(-Math.PI/2),
     new T.MeshStandardMaterial({color:'#253f50',roughness:.55}));
   hull.position.set(x,-6,z);hull.castShadow=hull.receiveShadow=true;hull.userData.pick='ship:'+tr.berth;
-  A.group.add(hull);
+  A.attach(hull);
   box(x,12.4,z+11,43,1.2,len-44,clay);
   box(x,13,z+3,39,.8,len-84,'#688b8e');
   for(let i=0;i<6;i++){
@@ -181,7 +201,7 @@ function tanker(A,x,z,len,tr,accent) {
     pipe([x+20*sign,15,bow+47],[x+20*sign,15,stern-50],.7,white);
   }
   cyl(x,23,bow+26,.9,23,white);box(x,31,bow+26,11,1,1,white);
-  for(const s of [-1,1]) pipe([x+11,13,z+s*(len/2-20)],[118,8,z+s*(len/2+8)],.66,'#d4b67d');
+  for(const s of [-1,1]) pipe([x+11,13,z+s*(len/2-20)],[mooringX,8,z+s*(len/2+8)],.66,'#d4b67d');
 }
 
 function terminalTruck(A,x,z,yaw,size,col) {
@@ -237,8 +257,12 @@ function tankFarm(A,L,D,t) {
       pipe(spiral(j/9,0),spiral(j/9,3),.38,gold);
     }
     box(x+r*.83,roof,z+r*.5,7,1.5,6,steel);
-    const path=a.path||[[a.nozX,a.nozY],[a.gapX,a.nozY],[a.gapX,a.row?DY:RY]];
-    run(path.concat([[a.gapX,a.row?DY:RY]]).map(([x,z])=>[x,6.3,z]),1.65,chrome);
+    if(!L.atlas) {
+      const path=a.path||[[a.nozX,a.nozY],[a.gapX,a.nozY],[a.gapX,a.row?DY:RY]];
+      run(path.concat([[a.gapX,a.row?DY:RY]]).map(([x,z])=>[x,6.3,z]),1.65,chrome);
+    } else if(a.est) {
+      cyl(x,roof+3,z,r*1.02,1,gold,'hoop');
+    }
     const led=A.assets.get('tank:'+k.id);
     led.pos=V(x,roof+7+r*.1,z);led.r=r;led.h=h;
   }
@@ -253,7 +277,7 @@ export function siteSnapshot(D,t) {
   const active=D.TRANSFERS.filter(tr=>tr.term===t.id && tr.active);
   const signature=JSON.stringify([
     t.tanks.map(k=>[k.code,k.status==='Out of service',k.roof,k.height]),
-    active.map(tr=>[tr.id,tr.state,tr.code,tr.dst,tr.berth]),
+    active.map(tr=>[tr.id,tr.state,tr.code,tr.src,tr.srcs,tr.dst,tr.berth,tr.node,!!tr.flow]),
     board && [Math.min(10,board.queue),board.bays.map(b=>[b.tr,b.phase==='Isolated',!!b.truck])],
     roadBoard?.bays.map(b=>[b.tr,b.bay,b.idle,!!b.truck])
   ]);
@@ -261,6 +285,7 @@ export function siteSnapshot(D,t) {
 }
 
 export function makeSite(D,t,L,snap,lite=false) {
+  if(L.atlas)return atlasScene(D,t,L.atlas,snap,lite);
   const group=new T.Group(),assets=new Map(),traces=[], {active,board}=snap;
   const A={...parts(group,lite),group,assets}, {tag,box,pipe,cyl,put,run}=A;
   const gx=siteSheds(L,t),start=L.marine?WATER:0;
@@ -458,6 +483,341 @@ export function makeSite(D,t,L,snap,lite=false) {
       }
     }
   }
+  return completeSite(A,traces,sea,lite);
+}
+
+
+// Surface vertices share the plan axes exactly. Texture UVs are geographic,
+// independent of the polygon's orientation or concavity.
+const radians = d => (d||0)*Math.PI/180;
+function surface(poly){
+  const shape=new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)));
+  const geo=new T.ShapeGeometry(shape).rotateX(-Math.PI/2);
+  const coords=geo.getAttribute('position'),uv=geo.getAttribute('uv');
+  for(let i=0;i<uv.count;i++)uv.setXY(i,coords.getX(i)/W,1-coords.getZ(i)/H);
+  return geo;
+}
+function outline(points) {
+  // The cut edge of the study area runs around the drawing extents. The
+  // separate inner perimeter follows the source polygon without convexifying.
+  const pad=44, pts=[];
+  for(const [x,z] of points)for(let j=0;j<8;j++){
+    const u=x+pad*Math.cos(j*tau/8),v=z+pad*Math.sin(j*tau/8);
+    pts.push([Math.min(W,Math.max(0,u)),Math.min(H,Math.max(0,v))]);
+  }
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const edge=data=>{
+    const run=[];
+    for(const p of data) {
+      while(run.length>1) {
+        const a=run.at(-2),b=run.at(-1);
+        if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break;
+        run.pop();
+      }
+      run.push(p);
+    }
+    return run.slice(0,-1);
+  };
+  return [...edge(pts),...edge(pts.reverse())];
+}
+function terrain(A,site,lite) {
+  const {group,box,cyl,put}=A, {boundary,water,roads,buildings,bays,tanks}=site;
+  const cv=document.createElement('canvas'), scale=lite?1:2;
+  cv.width=W*scale;cv.height=H*scale;
+  const ctx=cv.getContext('2d');
+  ctx.scale(scale,scale);
+  const path=pts=>{
+    ctx.beginPath();for(const [x,z] of pts)ctx.lineTo(x,z);
+  };
+  const area=(pts,c)=>{path(pts);ctx.closePath();ctx.fillStyle=c;ctx.fill();};
+  const line=(pts,w,c,dash=[])=>{
+    path(pts);ctx.setLineDash(dash);ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();
+  };
+  const local=(o,draw)=>{
+    ctx.save();ctx.translate(o.x,o.y);ctx.rotate(radians(o.angle));draw();ctx.restore();
+  };
+  const ext=[...boundary,...water.flat(),...roads.flatMap(r=>r.pts)];
+  for(const o of [...buildings,...bays]) {
+    const a=radians(o.angle);
+    for(const u of [-o.w/2,o.w/2])for(const v of [-o.h/2,o.h/2])
+      ext.push([o.x+u*Math.cos(a)-v*Math.sin(a),o.y+u*Math.sin(a)+v*Math.cos(a)]);
+  }
+  for(const o of tanks)for(const u of [-1,1])for(const v of [-1,1])
+    ext.push([o.x+u*(o.r+10),o.y+v*(o.r+10)]);
+  const cut=outline(ext);
+  let seed=hashS(site.id)>>>0;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  area(cut,'#819e86');
+  area(boundary,'#a9ae9d');
+  for(let i=0;i<24000;i++){
+    ctx.fillStyle=random()<.5?'#6b7a6b26':'#c8d5ae30';
+    ctx.fillRect(random()*W,random()*H,1+random()*9,1+random()*5);
+  }
+  for(const a of tanks){
+    const r=a.r+Math.min(6,a.r*.15);
+    ctx.beginPath();ctx.arc(a.x,a.y,r,0,tau);ctx.fillStyle=a.est?'#b09e79':'#c3c7b9';ctx.fill();
+    ctx.lineWidth=1;ctx.strokeStyle='#697d75';ctx.stroke();
+  }
+  for(const b of buildings)local(b,()=>{
+    ctx.fillStyle=b.kind==='apron'?'#9daaa8':'#889897';
+    ctx.fillRect(-b.w/2-3,-b.h/2-3,b.w+6,b.h+6);
+    if(b.kind==='apron'){
+      for(let u=-b.w/2;u<b.w/2;u+=16)line([[u,-b.h/2],[u,b.h/2]],.62,'#60768155');
+      for(let v=-b.h/2;v<b.h/2;v+=16)line([[-b.w/2,v],[b.w/2,v]],.62,'#60768155');
+    }
+  });
+  for(const r of roads) {
+    const w=Math.max(2,r.w);
+    if(r.kind==='rail'){
+      line(r.pts,w+3,'#938778');line(r.pts,w,'#514c46',[1.5,3.5]);
+      line(r.pts,w*.64,'#c5ccce');line(r.pts,w*.39,'#68676b');continue;
+    }
+    const apron=r.kind==='apron',yard=r.kind==='yard';
+    line(r.pts,w+3,apron?'#bccac4':'#c9cabe');
+    line(r.pts,w,apron?'#77868a':yard?'#747e7f':'#536169');
+    if(!yard||w>=7)line(r.pts,Math.min(w*.1,1.65),apron?'#f8c959':'#ece2ad',apron?[]:[7,6]);
+  }
+  for(const b of bays)local(b,()=>{
+    ctx.fillStyle='#536168';ctx.fillRect(-b.w/2,-b.h*.6,b.w,b.h*1.2);
+    for(const sign of [-1,1])line([[sign*b.w*.47,-b.h*.6],[sign*b.w*.47,b.h*.6]],1,'#f9da76');
+  });
+  const sides=(p,h,top,tint,width)=>{
+    p.forEach(([x,z],i)=>{
+      const [u,v]=p[(i+1)%p.length],len=Math.hypot(u-x,v-z);
+      if(len>.05)box((x+u)*.5,top-h*.5,(z+v)*.5,len+.25,h,width,tint,-Math.atan2(v-z,u-x));
+    });
+  };
+  sides(cut,15,-2.2,'#4e6568',1);
+  sides(boundary,3.25,.8,'#dde0d3',2.6);
+  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const mat=new T.MeshStandardMaterial({map:tex,roughness:.9});
+  for(const [poly,y] of [[cut,-2.2],[boundary,0]]){
+    const mesh=new T.Mesh(surface(poly),mat);mesh.position.y=y;mesh.receiveShadow=true;group.add(mesh);
+  }
+  // Vegetation is allocated only on free green verge. Its seeded clusters are
+  // contextual detail, never part of the source footprint.
+  const polygon=pts=>{
+    const p=new Path2D();for(const [x,z] of pts)p.lineTo(x,z);p.closePath();return p;
+  };
+  const ground=polygon(cut),inside=polygon(boundary),sea=water.map(polygon);
+  ctx.setTransform(1,0,0,1,0,0);ctx.setLineDash([]);
+  const roadShapes=roads.map(r=>{const p=new Path2D();r.pts.forEach(([x,z])=>p.lineTo(x,z));return [p,r.w+18];});
+  const clear=(x,z)=>{
+    if(!ctx.isPointInPath(ground,x,z)||ctx.isPointInPath(inside,x,z)||sea.some(p=>ctx.isPointInPath(p,x,z)))return false;
+    if([...buildings,...bays].some(b=>Math.hypot(b.x-x,b.y-z)<Math.hypot(b.w,b.h)/2+7))return false;
+    if(tanks.some(b=>Math.hypot(b.x-x,b.y-z)<b.r+8)||site.points.some(p=>Math.hypot(p.x-x,p.y-z)<35))return false;
+    if(roadShapes.some(([p,w])=>{ctx.lineWidth=w;return ctx.isPointInStroke(p,x,z)}))return false;
+    return true;
+  };
+  for(let i=0;i<90;i++){
+    const x0=random()*W,z0=random()*H;
+    if(!clear(x0,z0))continue;
+    for(let j=0;j<7;j++){
+      const x=x0+(random()-.5)*52,z=z0+(random()-.5)*54,v=5+random()*6;
+      if(!clear(x,z))continue;
+      cyl(x,v*.34,z,1,v+4,'#7c6551');
+      put('crown',j%2?'#588567':'#406f5d',V(x,v*1.3,z),v,v*1.3,v,random()*tau);
+    }
+  }
+}
+
+function apronJet(A,w,d){
+  const {box,put}=A;
+  // An illustrative aircraft for apron context, scaled to the paved area.
+  const count=Math.max(1,Math.min(3,Math.floor(w/d)));
+  const size=Math.min(w/(count*145),d/147,1.4);
+  for(let i=0;i<count;i++)A.local(-w/2+(i+.5)*w/count,0,0,size,()=>{
+    box(0,.45,2,1.5,.6,123,gold);
+    put('dome',white,V(0,12,0),7,7,60);
+    put('dome',dark,V(0,15,-49),5,3,5);
+    for(const s of [-1,1]){
+      box(s*27,10,6,59,2.8,12,white,-s*.38);
+      box(s*10,12,45,24,1.5,7,white,-s*.35);
+      put('drum',steel,V(s*18,7,-5),4.6,17,4.6,new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
+      box(s*7,4,6,3,8,5,dark);
+    }
+    box(0,22,48,2.2,17,10,steel);
+    box(0,3,-36,2,6,4,dark);
+  });
+}
+function warehouse(A,b){
+  A.local(b.x,b.y,-radians(b.angle),1,()=>{
+    const {w,h:d,kind}=b,{box}=A;
+    if(kind==='apron'){apronJet(A,w,d);return;}
+    const height=Math.min(33,Math.max(7,Math.min(w,d)*.46)), office=kind==='office';
+    box(0,height/2,0,w,height,d,office?'#e2dfcc':'#c9d2cc');
+    const roof=office?'#457488':kind==='industrial'?'#8c989b':'#698797';
+    box(0,height+.5,0,w+1.6,1.7,d+1.6,roof);
+    for(const s of [-1,1]){
+      if(office)box(0,height*.68,s*d/2,w*.90,height*.21,.7,'#344f5d');
+      else for(let x=7;x<w-3;x+=13)box(x-w/2,height*.35,s*d/2,Math.min(9,w*.26),height*.69,1,steel);
+    }
+    if(office&&d>16&&w>24){
+      for(let x=9;x<w-6;x+=18)box(x-w/2,height+2.3,-d*.19,9,2.4,6,chrome);
+    }else if(!office){
+      for(let x=4;x<w;x+=7)box(x-w/2,height+1.4,0,.6,.5,d,chrome);
+    }
+  });
+}
+function drawBerth(A,b,tr,D) {
+  const {tag,box,pipe,run,cyl,put}=A;
+  const [lx,lz]=b.land,dx=lx-b.x,dz=lz-b.y;
+  let yaw=Math.PI/2-radians(b.angle);
+  if(Math.cos(yaw)*dx-Math.sin(yaw)*dz<0)yaw+=Math.PI;
+  const size=b.len/240;
+  const key='ship:'+b.name;
+  tag(key);
+  A.local(b.x,b.y,yaw,size,()=>{
+    if(tr)tanker(A,0,0,240,tr,D.prod(tr.code).color,64);
+    // T-head and loading arms. The local +X axis always faces the shore.
+    box(74,5,0,39,7,79,'#bdc9c6');
+    for(const s of [-1,1]){
+      for(const x of [58,87])cyl(x,0,s*34,2.2,14,dark);
+      for(const [x,z] of [[42,s*84],[64,s*128]]){
+        box(x,5,z,16,5,17,'#acb7ba');cyl(x,0,z,5,11,dark);cyl(x,9,z,3,4,gold);
+        pipe([x,6,z],[72,6,s*34],1.5,chrome);
+      }
+    }
+    for(let j=-1;j<=1;j++){
+      const z=j*22,linked=tr&&j===0;
+      run([[67,10,z],[67,36,z],[49,52,z],[linked?19:52,linked?18:29,z]],2.2,linked?D.prod(tr.code).color:gold);
+      put('dome',chrome,V(49,52,z),3,3,3);box(68,14,z,9,9,7,steel);
+    }
+    box(77,9.5,0,4,1,78,gold);
+  });
+  if(!b.remote){
+    const x=b.x+Math.cos(yaw)*74*size,z=b.y-Math.sin(yaw)*74*size;
+    const len=Math.hypot(lx-x,lz-z);
+    if(len>.5)A.local((lx+x)/2,(lz+z)/2,-Math.atan2(lz-z,lx-x),1,()=>{
+      box(0,5*size,0,len+3,6*size,21*size,'#b3c4c6');
+      for(let j=-1;j<=1;j++)box(0,10*size,j*5*size,len,3*size,3*size,j===0?steel:chrome);
+      for(let i=12;i<len;i+=Math.max(16,32*size))for(const s of [-1,1])cyl(i-len/2,0,s*8*size,1.7*size,10*size,dark);
+    });
+  }
+  tag(null);
+}
+function bayFrame(A,b,row) {
+  const {w,h:d}=b;
+  const size=Math.min(w/14,d/45,2.2),lift=15*size;
+  A.local(b.x,b.y,-radians(b.angle),1,()=>{
+    const {box}=A, col=row?.phase==='Isolated'?clay:row?.prod?.color||steel;
+    box(0,.13,0,w,.48,d,'#60727b');
+    box(0,lift+2,0,w,1.6,d*.09,steel);
+    for(const s of [-1,1]){
+      box(0,lift+1,s*d*.39,w,2,1.8,clay);
+      box(s*w*.48,.52,0,.87,.45,d,'#efe5b4');
+      box(s*w*.44,lift,0,1.4,1.4,d*.87,white);
+      for(const v of [-1,1])box(s*w*.44,lift*.5,v*d*.39,1.3,lift,1.3,steel);
+    }
+    box(0,lift+3,d*.4,w*.77,3,3,col);
+    if(row?.truck&&row.phase!=='Isolated')terminalTruck(A,0,0,0,size,col);
+  });
+}
+
+function atlasScene(D,t,site,snap,lite){
+  const group=new T.Group(),assets=new Map(),traces=[];
+  const A={...parts(group,lite),group,assets};
+  const {tag,box,cyl,pipe}=A;
+  const add=(key,title,x,h,z,span,extra)=>assets.set(key,{key,title,pos:V(x,h,z),span,...extra});
+  const {board,active}=snap;
+  const sea=site.water.length?basin(group,site.water):null;
+  terrain(A,site,lite);
+  const tanks={};
+  for(const a of site.tanks){
+    const k=t.tanks.find(k=>k.id===a.id);
+    if(!k)continue;
+    tanks[k.id]={...a,k,cx:a.x,cy:a.y};
+    add('tank:'+k.id,k.id,a.x,24,a.y,Math.max(160,a.r*5),{type:'tank',k,est:a.est});
+  }
+  tankFarm(A,{atlas:site,tanks,scale:site.scale,planBunds:[]},D,t);
+  for(const b of site.berths){
+    const tr=active.find(tr=>tr.berth===b.name&&tr.vessel);
+    add('ship:'+b.name,b.label||b.name,b.x,Math.max(21,b.len*.22),b.y,Math.max(190,b.len*1.64),{type:'ship',tr,berth:b.name,remote:b.remote,modelOnly:b.modelOnly});
+    drawBerth(A,b,tr,D);
+  }
+  for(const b of site.buildings)warehouse(A,b);
+  for(const b of site.bays){
+    const data=board?.bays[b.no-1],key='bay:'+b.no;
+    tag(key);add(key,'Bay '+b.no,b.x,Math.min(40,b.h*.5),b.y,Math.max(126,b.h*1.8),{type:'bay',no:b.no,est:b.est,tr:active.find(a=>a.id===data?.tr)});
+    bayFrame(A,b,data);
+  }
+  tag(null);
+  const end=tr=>tr.berth?'ship:'+tr.berth:tr.node||({
+    'Road receipt':'road','Hydrant dispatch':'hydrant','Pipeline receipt':'inlet',
+    'Rail loading':'rail','Pipeline dispatch':'pipeout','Truck dispatch':'gantry','Ship loading':'ship:'+tr.dst
+  })[tr.type];
+  for(const p of site.points){
+    const {x,y:z,key,title}=p, type=p.kind==='hydrant'?'apron':p.kind;
+    const routes=active.filter(a=>type==='pumps'?a.pump:type==='blend'?a.srcs?.length>1:end(a)===key);
+    const span=type==='gantry'?Math.max(260,...site.bays.map(b=>Math.hypot(b.x-x,b.y-z)*2.9)):205;
+    add(key,title,x,33,z,span,{type,tr:routes[0],routes,est:type==='gantry'&&site.bays.some(b=>b.est)});
+    if(type==='gantry'||type==='apron'||type==='rail')continue;
+    tag(key);
+    const near=Math.min(...site.tanks.map(a=>Math.hypot(a.x-x,a.y-z)-a.r));
+    const size=Math.max(.18,Math.min(1.25,site.scale*.63,near/37));
+    A.local(x,z,0,size,()=>{
+      box(0,.92,0,58,1.84,38,'#b1c1bc');
+      if(type==='road'){
+        const slots=snap.roadBoard?.bays||[];
+        for(let i=0;i<2;i++) {
+          const dx=i*24-12;
+          box(dx-9,10,0,2,21,2,steel);box(dx,20,0,20,2,5,gold);
+          if(slots[i]?.truck&&!slots[i].idle)terminalTruck(A,dx,0,0,.95,slots[i].prod?.color||steel);
+        }
+      }else if(type==='blend'){
+        for(let j=0;j<3;j++){
+          cyl((j-1)*18,14,0,7,27,chrome,'drum');
+          cyl((j-1)*18,27,0,7,2,steel,'drum');
+        }
+      }else if(type==='pumps'){
+        for(const sign of [-1,1]){
+          box(0,3,9*sign,44,5,14,steel);
+          A.put('drum','#267087',V(-6,11,9*sign),6,24,6,new T.Quaternion().setFromAxisAngle(V(0,0,1),Math.PI/2));
+          box(11,11,sign*9,11,13,11,chrome);
+          pipe([-24,11,sign*9],[-18,11,sign*9],2,gold);
+        }
+      }else{
+        for(const dz of [-10,0,10]){
+          box(0,7,dz,52,4,4,chrome);box(0,8,dz,19,8,8,steel);cyl(0,15,dz,3,6,clay);
+        }
+      }
+    });
+    tag(null);
+  }
+  // Routing is indicative. Highlight only the endpoint links used by the
+  // simulated transfer, without placing a fictitious main across every farm.
+  const motion=new Map();
+  for(const tr of active){
+    const src=tanks[tr.src]?tr.src:end(tr),dst=tanks[tr.dst]?tr.dst:end(tr);
+    for(const key of [src,dst,...(tr.srcs||[]).map(([id])=>id)]){
+      if(key&&!motion.get(key)?.moving)motion.set(key,{tr,reverse:key===dst,moving:tr.state==='In progress'&&!!tr.flow});
+    }
+  }
+  const remote=new Set(site.berths.filter(b=>b.remote||b.modelOnly).map(b=>'ship:'+b.name));
+  for(const k of site.tanks)if(k.est)remote.add(k.id);
+  for(const l of site.links) {
+    if(remote.has(l.from)||remote.has(l.to))continue;
+    const {tr,moving,reverse}=motion.get(l.from)||{};
+    const pts=l.pts.map(([x,z])=>[x,tr?5:3.5,z]);
+    const tint=tr?(moving?D.prod(tr.code).color:gold):'#80939a';
+    if(pts.length<2)continue;
+    A.run(pts,tr?1.86:1.02,tint);
+    if(moving) {
+      if(reverse)pts.reverse();
+      const path=new T.CurvePath();
+      for(let j=1;j<pts.length;j++){
+        const u=V(...pts[j-1]),v=V(...pts[j]);
+        if(u.distanceToSquared(v)>.01)path.add(new T.LineCurve3(u,v));
+      }
+      if(path.curves.length)traces.push(path);
+    }
+  }
+  return completeSite(A,traces,sea,lite);
+}
+
+function completeSite(A,traces,sea,lite){
+  const {group,assets}=A;
   A.finish();
   let dots;
   if(traces.length){

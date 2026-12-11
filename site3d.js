@@ -2,8 +2,8 @@
 // navigation remains available if the browser cannot render the canvas.
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { layout } from './schematic.js?v=42';
-import { makeSite, siteSnapshot } from './site-scene.js?v=1';
+import { layout } from './schematic.js?v=44';
+import { makeSite, siteSnapshot } from './site-scene.js?v=44';
 
 const style = `
 .tn-site3d{--s3-panel:#f8fbfaed;--s3-rule:#203c4929;--s3-sub:#4b6369;--s3-fg:#162d36;--s3-accent:#006f70;--s3-inv:#f5ffff;
@@ -41,6 +41,8 @@ const style = `
 .tn-site3d .mark[data-emphasis=true]{background:#fffdf5;color:#183743;border-color:#44636a}
 .tn-site3d .note{display:block;padding:8px 12px;max-width:360px}
 .tn-site3d .note small+small{margin-top:3px}
+.tn-site3d .tools .north{display:inline-flex;align-items:center;gap:3px;padding:7px 8px;font-size:11px;font-weight:700}
+.tn-site3d .north svg{display:block;width:14px;height:21px;overflow:visible}
 @media(max-width:910px){.tn-site3d .note{display:none}.tn-site3d .tools{flex-wrap:wrap;justify-content:flex-end}.tn-site3d .title{flex-shrink:1}.tn-site3d .tools select{max-width:185px}}
 @media(max-width:720px){.tn-site3d header{display:grid;gap:5px}.tn-site3d .title{padding:9px 12px 10px;max-width:calc(100vw - 30px)}
 .tn-site3d h2{font-size:16px;margin-right:34px}.tn-site3d .tools{flex-wrap:nowrap;justify-content:flex-start;width:calc(100vw - 32px);overflow-x:auto;gap:2px;padding:4px;font-size:12px;backdrop-filter:none}
@@ -68,6 +70,9 @@ export function openSite3D(o) {
     <header><div class="panel title"><h2></h2><small class="stamp"></small></div>
     <div class="panel tools">
       <select aria-label="Focus a site area or asset"></select>
+      <button type="button" class="north" aria-label="View from above with north up" title="North up">
+        <svg viewBox="-7 -11 14 22" aria-hidden="true"><path fill="#dc6847" d="M0-10 5 0H-5Z"/><path fill="currentColor" d="M0 10 5 0H-5Z"/></svg>N
+      </button>
       <button type="button" class="reset" title="Reset camera and selection (Home)">Fit site</button>
       <button type="button" class="labels-toggle" aria-pressed="true">Labels</button>
       <button type="button" class="light" aria-label="Night lighting">Night</button>
@@ -79,14 +84,19 @@ export function openSite3D(o) {
     </footer>`;
   const $=s=>dialog.querySelector(s), cv=$('canvas'), list=$('select'), labels=$('.labels');
   $('h2').textContent=t.name;
-  $('.source').textContent=(layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
+  const atlas=layout2.atlas;
+  const [nx,nz]=atlas?.north||[0,-1];
+  $('.source').textContent=atlas
+    ? (atlas.source||'Modelled positions')+' · Surroundings and connections estimated'
+    : (layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
+  $('.north').hidden=!atlas;
   document.body.append(dialog);dialog.showModal();
   const events=new AbortController(), on=(el,evt,fn)=>el.addEventListener(evt,fn,{signal:events.signal});
   const lite=o.gfx==='light'||window.innerWidth<650;
   let frame,refresh,observer,renderer,controls,model,snap,transition,marking,zoomHome=1,dirty=true,latest=0,marks=[];
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-900,900,600,-600,1,5900);
   const vec=(x,y,z)=>new T.Vector3(x,y,z), hemi=new T.HemisphereLight(), sun=new T.DirectionalLight(), side=new T.DirectionalLight(0xd5edff);
-  const origin=vec(740,12,440), sunCenter=new T.Object3D();
+  const origin=vec(770,12,445), sunCenter=new T.Object3D();
   sunCenter.position.copy(origin);sun.target=sunCenter;
   sun.position.set(140,1170,-185);side.position.set(600,330,770);
   scene.add(sunCenter,hemi,sun,side);
@@ -100,14 +110,15 @@ export function openSite3D(o) {
     dirty=true;
   }
   function fallback(){
+    $('.north').hidden=true;
     cv.hidden=true;$('.fallback').hidden=false;labels.hidden=true;$('.labels-toggle').hidden=true;$('.reset').hidden=true;
     if(frame)cancelAnimationFrame(frame);
     controls?.dispose();controls=null;
     model?.dispose();model=null;
     renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
-    t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k}));
-    layout2.berths.forEach(b=>add('ship:'+b.name,b.name,'ship',{berth:b.name,tr:snap.active.find(a=>a.berth===b.name)}));
+    t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
+    (atlas?.berths||layout2.berths).forEach(b=>add('ship:'+b.name,b.label||b.name,'ship',{berth:b.name,remote:b.remote,tr:snap.active.find(a=>a.berth===b.name)}));
     snap.board?.bays.forEach(b=>add('bay:'+b.bay,'Bay '+b.bay,'bay',{no:b.bay,tr:snap.active.find(a=>a.id===b.tr)}));
     model={assets,dispose(){}};
   }
@@ -124,7 +135,7 @@ export function openSite3D(o) {
       ['Tanks',entries.filter(a=>a.type==='tank')],['Gantry bays',entries.filter(a=>a.type==='bay')]]){
       if(!itemsHere.length)continue;
       const opt=document.createElement('optgroup');opt.label=name;
-      for(const a of itemsHere)opt.append(new Option(a.title+(a.k?' · '+D.prod(a.k.code).short:''),a.key));
+      for(const a of itemsHere)opt.append(new Option(a.title+(a.k?' · '+D.prod(a.k.code).short:'')+(a.remote?' · Off-site':a.est?' · Estimated':''),a.key));
       items.push(opt);
     }
     list.replaceChildren(...items);
@@ -145,7 +156,7 @@ export function openSite3D(o) {
     let title=p?.title||'Whole site', row='', details='', open=null, btn='';
     if(k){
       const st=D.stock(k);
-      title=k.id+' · '+D.prod(k.code).label;
+      title=k.id+' · '+D.prod(k.code).label+(p.est?' · Estimated position':'');
       row=fmt(k.vol)+' kL of '+fmt(k.nominal)+' kL · '+Math.round(st.fill*100)+'% full';
       details=k.status+' · '+k.q+' · '+fmt(st.avail)+' kL available';
       if(onTank){open=()=>onTank(k.id);btn='Cutaway';}
@@ -156,18 +167,22 @@ export function openSite3D(o) {
       if(tr&&onBay&&(tr.marine||tr.type==='Road receipt'||tr.node==='gantry')){
         open=()=>onBay(tr.id,p.no);btn=p.type==='ship'?'Open jetty':'Open bay';
       }
-    } else if(p?.type==='gantry'){
+      if(p.modelOnly)details+=' · Simulated slot only';
+      if(p.remote)details+=' · Off-site, shown separately';
+    } else if(p?.type==='gantry' && snap.board){
       const g=snap.board;row=g.loading+' loading · '+g.queue+' queued · '+g.bays.length+' bays';
       details=fmt(g.kLh)+' kL/h · Select a bay for its load';
     } else if(p){
-      const routes=snap.active.filter(a=>p.type==='pumps'?a.pump:p.type==='apron'?a.type==='Hydrant dispatch':a.type==='Pipeline receipt');
+      const routes=p.routes||snap.active.filter(a=>p.type==='pumps'?a.pump:p.type==='apron'?a.type==='Hydrant dispatch':a.type==='Pipeline receipt');
       row=p.name||routes.length+' active movements';
       details=fmt(routes.reduce((v,a)=>v+(a.flow||0),0))+' kL/h combined';
     } else {
+      title=atlas?.title||title;
       const inv=t.tanks.reduce((v,k)=>v+k.vol,0),held=t.tanks.reduce((v,k)=>v+D.stock(k).held,0);
       row=fmt(inv)+' kL on site · '+fmt(held)+' kL held for quality';
       details=snap.active.length+' active movements · Select an asset to inspect';
     }
+    if(p?.est&&!k)title+=' · Estimated position';
     $('h3').textContent=title;$('.reading').textContent=row;$('.details').textContent=details;
     const button=$('.action');button.hidden=!open;button.textContent=btn;button.onclick=open?()=>{close();open();}:null;
     for(const m of marks){
@@ -175,8 +190,8 @@ export function openSite3D(o) {
       m.priority=a.key===key?5:a.type==='ship'||a.type==='gantry'?4:k?.q==='On hold'?3:k?.activity||b?.truck?2:1;
       m.el.dataset.emphasis=String(m.priority===4||m.priority===3);
       m.el.setAttribute('aria-pressed',String(a.key===key));
-      const text=k?[a.title,k.q==='On hold'?'Hold':Math.round(D.stock(k).fill*100)+'%'].join(' · '):
-        a.title+(a.tr?.vessel?' · '+a.tr.vessel:b?.truck?' · '+b.truck.plate:'');
+      const text=k?[a.title,k.q==='On hold'?'Hold':Math.round(D.stock(k).fill*100)+'%',a.est?'Estimated':''].filter(Boolean).join(' · '):
+        a.title+(a.remote?' · Off-site':'')+(a.tr?.vessel?' · '+a.tr.vessel:b?.truck?' · '+b.truck.plate:'');
       if(m.el.textContent!==text){m.el.textContent=text;m.w=0;}
     }
     marks.sort((a,b)=>b.priority-a.priority);
@@ -203,7 +218,7 @@ export function openSite3D(o) {
     controls.target.copy(target);camera.position.copy(target).add(offset);camera.zoom=zoom;
     camera.updateProjectionMatrix();controls.update();dirty=true;
   }
-  function focus(next,immediate=false) {
+  function focus(next,immediate=false,north=false) {
     key=model.assets.has(next)?next:'whole';selected=model.assets.get(key)||null;
     list.value=key;read();
     if(!renderer)return;
@@ -216,8 +231,9 @@ export function openSite3D(o) {
     const small=cv.clientWidth<610;
     const to=selected?selected.pos.clone():origin.clone();
     if(selected)to.y*=.46;
-    const v=selected?vec(-.37,.88,1):small?vec(-1,.78,.27):vec(-.34,1,.92);
-    const dest={target:to,offset:v.normalize().multiplyScalar(2020),zoom:selected?Math.min(controls.maxZoom,Math.max(zoomHome,Math.min(camera.right*2/selected.span,camera.top*2/(selected.span*.68)))):zoomHome};
+    const v=north?vec(-nx*.022,1,-nz*.022):selected?vec(-.37,.88,1):small?vec(-1,.78,.27):vec(-.34,1,.92);
+    const fit=north?Math.min(camera.right*1.9/(1540*Math.abs(nz)+890*Math.abs(nx)),camera.top*1.53/(890*Math.abs(nz)+1540*Math.abs(nx))):zoomHome;
+    const dest={target:to,offset:v.normalize().multiplyScalar(2020),zoom:selected?Math.min(controls.maxZoom,Math.max(zoomHome,Math.min(camera.right*2/selected.span,camera.top*2/(selected.span*.68)))):fit};
     if(immediate||reduced){transition=null;applyCamera(dest.target,dest.offset,dest.zoom);}
     else transition={start:performance.now(),from:controls.target.clone(),eye:camera.position.clone().sub(controls.target),zoom:camera.zoom,dest};
   }
@@ -228,7 +244,7 @@ export function openSite3D(o) {
     renderer.setSize(w,h,false);
     camera.left=-aspect*500;camera.right=aspect*500;camera.top=500;camera.bottom=-500;
     zoomHome=w<610?Math.min(1000*aspect/1440,1000/1800):Math.min(1000*aspect/1980,1000/1350);
-    controls.minZoom=zoomHome*.55;controls.maxZoom=15;
+    controls.minZoom=zoomHome*.4;controls.maxZoom=15;
     marks.forEach(m=>m.w=0);focus(key,true);
   }
   function rebuild(){
@@ -259,6 +275,11 @@ export function openSite3D(o) {
       if(x>=1)transition=null;
     }
     controls.update();
+    if(dirty&&atlas){
+      camera.updateMatrixWorld();
+      const heading=vec(nx,0,nz).transformDirection(camera.matrixWorldInverse);
+      $('.north svg').style.transform='rotate('+Math.atan2(heading.x,heading.y)+'rad)';
+    }
     model.animate(reduced?1:now/1000,night);
     renderer.render(scene,camera);
     if(dirty)placeMarks();
@@ -300,6 +321,7 @@ export function openSite3D(o) {
   opened={close};on(dialog,'cancel',e=>{e.preventDefault();close();});
   on($('.close'),'click',close);on(list,'change',()=>focus(list.value));
   on($('.reset'),'click',()=>focus('whole'));on($('.light'),'click',()=>{night=!night;illuminate();});
+  on($('.north'),'click',()=>focus('whole',false,true));
   on($('.labels-toggle'),'click',()=>{showLabels=!showLabels;labels.hidden=!showLabels;$('.labels-toggle').setAttribute('aria-pressed',String(showLabels));dirty=true;});
   on(dialog,'keydown',e=>{if(e.key==='Home'&&e.target!==list){e.preventDefault();focus('whole');}});
   try{
