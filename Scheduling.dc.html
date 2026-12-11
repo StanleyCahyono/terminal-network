@@ -114,16 +114,24 @@ function shipBoard(h, D, ctx, o) {
   // axis: day labels on day boundaries, 6-hourly ticks between
   const ticks = []; for (let v = X0; v <= X1; v += 360) { const d = (v - X0) % SS_DAY === 0; if (v === X1) break; ticks.push(h('span', { key: v, className: 'ss-tk', 'data-day': d ? 'true' : 'false', style: { left: P(v) } }, d ? D.tm(v, tz, { date: true, tz: false }).slice(0, 6) : D.tm(v, tz, { tz: false }).slice(-5))); }
   const T = S.totals, cfs = S.conflicts, selCf = cfs.find(c => c.id === o.cf);
+  const alarms = S.groups.flatMap(g => (g.berths[0]?.closures || []).filter(w => w.to > D.NOW).map(w => ({ ...w, term: g.term, name: g.short })));
+  const highlights = selCf ? [selCf, ...cfs.filter(c => c !== selCf)] : cfs;
   const LANE = 44; // a bar (30 px) and its laytime hairline; overlapping calls at one berth stack into lanes
   const bar = (b, top) => {
     const p = D.prod(b.code), lay = b.laytime, st = b.state, live = st === 'In progress' || st === 'Paused', done = st === 'Completed';
     const cls = 'ss-bar' + (b.conflict ? ' ss-bar-cf' : '') + (selCf && (selCf.a === b.id || selCf.b === b.id) ? ' ss-bar-sel' : '');
-    const nowIn = Math.max(0, Math.min(100, (D.NOW - b.start) / Math.max(1, b.end - b.start) * 100));
+    const nowIn = Math.max(0, Math.min(100, (D.NOW - b.start) / Math.max(1, b.workEnd - b.start) * 100));
     const bg = done ? 'var(--surf3)' : live ? `linear-gradient(90deg, color-mix(in srgb, ${p.color} 40%, var(--surf2)) ${nowIn}%, color-mix(in srgb, ${p.color} 16%, var(--surf2)) ${nowIn}%)` : st === 'Delayed' ? 'var(--warnSoft)' : 'var(--surf2)';
-    const over = lay.over || (live && lay.willOver), money = lay.accrued > 0 ? `Demurrage ${usd(lay.accrued)} · ${usd(lay.perHour)}/h` : lay.projected > 0 && !done ? `Demurrage from ${D.tm(lay.expiry, tz)}` : `Laytime ${hrs(lay.used)} of ${lay.allowed} h`;
-    const title = [`${b.vessel} · ${b.kind.toLowerCase()} ${D.fmt(b.qty)} kL ${p.label}`, `${b.berth} · ${st}${b.reason && b.reason !== st ? ' · ' + b.reason : ''}`, `Arrived ${when(b.arrive)} · alongside ${when(b.start)} → ${when(b.end)}${live ? ' (estimate)' : st === 'Scheduled' || st === 'Delayed' ? ' (plan)' : ''}`,
+    const over = lay.over || (live && lay.willOver), money = b.shortQty > 0 ? `${D.fmt(b.shortQty)} kL short` : lay.accrued > 0 ? `Demurrage ${usd(lay.accrued)} · ${usd(lay.perHour)}/h` : lay.projected > 0 && !done ? `Demurrage from ${D.tm(lay.expiry, tz)}` : `Laytime ${hrs(lay.used)} of ${lay.allowed} h`;
+    const title = [`${b.vessel} · ${b.kind.toLowerCase()} ${D.fmt(b.qty)} kL ${p.label}`, `${b.berth} · ${st}${b.reason && b.reason !== st ? ' · ' + b.reason : ''}`, `Arrived ${when(b.arrive)} · alongside ${when(b.start)} → ${when(b.workEnd)}${live ? ' (estimate)' : st === 'Scheduled' || st === 'Delayed' ? ' (plan)' : ''}`,
+      `Berth clears ${when(b.feasible.free)}${b.feasible.slip > 0.5 ? ' · projected start ' + when(b.feasible.start) : ''}`,
+      b.shortQty > 0 ? `Outstanding against nomination ${D.fmt(b.shortQty)} kL` : null,
+      lay.estimated ? 'Estimated charter terms' : null,
       `Laytime ${hrs(lay.used)} of ${lay.allowed} h used${lay.projUsed > lay.used + 0.05 && !done ? `, ${hrs(lay.projUsed)} h at finish` : ''} · demurrage ${usd(lay.rate)} a day`, lay.accrued > 0 ? `Demurrage accrued ${usd(lay.accrued)}, ${usd(lay.perHour)} an hour` : lay.projected > 0 ? `Demurrage forecast ${usd(lay.projected)}` : 'Within laytime', b.conflict ? 'Berth conflict' : null, 'Open the transfer'].filter(Boolean).join('\n');
     const kids = [];
+    if (b.free > b.workEnd && b.workEnd < X1) kids.push(h('span', { key: 'clear', className: 'ss-clear',
+      style: { position: 'absolute', left: P(b.workEnd), width: W(b.workEnd, b.free), top: top + 4, height: 22 },
+      title: 'Berth clearance to ' + when(b.free) }));
     if (b.arrive < b.start - 5) kids.push(h('span', { key: 'anc', className: 'ss-anc', style: { left: P(b.arrive), width: W(b.arrive, b.start), top: top + 14 } }));
     // laytime hairline over the ship's stay (from notice of readiness): the allowance it will use in grey, used so far darker,
     // and demurrage in amber past the end of laytime (solid up to now, dashed after). The tick marks the end of laytime.
@@ -137,8 +145,8 @@ function shipBoard(h, D, ctx, o) {
       if (dNow > lx1) kids.push(h('span', { key: 'dm', className: 'ss-lay ss-dem', style: { left: P(lx1), width: W(lx1, dNow), top: ly - 1 } }));
       if (ue > dNow) kids.push(h('span', { key: 'dp', className: 'ss-lay ss-dem ss-dem-p', style: { left: P(dNow), width: W(dNow, ue), top: ly - 1 } })); }
     kids.push(h('button', { key: 'b', type: 'button', className: cls, 'data-st': st, 'data-over': over ? 'true' : 'false', 'data-id': b.id, title, 'aria-label': `${b.vessel}, ${b.berth}, ${st}. ${money}. Open the transfer.`, onClick: () => o.open(b),
-      style: { left: P(b.start), width: W(b.start, b.end), background: bg, '--pc': p.color, top } },
-      ...b.paused.filter(([a, z]) => z > a).map(([a, z], i) => h('span', { key: 'p' + i, className: 'ss-pause', style: { left: ((a - b.start) / (b.end - b.start) * 100) + '%', width: ((z - a) / (b.end - b.start) * 100) + '%' } })),
+      style: { left: P(b.start), width: W(b.start, b.workEnd), background: bg, '--pc': p.color, top } },
+      ...b.paused.filter(([a, z]) => z > a).map(([a, z], i) => h('span', { key: 'p' + i, className: 'ss-pause', style: { left: ((a - b.start) / (b.workEnd - b.start) * 100) + '%', width: ((z - a) / (b.workEnd - b.start) * 100) + '%' } })),
       h('span', { className: 'ss-bl' }, h('b', null, b.vessel), h('span', { className: 'ss-bp' }, p.short), h('span', { className: 'ss-bm', 'data-warn': lay.accrued > 0 || (lay.projected > 0 && !done) ? 'true' : 'false' }, money))));
     return kids;
   };
@@ -152,11 +160,14 @@ function shipBoard(h, D, ctx, o) {
     g.berths.forEach(bn => {
       // greedy lanes: a call takes the first lane free at its start, so overlapping calls sit one above the other
       // (a ship that has waited at anchorage for more than two hours keeps its wait in view, so its lane starts at its arrival)
-      const ends = [], lane = new Map(); [...bn.bars].sort((x, y) => (x.start - x.arrive > 120 ? x.arrive : x.start) - (y.start - y.arrive > 120 ? y.arrive : y.start)).forEach(b => { const a = b.start - b.arrive > 120 ? b.arrive : b.start; let r = ends.findIndex(e => e <= a); if (r < 0) { r = ends.length; ends.push(b.end); } else ends[r] = b.end; lane.set(b.id, r); });
+      const ends = [], lane = new Map(); [...bn.bars].sort((x, y) => (x.start - x.arrive > 120 ? x.arrive : x.start) - (y.start - y.arrive > 120 ? y.arrive : y.start)).forEach(b => { const a = b.start - b.arrive > 120 ? b.arrive : b.start; let r = ends.findIndex(e => e <= a); if (r < 0) { r = ends.length; ends.push(b.free); } else ends[r] = b.free; lane.set(b.id, r); });
       const rcf = cfs.filter(c => c.term === g.term && c.berth === bn.name), pad = rcf.length ? 22 : 8, hgt = pad + Math.max(1, ends.length) * LANE + 4;
       rowsL.push(h('div', { key: 'l' + g.term + bn.name, className: 'ss-rl', style: { height: hgt }, title: `${bn.name} · ${Math.round(bn.occ * 100)}% occupied over the last 24 h` }, h('b', null, bn.name), h('span', null, `${Math.round(bn.occ * 100)}% occupied`)));
       const ov = rcf.map(c => h('button', { key: 'cf' + c.id, type: 'button', className: 'ss-ov' + (o.cf === c.id ? ' ss-ov-on' : ''), style: { left: P(c.from), width: W(c.from, c.to) }, onClick: () => o.pickCf(c.id), title: `Berth conflict · ${c.va} and ${c.vb} overlap ${D.dur(c.mins)}`, 'aria-label': `Berth conflict at ${bn.name}: ${c.va} and ${c.vb} overlap ${D.dur(c.mins)}` }, h('span', null, `${D.dur(c.mins)} overlap`)));
-      rowsR.push(h('div', { key: 'r' + g.term + bn.name, className: 'ss-row', style: { height: hgt } }, ...ov, ...bn.bars.flatMap(b => bar(b, pad + lane.get(b.id) * LANE))));
+      const wx = bn.closures.map(w => h('span', { key: 'wx' + w.from, className: 'ss-weather',
+        title: `Weather closure · ${when(w.from)} to ${when(w.to)} · ${w.reason}`,
+        style: { position: 'absolute', left: P(w.from), width: W(w.from, w.to), top: 0, bottom: 0 } }));
+      rowsR.push(h('div', { key: 'r' + g.term + bn.name, className: 'ss-row', style: { height: hgt } }, ...wx, ...ov, ...bn.bars.flatMap(b => bar(b, pad + lane.get(b.id) * LANE))));
     });
   });
   const empty = !S.groups.length;
@@ -164,10 +175,13 @@ function shipBoard(h, D, ctx, o) {
   return h('section', { className: 'ss tn-rise', 'aria-label': 'Ship schedule' }, h('style', null, SS_CSS),
     h('div', { className: 'ss-h' },
       h('div', { className: 'ss-ht' }, h('h2', null, 'Ship schedule'), h('p', null, `${net ? 'All marine terminals' : S.groups[0] ? S.groups[0].tName : ''} · berths · ${when(X0)} → ${when(X1)}`)),
-      h('div', { className: 'ss-ks' }, stat(T.alongside, 'alongside'), stat(T.anchor, 'at anchor'), stat(usd(T.accrued), T.perHour > 0 ? `demurrage, ${usd(T.perHour)}/h now` : 'demurrage accrued', T.accrued > 0), stat(cfs.length, cfs.length === 1 ? 'berth conflict' : 'berth conflicts', cfs.length > 0)),
+      h('div', { className: 'ss-ks' }, stat(T.alongside, 'alongside'), stat(T.anchor, 'at anchor'), stat(usd(T.accrued), T.perHour > 0 ? `demurrage, ${usd(T.perHour)}/h now` : 'accrued on open calls', T.accrued > 0), stat(cfs.length, cfs.length === 1 ? 'berth conflict' : 'berth conflicts', cfs.length > 0)),
       h('label', { className: 'ss-f' }, h('span', null, 'Show'), h('select', { value: o.filter, onChange: e => o.pick(e.target.value), 'aria-label': 'Terminals shown' },
         h('option', { value: 'all' }, 'All marine terminals'), ...o.marine.map(t => h('option', { key: t.id, value: t.id }, t.short || t.name))))),
-    cfs.length ? h('div', { className: 'ss-cfs' }, ...cfs.slice(0, 3).map(c => h('button', { key: c.id, type: 'button', className: 'ss-cf', 'aria-pressed': o.cf === c.id ? 'true' : 'false', onClick: () => o.pickCf(c.id) },
+    alarms.length ? h('div', { className: 'ss-cfs' }, ...alarms.map(w =>
+      h('div', { key: w.term + w.from, className: 'ss-cft' }, h('b', null, `${w.name} · ${w.from > D.NOW ? 'Forecast closure' : 'Weather closure'} · ${when(w.from)} to ${when(w.to)}`),
+        h('span', null, `${w.reason}. Projected work and release times include the interruption.`)))) : null,
+    cfs.length ? h('div', { className: 'ss-cfs' }, ...highlights.slice(0, 3).map(c => h('button', { key: c.id, type: 'button', className: 'ss-cf', 'aria-pressed': o.cf === c.id ? 'true' : 'false', onClick: () => o.pickCf(c.id) },
       h('span', { className: 'ss-cfi' }, I.st.attention), h('span', { className: 'ss-cft' }, h('b', null, `Berth conflict · ${net ? c.short + ' ' : ''}${c.berth} · ${D.dur(c.mins)} overlap`), h('span', null, c.text), h('span', { className: 'ss-cfx' }, 'Suggested: ' + c.fix)))),
       cfs.length > 3 ? h('div', { className: 'ss-more' }, `+ ${cfs.length - 3} more berth conflicts, highlighted on the chart`) : null) : null,
     empty ? h('div', { className: 'ss-empty' }, 'No berths at this terminal.') :
@@ -182,6 +196,8 @@ function shipBoard(h, D, ctx, o) {
       h('span', null, h('i', { className: 'ss-sw', style: { background: 'var(--surf2)', boxShadow: 'inset 0 0 0 1px var(--ink4)' } }), 'Planned'),
       h('span', null, h('i', { className: 'ss-sw', style: { background: 'var(--surf3)' } }), 'Completed'),
       h('span', null, h('i', { className: 'ss-sw ss-sw-anc' }), 'At anchor'),
+      h('span', null, h('i', { className: 'ss-sw ss-clear' }), 'Berth clearance'),
+      h('span', null, h('i', { className: 'ss-sw ss-weather' }), 'Weather closure'),
       h('span', null, h('i', { className: 'ss-sw ss-sw-lay' }), 'Laytime, used darker'),
       h('span', null, h('i', { className: 'ss-sw ss-sw-dem' }), 'Demurrage'),
       h('span', null, h('i', { className: 'ss-sw ss-sw-cf' }), 'Berth conflict'),
@@ -217,6 +233,8 @@ const SS_CSS = `
 .ss-now{position:absolute;top:-6px;bottom:0;width:2px;margin-left:-1px;background:var(--acc);z-index:3;pointer-events:none}
 .ss-gr{height:32px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surf2) 70%,transparent)}
 .ss-row{position:relative;border-top:1px solid var(--line2)}
+.ss-clear{background:repeating-linear-gradient(135deg,var(--ink4) 0 1px,transparent 1px 4px)}
+.ss-weather{background:color-mix(in srgb,var(--acc) 13%,transparent);border-inline:1px dashed var(--acc)}
 .ss-anc{position:absolute;height:0;border-top:2px dotted var(--ink4)}
 .ss-anc::before{content:'';position:absolute;left:-3px;top:-5px;width:6px;height:6px;border-radius:50%;background:var(--ink4)}
 .ss-bar{all:unset;box-sizing:border-box;position:absolute;height:30px;min-width:8px;border-radius:8px;box-shadow:inset 3px 0 0 var(--pc);cursor:pointer;overflow:clip;display:flex;align-items:center;z-index:1;transition:transform var(--t-fast) var(--ease-out),box-shadow var(--t-med) var(--ease-out)}
@@ -411,8 +429,8 @@ class Component extends DCLogic {
           row(wo.state === 'Completed' ? 'Out' : 'Out from', when(it.a), 'var(--fnum)'), row(wo.state === 'Completed' ? 'Returned' : 'Returns', when(wo.end), 'var(--fnum)'), row('Duration', wo.end - wo.start >= 2880 ? `${Math.round((wo.end - wo.start) / 144) / 10} days` : D.dur(wo.end - wo.start), 'var(--fnum)'), row('Effect', wo.kind === 'tank' ? 'No receipts, dispatches or blends from this tank' : 'Movements run on the other pumps')],
           link: wo.kind === 'tank' ? 'Open tank' : 'Open in terminal workspace', onLink: () => this.props.go('terminal', wo.kind === 'tank' ? { terminalId: t.id, focus: { type: 'tank', id: wo.asset } } : { terminalId: t.id }), clear: () => this.upd({ sel: null, cf: null }) };
       } else det = { key: `d|${t.id}|${it.id}`, title: it.label, rows: [{ k: 'Type', v: it.type, ff: 'var(--fsans)', fg: 'inherit' }, { k: 'Resource', v: it.lane, ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Start', v: when(it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'End', v: when(it.b), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Duration', v: D.dur(it.b - it.a), ff: 'var(--fnum)', fg: 'inherit' }, { k: 'Conflict', v: cfk || 'None', ff: 'var(--fsans)', fg: cfk ? 'var(--critInk)' : 'inherit' }],
-        link: tr ? (tr.marine ? 'Open transfer' : 'Open in terminal workspace') : bl ? 'Open blend batch' : /^T-/.test(it.lane) ? 'Open tank' : null,
-        onLink: () => tr ? this.props.go(tr.marine ? 'transfers' : 'terminal', { terminalId: t.id, focus: { type: 'transfer', id: tr.id } }) : bl ? this.props.go('blending', { terminalId: t.id, focus: { type: 'blend', id: bl.id } }) : this.props.go('terminal', { terminalId: t.id, focus: { type: 'tank', id: it.lane } }),
+        link: tr ? (tr.vessel ? 'Open transfer' : 'Open in terminal workspace') : bl ? 'Open blend batch' : /^T-/.test(it.lane) ? 'Open tank' : null,
+        onLink: () => tr ? this.props.go(tr.vessel ? 'transfers' : 'terminal', { terminalId: t.id, focus: { type: 'transfer', id: tr.id } }) : bl ? this.props.go('blending', { terminalId: t.id, focus: { type: 'blend', id: bl.id } }) : this.props.go('terminal', { terminalId: t.id, focus: { type: 'tank', id: it.lane } }),
         clear: () => this.upd({ sel: null, cf: null }) };
     }
     det.anim = tab ? 'tn-pop' : 'tn-drawer';

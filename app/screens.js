@@ -2,7 +2,7 @@
 import { h, useState, useContext, useMemo, useEffect, useRef, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
-import { insightsModel, coverState } from '../insights.js?v=1';
+import { insightsModel, coverState } from '../insights.js?v=42';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
@@ -151,7 +151,7 @@ const pausedAt = (tr, m) => (tr.pauses || []).some(([a, b]) => m >= a && m < (b 
 function SitePlan({ app, t }) {
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
   const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
-  useEffect(() => { let on = true; import('../schematic.js?v=27').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=42').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   const stop = () => { clearInterval(timer.current); setPlaying(false); };
   const play = () => {
@@ -237,7 +237,7 @@ function SdsRow({ app, code, term }) {
 }
 // opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
 export function Tank3dRow({ app, term, tank }) {
-  const open = () => import('../tank3d.js?v=1').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open = () => import('../tank3d.js?v=42').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
 }
 function Tank({ p, app }) {
@@ -290,7 +290,7 @@ function Transfer({ p, app }) {
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
   // the 3D view takes a history entry, so the phone's back button or gesture closes it instead of leaving the screen underneath
-  const open3d = () => import('../bay3d.js?v=16').then(m => {
+  const open3d = () => import('../bay3d.js?v=42').then(m => {
     const onPop = () => { window.removeEventListener('popstate', onPop); m.closeBay3D(); };
     m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', onClose: () => { window.removeEventListener('popstate', onPop); if (history.state && history.state.b3d) history.back(); } });
     history.pushState({ ...(history.state || {}), b3d: 1 }, '', location.hash); window.addEventListener('popstate', onPop);

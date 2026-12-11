@@ -14,6 +14,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check simulation and local pilot
+        run: |
+          node tests/control-check.mjs
+          node tests/dispatch-check.mjs
+          node tests/marine-check.mjs
+          node tests/lube-check.mjs
+          node tests/science-check.mjs
+          node pilot/test.mjs
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:

@@ -1,14 +1,15 @@
 // The living network map: ships on the sea lanes, road tankers and fuel stations, day and night, and the weather.
 // Part of the simulation (deterministic per 12-hour run, like the rest of the model). Fictional demonstration data, not
 // live telemetry: vessel positions, station stock, truck trips and weather are all simulated. Not re-exported by data.js;
-// pages and modules import it directly as sim/world.js?v=2 so it shares the run's state.
+// pages and modules import it directly as sim/world.js?v=42 so it shares the run's state.
 // Geography (sea lanes, roads, stations) is fixed and built by tools/build-world.cjs into sim/world-geo.js.
-import { BASE, NOW, REF, RUN_H, DIURNAL, clockMin, hashStr, rng, tm } from './clock.js?v=2';
-import { TERMINALS, prod, term } from './catalog.js?v=2';
-import { TRANSFERS } from './state.js?v=2';
-import { HUB } from './engine.js?v=2';
-import { gantryBoard, gantryHourly, plate } from './bays.js?v=2';
-import { SEA, ROADS } from './world-geo.js?v=2';
+import { BASE, NOW, REF, RUN_H, clockMin, hashStr, rng, tm } from './clock.js?v=42';
+import { TERMINALS, prod, term } from './catalog.js?v=42';
+import { TRANSFERS, stock } from './state.js?v=42';
+import { HUB } from './engine.js?v=42';
+import { OPENING, UNLOAD, CONNECT, DISCONNECT, stationGrades, demandBetween, emptyAt, dispatchOrders, orderStage, dispatchPerformance } from './dispatch.js?v=42';
+import { EXCEPTIONS } from './records.js?v=42';
+import { SEA, ROADS } from './world-geo.js?v=42';
 
 const RUN0 = REF, RUN1 = REF + RUN_H * 60;                 // this run, in scenario minutes
 const seeded = key => rng(hashStr(BASE + '|world|' + key)); // per run: BASE moves with every run
@@ -19,8 +20,8 @@ const COS = lat => Math.cos(lat * D2R);
 const nm = (a, b) => Math.hypot((a[0] - b[0]) * COS((a[1] + b[1]) / 2), a[1] - b[1]) * 60;   // nautical miles
 const km = (a, b) => nm(a, b) * 1.852;
 const bearing = (a, b) => (Math.atan2((b[0] - a[0]) * COS((a[1] + b[1]) / 2), b[1] - a[1]) * R2D + 360) % 360; // 0 = north, clockwise
-const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-export const compass = deg => COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+import { closureAt } from './weather.js?v=42';
+export * from './weather.js?v=42';
 export const simMin = () => Date.now() / 60000 - BASE; // the scenario minute right now, continuous (for smooth motion between ticks)
 
 // ── paths: polylines with cumulative distance, walked by distance ─────────
@@ -68,79 +69,7 @@ export function daylight(id, t = NOW) {
   return { elev: e, night: e < -6, dark: e < -2, phase: e >= 0 ? 'Day' : e >= -6 ? (pm ? 'Dusk' : 'Dawn') : 'Night' };
 }
 
-// ── weather: a monsoon wind field, drifting rain cells and one storm system per run ──
-// December–February is the west monsoon: westerlies over Java and the Banda Sea, north-easterlies north of the equator.
-// Each run seeds its own cells and a storm that crosses one marine terminal during the run, so berth closures happen.
-// Wave height follows the wind (scaled by how exposed each berth is). Berths close above the limits below.
-export const WX_LIMITS = { wind: 30, wave: 2.0 }; // knots sustained, metres significant wave height
-const EXPOSURE = { PLM: 0.5, VPK: 0.5, BLG: 0.85, SBY: 0.45, UPG: 0.75, BIK: 0.85, SMB: 0.6, PLJ: 0.1, PNJ: 0.6, MLB: 0.8 };
-const KN_DEG_H = 1.852 / 111; // knots to degrees of latitude an hour
-let WX = null;
-function wxModel() {
-  if (WX && WX.base === BASE) return WX;
-  const r = seeded('wx'), s0 = 0.85 + r() * 0.35, ph = Array.from({ length: 6 }, () => r() * Math.PI * 2), cells = [];
-  for (let i = 0; i < 22; i++) {
-    const lon = 95 + r() * 44, lat = -11 + r() * 16, born = RUN0 - 720 + r() * (RUN_H * 60 + 2880), life = 240 + r() * 420;
-    const w = baseWind(lon, lat, born, s0, ph), sp = 0.6 * Math.hypot(w.u, w.v);
-    cells.push({ lon, lat, born, life, r: 0.35 + r() * 0.8, rain: 4 + r() * 20, vx: w.u / (Math.hypot(w.u, w.v) || 1) * sp * KN_DEG_H / COS(lat), vy: w.v / (Math.hypot(w.u, w.v) || 1) * sp * KN_DEG_H });
-  }
-  // the storm: aimed to pass over one marine terminal during the run, moving east-south-east at about 14 knots
-  const marine = TERMINALS.filter(t => t.marine && t.marine.length && !t.superhub), tgt = marine[Math.floor(r() * marine.length)];
-  const tp = RUN0 + 90 + r() * (RUN_H * 60 - 180), dir = 100 + r() * 25, spd = 12 + r() * 5;
-  const storm = { term: tgt.id, lon: tgt.lon, lat: tgt.lat, tp, r: 1.15 + r() * 0.3, boost: 19 + r() * 6, rain: 35 + r() * 25, vx: Math.sin(dir * D2R) * spd * KN_DEG_H / COS(tgt.lat), vy: Math.cos(dir * D2R) * spd * KN_DEG_H, from: (dir + 180 + 50) % 360, half: 420 + r() * 180,
-    sub: Array.from({ length: 4 }, (_, k) => ({ dx: (k - 1.5) * 0.55 * Math.cos(dir * D2R) / COS(tgt.lat), dy: -(k - 1.5) * 0.55 * Math.sin(dir * D2R), r: 0.45 + r() * 0.35, k: 0.7 + r() * 0.3 })) };
-  return (WX = { base: BASE, s0, ph, cells, storm, closures: {} });
-}
-// base monsoon wind at a place and time, as a vector toward which the air moves (u east, v north, knots)
-function baseWind(lon, lat, t, s0, ph) {
-  const k = clamp((lat + 1) / 2.5, 0, 1); // 0 south of 1°S (westerly), 1 north of 1.5°N (north-easterly)
-  const fromDeg = 285 * (1 - k) + 45 * k + 25 * Math.sin(lon * 0.4 - t / 500 + ph[0]), sp = (11 + 2 * k) * s0 * (1 + 0.28 * Math.sin(lon * 0.6 + t / 300 + ph[1]) * Math.cos(lat * 0.8 + t / 420 + ph[2])) + 2.2 * Math.sin((t + lon * 4) / 229 + ph[3]);
-  const to = (fromDeg + 180) * D2R; return { u: Math.sin(to) * Math.max(3, sp), v: Math.cos(to) * Math.max(3, sp) };
-}
-const env = (t, born, life) => { const x = (t - born) / life; return x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x); };
-function stormAt(t) { const S = wxModel().storm, dt = t - S.tp, e = Math.exp(-Math.pow(dt / S.half, 2)); return { S, e, lon: S.lon + S.vx * dt / 60, lat: S.lat + S.vy * dt / 60 }; }
-export function weatherAt(lon, lat, t = NOW, exposure = 1) {
-  const M = wxModel(), w = baseWind(lon, lat, t, M.s0, M.ph); let rain = 0, u = w.u, v = w.v;
-  for (const c of M.cells) { const e = env(t, c.born, c.life); if (!e) continue; const dt = t - c.born, cx = c.lon + c.vx * dt / 60, cy = c.lat + c.vy * dt / 60, d2 = (Math.pow((lon - cx) * COS(lat), 2) + Math.pow(lat - cy, 2)) / (c.r * c.r); if (d2 > 9) continue; const g = Math.exp(-d2); rain += c.rain * e * g; const sp = Math.hypot(u, v) || 1; u += u / sp * 0.25 * c.rain * e * g; v += v / sp * 0.25 * c.rain * e * g; }
-  const st = stormAt(t); if (st.e > 0.01) { const d2 = (Math.pow((lon - st.lon) * COS(lat), 2) + Math.pow(lat - st.lat, 2)) / (st.S.r * st.S.r), g = Math.exp(-d2) * st.e; if (g > 0.001) { const to = (st.S.from + 180) * D2R; u = u * (1 - g * 0.6) + Math.sin(to) * st.S.boost * g * 1.6; v = v * (1 - g * 0.6) + Math.cos(to) * st.S.boost * g * 1.6; rain += st.S.rain * g; } }
-  const wind = Math.hypot(u, v), from = (Math.atan2(u, v) * R2D + 180 + 360) % 360;
-  return { wind, gust: wind * 1.3 + rain * 0.08, from, u, v, rain, wave: exposure * (0.0034 * wind * wind + 0.15) };
-}
-export const rainText = mm => mm < 0.5 ? 'Dry' : mm < 3 ? 'Light rain' : mm < 12 ? 'Rain' : 'Heavy rain';
-// berth closures for a terminal: 15-minute samples over the run and the next two days, merged into windows
-export function berthClosures(id) {
-  const M = wxModel(); if (M.closures[id]) return M.closures[id];
-  const T = term(id); if (!T || !T.marine || !T.marine.length) return (M.closures[id] = []);
-  const ex = EXPOSURE[id] ?? 0.7, out = []; let cur = null;
-  for (let t = RUN0 - 720; t <= RUN1 + 2880; t += 15) {
-    const w = weatherAt(T.lon, T.lat, t, ex), shut = w.wind >= WX_LIMITS.wind || w.wave >= WX_LIMITS.wave;
-    if (shut && !cur) cur = { from: t, to: t + 15, peakWind: w.wind, peakWave: w.wave }; else if (shut) { cur.to = t + 15; cur.peakWind = Math.max(cur.peakWind, w.wind); cur.peakWave = Math.max(cur.peakWave, w.wave); } else if (cur) { out.push(cur); cur = null; }
-  }
-  if (cur) out.push(cur);
-  out.forEach(c => { c.reason = c.peakWave >= WX_LIMITS.wave ? `waves up to ${c.peakWave.toFixed(1)} m` : `wind up to ${Math.round(c.peakWind)} kn`; });
-  return (M.closures[id] = out);
-}
-export const closureAt = (id, t = NOW) => berthClosures(id).find(c => c.from <= t && t < c.to) || null;
-export const nextClosure = (id, t = NOW, within = 2880) => berthClosures(id).find(c => c.to > t && c.from < t + within) || null;
-// the weather at a terminal now, for the map card: wind, waves, rain, and whether its berths are closed
-export function weather(id, t = NOW) {
-  const T = term(id); if (!T) return null; const marine = !!(T.marine && T.marine.length), w = weatherAt(T.lon, T.lat, t, EXPOSURE[id] ?? 0.7), shut = marine ? closureAt(id, t) : null, next = marine && !shut ? nextClosure(id, t, 1440) : null;
-  return { term: id, tz: T.tz, wind: Math.round(w.wind), gust: Math.round(w.gust), from: Math.round(w.from), dir: compass(w.from), wave: marine ? +w.wave.toFixed(1) : null, rain: +w.rain.toFixed(1), rainTxt: rainText(w.rain), marine, closed: shut, next,
-    text: `${compass(w.from)} ${Math.round(w.wind)} kn${marine ? ` · waves ${w.wave.toFixed(1)} m` : ''} · ${rainText(w.rain).toLowerCase()}`,
-    closedText: shut ? `Berthing stopped for weather until ${tm(shut.to, T.tz)} (${shut.reason})` : next ? `Berths close for weather from ${tm(next.from, T.tz)} to ${tm(next.to, T.tz)}` : null };
-}
-// rain cells to draw: the storm's cells and every live cell, at time t
-export function wxCells(t = NOW) {
-  const M = wxModel(), out = [];
-  for (const c of M.cells) { const e = env(t, c.born, c.life); if (e < 0.04) continue; const dt = t - c.born; out.push({ lon: c.lon + c.vx * dt / 60, lat: c.lat + c.vy * dt / 60, r: c.r, rain: c.rain * e, storm: false }); }
-  const st = stormAt(t); if (st.e > 0.04) st.S.sub.forEach(s => out.push({ lon: st.lon + s.dx, lat: st.lat + s.dy, r: s.r * st.S.r, rain: st.S.rain * st.e * s.k, storm: true }));
-  return out;
-}
-export const windAt = (lon, lat, t = NOW) => { const w = weatherAt(lon, lat, t); return { u: w.u, v: w.v, speed: w.wind }; };
-// closures expected in the next hours, for the what-if planner's forecast preset
-export function forecastClosures(t = NOW, hours = 48) {
-  return TERMINALS.filter(T => T.marine && T.marine.length && !T.superhub).flatMap(T => berthClosures(T.id).filter(c => c.to > t && c.from < t + hours * 60).map(c => ({ term: T.id, from: Math.max(t, c.from), to: c.to, reason: c.reason })));
-}
+// The weather functions are kept in weather.js and re-exported above.
 
 // ── ships ────────────────────────────────────────────────────────────────
 const NAMES = ['MT Arimbi Samudra', 'MT Bayu Nirmala', 'MT Candra Kirana', 'MT Danu Segara', 'MT Elok Bahari', 'MT Giri Samudra', 'MT Hasta Bahari', 'MT Indah Lestari', 'MT Jagat Bahari', 'MT Kumala Samudra', 'MT Lintang Timur', 'MT Mahesa Bahari', 'MT Nawala Samudra', 'MT Padma Lestari', 'MT Ratna Segara', 'MT Sekar Bahari', 'MT Tirta Kencana', 'MT Wijaya Samudra'];
@@ -203,10 +132,7 @@ export const voyage = (id, t = NOW) => voyages(t).find(v => v.id === id) || null
 export const voyageFor = (trId, t = NOW) => voyages(t).find(v => v.tr === trId) || null;
 
 // ── fuel stations and road tankers ───────────────────────────────────────
-// Each fuel terminal that loads trucks supplies a simulated set of stations on its roads (sim/world-geo.js). A station
-// orders a load when its stock is heading below about two thirds of a day of sales; the truck leaves the gantry, drives
-// out, unloads and drives back. Stock follows sales (through the day, like the gantry) and the deliveries. One or two
-// stations a run get a late truck, so some run low. The other trucks the gantry loads go to customers in the towns.
+// SPBU receipts reference real orders in this simulated run. Unsigned proposals never add stock.
 export const STATION_TERMS = Object.keys(ROADS).filter(id => term(id) && term(id).truck > 0);
 const GEO = {};
 function geoOf(id) {
@@ -214,9 +140,10 @@ function geoOf(id) {
   const roads = G.roads.map(([from, at, town, f]) => ({ from, at, town, pts: unflat(f) }));
   const memo = {}; const chain = (ri, idx) => { const k = ri + ':' + idx; if (memo[k]) return memo[k]; const rd = roads[ri]; const head = rd.from < 0 ? [[T.lon, T.lat]] : chain(rd.from, rd.at); return (memo[k] = head.concat(rd.pts.slice(1, idx + 1))); };
   const stations = G.stations.map(([lon, lat, ri, idx, name, town], i) => {
-    const r = fixed(`st|${id}|${i}`), cap = Math.round((30 + r() * 70) / 5) * 5, sales = +(cap / (2.1 + r() * 1.5)).toFixed(1), size = T.truck <= 4 ? 16 : cap >= 80 ? 32 : 24;
+    const grades = stationGrades(T).filter(x => x.i === i), cap = grades.reduce((n, g) => n + g.cap, 0);
+    const sales = grades.reduce((n, g) => n + g.sales, 0), size = T.truck <= 4 ? 16 : 24;
     const path = mkPath(chain(ri, idx).concat([[lon, lat]]), km);
-    return { id: `${id}-${String(i + 1).padStart(2, '0')}`, term: id, i, name, town, lon, lat, cap, sales, size: Math.min(size, Math.floor(cap * 0.75 / 8) * 8 || 16), path, km: path.len * 1.12 };
+    return { id: `${id}-${String(i + 1).padStart(2, '0')}`, term: id, i, name, town, lon, lat, cap, sales, size, grades, path, km: path.len * 1.12 };
   });
   const towns = roads.map((rd, ri) => ({ town: rd.town, path: mkPath(chain(ri, rd.pts.length - 1), km) }));
   return (GEO[id] = { id, T, roads, stations, towns, kmh: id === 'PLM' || id === 'VPK' ? [26, 36] : id === 'SBY' ? [30, 40] : [36, 48] });
@@ -224,93 +151,232 @@ function geoOf(id) {
 export function roadsOf(id) { const g = geoOf(id); return g ? g.roads.map(rd => (rd.from < 0 ? [[g.T.lon, g.T.lat]] : [g.roads[rd.from].pts[rd.at]]).concat(rd.pts.slice(1))) : []; }
 export const stationsOf = id => { const g = geoOf(id); return g ? g.stations : []; };
 export const stationById = sid => { const id = String(sid).split('-')[0]; return stationsOf(id).find(s => s.id === sid) || null; };
-// the run's station model, worked out once: stock every 10 minutes from a day before the run to a day after it, and every trip
-const SIM = {};
-const UNLOAD = 35, STEP = 10;
-function stationSim(id) {
-  const k = id + '|' + BASE; if (SIM[k]) return SIM[k];
-  const g = geoOf(id); if (!g) return null;
-  const T0 = RUN0 - 1440, T1 = RUN1 + 1440, n = Math.ceil((T1 - T0) / STEP) + 1, r = seeded('stations|' + id);
-  const late = new Set(); const nl = 2 + Math.floor(r() * 2.6); while (late.size < Math.min(nl, g.stations.length)) late.add(Math.floor(r() * g.stations.length));
-  const st = g.stations.map((s, i) => ({ s, stock: s.cap * (0.4 + r() * 0.5), pending: null, lateBy: late.has(i) ? 480 + r() * 480 : 0, lateFrom: RUN0 - 420 + r() * (RUN_H * 60), lateUsed: false, noise: 0.85 + r() * 0.3, surge: r() < 0.12 ? [RUN0 - 360 + r() * RUN_H * 60, 1.5 + r() * 0.5] : null, series: new Float32Array(n) }));
-  const trips = [];
-  for (let j = 0; j < n; j++) {
-    const t = T0 + j * STEP, hr = Math.floor(clockMin(t, g.T.tz) / 60) % 24;
-    st.forEach(x => {
-      const s = x.s;
-      if (x.pending && x.pending.arr <= t && !x.pending.done) { const s0 = x.stock; x.stock = Math.min(s.cap, x.stock + x.pending.kl); x.pending.done = true; (x.drop = x.drop || {})[j] = { arr: x.pending.arr, add: x.stock - s0 }; }
-      if (x.pending && x.pending.back <= t) x.pending = null;
-      x.stock = Math.max(0, x.stock - s.sales / 1440 * STEP * DIURNAL[hr] * x.noise * (x.surge && t >= x.surge[0] && t < x.surge[0] + 720 ? x.surge[1] : 1));
-      if (!x.pending) {
-        const rr = rng(hashStr(BASE + '|trip|' + s.id + '|' + j)), speed = g.kmh[0] + rr() * (g.kmh[1] - g.kmh[0]), drive = s.km / speed * 60;
-        let wait = 15 + rr() * 40; const lead = wait + drive;
-        if (x.stock - s.sales / 1440 * lead * 1.1 < s.sales * 0.8 && s.cap - x.stock >= s.size * 0.6) {
-          if (x.lateBy && !x.lateUsed && t >= x.lateFrom) { wait += x.lateBy; x.lateUsed = true; }
-          const dep = Math.ceil((t + wait) / 5) * 5, arr = dep + drive, trip = { st: s.id, i: s.i, dep, arr, back: arr + UNLOAD + drive, kl: Math.min(s.size, Math.round(s.cap - x.stock + s.sales / 1440 * lead)), code: null, plate: plate(g.T, rr), late: wait > 120 };
-          trip.kl = Math.max(8, Math.round(trip.kl / 8) * 8); x.pending = trip; trips.push(trip);
-        }
-      }
-      x.series[j] = x.stock;
-    });
+// Route each metered order on the same road and with the same grade and plate throughout.
+const routes = new WeakMap();
+const driveMin = (km, g) => Math.ceil(km * 120 / (g.kmh[0] + g.kmh[1]));
+function routeOrders(g) {
+  const orders = dispatchOrders(g.T);
+  if (routes.has(orders)) return routes.get(orders);
+  const trips = orders.map(o => {
+    const s = o.st ? g.stations[o.i] : null, path = s?.path || g.towns[o.townIdx]?.path;
+    if (!path) return null;
+    const rr = seeded('drive|' + o.order), expected = driveMin(path.len * 1.12, g);
+    const drive = Math.max(1, Math.ceil(expected * (0.85 + rr() * 0.30) + (rr() < 0.06 ? 60 + 90 * rr() : 0)));
+    const arr = o.dep + drive, acceptAt = arr + UNLOAD;
+    const due = o.slot + o.cycle + 5 + expected + UNLOAD + 30;
+    return { ...o, drive, arr, acceptAt, back: acceptAt + drive, due, late: acceptAt > due };
+  }).filter(Boolean);
+  routes.set(orders, trips);
+  return trips;
+}
+
+// Simulated meter receipts remain provisional until confirmed through the operator journal.
+// The journal replays accepted quantities on each device, once per order and run.
+const signedReceipts = new Map();
+export function acceptDelivery(payload, action) {
+  const { id, accepted } = payload, actor = action.who?.trim(), note = (payload.note || '').trim();
+  if (!actor || actor === 'Unknown' || !Number.isFinite(action.at) || !Number.isFinite(accepted) ||
+      accepted < 0 || !id || action.term !== payload.term) throw Error('Invalid delivery receipt');
+  const prior = signedReceipts.get(id);
+  if (prior && prior.id === action.id) return;
+  if (prior) throw Error('Delivery already signed');
+  const row = stationState(action.term, action.at)?.appointments.find(o => o.order === id);
+  if (!row?.confirmed || row.acceptAt > action.at || accepted > row.acceptedKL + 1e-6 ||
+      (accepted < row.kl - 1e-6 && !note)) throw Error('Check the unload, quantity and shortage reason');
+  // Keep an immutable copy of the commercial facts in the archived journal payload.
+  Object.assign(payload, { station: row.st, ticket: row.ticket, grade: row.code, loaded: row.kl, batch: row.batch,
+    transfer: row.transfer, plate: row.plate, unloadedAt: row.acceptAt, shortKL: row.kl - accepted, note });
+  signedReceipts.set(id, { id: action.id, at: action.at, who: actor, accepted, note });
+}
+
+// Stock moves only at accepted quantity. Excess on a truck stays a recorded return.
+// Replaying a historical delivery also reconstructs the shortage accumulated before it arrived.
+export function gradeBalance(g, receipts, now) {
+  let balance = g.opening, lastAt = OPENING, lostKL = 0, dryMin = 0, acceptedKL = 0, shortKL = 0;
+  const advance = to => {
+    const need = demandBetween(g, lastAt, to);
+    if (need > balance) {
+      dryMin += Math.max(0, to - emptyAt(g, balance, lastAt));
+      lostKL += need - balance;
+    }
+    balance = Math.max(0, balance - need);
+    lastAt = to;
+  };
+  for (const a of receipts) {
+    if (!a.confirmed || a.acceptAt > now || a.code !== g.code || a.st !== g.id) continue;
+    advance(a.acceptAt);
+    const sign = signedReceipts.get(a.order), signed = sign && sign.at <= now;
+    a.acceptedKL = Math.min(signed ? sign.accepted : a.kl, Math.max(0, g.cap - balance));
+    a.shortKL = a.kl - a.acceptedKL;
+    a.stage = a.shortKL > 1e-6 ? 'Short delivery' : signed ? 'Accepted' : 'POD pending';
+    a.proof = signed ? 'POD-' + a.order.slice(3) : null;
+    a.signedBy = signed ? sign.who : null;
+    a.signedAt = signed ? sign.at : null;
+    a.note = signed ? sign.note : null;
+    balance += a.acceptedKL; acceptedKL += a.acceptedKL; shortKL += a.shortKL;
   }
-  return (SIM[k] = { T0, n, st, trips });
+  advance(now);
+  return { stock: balance, lostKL, dryMin, acceptedKL, shortKL, runoutAt: emptyAt(g, balance, now) };
 }
-// between two steps the stock follows sales smoothly; a delivery lands in one go at the truck's arrival, not spread over the step
-const stockAt = (x, sim, t) => { const f = (t - sim.T0) / STEP, j = clamp(Math.floor(f), 0, sim.n - 1), j2 = Math.min(sim.n - 1, j + 1), k = clamp(f - j, 0, 1), dl = x.drop && x.drop[j2];
-  if (!dl || j2 === j) return x.series[j] * (1 - k) + x.series[j2] * k;
-  const lin = x.series[j] * (1 - k) + (x.series[j2] - dl.add) * k; return t >= dl.arr ? lin + dl.add : lin; };
-export const stationStatus = days => days <= 0.08 ? 'dry' : days < 0.7 ? 'low' : 'ok';
-// every station of a terminal at time t, with the terminal's delivery figures for its local day
+const stageLabels = { booked: 'Booked', gate: 'Gate', wbIn: 'Weigh in', queue: 'Queued', bay: 'At bay', wbOut: 'Weigh out', exit: 'Exit', departed: 'On road' };
+const total = (rows, f) => rows.reduce((a, x) => a + f(x), 0);
+const minutes = (t, unit = 5) => Math.ceil(t / unit) * unit;
+const compareRisk = (a, b) => Number(b.status === 'dry') - Number(a.status === 'dry') ||
+  Number(b.atRisk) - Number(a.atRisk) || a.slackMin - b.slackMin || a.runoutAt - b.runoutAt || a.id.localeCompare(b.id);
+export const stationStatus = days => days <= 0 ? 'dry' : days < 0.7 ? 'low' : 'ok';
+
+// The proposal board uses local released stock after existing dispatch commitments. Future
+// reservations are local to this projection. A proposal is never a truck or an inventory event.
+function propose(g, rows, now, orders) {
+  const bays = Array.from({ length: g.T.truck }, (_, j) => ({ bay: j + 1, free: minutes(now + 20) }));
+  for (const o of orders) {
+    const lane = bays[o.bay - 1];
+    if (lane) lane.free = Math.max(lane.free, minutes(o.bayOut));
+  }
+  for (const e of EXCEPTIONS) {
+    if (e.term !== g.id || e.status === 'Resolved') continue;
+    const lane = bays.find(b => e.asset === 'Gantry bay ' + b.bay);
+    if (lane) lane.free = Infinity;
+  }
+  const available = new Map();
+  for (const k of g.T.tanks) {
+    if (k.q !== 'Released' || k.kind !== 'product' || !['Dispatching', 'Idle'].includes(k.status)) continue;
+    const reserved = total(TRANSFERS.filter(x => x.term === g.id && x.active && x.src === k.id), x => Math.max(0, x.planned - (x.qty ?? x.recv ?? 0)));
+    available.set(k.code, (available.get(k.code) || 0) + Math.max(0, stock(k).avail - reserved));
+  }
+  const plans = [];
+  for (const s of rows.filter(x => !x.next).sort((a, b) => a.runoutAt - b.runoutAt)) {
+    const site = g.stations[s.i], drive = driveMin(site.km, g);
+    const kl = s.code === 'B40' ? 32 : site.size, rate = Math.max(20, Math.round(60 * (g.T.truckRate ?? 1)));
+    const cycle = CONNECT + kl / rate * 60 + DISCONNECT;
+    const lane = bays.slice().sort((a, b) => a.free - b.free || a.bay - b.bay)[0];
+    const supply = (available.get(s.code) || 0) >= kl, hasBay = Number.isFinite(lane?.free);
+    const desired = Math.min(now + 65 * 60, s.runoutAt - 6 * 60 - drive - cycle - UNLOAD);
+    const roomAt = emptyAt(s, Math.max(0, s.stock + kl - s.cap), now);
+    const slot = minutes(Math.max(hasBay ? lane.free : now + 20, desired, roomAt - cycle - 5 - drive - UNLOAD));
+    const dep = slot + cycle + 5, arr = dep + drive, acceptAt = arr + UNLOAD;
+    const feasible = hasBay && supply && acceptAt <= now + 72 * 60;
+    if (feasible) {
+      lane.free = minutes(slot + cycle);
+      available.set(s.code, available.get(s.code) - kl);
+    }
+    const issue = !supply ? 'No released stock' : !hasBay ? 'Bay unavailable' : !feasible ? 'Outside 72 h' : null;
+    const proposal = { confirmed: false, order: 'REQ-' + s.id + '-' + s.code, st: s.id, dest: s.name, term: g.id, code: s.code,
+      stage: 'Proposed', plate: null, batch: null, transfer: null, ticket: null, bay: feasible ? lane.bay : null,
+      kl, slot, dep, arr, acceptAt, onRoad: false, late: acceptAt > s.runoutAt, issue, feasible,
+      acceptedKL: 0, shortKL: 0, due: s.runoutAt };
+    plans.push(proposal);
+    s.next = proposal;
+  }
+  return plans;
+}
+
+// Later receipts cannot retroactively meet sales missed during an earlier stockout.
+function unmetSales(row, trips, from, to) {
+  let balance = row.stock, at = from, lost = 0;
+  const sell = until => {
+    const wanted = demandBetween(row, at, until);
+    lost += Math.max(0, wanted - balance);
+    balance = Math.max(0, balance - wanted);
+    at = until;
+  };
+  for (const o of trips) {
+    if (o.st !== row.id || o.code !== row.code || !o.confirmed || o.acceptAt <= from || o.acceptAt > to) continue;
+    sell(o.acceptAt);
+    balance = Math.min(row.cap, balance + o.kl);
+  }
+  sell(to);
+  return lost;
+}
+
 export function stationState(id, t = NOW) {
-  const g = geoOf(id), sim = stationSim(id); if (!g || !sim) return null;
+  const g = geoOf(id); if (!g) return null;
   const d0 = t - clockMin(t, g.T.tz), d1 = d0 + 1440;
-  const list = sim.st.map(x => { const s = x.s, stock = stockAt(x, sim, t), days = stock / s.sales;
-    const mine = sim.trips.filter(tr => tr.st === s.id), next = mine.find(tr => tr.arr > t), last = mine.filter(tr => tr.arr <= t).pop() || null, enroute = mine.find(tr => tr.dep <= t && tr.arr > t) || null;
-    return { id: s.id, term: id, name: s.name, town: s.town, lon: s.lon, lat: s.lat, cap: s.cap, sales: s.sales, km: Math.round(s.km), stock: Math.round(stock * 10) / 10, fill: stock / s.cap, days, status: stationStatus(days), next: next ? { dep: next.dep, arr: next.arr, kl: next.kl, late: next.late, onRoad: next.dep <= t } : null, last: last ? { arr: last.arr, kl: last.kl } : null, enroute: !!enroute }; });
-  const today = sim.trips.filter(tr => tr.arr >= d0 && tr.arr < d1);
-  return { term: id, tName: g.T.short || g.T.name, tz: g.T.tz, n: list.length, stations: list, low: list.filter(s => s.status !== 'ok').length, dry: list.filter(s => s.status === 'dry').length,
-    planned: today.length, delivered: today.filter(tr => tr.arr <= t).length, onRoad: sim.trips.filter(tr => tr.dep <= t && tr.back > t).length, avgDays: list.reduce((a, s) => a + Math.min(s.days, 5), 0) / Math.max(1, list.length) };
+  const trips = routeOrders(g).filter(o => o.st).map(o => ({
+    ...o, onRoad: o.dep <= t && t < o.arr, unloading: o.arr <= t && t < o.acceptAt,
+    stage: o.arr <= t ? 'Unloading' : !Number.isFinite(o.dep) ? 'Held' : stageLabels[orderStage(o, t)],
+    acceptedKL: 0, shortKL: 0, proof: null
+  })).sort((a, b) => a.acceptAt - b.acceptAt);
+  const rows = stationGrades(g.T).map(grade => {
+    const mine = trips.filter(o => o.st === grade.id && o.code === grade.code);
+    const b = gradeBalance(grade, mine, t), days = b.stock / grade.sales;
+    const next = mine.find(o => o.acceptAt > t) || null, last = mine.filter(o => o.acceptAt <= t).at(-1) || null;
+    return { ...grade, ...b, days, fill: b.stock / grade.cap, status: stationStatus(days), next, last,
+      km: Math.round(g.stations[grade.i].km), tName: g.T.short || g.T.name };
+  });
+  const proposals = propose(g, rows, t, dispatchOrders(g.T));
+  for (const row of rows) {
+    const n = row.next;
+    const held = !Number.isFinite(n.acceptAt);
+    row.slackMin = held ? -4320 : Math.floor(row.runoutAt - n.acceptAt);
+    row.atRisk = row.stock <= 0 || held || row.slackMin < 0 || (!n.confirmed && (row.runoutAt <= t + 720 || !!n.issue && row.runoutAt <= t + 1440));
+    row.action = held ? 'Rebook held load' : n.issue ? n.issue + ' · review alternate supply' :
+      row.slackMin < 0 ? 'Expedite or reallocate' : !n.confirmed ? 'Confirm proposed slot' :
+      n.unloading ? 'Verify receipt' : n.onRoad ? 'Monitor arrival' : 'Track loading';
+    row.unmet72KL = unmetSales(row, trips, t, t + 4320);
+  }
+  const stations = g.stations.map(s => {
+    const grades = rows.filter(x => x.id === s.id).sort(compareRisk), first = grades[0];
+    const mine = trips.filter(o => o.st === s.id), prev = mine.filter(o => o.acceptAt <= t).at(-1);
+    const raw = total(grades, x => x.stock);
+    // In the map's legacy 'last' summary, arr is when the product reached inventory.
+    const last = prev ? { ...prev, gateAt: prev.arr, arr: prev.acceptAt, kl: prev.acceptedKL } : null;
+    const next = mine.find(o => o.acceptAt > t && Number.isFinite(o.acceptAt)) || null;
+    return { id: s.id, term: id, name: s.name, town: s.town, lon: s.lon, lat: s.lat, cap: s.cap, sales: s.sales,
+      km: Math.round(s.km), stock: Math.round(raw * 10) / 10, fill: raw / s.cap, days: raw / s.sales,
+      status: first.status === 'dry' ? 'dry' : grades.some(x => x.status === 'low' || x.atRisk) ? 'low' : 'ok',
+      next, last, enroute: !!next?.onRoad, priorityGrade: first, grades, atRisk: grades.some(x => x.atRisk) };
+  });
+  const priority = stations.map(s => s.priorityGrade).sort(compareRisk);
+  const today = trips.filter(o => o.acceptAt >= d0 && o.acceptAt < d1), accepted = today.filter(o => o.acceptAt <= t);
+  const due = trips.filter(o => o.due >= d0 && o.due <= t), onTime = due.filter(o => o.acceptAt <= o.due && o.shortKL < 1e-6);
+  const perf = dispatchPerformance(g.T, t);
+  return { term: id, tName: g.T.short || g.T.name, tz: g.T.tz, n: stations.length, stations, priority,
+    appointments: [...trips, ...proposals].sort((a, b) => a.slot - b.slot), proposals: proposals.length,
+    low: stations.filter(s => s.status !== 'ok').length, dry: stations.filter(s => s.status === 'dry').length,
+    atRisk: stations.filter(s => s.atRisk).length, planned: today.length, delivered: accepted.filter(o => o.acceptedKL > 0).length,
+    due: due.length, onTime: onTime.length, otif: due.length ? onTime.length / due.length : null,
+    acceptedKL: total(accepted, x => x.acceptedKL), shortKL: total(accepted, x => x.shortKL),
+    lostKL: total(rows, x => x.lostKL), dryMin: total(rows, x => x.dryMin), unmet72KL: total(rows, x => x.unmet72KL),
+    onRoad: trips.filter(o => o.dep <= t && o.back > t).length, unloading: trips.filter(o => o.unloading).length,
+    turnaround: perf.tat, p90: perf.p90, bayUtil: perf.util, sample: perf.sample,
+    avgDays: total(stations, s => Math.min(s.days, 5)) / Math.max(1, stations.length) };
 }
-// the network view: every fuel terminal's stations and the lowest stations across the network
 export function stationNetwork(t = NOW) {
   const terms = STATION_TERMS.map(id => stationState(id, t)).filter(Boolean);
   const lowest = terms.flatMap(x => x.stations.map(s => ({ ...s, tName: x.tName, tz: x.tz }))).sort((a, b) => a.days - b.days);
-  return { terms, lowest, n: terms.reduce((a, x) => a + x.n, 0), low: terms.reduce((a, x) => a + x.low, 0), planned: terms.reduce((a, x) => a + x.planned, 0), delivered: terms.reduce((a, x) => a + x.delivered, 0) };
+  const priority = terms.flatMap(x => x.priority).sort(compareRisk);
+  const net = { terms, lowest, priority };
+  for (const key of ['n', 'low', 'atRisk', 'dry', 'planned', 'delivered', 'onRoad', 'unloading', 'shortKL', 'acceptedKL', 'lostKL', 'dryMin', 'due', 'onTime', 'proposals', 'unmet72KL'])
+    net[key] = total(terms, x => x[key]);
+  net.otif = net.due ? net.onTime / net.due : null;
+  return net;
 }
-// trucks on the road at time t: station deliveries (loaded out, empty back) and the gantry's other loads, to customers in
-// the towns, in step with the gantry's trucks an hour (the same counts the terminal workspace shows)
-const OTHER = {};
-function otherTrips(id) {
-  const g = geoOf(id); if (!g) return [];
-  const k = id + '|' + Math.floor(NOW / 5) + '|' + BASE; if (OTHER[id] && OTHER[id].k === k) return OTHER[id].list;
-  const gb = gantryBoard(g.T), hourly = gb ? gantryHourly(g.T, gb.trucksH) : [], h0 = NOW - clockMin(NOW, g.T.tz) % 60;
-  const codes = TRANSFERS.filter(x => x.term === id && x.node === 'gantry' && x.state === 'In progress'), sim = stationSim(id), list = [];
-  hourly.slice(-9).forEach((hx, i, arr) => {
-    const start = h0 - (arr.length - 1 - i) * 60, cur = i === arr.length - 1, own = sim.trips.filter(tr => tr.dep >= start && tr.dep < start + 60).length, n = Math.max(0, hx.n - own);
-    for (let q = 0; q < n; q++) {
-      const rr = rng(hashStr(BASE + '|ot|' + id + '|' + Math.round(start) + '|' + q)), dep = start + (cur ? (q + 0.5) * 60 / Math.max(0.2, gb.trucksH) : (q + rr()) * 60 / n); if (dep > NOW) continue;
-      const town = g.towns[Math.floor(Math.pow(rr(), 0.8) * g.towns.length)], speed = g.kmh[0] + rr() * (g.kmh[1] - g.kmh[0]), drive = town.path.len * 1.12 * (0.55 + rr() * 0.45) / speed * 60;
-      list.push({ dep, arr: dep + drive, back: dep + drive * 2 + 30, path: town.path, frac: drive / (town.path.len * 1.12 / speed * 60), code: codes.length ? codes[Math.floor(rr() * codes.length)].code : null, town: town.town });
-    }
-  });
-  OTHER[id] = { k, list }; return list;
-}
+
+// Commercial and station deliveries share gate-out events. A truck remains loaded during
+// unloading. A short delivery returns with the unaccepted balance.
 export function trucks(id, t = NOW, cap = 180) {
-  const g = geoOf(id), sim = stationSim(id); if (!g || !sim) return [];
-  const out = [], codes = TRANSFERS.filter(x => x.term === id && x.node === 'gantry' && x.state === 'In progress').map(x => x.code);
-  const put = (P, d, loaded, code, to, station) => { const a = along(P, d * P.len); out.push({ lon: a.p[0], lat: a.p[1], hdg: loaded ? a.hdg : (a.hdg + 180) % 360, loaded, code, to, station }); };
-  for (const tr of sim.trips) {
-    if (tr.dep > t || tr.back <= t) continue; const s = g.stations[tr.i], code = tr.code || codes[tr.i % Math.max(1, codes.length)] || null, drive = tr.arr - tr.dep;
-    if (t < tr.arr) put(s.path, (t - tr.dep) / drive, true, code, s.name, s.id);
-    else if (t < tr.arr + UNLOAD) put(s.path, 1, false, code, s.name, s.id);
-    else put(s.path, 1 - (t - tr.arr - UNLOAD) / drive, false, code, s.name, s.id);
-    if (out.length >= cap) return out;
-  }
-  for (const tr of otherTrips(id)) {
-    if (tr.dep > t || tr.back <= t) continue; const drive = tr.arr - tr.dep;
-    if (t < tr.arr) put(tr.path, (t - tr.dep) / drive * tr.frac, true, tr.code, tr.town, null);
-    else if (t < tr.arr + 30) put(tr.path, tr.frac, false, tr.code, tr.town, null);
-    else put(tr.path, tr.frac * (1 - (t - tr.arr - 30) / drive), false, tr.code, tr.town, null);
+  const g = geoOf(id);
+  if (!g || cap <= 0) return [];
+  const out = [];
+  let returns;
+  for (const o of routeOrders(g)) {
+    if (o.dep > t || o.back <= t) continue;
+    const s = o.st ? g.stations[o.i] : null, path = s?.path || g.towns[o.townIdx]?.path;
+    if (!path) continue;
+    const returning = t >= o.acceptAt;
+    if (o.st && returning && !returns) {
+      const byTicket = new Map();
+      const all = routeOrders(g).filter(x => x.st && x.acceptAt <= t).map(x => ({ ...x })).sort((a, b) => a.acceptAt - b.acceptAt);
+      for (const grade of stationGrades(g.T)) gradeBalance(grade, all, t);
+      for (const x of all) byTicket.set(x.ticket, x.shortKL);
+      returns = byTicket;
+    }
+    const a = along(path, path.len * (returning ? (o.back - t) / o.drive : Math.min(1, (t - o.dep) / o.drive)));
+    const kl = returning ? returns?.get(o.ticket) || 0 : o.kl;
+    out.push({ lon: a.p[0], lat: a.p[1], hdg: returning ? (a.hdg + 180) % 360 : a.hdg, loaded: kl > 1e-6, kl,
+      code: o.code, to: o.dest, station: o.st, plate: o.plate, order: o.order, transfer: o.transfer, ticket: o.ticket,
+      stage: returning ? 'Returning' : t >= o.arr ? 'Unloading' : 'On road' });
     if (out.length >= cap) break;
   }
   return out;

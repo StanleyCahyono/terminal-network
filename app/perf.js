@@ -3,8 +3,8 @@
 import { h, useState, useRef, useLayoutEffect, fmt, plabel, Section, Group, Row, KV, Stat, Seg, Chips, Empty, StateText, Sw } from './kit.js';
 import { Screen } from './shell.js';
 import { useMem, short } from './screens.js';
-import * as P from '../sim/perf.js?v=3';
-import { money, idr, PROP_SHORT, ST_WORD, lineChart, barChart, iChart, ENERGY_SERIES, PF_CSS } from '../perf-ui.js?v=3';
+import * as P from '../sim/perf.js?v=42';
+import { money, idr, PROP_SHORT, ST_WORD, lineChart, barChart, iChart, ENERGY_SERIES, PF_CSS } from '../perf-ui.js?v=42';
 
 // the chart styles are shared with the console; injected once
 function css() { if (typeof document === 'undefined' || document.getElementById('pf-css')) return; const st = document.createElement('style'); st.id = 'pf-css'; st.textContent = PF_CSS + PHONE_CSS; document.head.appendChild(st); }
@@ -38,7 +38,7 @@ function MoneyBody({ app, ids, days }) {
   return h(React.Fragment, null,
     h(Section, null, h('div', { className: 'grid2' },
       h(Stat, { label: 'Stock value', icon: 'tank', value: money(M.value.usd), sub: `${idr(M.value.idr)} at ${fmt(M.fx)} rupiah per US$ · ${P.fxSource()}` }),
-      h(Stat, { label: 'Throughput fees', icon: 'transfer', value: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Rp ' + P.FEE_IDR_L + ' a litre handled'} · ${fmt(T.thr)} kL` }),
+      h(Stat, { label: 'Throughput fees', icon: 'transfer', value: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Custody contracts · volume and storage'} · ${fmt(T.thr)} kL` }),
       h(Stat, { label: 'Demurrage', icon: 'ship', value: money(T.dem), sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees`, t: T.dem > T.fees * 0.04 ? 'warn' : undefined }),
       h(Stat, { label: 'Margin', icon: 'chart', value: money(T.margin), sub: `${perKl(T.perKl)} per kL`, t: T.margin < 0 ? 'warn' : undefined }))),
     h(Section, { title: 'Margin per day', small: true, foot: `Fees less operating cost, energy and demurrage, plus losses and gains (${(T.lg >= 0 ? '+' : '') + money(T.lg)} over ${days} days) at market value.` },

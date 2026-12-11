@@ -1,5 +1,5 @@
 // Tank drawings: the process view's cylinder in elevation and the site plan's top-down tank.
-import { SANS, T_FAST, T_SLOW, tx, FADE_IN, clip, pick, pickFit, textW, SHORT } from './sch-base.js?v=1';
+import { SANS, T_FAST, T_SLOW, tx, FADE_IN, clip, pick, pickFit, textW, SHORT } from './sch-base.js?v=42';
 
 // ── tank: an upright cylinder in elevation with its roof type, radar gauge, level, alarm marks and live tag ──
 export function tank(h, D, a, o, C, liveCol) {
@@ -57,7 +57,7 @@ export function tank(h, D, a, o, C, liveCol) {
   // tag: product, headline value, second line, status, each fitted into the slot
   const tx0 = a.s0 + 8, tw2 = a.tagW, ty = a.tagY, dy = a.tagDy, wide = a.wide;
   const temp = k.tempSrc === 'unavailable' ? 'Temp n/a' : D.fmt(k.temp, 1) + ' °C';
-  const big = o.mode === 'temp' ? temp : o.mode === 'status' ? (k.q === 'Released' ? 'Released' : k.q === 'On hold' ? 'On hold' : 'Awaiting') : Math.round(st.fill * 100) + '%';
+  const big = o.mode === 'available' ? D.fmt(st.avail) : o.mode === 'temp' ? temp : o.mode === 'status' ? (k.q === 'Released' ? 'Released' : k.q === 'On hold' ? 'On hold' : 'Awaiting') : Math.round(st.fill * 100) + '%';
   const bigAlt = o.mode === 'temp' && k.tempSrc !== 'unavailable' ? [D.fmt(k.temp, 1) + '°C'] : (SHORT[big] || []);
   const l2 = o.mode === 'temp' ? `${D.fmt(st.level)} mm` : o.mode === 'status' ? (k.activity ? k.activity.ref.replace(/^(TRF|BLD)-[A-Z]+-/, '') : '—') : `${D.fmt(k.vol)} kL`;
   const l3 = k.status, l3c = sev === 'critical' ? C.crit : /Receiving|Dispatching|Blending/.test(l3) ? C.txt : C.mute;
@@ -130,12 +130,17 @@ export function planTank(h, D, a, o, C, liveCol) {
   if (k.status === 'Blending') E.push(h('g', { key: 'mixer', className: 'sc-imp' }, h('path', { d: `M${cx - r * 0.5} ${cy}h${r}M${cx} ${cy - r * 0.5}v${r}`, stroke: liveCol || C.mute, strokeWidth: 1.4, strokeLinecap: 'round', opacity: 0.8 })));
   // labels: id above, value at the centre (or beside a small tank), product below
   const temp = k.tempSrc === 'unavailable' ? 'n/a' : D.fmt(k.temp, 1) + '°';
-  const big = o.mode === 'temp' ? temp : o.mode === 'status' ? (k.q === 'Released' ? 'Rel.' : k.q === 'On hold' ? 'Hold' : 'Await.') : Math.round(st.fill * 100) + '%';
-  const fs = Math.max(11, Math.min(22, r * 0.5)), inside = r >= 17;
-  E.push(h('text', { key: 'id', x: cx, y: cy - R2 - 7, textAnchor: 'middle', fontFamily: SANS, fontSize: 11.5, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
+  const big = o.mode === 'available' ? D.fmt(st.avail) : o.mode === 'temp' ? temp : o.mode === 'status' ? (k.q === 'Released' ? 'Rel.' : k.q === 'On hold' ? 'Hold' : 'Await.') : Math.round(st.fill * 100) + '%';
+  const fs = Math.max(7.5, Math.min(18, r * .78, r * 1.68 / (Math.max(3, big.length) * .54))), inside = r >= 11 && big.length * fs * .53 <= r * 2.15;
+  const tag = o.tags?.[k.id];
+  if (tag && (tag.x !== cx || Math.abs(tag.y - cy) > r + 17)) {
+    const dx = tag.x - cx, dy = tag.y - cy, scale = (r + 6) / Math.hypot(dx, dy);
+    E.push(h('line', { key: 'leader', x1: cx + dx * scale, y1: cy + dy * scale, x2: tag.x, y2: tag.y, stroke: C.mute, strokeWidth: .9 }));
+  }
+  E.push(h('text', { key: 'id', x: tag?.x ?? cx, y: tag ? tag.y + 4 : cy - R2 - 7, textAnchor: 'middle', paintOrder: 'stroke', stroke: C.land, strokeWidth: 4, strokeLinejoin: 'round', fontFamily: SANS, fontSize: 11.5, fontWeight: 600, style: { fill: sel ? C.sel : C.txt, transition: tx(['fill']) } }, k.id));
   E.push(h('g', { key: 'tag-' + o.mode, style: FADE_IN },
-    h('text', { key: 'v', x: inside ? cx : cx + R2 + 6, y: inside ? cy + fs * 0.32 : cy + 4, textAnchor: inside ? 'middle' : 'start', fontFamily: SANS, fontSize: fs, fontWeight: 300, letterSpacing: '-0.03em', fill: C.txt, paintOrder: 'stroke', stroke: C.land, strokeWidth: 3, strokeOpacity: 0.6 }, big),
-    inside && r >= 24 ? h('text', { key: 'p', x: cx, y: cy + fs * 0.32 + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 500, fill: C.mute }, p.short) : null));
+    inside && h('text', { key: 'v', x: cx, y: cy + fs * 0.32, textAnchor: 'middle', fontFamily: SANS, fontSize: fs, fontWeight: 600, letterSpacing: '-0.03em', fill: C.txt, paintOrder: 'stroke', stroke: C.shell, strokeWidth: 3, strokeOpacity: 0.88 }, big),
+    inside && r >= 26 ? h('text', { key: 'p', x: cx, y: cy + fs * 0.32 + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10.5, fontWeight: 500, fill: C.mute }, p.short) : null));
   const sev = null; // alarms are not shown in this product
   if (sev) { const ax = cx + R2 * 0.75 + 6, ay = cy - R2 * 0.75 - 6; E.push(sev === 'critical' ? h('rect', { key: 'alarm', className: 'sc-blink', x: ax - 5, y: ay - 5, width: 10, height: 10, transform: `rotate(45 ${ax} ${ay})`, fill: C.crit }) : h('path', { key: 'alarm', d: `M${ax} ${ay - 6}l6.5 11h-13z`, fill: C.warn })); }
   if (k.q === 'On hold') E.push(h('g', { key: 'hold' }, h('rect', { x: cx - R2 * 0.75 - 12, y: cy - R2 * 0.75 - 11, width: 11, height: 11, rx: 2, fill: C.land, stroke: C.txt, strokeWidth: 1.2 }), h('path', { d: `M${cx - R2 * 0.75 - 8.2} ${cy - R2 * 0.75 - 8}v5M${cx - R2 * 0.75 - 4.8} ${cy - R2 * 0.75 - 8}v5`, stroke: C.txt, strokeWidth: 1.4 })));

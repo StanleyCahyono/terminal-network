@@ -8,7 +8,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { createWorldLayer } from './netmap-world.js?v=1';
+import { createWorldLayer } from './netmap-world.js?v=42';
 
 // ── projection: equirectangular around the middle of the archipelago, one unit per degree of latitude ──
 const LON0 = 117.5, LAT0 = -2.5, COS0 = Math.cos(LAT0 * Math.PI / 180);

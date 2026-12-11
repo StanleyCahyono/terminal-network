@@ -83,6 +83,7 @@
           </div>
         </div>
 
+        {{ sciencePanel }}
         <sc-if value="{{ L.stepsWide }}" hint-placeholder-val="{{ true }}">
           <nav aria-label="Blend workflow" style="position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
             <sc-for list="{{ steps }}" as="st" hint-placeholder-count="7">
@@ -451,6 +452,8 @@ class Component extends DCLogic {
     this.barRef = React.createRef(); this.rootRef = React.createRef(); this.mainRef = React.createRef();
   }
   componentDidMount() {
+    import(new URL('./blend-research.js?v=2', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
+      .catch(() => this.setState({ researchError: true }));
     this.applyFocus();
     this.onMove = e => this.drag(e);
     this.onUp = () => { if (this.dragI == null) return; this.dragI = null; this.forceUpdate(); }; // re-render so the bar animates again
@@ -579,7 +582,10 @@ class Component extends DCLogic {
     const bHead = { id: b.id, state: b.state, stIcon: I.st[D.statKind(b.state === 'On hold' ? 'hold' : b.state)], stBg: tone[0], stBd: tone[1], prod: p.label, color: p.color, mode: b.mode, dst: nb(b.dst), meta: b.created ? 'Created ' + b.created : b.start != null ? `Started ${D.tm(b.start, tz, { date: true })}` : '' };
     const view = { plan: b.state === 'Draft', scheduled: b.state === 'Scheduled', monitor: b.state === 'In progress', release: ['Awaiting test results', 'Released', 'On hold'].includes(b.state) };
     const vName = Object.keys(view).find(k => view[k]) || 'none';
-    const out = { ...base, hasB: true, noB: false, b: bHead, steps, stepInd, stepFill, stepCap, view, hdKey: 'h|' + b.id, stKey: 's|' + b.id + '|' + b.state, viewKey: 'v|' + b.id + '|' + vName };
+    const sciencePanel = this.B ? this.B.blendPanel(h, D, t, view.plan ? { ...b, ...this.plan(b) } : b, s.research || {},
+      patch=>this.setState(prev=>({research:{...prev.research,...patch}})),
+      () => this.props.go('quality', {terminalId:t.id,focus:{type:'science',id:b.code}})) : s.researchError ? 'Research module unavailable. Refresh to retry.' : null;
+    const out = { ...base, hasB: true, noB: false, b: bHead, steps, stepInd, stepFill, stepCap, view, sciencePanel, hdKey: 'h|' + b.id, stKey: 's|' + b.id + '|' + b.state, viewKey: 'v|' + b.id + '|' + vName };
 
     // commitments of in-progress blends
     const commit = {}; D.BLENDS.filter(x => x.term === t.id && x.state === 'In progress' && x.id !== b.id).forEach(x => x.comps.forEach(c => { commit[c.tank] = (commit[c.tank] || 0) + Math.max(0, c.qty - (c.done || 0)); }));
@@ -594,6 +600,8 @@ class Component extends DCLogic {
       let racc = 0; const recipeMarks = R.comps.slice(0, -1).map(([c, pct]) => { racc += pct; return { x: racc + '%', tip: `Recipe target · ${D.prod(c).short} ${pct} %` }; });
       const checks = [];
       const ck = (kind, title, text) => checks.push({ icon: I.st[kind], title, text, kind });
+      if (!Number.isFinite(total) || !Number.isFinite(pl.rate) || pl.rate <= 0 || total <= 0 || total !== pl.target || !pl.comps.every(c=>c.qty>0))
+        ck('critical','Quantity balance','Use positive component quantities and match the total to the batch target before scheduling.');
       const compRows = pl.comps.map((c, i) => {
         const P = D.prod(c.c); const opts = t.tanks.filter(k => k.code === c.c);
         const src = t.tanks.find(k => k.id === c.tank); const sS = src ? D.stock(src) : null;
@@ -602,6 +610,7 @@ class Component extends DCLogic {
         const pct = total ? c.qty / total * 100 : 0; const dev = pct - recipePct;
         let chk = 'OK', kind = 'ok';
         if (!src) { chk = 'No source tank'; kind = 'critical'; }
+        else if (src.code !== c.c) { chk = 'Source grade changed'; kind = 'critical'; }
         else if (src.q !== 'Released') { chk = `Source ${src.q.toLowerCase()}`; kind = 'critical'; }
         else if (after < 0) { chk = `Short by ${D.fmt(-after)} kL`; kind = 'critical'; }
         else if (Math.abs(dev) > R.tol) { chk = `Off recipe ${D.sgn(dev, 1)} pp`; kind = 'attention'; }
@@ -613,8 +622,9 @@ class Component extends DCLogic {
       const srcOk = compRows.every(c => c.kindC !== 'critical');
       if (srcOk) ck('ok', 'Source availability and quality', `All sources released with sufficient usable stock after commitments to other active blends.`);
       const ratioOk = compRows.every(c => Math.abs(c.devPct) <= R.tol);
-      ck(ratioOk ? 'ok' : 'attention', 'Proportions vs recipe', ratioOk ? `Within ±${R.tol} pp of recipe.` : `One or more components outside ±${R.tol} pp of recipe.`);
+      ck(ratioOk ? 'ok' : 'critical', 'Proportions vs recipe', ratioOk ? `Within ±${R.tol} pp of recipe.` : `One or more components outside ±${R.tol} pp of recipe.`);
       if (!dstT) ck('critical', 'Destination', 'Select a destination tank.');
+      else if (dstT.code !== pl.code) ck('critical', `Destination ${dstT.id}`, 'Destination grade changed.');
       else if (dstT.status === 'Out of service') ck('critical', `Destination ${dstT.id}`, 'Tank is out of service.');
       else if (dstT.q === 'On hold') ck('critical', `Destination ${dstT.id}`, 'Tank is on quality hold.');
       else if (total > dS.rx) ck('critical', `Destination capacity ${dstT.id}`, `Batch ${D.fmt(total)} kL exceeds receiving capacity ${D.fmt(dS.rx)} kL by ${D.fmt(total - dS.rx)} kL.`);
@@ -704,17 +714,15 @@ class Component extends DCLogic {
     // release view
     const smp = D.SAMPLES.find(x => x.id === b.sample) || D.SAMPLES.find(x => x.batch === b.id);
     const tests = smp ? smp.tests.map(x => ({ prop: x.prop, method: x.method, result: x.result == null ? (x.status === 'Missing result' ? 'Missing' : 'Pending') : `${x.result} ${x.unit}`, fs: x.result == null ? 'italic' : 'normal', vf: x.result == null ? 'var(--ink3)' : 'var(--ink)', spec: x.spec, status: x.status, icon: I.st[x.status === 'Passed' ? 'ok' : x.status === 'Failed' ? 'critical' : x.status === 'Missing result' ? 'attention' : 'pending'] })) : [];
-    const allPass = smp && smp.tests.every(x => x.status === 'Passed');
     const certs = b.certs ? b.certs.map(([name, state, ref]) => ({ name, state, ref: ref || '—', icon: I.st[state === 'Received' ? 'ok' : state === 'Pending' ? 'pending' : 'idle'] })) : [];
-    const certOk = !b.certs || b.certs.every(c => c[1] === 'Received');
     let decision = b.state === 'Released' ? 'Released' : b.state === 'On hold' ? 'On hold' : 'Not released';
     const decNote = b.state === 'Released' ? `Released by ${smp && smp.by ? smp.by.who + ' · ' + D.tm(smp.by.at, tz, { date: true }) : 'quality officer'}.` : b.state === 'On hold' ? 'Laboratory result outside specification. Batch held pending investigation and re-blend decision.' : 'Blend completed. Awaiting laboratory results and documents. Blend completion does not imply release.';
-    const blockers = []; if (!allPass) blockers.push('all required tests must be Passed'); if (!certOk) blockers.push('all certificates must be received');
-    const canRel = b.state === 'Awaiting test results' && ctx.perm.release && allPass && certOk;
+    const blockers = this.B ? this.B.releaseBlockers(smp,b,D.TRANSFERS) : ['Waiting for evidence checks'];
+    const canRel = b.state === 'Awaiting test results' && ctx.perm.release && blockers.length === 0;
     const blockText = b.state !== 'Awaiting test results' ? '' : !ctx.perm.release ? `Release requires the Quality officer role · current: ${ctx.roleLabel}` : blockers.length ? 'Release blocked: ' + blockers.join('; ') + '.' : '';
     return { ...out, decKey: 'd|' + b.id + '|' + b.state, rl: { sampleText: smp ? nb(`${smp.id} · ${smp.loc} · ${smp.lab}`) : 'No sample linked', tests, hasCerts: !!b.certs, certs, pathway: b.pathway || '', decision, decIcon: I.st[b.state === 'Released' ? 'ok' : b.state === 'On hold' ? 'hold' : 'pending'], decNote, canRelease: canRel, blocked: !!blockText, blockText,
       facts: [{ k: 'Quantity', v: D.fmt(b.target) + ' kL @ 15 °C', ff: 'var(--fnum)' }, { k: 'Components', v: nb(b.comps.map(c => `${D.prod(c.c).short} ${D.fmt(c.qty)} kL (${c.tank})`).join(' · ')), ff: 'var(--fsans)' }, { k: 'Destination', v: nb(b.dst), ff: 'var(--fnum)' }, { k: 'Blend window', v: b.start != null ? `${D.tm(b.start, tz, { date: true })} → ${b.end != null ? D.tm(b.end, tz, { date: true }) : '—'}` : '—', ff: 'var(--fnum)' }, { k: 'Mode', v: b.mode, ff: 'var(--fsans)' }] },
-      release: () => { D.act('blend.release', { id: b.id }, `${ctx.user} · Quality officer`, { term: t.id }); this.props.toast && this.props.toast(`${b.id} released by ${ctx.user}.`); this.bump(); this.forceUpdate(); },
+      release: () => { if (!canRel) return; const ok = D.act('blend.release', { id: b.id }, `${ctx.user} · Quality officer`, { term: t.id }); this.props.toast && this.props.toast(ok ? `${b.id} released by ${ctx.user}.` : 'Release blocked. Check the latest laboratory evidence.'); this.bump(); this.forceUpdate(); },
       openTrace: () => this.props.go('quality', { terminalId: t.id, focus: { type: 'batch', id: b.id } }) };
   }
 }

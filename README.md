@@ -2,6 +2,10 @@
 
 Operations console for the fuel terminal network and the lubricant superhub: network overview, terminal and tank workspace, ship-to-shore transfers, blending, quality, scheduling, inventory and configuration.
 
+[Open the illustrated guide to the site atlas, shift desk, blend research and pilot](docs/operations.md)
+
+![Alongside view of the simulated jetty](docs/previews/berth.webp)
+
 ## Publish with GitHub Pages
 
 1. Create a new repository on GitHub (for example `terminal-network`).
@@ -41,7 +45,7 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and every terminal's schematic, busiest first |
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
 | `netmap-world.js` | The living layers of the network map: ships under way with trails, roads, fuel stations and road tankers, night shading and lights, rain and wind |
-| `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=2`), not through `data.js` |
+| `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=42`), not through `data.js` |
 | `app/stations.js` | Phone screen for fuel stations |
 | `tools/build-world.cjs`, `tools/land.cjs` | Rebuild `sim/world-geo.js` (sea lanes kept off land, road networks to the stations) from the coastlines (run by hand). `tools/world-probe*.mjs` print the voyages, station stock and weather of the current run for debugging |
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |

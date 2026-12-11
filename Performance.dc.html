@@ -43,7 +43,7 @@ class Component extends DCLogic {
     });
   }
   componentDidMount() {
-    Promise.all([import(new URL('./sim/perf.js?v=3', document.baseURI).href), import(new URL('./perf-ui.js?v=3', document.baseURI).href)])
+    Promise.all([import(new URL('./sim/perf.js?v=42', document.baseURI).href), import(new URL('./perf-ui.js?v=42', document.baseURI).href)])
       .then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e));
   }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }

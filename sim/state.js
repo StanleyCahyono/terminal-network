@@ -1,7 +1,8 @@
 // Transfers and tank stock.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { ANCHOR, LATE, NOW, REF, diurnal, fmt, grid, hash, rng } from './clock.js?v=2';
-import { prod, tank, term } from './catalog.js?v=2';
+import { reconcile, bookAt } from './books.js?v=42';
+import { ANCHOR, LATE, NOW, REF, diurnal, fmt, grid, hash, rng } from './clock.js?v=42';
+import { prod, tank, term } from './catalog.js?v=42';
 // ── Transfers ──────────────────────────────────────────────────────────
 export const TRANSFERS = [
   { id: 'TRF-PLM-26-0418', term: 'PLM', type: 'Ship-to-shore', code: 'R92', vessel: 'MT Sanggar Lestari', voyage: 'V.2614', berth: 'Jetty 2', arm: 'MLA-2', meter: 'FM-02', comp: 'COT 3P / 3S', dst: 'T-04', planned: 18463, recv: 11847, flow: 1446, start: 305, arrive: -150, pauses: [[580, 635, 'Vessel cargo pump trip (vessel side)']], state: 'In progress', press: 6.8, temp: 31.4, dens: 735.2, batch: 'PLM-R92-2610-021', vesselPress: 9.2, vesselTemp: 31.6 },
@@ -76,7 +77,7 @@ TRANSFERS.forEach(tr => {
   derive(tr);
 });
 export function flowText(tr) { if (tr.flow == null) return null; return tr.truck ? `${fmt(tr.flow)} kL/h · ≈ ${tr.trucksH.toFixed(1)} trucks/h` : `${fmt(tr.flow)} kL/h`; }
-export function moved(tr, a, b) { if (tr.start >= NOW && tr.state !== 'Completed') return 0; return tr.avgRate * pumpMins(tr, a, b) / 60; }
+export function moved(tr, a, b) { if (tr.node === "gantry" && LATE.gantryMoved) return LATE.gantryMoved(tr, a, Math.min(NOW,b)); if (tr.start >= NOW && tr.state !== 'Completed') return 0; return tr.avgRate * pumpMins(tr, a, b) / 60; }
 
 // apply transfer activity to tanks, keep capacities consistent
 TRANSFERS.forEach(tr => {
@@ -101,16 +102,9 @@ export function tankFlows(k) {
   });
   return out;
 }
-export const ADJ = { 'PLM:T-08': -6, 'PLM:T-14': 3, 'SBY:T-03': -4, 'VPK:T-02': 5 };
-export function movements(k, a, b) {
-  let rec = 0, dis = 0;
-  tankFlows(k).forEach(f => { const v = moved(f.tr, a, b) * f.share; if (f.sign > 0) rec += v; else dis += v; });
-  if (LATE.HUB.id && k.term === LATE.HUB.id) { const f = LATE.HUB.flow(k.id, a, b); rec += f.rec; dis += f.dis; }
-  const adj = (a <= 0 && b >= 600) ? (ADJ[k.term + ':' + k.id] || 0) : 0;
-  rec = Math.round(rec); dis = Math.round(dis);
-  return { open: k.vol - rec + dis - adj, rec, dis, adj, close: k.vol };
-}
-export function volAt(k, t) { let v = k.vol; tankFlows(k).forEach(f => { v -= f.sign * f.share * moved(f.tr, t, NOW); }); if (LATE.HUB.id && k.term === LATE.HUB.id) { const f = LATE.HUB.flow(k.id, t, NOW); v -= f.rec - f.dis; } return v; }
+export const ADJ = {};
+export function movements(k,a,b) { return reconcile(k,a,b); }
+export function volAt(k,t) { return t>=NOW-1e-6 ? k.vol : bookAt(k,t); }
 export function tankHistory(k, hours = 24, step = 30) {
   const pts = [], seed = hash(k.term + k.id + 'h');
   const area = Math.PI / 4 * k.diam * k.diam;

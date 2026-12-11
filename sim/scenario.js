@@ -9,11 +9,11 @@
 //   { type: 'weather', term, hours, at? }                           wind or waves close every berth there, from `at` hours
 //                                                                     from now (default 0) for `hours`: no berthing or discharge
 // Nothing here changes the live simulation: it only re-runs projection() with hooks.
-import { NOW, tm } from './clock.js?v=2';
-import { TERMINALS, prod, term } from './catalog.js?v=2';
-import { TRANSFERS } from './state.js?v=2';
-import { coverProducts, projection } from './forecast.js?v=2';
-import { forecastClosures } from './world.js?v=2';
+import { NOW, tm } from './clock.js?v=42';
+import { TERMINALS, prod, term } from './catalog.js?v=42';
+import { TRANSFERS } from './state.js?v=42';
+import { coverProducts, projection } from './forecast.js?v=42';
+import { forecastClosures } from './weather.js?v=42';
 
 export const SCENARIO_TYPES = [
   { type: 'shipDelay', label: 'Ship arrives late', unit: 'h late', hours: [6, 12, 24, 48] },
@@ -56,19 +56,24 @@ export function describeEvent(e) {
 }
 // projection options for one terminal and product under a scenario
 function hooks(events, t, code) {
-  const ev = events.filter(e => e.term === t.id || (e.type === 'demand' && e.term === 'all'));
+  const ev = events.filter(e => e.term === t.id || e.term === 'all');
   if (!ev.length) return null;
-  let demandMult = 1; const gates = [], closes = [];
-  ev.forEach(e => {
-    if (e.type === 'demand' && (!e.code || e.code === code)) demandMult *= (e.pct || 100) / 100;
-    if (e.type === 'gantryClosed' && t.truck) closes.push(NOW + e.hours * 60);
-    if (e.type === 'shipDelay') gates.push((tr, s0) => tr.marine && (e.tr === 'all' || e.tr === tr.id) && tr.state !== 'In progress' ? e.hours * 60 : 0);
-    if (e.type === 'berthClosed') gates.push((tr, s0) => tr.marine && tr.berth === e.berth ? Math.max(0, NOW + e.hours * 60 - s0) : 0);
-    if (e.type === 'pipelineOut') gates.push((tr, s0) => tr.type === 'Pipeline receipt' ? Math.max(0, NOW + e.hours * 60 - s0) : 0);
-    if (e.type === 'weather') { const a = NOW + (e.at || 0) * 60, b = a + e.hours * 60; gates.push((tr, s0) => tr.marine && s0 >= a - 1 && s0 < b ? b - s0 : 0); }
-  });
-  const until = closes.length ? Math.max(...closes) : null;
-  return { demandMult, extraDelay: gates.length ? (tr, s0) => gates.reduce((a, g) => a + g(tr, s0 + a), 0) : null, noDemand: until ? m => m <= until : null };
+  let demandMult = 1, until = null;
+  const closures = [], delays = {};
+  for (const e of ev) {
+    if (e.type === 'demand' && (!e.code || e.code === code)) demandMult *= (e.pct ?? 100) / 100;
+    if (e.type === 'gantryClosed' && t.truck) until = Math.max(until ?? NOW, NOW + e.hours * 60);
+    if (e.type === 'shipDelay') {
+      const id = e.tr || 'all';
+      delays[id] = (delays[id] || 0) + e.hours * 60;
+    }
+    if (['weather', 'berthClosed', 'pipelineOut'].includes(e.type)) {
+      const from = NOW + (e.at || 0) * 60;
+      closures.push({ from, to: from + e.hours * 60, berth: e.berth, pipeline: e.type === 'pipelineOut' });
+    }
+  }
+  // Apply arrival changes first, then merge all overlapping closure windows.
+  return { demandMult, delays, closures, noDemand: until ? m => m <= until : null };
 }
 // compare the plan with the scenario for every product at every terminal the scenario touches
 export function runScenario(events = []) {

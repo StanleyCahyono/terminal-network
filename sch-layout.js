@@ -1,7 +1,7 @@
 // Schematic geometry: where every tank, bund, pump, outlet and berth sits in the process and site plan views,
 // and the polyline each live movement follows.
 import { siteFit } from './site-fit.js';
-import { pick, W, H, RY, DY, TX0, TX1, M1X, M2X, PCX, SUCX, OX, OW, UY, ROADX, hashS, ROADW, RACK0, RACK1, PROW } from './sch-base.js?v=1';
+import { pick, W, H, RY, DY, TX0, TX1, M1X, M2X, PCX, SUCX, OX, OW, UY, ROADX, hashS, ROADW, RACK0, RACK1, PROW } from './sch-base.js?v=42';
 
 export function layout(D, t, opt = {}) {
   const marine = !!(t.marine && t.marine.length);

@@ -22,6 +22,7 @@
 <div style="padding:{{ L.pad }};display:flex;flex-direction:column;gap:{{ L.gap }};min-width:0">
   <div style="display:flex;align-items:flex-end;gap:14px 16px;flex-wrap:wrap;min-width:0">
     <h1 style="margin:0;font-size:{{ L.h1 }};font-weight:500;letter-spacing:-.025em;line-height:1.1;min-width:0">Network overview</h1>
+    <button onClick="{{ desk }}" style="background:var(--accSoft);color:var(--barAcc);padding:8px 13px;border:1px solid var(--accLine);border-radius:var(--r-c);font-size:13px;font-weight:500;cursor:pointer">{{ deskLabel }} →</button>
     <div role="group" aria-label="Table filters" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;min-width:0;max-width:100%;flex:{{ L.filtFlex }}">
       <button onClick="{{ clearFilters }}" style="order:{{ L.clearOrder }};height:32px;border:0;background:transparent;color:var(--acc);padding:0 6px;white-space:nowrap;visibility:{{ L.clearVis }};opacity:{{ L.clearOp }};transition:opacity var(--t-med) var(--ease-out),visibility var(--t-med)" style-hover="text-decoration:underline">Clear filters</button>
       <div style="height:32px;display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-c);background:var(--surf);width:{{ L.searchW }};max-width:100%;min-width:0;transition:border-color var(--t-med) var(--ease-out)" style-hover="border-color:var(--ink3)" style-focus-within="border-color:var(--acc)">
@@ -159,6 +160,7 @@
     <div style="display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:{{ fs.headPad }};min-width:0">
       <h2 style="margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em">Fuel stations</h2>
       <span style="font-size:12.5px;color:var(--ink3);min-width:0">{{ fs.sub }}</span>
+      <button style="border:0;color:var(--barAcc);background:transparent;cursor:pointer;margin-left:auto" onClick="{{ dispatchDesk }}">Review delivery risk →</button>
     </div>
     <sc-if value="{{ fs.ready }}" hint-placeholder-val="{{ false }}">
       <div style="display:grid;grid-template-columns:{{ fs.cols }};border-top:1px solid var(--line2);min-width:0">
@@ -438,7 +440,7 @@ class Component extends DCLogic {
     // a terminal picked on the map previews it; a ship ('ship:…') or a fuel station ('stn:…') opens its card on the map
     this.onSel = e => { if (this.state.present) return; const id = String(e.detail || ''); if (id.includes(':')) this.setState({ pick: id }); else this.setState({ hover: id, pick: null }); };
     // the living map's simulation (ships, stations, weather) is its own module, shared with the map
-    import(new URL('./sim/world.js?v=2', document.baseURI).href).then(W => { if (this.unmounted) return; this.W = W; this.setState({ wReady: true }); }).catch(e => console.error(e));
+    import(new URL('./sim/world.js?v=42', document.baseURI).href).then(W => { if (this.unmounted) return; this.W = W; this.setState({ wReady: true }); }).catch(e => console.error(e));
     this.syncMap(); this.applyFocus();
   }
   componentDidUpdate() { this.syncMap(); this.applyFocus(); }
@@ -553,10 +555,13 @@ class Component extends DCLogic {
   }
   stationCard(D, W, sid) {
     const T = D.term(sid.split('-')[0]); if (!T) return null; const S = W.stationState(T.id, D.NOW), s = S && S.stations.find(x => x.id === sid); if (!s) return null;
-    const at = x => D.tm(x, T.tz), n = s.next, name = T.short || T.name;
-    const rows = [{ l: 'Sales', v: `About ${D.fmt(s.sales)} kL a day`, fg: 'var(--ink)' },
-      { l: 'Next delivery', v: n ? (n.onRoad ? `On the road, arriving ${at(n.arr)} with ${n.kl} kL` : `Truck leaves ${name} at ${at(n.dep)}, arriving ${at(n.arr)} with ${n.kl} kL`) + (n.late ? '. Running late' : '') : 'No load ordered yet', fg: n && n.late ? 'var(--warnInk)' : 'var(--ink)' },
-      { l: 'Last delivery', v: s.last ? `${s.last.kl} kL at ${at(s.last.arr)}` : 'None in the last day', fg: 'var(--ink)' }];
+    const at = x => D.tm(x, T.tz), n = s.next || s.priorityGrade.next, name = T.short || T.name;
+    const receipt = n.issue || (!Number.isFinite(n.acceptAt) ? 'Held at terminal' :
+      (!n.confirmed ? 'Proposed' : n.unloading ? 'Unloading' : n.onRoad ? 'En route' : 'Booked') + ' · usable ' + at(n.acceptAt));
+    const rows = [...s.grades.map(g => ({ l: g.code + ' · ' + D.fmt(g.stock, 1) + ' kL',
+      v: g.stock <= 0 ? 'Empty' : 'Runs out ' + at(g.runoutAt), fg: g.atRisk ? 'var(--warnInk)' : 'var(--ink)' })),
+      { l: 'Next delivery', v: n.kl + ' kL ' + n.code + ' · ' + receipt, fg: n.late || n.issue ? 'var(--warnInk)' : 'var(--ink)' },
+      { l: 'Last delivery', v: s.last ? D.fmt(s.last.acceptedKL, 1) + ' kL ' + s.last.code + ' · ' + at(s.last.acceptAt) + (s.last.signedBy ? ' · signed' : ' · provisional') : 'None this run', fg: 'var(--ink)' }];
     return { id: s.id, name: s.name, sub: `${s.town} · supplied from ${name} · ${s.km} km by road`, days: s.days < 10 ? s.days.toFixed(1) : '10+', w: Math.min(100, Math.round(s.fill * 100)) + '%', barBg: s.status === 'dry' ? 'var(--crit)' : s.status === 'low' ? 'var(--warn)' : 'var(--ink2)',
       stock: D.fmt(s.stock), cap: D.fmt(s.cap), rows, open: () => this.props.go('terminal', { terminalId: T.id, scope: 'terminal' }), openL: `Open ${name} workspace` };
   }
@@ -691,7 +696,7 @@ class Component extends DCLogic {
     };
     const T = { table: !mob, cards: mob, empty: !trRows.length, emptyMsg: prods.length ? 'No active transfers for the current product filter.' : 'No active transfers right now.', minW: '900px', cols: '116px 124px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(110px,.8fr) 112px' };
     return {
-      ready: true, I, f: s, subtitle: `${D.TERMINALS.length} terminals · ${D.SNAPSHOT}`,
+      ready: true, I, f: s, dispatchDesk: () => this.props.go('desk',{scope:'network',focus:{type:'dispatch'}}), desk: () => this.props.go('desk',{scope:'network'}), deskLabel: 'Shift desk · '+D.EXCEPTIONS.filter(e=>e.status!=='Resolved').length+' open', subtitle: `${D.TERMINALS.length} terminals · ${D.SNAPSHOT}`,
       onText: e => this.upd({ text: e.target.value }), onCap: e => this.upd({ cap: e.target.value }), onStatus: e => this.upd({ status: e.target.value }), onSev: e => this.upd({ sev: e.target.value }),
       capOptions: ['All capabilities', 'Marine', 'Blending', 'Truck loading', 'Hydrant', 'Pipeline', 'Filling & packaging', 'Rail'], statusOptions: ['All statuses', 'Operating', 'Restricted'], sevOptions: ['All severities', 'Critical', 'Attention', 'No open exception'],
       filtered, clearFilters: () => this.upd({ text: '', cap: 'All capabilities', status: 'All statuses' }),

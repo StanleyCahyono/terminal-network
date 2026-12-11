@@ -1,9 +1,11 @@
 // Exceptions, equipment, blending, quality and scheduling records.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
 import * as SH from '../superhub.js';
-import { LATE, NOW, day, hhmm, seeded, tm } from './clock.js?v=2';
-import { prod, term } from './catalog.js?v=2';
-import { TRANSFERS } from './state.js?v=2';
+import { LATE, NOW, day, hhmm, seeded, tm } from './clock.js?v=42';
+import { prod, term } from './catalog.js?v=42';
+import { TRANSFERS } from './state.js?v=42';
+import { berthWindow } from './berth.js?v=42';
+import { berthClosures } from './weather.js?v=42';
 // ── Exceptions ─────────────────────────────────────────────────────────
 export const EXCEPTIONS = [
   { id: 'EX-3107', sev: 'attention', term: 'BIK', asset: 'Berth 1', what: 'Berth closed for swell — vessel holding at anchorage', since: 462, op: 'Receipt TRF-BIK-26-0077 · MT Teluk Cendana delayed', owner: 'D. Rumbewas · Marine supervisor', status: 'Acknowledged', ack: { by: 'D. Rumbewas', at: 470 }, res: null },
@@ -177,26 +179,74 @@ export const SCHEDULE = {
     ],
   },
 };
+// Check the actual resource calendar, including maintenance on its asset even
+// though the board displays all work orders together. Headlines such as the
+// recurring gantry window describe availability, not exclusive reservations.
+export function resourceConflicts(items, tz, templates = [], now = NOW) {
+  const byResource = new Map(), results = [], seen = new Set();
+  for (const i of items) {
+    if (i.b <= now || !(i.b > i.a)) continue;
+    const resources = i.resources || [i.lane];
+    for (const r of new Set(resources)) {
+      if (!r || ['Gantry', 'Hydrant', 'Rail', 'Maintenance'].includes(r)) continue;
+      if (!byResource.has(r)) byResource.set(r, []);
+      byResource.get(r).push(i);
+    }
+  }
+  for (const [resource, rows] of byResource) {
+    rows.sort((x, y) => x.a - y.a || x.id.localeCompare(y.id));
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i], b = rows[j];
+      if (b.a >= a.b) break;
+      if (a.id === b.id || a.ref && a.ref === b.ref) continue;
+      // Pump headers may feed multiple bays. Flag an outage, not shared flow.
+      if (/^P-/.test(resource) && !a.wo && !b.wo) continue;
+      if (/^T-/.test(resource) && a.type === 'Dispatch' && b.type === 'Dispatch') continue;
+      const ids = [a.id, b.id], key = [...ids].sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const from = Math.max(a.a, b.a), to = Math.min(a.b, b.b);
+      const template = templates.find(c => ids.every(id => c.items.includes(id)));
+      const kind = /^T-/.test(resource) ? 'Tank availability' : /Jetty|Berth|Wharf|SPM|Buoy|line/i.test(resource) ? 'Route availability' : 'Equipment';
+      const fix = a.a <= now && b.a <= now ? 'Confirm actual equipment assignments with the shift supervisor.'
+        : `Review the later task or reserve ${resource} after ${tm(a.b, tz, { date: true })}.`;
+      results.push({ id: template?.id || 'CF-' + key, kind, items: ids, from, to, resource,
+        text: `${resource} · ${a.label} and ${b.label} overlap ${tm(from, tz)} to ${tm(to, tz)}.`, fix: template?.fix || fix });
+    }
+  }
+  return results.sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
+}
 export function scheduleFor(tid) {
   if (LATE.HUB.id && tid === LATE.HUB.id) return LATE.HUB.schedule();
   const t = term(tid), S = SCHEDULE[tid]; // a fixed plan where one exists, plus everything generated live
-  const lanes = S ? [...S.lanes] : [...(t.marine || [])], items = S ? [...S.items] : [];
+  const lanes = S ? [...S.lanes] : [...(t.marine || [])], items = S ? S.items.map(i => {
+    const tr = i.ref && TRANSFERS.find(x => x.id === i.ref);
+    if (!tr?.berth || i.lane !== tr.berth) return i;
+    const w = berthWindow(tr, NOW, berthClosures(tid));
+    return { ...i, a: w.start, b: w.free };
+  }) : [];
   const lane = n => { if (!lanes.includes(n)) lanes.push(n); return n; };
   TRANSFERS.filter(tr => tr.term === tid && (!S || tr.gen) && !BLENDS.some(b => b.id === tr.id)).forEach(tr => {
-    const end = tr.end != null ? tr.end : tr.etaMin || tr.start + Math.max(300, tr.planned / Math.max(tr.flow || tr.flow0 || 400, 1) * 60);
-    if (tr.berth) items.push({ id: tr.id, lane: lane(tr.berth), type: tr.marine ? 'Receipt' : 'Dispatch', label: `${tr.vessel} · ${prod(tr.code).short}`, a: tr.arrive != null ? tr.arrive : tr.start, b: end + 60, ref: tr.id });
-    items.push({ id: tr.id + '-t', lane: lane(tr.dst && tr.dst.startsWith('T-') ? tr.dst : tr.src), type: /dispatch|loading/i.test(tr.type) ? 'Dispatch' : 'Receipt', label: tr.id.slice(-7) + ' · ' + tr.type, a: tr.start, b: end });
+    const w = berthWindow(tr, NOW, tr.berth ? berthClosures(tid) : []), { start, end } = w;
+    if (tr.berth) items.push({ id: tr.id, lane: lane(tr.berth), type: tr.marine ? 'Receipt' : 'Dispatch', label: `${tr.vessel} · ${prod(tr.code).short}`, a: start, b: w.free, ref: tr.id });
+    const tank = tr.dst?.startsWith('T-') ? tr.dst : tr.src;
+    if (tank) items.push({ id: tr.id + '-t', ref: tr.id, lane: lane(tank), resources: [tank, tr.pump, tr.arm, tr.meter],
+      type: /dispatch|loading/i.test(tr.type) ? 'Dispatch' : 'Receipt', label: tr.id.slice(-7) + ' · ' + tr.type, a: start, b: end });
   });
   BLENDS.filter(b => b.term === tid && b.start != null && b.state !== 'Released' && (!S || b.gen)).forEach(b => {
     const end = b.end || b.start + b.target / (b.rate || 500) * 60;
-    items.push({ id: b.id, lane: lane(b.dst), type: 'Blending', label: b.id, a: b.start, b: end });
-    if (S) items.push({ id: b.id + '-s', lane: lane('BS-1'), type: 'Blending', label: b.id, a: b.start, b: end });
+    items.push({ id: b.id, lane: lane(b.dst), resources: [b.dst, ...b.comps.map(c => c.tank)], type: 'Blending', label: b.id, a: b.start, b: end });
+    items.push({ id: b.id + '-s', lane: lane('BS-1'), type: 'Blending', label: b.id, a: b.start, b: end });
   });
   // daily truck loading windows, moving with the scenario so dispatches stay inside them
   if (t.truck) { const d0 = Math.floor((NOW - 360) / 1440) * 1440; [-1440, 0, 1440, 2880].forEach((d, i) => items.push({ id: `${tid}-g${i}`, lane: lane('Gantry'), type: 'Dispatch', label: `Loading window ${hhmm(360 + d0 + d)}–${hhmm(1320 + d0 + d)}`, a: 360 + d0 + d, b: 1320 + d0 + d })); }
   if (t.hydrant) items.push({ id: tid + '-h', lane: lane('Hydrant'), type: 'Dispatch', label: 'Hydrant supply · continuous', a: NOW - 1440, b: NOW + 2880 });
   // planned maintenance: every work order on one lane (a planned one that is waiting for its equipment starts no earlier than now)
-  maintFor(tid).forEach(w => { const a = w.state === 'Planned' ? Math.max(w.start, NOW) : w.start; items.push({ id: w.id, lane: lane('Maintenance'), type: 'Maintenance', label: `${w.asset} · ${w.scope}`, a, b: Math.max(w.end, a + (w.end - w.start)), wo: w.id }); });
-  const conflicts = S ? S.conflicts.filter(c => c.items.some(id => { const i = items.find(x => x.id === id); return i && i.b > NOW; })) : [];
+  maintFor(tid).forEach(w => {
+    const a = w.state === 'Planned' ? Math.max(w.start, NOW) : w.start;
+    items.push({ id: w.id, lane: lane('Maintenance'), resources: [w.asset], type: 'Maintenance', label: `${w.asset} · ${w.scope}`,
+      a, b: Math.max(w.end, a + (w.end - w.start)), wo: w.id });
+  });
+  const conflicts = resourceConflicts(items, t.tz, S?.conflicts);
   return { lanes, items, conflicts };
 }

@@ -3,11 +3,11 @@
 // line-up, pumps that turn while they run, and each live movement flowing in its product colour.
 // Every label is fitted with real text measurement, so labels never collide; elements carry stable keys so selection,
 // hover and live updates transition smoothly instead of being re-created.
-import { DY, FADE_IN, H, M1X, M2X, NOW_, OW, OX, PAL, PCX, QUAY, ROADX, RY, SANS, STATE_OK, STATIC, SUCX, TX0, TX1, T_FAST, T_SLOW, UH, UY, W, WATER, clip, hashS, pick, rpath, setNow, textW, tx, wave2, wrapW, ROADW, RACK0, RACK1 } from './sch-base.js?v=1';
-import { route } from './sch-layout.js?v=1';
-import { tank, planTank } from './sch-tanks.js?v=1';
-export { W, H } from './sch-base.js?v=1';
-export { layout, route } from './sch-layout.js?v=1';
+import { DY, FADE_IN, H, M1X, M2X, NOW_, OW, OX, PAL, PCX, QUAY, ROADX, RY, SANS, STATE_OK, STATIC, SUCX, TX0, TX1, T_FAST, T_SLOW, UH, UY, W, WATER, clip, hashS, pick, rpath, setNow, textW, tx, wave2, wrapW, ROADW, RACK0, RACK1 } from './sch-base.js?v=42';
+import { route } from './sch-layout.js?v=42';
+import { tank, planTank } from './sch-tanks.js?v=42';
+export { W, H } from './sch-base.js?v=42';
+export { layout, route } from './sch-layout.js?v=42';
 
 // Shed geometry for the plan: fit the sheds into the gantry area at one scale (turned 90° when that fits better), and for every
 // bay its lane centre, its loading arm and the point on the shed's header above it, in shed and in plan coordinates.
@@ -35,6 +35,53 @@ function shedGeo(n, sheds, real) {
     no0 += nb;
   });
   return out;
+}
+
+export function siteSheds(L, t) {
+  if (L.top?.kind !== 'gantry' || !t.truck) return null;
+  const mapped = L.real?.sheds;
+  return shedGeo(L.top, mapped?.length ? mapped : [[0, 0, Math.max(40, t.truck * 6.5), 22, 0, t.truck, { across: true }]], !!mapped?.length);
+}
+
+// Place illustrative service roads only in clear strips outside the mapped
+// storage footprint. Both the overhead drawing and the 3D yard use this mask.
+export function siteMargins(L) {
+  const a = [...Object.values(L.tanks), ...(L.real?.extra || [])];
+  const top = Math.min(...a.map(t => t.cy - t.r));
+  const bottom = Math.max(...a.map(t => t.cy + t.r));
+  return {
+    north: top > 218 ? Math.min(310, top - 71) : null,
+    south: bottom < 678 ? Math.max(566, bottom + 71) : null
+  };
+}
+
+// Dense groups of small tanks need staggered callouts. Reserve the tank bodies,
+// pipe headers and every placed label before placing the next one.
+function tankTags(L) {
+  const a = Object.values(L.tanks), tags = {};
+  const used = [[M1X - 15, RY - 12, M2X + 16, DY + 12]];
+  for (const t of [...a, ...(L.real?.extra || [])]) {
+    const r = t.r + 5;
+    used.push([t.cx - r, t.cy - r, t.cx + r, t.cy + r]);
+  }
+  for (const { cx, cy, r, k, row } of a.sort((a, b) => a.r - b.r)) {
+    const side = row ? 1 : -1;
+    let pos;
+    outer: for (const sign of [side, -side]) {
+      for (const dy of [0, 18, 36, 54, 72]) for (const dx of [0, -18, 18, -36, 36, -52, 52]) {
+        const x = cx + dx, y = cy + sign * (r + 15 + dy);
+        if (x < M1X + 15 || x > M2X - 11 || y < 18 || y > UY - 24) continue;
+        if (used.some(b => x + 18 > b[0] && x - 18 < b[2] && y - 8 < b[3] && y + 8 > b[1])) continue;
+        pos = {x, y};
+        break outer;
+      }
+    }
+    if (pos) {
+      tags[k.id] = pos;
+      used.push([pos.x - 18, pos.y - 8, pos.x + 18, pos.y + 8]);
+    }
+  }
+  return tags;
 }
 
 export function render(h, D, t, L, o) {
@@ -70,7 +117,9 @@ export function render(h, D, t, L, o) {
   K.push(h('defs', { key: 'defs' },
     h('pattern', { id: 'tnHold', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, h('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: C.hatch, strokeWidth: 2.2 })),
     h('pattern', { id: 'scDots', width: 22, height: 22, patternUnits: 'userSpaceOnUse' }, h('circle', { cx: 1, cy: 1, r: 0.9, fill: C.grid })),
-    h('pattern', { id: 'scWaves', width: 46, height: 18, patternUnits: 'userSpaceOnUse' }, h('path', { d: 'M0 9q5.75 -4 11.5 0t11.5 0t11.5 0t11.5 0', fill: 'none', stroke: C.wave, strokeWidth: 0.9 })),
+    h('pattern', { id: 'scWaves', width: 103, height: 67, patternUnits: 'userSpaceOnUse' }, h('path', { d: 'M4 11h16m3 0h3M54 9h14m12 16h12M29 32h31m-21 5h11M9 55h8m4 0h2M62 54h9m4 0h17', fill: 'none', stroke: C.wave, strokeWidth: 1, strokeLinecap: 'round', opacity: .5 })),
+    h('linearGradient', { id: 'scDepth', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: dark ? '#092733' : '#91c5d0' }), h('stop', { offset: .8, stopColor: C.water }), h('stop', { offset: 1, stopColor: dark ? '#1d4c57' : '#c0ebe7' })),
+    h('pattern', { id: 'scPanels', width: 7, height: 6, patternUnits: 'userSpaceOnUse' }, h('path', { d: 'M1 0V6', stroke: '#fff', opacity: .2 })),
     h('linearGradient', { id: 'scShell', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: C.shellA }), h('stop', { offset: 0.42, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellC })),
     h('radialGradient', { id: 'scRoof', cx: 0.38, cy: 0.34, r: 0.75 }, h('stop', { offset: 0, stopColor: C.shellB }), h('stop', { offset: 1, stopColor: C.shellA })),
     h('linearGradient', { id: 'scLiq', x1: 0, x2: 1, y1: 0, y2: 0 }, h('stop', { offset: 0, stopColor: '#000', stopOpacity: dark ? 0.42 : 0.26 }), h('stop', { offset: 0.38, stopColor: '#fff', stopOpacity: dark ? 0.1 : 0.16 }), h('stop', { offset: 0.5, stopColor: '#fff', stopOpacity: 0 }), h('stop', { offset: 1, stopColor: '#000', stopOpacity: dark ? 0.5 : 0.3 })),
@@ -83,6 +132,23 @@ export function render(h, D, t, L, o) {
   else {
     const fx0 = L.marine ? QUAY + 6 : 6;
     K.push(h('rect', { key: 'land', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: C.land }));
+    const { north, south } = siteMargins(L);
+    K.push(h('rect', { key: 'grain', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: 'url(#scDots)', opacity: dark ? .9 : .65 }));
+    [north, south].forEach((y, i) => {
+      if (!y) return;
+      const d = `M324 438V${y}H1160V438`, ty = y + (i ? 30 : -30);
+      K.push(h('g', { key: 'service-' + i, pointerEvents: 'none' },
+        h('path', { d, fill: 'none', stroke: C.bundBd, strokeWidth: 21, strokeLinejoin: 'round' }),
+        h('path', { d, fill: 'none', stroke: C.road, strokeWidth: 18, strokeLinejoin: 'round' }),
+        h('path', { d, fill: 'none', stroke: C.eq, strokeWidth: 1.3, strokeDasharray: '10 9' }),
+        ...Array.from({length: 41}, (_, j) => {
+          const x = 353 + 19 * j, r = 5 + (j * 11) % 4;
+          return j % 9 === 2 ? null : h('g', { key: j, opacity: .74 },
+            h('circle', { cx: x + 2, cy: ty + 2, r: r + 1, fill: dark ? '#10252a' : '#afc7b8' }),
+            h('circle', { cx: x, cy: ty, r, fill: dark ? '#315f56' : '#98bda7' }),
+            h('circle', { cx: x - 2, cy: ty - 2, r: r * .67, fill: dark ? '#427368' : '#b0cfb7' }));
+        })));
+    });
     if (!(L.real && L.real.outline)) K.push(h('rect', { key: 'fence', x: fx0 + 4, y: 10, width: W - 14 - fx0, height: UY - 24, rx: 22, fill: 'none', stroke: C.fence, strokeWidth: 1.2, strokeDasharray: '6 4' }));
     const rd = (key, x, y, w, hh) => K.push(h('rect', { key, x, y, width: w, height: hh, rx: Math.min(w, hh) / 2, fill: C.road }));
     // the perimeter road hugs the bunds (fire-truck access on every side); the rack road runs from the receipt manifold to the pump house
@@ -109,13 +175,15 @@ export function render(h, D, t, L, o) {
   // ── inlet zone ──
   if (L.marine) {
     K.push(h('rect', { key: 'water', x: -2400, y: -1400, width: WATER + 2400, height: H + 2800, fill: C.water }));
-    K.push(h('rect', { key: 'waves', x: 0, y: 0, width: WATER, height: UY - 12, fill: 'url(#scWaves)' }));
+    K.push(h('rect', { key: 'sea', x: 0, y: 0, width: WATER, height: H, fill: 'url(#scDepth)' }));
+    K.push(h('rect', { key: 'waves', x: 0, y: 0, width: WATER, height: H, fill: 'url(#scWaves)' }));
     K.push(h('rect', { key: 'quay', x: WATER, y: -1400, width: QUAY - WATER, height: H + 2800, fill: C.quay }));
     K.push(h('line', { key: 'quayline', x1: WATER, x2: WATER, y1: -1400, y2: H + 1400, stroke: C.waterBd, strokeWidth: 1 }));
+    K.push(h('line', { key: 'quaycurb', x1: WATER + 3, x2: WATER + 3, y1: 0, y2: H, stroke: '#edb952', strokeDasharray: '10 12', strokeWidth: 4 }));
     K.push(T('basin', 14, 24, t.marine.some(n => /River/.test(n)) ? 'River berth' : 'Harbour basin', { fill: C.faint, fontSize: 11.5 }));
     L.berths.forEach((b, bi) => {
       const kb = 'b' + bi + '-', y0 = b.y - b.len / 2, y1 = b.y + b.len / 2, cx = 54, hw = 24;
-      const tr = D.TRANSFERS.find(x => x.term === t.id && x.marine && x.berth === b.name && (x.active || x.state === 'Delayed'));
+      const tr = o.active.find(x => x.berth === b.name && x.vessel);
       const alongside = tr && tr.active, P = tr ? D.prod(tr.code) : null;
       // trestle (pipe rack on piles) from the quay to the jetty head, the jetty head platform and its dolphins
       K.push(h('rect', { key: kb + 'trestle', x: 150, y: b.y - 7, width: WATER - 150, height: 14, fill: C.quay, stroke: C.bundBd, strokeWidth: 0.8 }));
@@ -133,7 +201,10 @@ export function render(h, D, t, L, o) {
       // the ship: bow up, cargo tanks port and starboard, manifold amidships facing the jetty, deckhouse aft
       const hull = `M${cx} ${y0}C${cx + hw * 0.7} ${y0 + 22} ${cx + hw} ${y0 + 50} ${cx + hw} ${y0 + 74}L${cx + hw} ${y1 - 14}Q${cx + hw} ${y1} ${cx + hw - 12} ${y1}L${cx - hw + 12} ${y1}Q${cx - hw} ${y1} ${cx - hw} ${y1 - 14}L${cx - hw} ${y0 + 74}C${cx - hw} ${y0 + 50} ${cx - hw * 0.7} ${y0 + 22} ${cx} ${y0}Z`;
       if (tr) {
-        K.push(h('path', { key: kb + 'hull', d: hull, fill: C.hullFill, stroke: C.shellBd, strokeWidth: 1.2 }));
+        K.push(h('path', { key: kb + 'shadow', d: hull, transform: 'translate(4 6)', fill: '#0e405a', opacity: .32 }),
+          h('path', { key: kb + 'hull', d: hull, fill: '#be573a', stroke: '#1c3d49', strokeWidth: 3 }),
+          h('path', { key: kb + 'bow', d: `M${cx - 10} ${y0 + 43}h20m-10 0v-24`, stroke: '#f8c878', strokeWidth: 2 }),
+          h('circle', { key: kb + 'winch', cx, cy: y0 + 34, r: 4, fill: '#394d58', stroke: '#fff' }));
         // mooring lines: bow and stern to the mooring dolphins, springs to the jetty head
         [[cx + 6, y0 + 22, 120, b.y - md], [cx + 10, y1 - 10, 120, b.y + md], [cx + hw, b.y - 30, 104, b.y - 12], [cx + hw, b.y + 30, 104, b.y + 12]].forEach(([a1, a2, a3, a4], i) => K.push(h('line', { key: kb + 'ml' + i, x1: a1, y1: a2, x2: a3, y2: a4, stroke: C.mute, strokeWidth: 0.8 })));
         const c0 = y0 + 54, c1 = y1 - 46, n = 6, step = (c1 - c0) / n;
@@ -141,7 +212,9 @@ export function render(h, D, t, L, o) {
         if (m) { for (let i = +m[1]; i <= +m[2]; i++) { act.add(i + 'P'); act.add(i + 'S'); } } else (String(tr.comp || '').match(/\d[PSC]/g) || []).forEach(x => { act.add(x); if (x.endsWith('C')) { act.add(x[0] + 'P'); act.add(x[0] + 'S'); } });
         for (let i = 0; i < n; i++) ['P', 'S'].forEach((sd, j) => { const on = act.has((i + 1) + sd); K.push(h('rect', { key: kb + 'c' + i + sd, x: j ? cx + 1.5 : cx - hw + 5, y: c0 + i * step + 1.5, width: hw - 6.5, height: step - 3, rx: 2, fill: on ? P.color : C.bund, fillOpacity: on ? 0.75 : 1, stroke: C.bundBd, strokeWidth: 0.7 })); });
         K.push(h('rect', { key: kb + 'house', x: cx - hw + 6, y: y1 - 40, width: hw * 2 - 12, height: 26, rx: 3, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.9 }));
-        K.push(h('rect', { key: kb + 'funnel', x: cx - 5, y: y1 - 12, width: 10, height: 7, rx: 2, fill: C.shellBd }));
+        K.push(h('rect', { key: kb + 'funnel', x: cx - 5, y: y1 - 12, width: 10, height: 7, rx: 2, fill: '#173746' }),
+          h('path', { key: kb + 'bridge', d: `M${cx - 15} ${y1 - 35}h30m-24 7h18`, stroke: '#548195', strokeDasharray: '5 1', strokeWidth: 4 }),
+          h('path', { key: kb + 'pipe', d: `M${cx} ${c0 - 5}V${y1 - 40}`, stroke: '#f7e5bf', strokeWidth: 1.3 }));
         K.push(h('line', { key: kb + 'manif', x1: cx - hw + 4, x2: cx + hw, y1: b.y, y2: b.y, stroke: C.shellBd, strokeWidth: 1.6 }));
         const vn = pick([tr.vessel], step * n - 8, [12, 11.5, 11, 10.5], 600), my = (c0 + c1) / 2;
         K.push(h('text', { key: kb + 'vessel', x: cx, y: my, transform: `rotate(-90 ${cx} ${my})`, textAnchor: 'middle', dominantBaseline: 'middle', fontFamily: SANS, fontSize: vn.fs, fontWeight: 600, fill: C.txt, paintOrder: 'stroke', stroke: C.hullFill, strokeWidth: 5 }, vn.s, vn.s !== tr.vessel ? h('title', null, tr.vessel) : null));
@@ -150,6 +223,13 @@ export function render(h, D, t, L, o) {
       } else {
         K.push(h('path', { key: kb + 'hull', d: hull, fill: 'none', stroke: C.waterBd, strokeWidth: 1, strokeDasharray: '5 4' }));
         K.push(T(kb + 'vacant', cx, b.y + 4, 'Vacant', { textAnchor: 'middle', fill: C.faint, fontSize: 11.5 }));
+      }
+      const liveJetty = tr?.type === 'Ship-to-shore' && o.on3d;
+      if (!o.replay && (liveJetty || o.onSite)) {
+        const open = e => { e.stopPropagation(); if (liveJetty) o.on3d(tr.id); else o.onSite('ship:' + b.name); };
+        const label = `Inspect ${tr ? tr.vessel + ' at ' : ''}${b.name} in 3D`;
+        K.push(h('path', { key: kb + 'open', d: hull, fill: 'transparent', role: 'button', tabIndex: 0, 'aria-label': label,
+          style: { cursor: 'pointer' }, onClick: open, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } } }, h('title', null, label)));
       }
       // marine loading arm bank on the jetty head: the live arm reaches the ship's manifold, the others are parked
       const nA = Math.max(b.nArms, 2), liveI = Math.min(nA - 1, b.live + (nA > 3 ? 1 : 0)), ay0 = b.y - 28, aStep = 56 / (nA - 1), armSel = o.selEq === b.arm;
@@ -164,7 +244,7 @@ export function render(h, D, t, L, o) {
       K.push(G(b.arm, kids, `${b.name} marine loading arms · ${b.arm} ${alongside ? 'connected' : 'parked'}`));
       K.push(T(kb + 'armt', 127, b.y + 54, b.arm, { textAnchor: 'middle', fontSize: 10.5, fill: C.faint }));
       // jetty line with its meter skid on the quay
-      const bd = alongside && D.berthDetail ? D.berthDetail(tr) : null;
+      const bd = alongside && tr.marine && D.berthDetail ? D.berthDetail(tr) : null;
       if (bd) { const lr = n => Math.round((8 + (hashS(tr.id + n) % 14)) * wave2(tr.id + n, NOW_)), cx2 = 206, cy2 = b.y + 78;
         K.push(h('g', { key: kb + 'l2', style: DEEP },
           h('rect', { x: cx2 - 5, y: cy2 - 9, width: 104, height: 84, rx: 5, fill: C.eq, stroke: C.bundBd, strokeWidth: 0.6 }),
@@ -205,9 +285,9 @@ export function render(h, D, t, L, o) {
   const live = new Map(); o.active.forEach(tr => { if (tr.state !== 'In progress') return; const c = D.prod(tr.code).color; (tr.srcs || [[tr.src]]).forEach(([s]) => s && live.set(s, c)); if (tr.dst && L.tanks[tr.dst]) live.set(tr.dst, c); });
 
   const tanksArr = Object.values(L.tanks);
+  if (plan) o.tags = SC.tags || (SC.tags = tankTags(L));
   // the gantry on the plan: real sheds where mapped, otherwise one modelled shed with a lane per bay
-  const gTr = o.active.find(x => x.term === t.id && x.node === 'gantry' && x.state !== 'Completed');
-  const GX = plan && L.top && L.top.kind === 'gantry' && t.truck ? shedGeo(L.top, L.real && L.real.sheds.length ? L.real.sheds : [[0, 0, Math.max(40, t.truck * 6.5), 22, 0, t.truck, { across: true }]], !!(L.real && L.real.sheds.length)) : null;
+  const GX = plan ? siteSheds(L,t) : null;
   cached('B', () => {
   const bundTitles = [];
   if (plan) (L.planBunds || []).forEach(b => {
@@ -343,7 +423,12 @@ export function render(h, D, t, L, o) {
         // the filling sheds drawn straight on the plan (no panel): each at its own angle, every bay its own button that opens
         // that bay in 3D; the gantry header runs along the shed's pump side with a drop to each bay's loading arm
         GX.sh.forEach((S2, si) => {
-          const { lp, wp, pitch, ang, along, lanes, slots, pA, lw, nb, no0, hv, side } = S2, sk = [h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 2, fill: C.building, stroke: C.shellBd, strokeWidth: 1 })];
+          const { lp, wp, pitch, ang, along, lanes, slots, pA, lw, nb, no0, hv, side } = S2, sk = [
+            h('rect', { key: 'apron', x: -lp / 2 - 5, y: -wp / 2 - 14, width: lp + 10, height: wp + 28, rx: 6, fill: C.road }),
+            h('rect', { key: 'edge', x: -lp / 2 + 2, y: -wp / 2 + 4, width: lp, height: wp, fill: '#18333e', opacity: .3 }),
+            h('rect', { key: 'roof', x: -lp / 2, y: -wp / 2, width: lp, height: wp, rx: 2, fill: dark ? '#1a2f37' : '#697e85', stroke: C.shellBd, strokeWidth: 1 }),
+            h('path', { key: 'curb', d: `M${-lp / 2} ${-wp / 2}h${lp}m0 ${wp}h${-lp}`, stroke: '#f9c354', strokeDasharray: '6 4', strokeWidth: 2 })
+          ];
           if (lanes > 1) sk.push(h('line', { key: 'ld', x1: -lp / 2 + 2, x2: lp / 2 - 2, y1: 0, y2: 0, stroke: C.bayLine, strokeWidth: 0.8, strokeDasharray: '3 2' }));
           for (let m = 1; m < (along ? slots : nb); m++) sk.push(h('line', { key: 'is' + m, x1: -lp / 2 + m * pA, x2: -lp / 2 + m * pA, y1: -wp / 2 + 2, y2: wp / 2 - 2, stroke: C.bayLine, strokeWidth: 0.8 }));
           sk.push(h('path', { key: 'hdr', d: `M${-lp / 2} ${hv}H${lp / 2}`, fill: 'none', stroke: C.pipe, strokeWidth: 1.6, strokeLinecap: 'round' }));
@@ -354,7 +439,8 @@ export function render(h, D, t, L, o) {
             sk.push(h('path', { key: 'drop' + j, d: `M${lx} ${hv}V${B.av}`, stroke: loading ? col : C.pipe, strokeWidth: loading ? 1.8 : 1.2, strokeLinecap: 'round' }), h('circle', { key: 'arm' + j, cx: lx, cy: B.av, r: 2.1, fill: loading ? C.pulse : C.eq, stroke: loading ? col : C.eqBd, strokeWidth: 1 }));
             if (b.truck && b.phase !== 'Isolated') {
               const tw2 = along ? Math.max(3, lw * 0.55) : Math.max(2.5, pitch * 0.58), tl2 = along ? pA * 0.86 : Math.max(wp * 0.8, 11 * GX.s2), comps = b.truck.comps, ch = (tl2 - tw2) / comps.length, v0 = -tl2 / 2 + tw2;
-              const tk = [h('rect', { key: 'cab', x: -tw2 / 2, y: -tl2 / 2, width: tw2, height: tw2 * 0.9, rx: 1, fill: C.shell, stroke: C.shellBd, strokeWidth: 0.6 }),
+              const tk = [h('rect', { key: 'cab', x: -tw2 / 2, y: -tl2 / 2, width: tw2, height: tw2 * 0.9, rx: 1, fill: '#f9fdff', stroke: '#435660', strokeWidth: 0.6 }),
+                h('rect', { key: 'glass', x: -tw2 * .42, y: -tl2 / 2 + .9, width: tw2 * .84, height: tw2 * .24, rx: .7, fill: '#34556a' }),
                 h('rect', { key: 'tk', x: -tw2 / 2, y: v0, width: tw2, height: tl2 - tw2, rx: Math.min(2, tw2 / 2), fill: C.bund, stroke: C.shellBd, strokeWidth: 0.6 })];
               comps.forEach((c, ci) => { const fr = c.cap ? c.v / c.cap : 0; if (fr > 0.02) tk.push(h('rect', { key: 'c' + ci, x: -tw2 / 2 + 0.6, y: v0 + ci * ch + ch * (1 - fr) + 0.4, width: tw2 - 1.2, height: Math.max(0, ch * fr - 0.8), fill: col, style: { transition: tx(['height', T_SLOW], ['y', T_SLOW]) } })); });
               sk.push(h('g', { key: 'trk' + j, transform: `translate(${lx.toFixed(1)} ${ly.toFixed(1)})${along ? ' rotate(-90)' : side < 0 ? '' : ' rotate(180)'}` }, ...tk));
@@ -362,7 +448,16 @@ export function render(h, D, t, L, o) {
             const ny = -side * (wp / 2 + 4) + (side < 0 ? 7 : 0);
             if (st) sk.push(h('circle', { key: 'sd' + j, cx: lx + Math.min(4, pA * 0.3), cy: B.av, r: 1.8, fill: st === 'run' ? C.ok : st === 'warn' ? C.warn : st === 'crit' ? C.crit : C.faint }));
             if (pA >= 11 || j === 0 || (j + 1) % 5 === 0 || j === nb - 1) sk.push(h('text', { key: 'n' + j, x: lx, y: ny, textAnchor: 'middle', fontFamily: SANS, fontSize: 9, fill: C.faint, transform: `rotate(${-ang} ${lx} ${ny - 3})` }, String(no)));
-            const trg = b.tr || (gTr && gTr.id), go = ev => { ev.stopPropagation(); if (trg && o.on3d) o.on3d(trg, no); else o.onEq('GTY'); };
+            const go = ev => {
+              ev.stopPropagation();
+              // An empty lane has no truck assignment. The detailed gantry
+              // viewer uses a terminal movement to load the shed, then selects
+              // the requested lane independently of the movement's own bays.
+              const ref = b.tr || o.active.find(x => x.term === t.id && x.node === 'gantry' && x.state !== 'Completed')?.id;
+              if (!o.replay && ref && o.on3d) o.on3d(ref, no);
+              else if (!o.replay && o.onSite) o.onSite('bay:' + no);
+              else o.onEq('GTY');
+            };
             sk.push(h('rect', { key: 'hit' + j, x: lx - pA / 2, y: along ? ly - lw / 2 : -wp / 2 - 6, width: pA, height: along ? lw : wp + 12, fill: 'transparent', role: 'button', tabIndex: 0, 'aria-label': `${bayTitle(b, no)} · open bay ${no} in 3D`, style: { cursor: 'pointer' }, onClick: go, onKeyDown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(ev); } } }, h('title', null, `${bayTitle(b, no)} · open in 3D`)));
           }
           kids.push(h('g', { key: 'shed' + si, transform: `translate(${S2.cx.toFixed(1)} ${S2.cy.toFixed(1)}) rotate(${ang})` }, ...sk));
@@ -515,13 +610,19 @@ export function render(h, D, t, L, o) {
     cached('C', () => {
     const occ = [L.farm, [M1X - 30, RACK0 - 40, M2X + 40, RACK1 + 40], [1170, 300, W, UY], [OX - 30, 20, W, 560]];
     if (L.marine) { occ.push([0, 0, 336, UY]); } else occ.push([0, RY - 130, 270, RY + 170]);
-    occ.push(L.marine ? [QUAY, 20, QUAY + 150, 80] : [20, UY - 100, 230, UY - 40], [0, 0, 150, 36]);
+    occ.push(L.marine ? [QUAY, 20, QUAY + Math.max(150, 52 + 50 * (L.scale || 2)), 128] : [20, UY - 142, 245, UY - 40], [0, 0, 150, 36]);
+    const {north,south}=siteMargins(L);
+    if(north)occ.push([312,north-41,1172,north+11]);
+    if(south)occ.push([312,south-11,1172,south+41]);
+    for (const a of [...tanksArr, ...(L.real?.extra || [])]) occ.push([a.cx-a.r-12,a.cy-a.r-25,a.cx+a.r+12,a.cy+a.r+25]);
     const blds = [['Control room', 112, 52, 'Operations, ESD and fire panel'], ['Laboratory', 92, 46, 'Quality testing and retained samples'], ['Fire station', 128, 58, 'Fire water tanks, jockey, electric and diesel pumps', 'fire'], ['Workshop', 100, 48, 'Maintenance workshop and store'], ['Substation', 84, 40, '20 kV substation and emergency generator'], ['Admin and car park', 138, 58, 'Offices, permits and visitor car park', 'park']];
     const free = (x, y, w, hh) => x > (L.marine ? QUAY + 14 : 14) && x + w < W - 14 && y > 24 && y + hh < UY - 24 && !occ.some(q => x < q[2] + 14 && x + w > q[0] - 14 && y < q[3] + 14 && y + hh > q[1] - 14);
     blds.forEach(([name, w, hh, note, kind], bi) => { let spot = null;
       for (let y = 30; y < UY - 60 && !spot; y += 12) for (let x = 20; x < W - 40 && !spot; x += 12) if (free(x, y, w, hh)) spot = [x, y];
       if (!spot) return; const [x, y] = spot; occ.push([x, y, x + w, y + hh]);
       const kids = [h('rect', { key: 'sh', x: x + 3, y: y + 4, width: w, height: hh, rx: 6, fill: '#000', opacity: 0.22 }), h('rect', { key: 'b', x, y, width: w, height: hh, rx: 6, fill: C.building, stroke: C.bundBd, strokeWidth: 1 })];
+      kids.push(h('rect', { key:'panels', x:x+4, y:y+22, width:w-8,height:hh-26, fill:'url(#scPanels)' }),
+        h('path', { key:'fascia', d:`M${x+7} ${y+hh-3}h${w-14}`, stroke: C.shellBd, strokeWidth:1.4 }));
       if (kind === 'fire') [0, 1].forEach(i => kids.push(h('circle', { key: 'ft' + i, cx: x + w - 18 - i * 30, cy: y + hh / 2 + 4, r: 12, fill: C.water, stroke: C.bundBd })));
       if (kind === 'park') for (let i = 0; i < 6; i++) kids.push(h('line', { key: 'pk' + i, x1: x + 64 + i * 11, x2: x + 64 + i * 11, y1: y + 22, y2: y + hh - 6, stroke: C.roadLine, strokeWidth: 0.8 }));
       kids.push(h('text', { key: 't', x: x + 9, y: y + 17, fontFamily: SANS, fontSize: 11, fontWeight: 500, fill: C.txt2 }, clip(name, (kind ? w - 70 : w - 14) + (kind === 'park' ? 50 : 0), 11, 500)), h('title', { key: 'ti' }, `${name} · ${note}`));
@@ -530,7 +631,9 @@ export function render(h, D, t, L, o) {
     // north arrow and scale bar
     const nx = L.marine ? QUAY + 26 : 34, ny = L.marine ? 52 : UY - 70, m50 = 50 * (L.scale || 2);
     const nr = L.real ? Math.atan2(L.real.north[0], -L.real.north[1]) * 180 / Math.PI : 0;
-    if (L.real) K.push(T('site-note', nx - 6, L.marine ? ny + 36 : ny - 30, L.real.note, { fontSize: 11, fill: C.faint }));
+    if (L.real) K.push(h('g', {key:'site-note'}, ...wrapW(L.real.note, L.marine ? 134 : 199, 10.5, 4)
+      .map((line,i) => T('source-'+i, nx-6, (L.marine ? ny + 32 : ny - 60) + i*13, line, { fontSize:10.5, fill:C.mute })),
+      h('title',null,L.real.note)));
     K.push(h('g', { key: 'north' }, h('path', { d: `M${nx} ${ny - 16}l6 16l-6 -4l-6 4z`, fill: C.mute, transform: `rotate(${nr.toFixed(1)} ${nx} ${ny - 4})` }, h('title', null, 'True north')), h('text', { x: nx, y: ny + 14, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fontWeight: 600, fill: C.mute }, 'N'),
       h('path', { d: `M${nx + 22} ${ny + 4}v-5M${nx + 22} ${ny + 4}h${m50}v-5M${nx + 22 + m50 / 2} ${ny + 4}v-3`, fill: 'none', stroke: C.mute, strokeWidth: 1.2 }), h('text', { x: nx + 22 + m50 / 2, y: ny + 18, textAnchor: 'middle', fontFamily: SANS, fontSize: 10, fill: C.mute }, '50 m')));
   }

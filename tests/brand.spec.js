@@ -101,7 +101,7 @@ test.describe('report print', () => {
     await H.openConsole(page, '.rp-root');
     for (const marginBoxes of [true, false]) {
       const html = await page.evaluate(async mb => {
-        const D = await import(new URL('./data.js?v=17', document.baseURI).href), R = await import(new URL('./reports.js?v=2', document.baseURI).href);
+        const D = await import(new URL('./data.js?v=42', document.baseURI).href), R = await import(new URL('./reports.js?v=2', document.baseURI).href);
         const logo = await fetch('assets/logo-sds.png').then(r => r.blob()).then(b => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }));
         return R.reportDocHtml(D, { days: 30, terminalId: 'PLM' }, { logo, marginBoxes: mb });
       }, marginBoxes);

@@ -66,7 +66,7 @@ test('activity log lists an action as it happens', async ({ page, context }) => 
   await page.goto('/app/#/more/activity');
   await expect(page.locator('h1', { hasText: 'Activity' })).toBeVisible({ timeout: 15000 });
   // the app's own data module (same URL, same instance): add a note to a live transfer as another person would
-  const id = await page.evaluate(async () => { const D = await import('/data.js?v=17'); const tr = D.TRANSFERS.find(x => x.state === 'In progress'); D.act('transfer.note', { id: tr.id, text: 'Hose pressure checked' }, 'R. Hakim · Shift supervisor', { term: tr.term }); return tr.id; });
+  const id = await page.evaluate(async () => { const D = await import('/data.js?v=42'); const tr = D.TRANSFERS.find(x => x.state === 'In progress'); D.act('transfer.note', { id: tr.id, text: 'Hose pressure checked' }, 'R. Hakim · Shift supervisor', { term: tr.term }); return tr.id; });
   const row = page.getByRole('button', { name: new RegExp(`Note on ${id}`) });
   await expect(row).toBeVisible();
   await expect(row).toContainText('R. Hakim');

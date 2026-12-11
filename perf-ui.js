@@ -163,7 +163,7 @@ function moneyTab(h, D, P, o) {
   const chFees = pctCh(T.fees, M.prev.fees);
   const items = [
     { k: 'Stock value at market prices', v: money(M.value.usd), sub: `${idr(M.value.idr)} at ${nf(M.fx)} rupiah per US$ (${P.fxSource ? P.fxSource() : 'reference rate'}) · ${nf(M.value.kl)} kL` },
-    { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Rp ' + P.FEE_IDR_L + ' a litre handled'} · ${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL` },
+    { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Custody contracts · volume and storage'} · ${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL` },
     { k: `Demurrage, ${days} days`, v: money(T.dem), st: T.dem > T.fees * 0.04 ? 'warn' : 'none', sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees · from ship laytime` },
     { k: `Losses and gains, ${days} days`, v: moneyS(T.lg), sub: `${sgnN(T.lgKl)} kL valued at the day's price` },
     { k: `Margin, ${days} days`, v: money(T.margin), st: T.margin < 0 ? 'warn' : 'none', sub: `${perKl(T.perKl)} per kL handled · after operating, energy and demurrage costs` },
@@ -193,7 +193,7 @@ function moneyTab(h, D, P, o) {
       rows: M.terms.map(x => ({ key: x.t.id, on: () => o.onTerm(x.t.id), title: `Show ${x.t.name}`, st: x.margin < 0 ? 'warn' : undefined, cells: [two(h, tName(x.t), `${nf(x.thr / days)} kL a day`), money(x.value.usd), money(x.fees), x.dem ? money(x.dem) : '—', moneyS(x.lg), money(x.opex + x.energy), h('b', null, money(x.margin)), perKl(x.perKl)] })),
       foot: ['Network', money(M.value.usd), money(T.fees), money(T.dem), moneyS(T.lg), money(T.opex + T.energy), money(T.margin), perKl(T.perKl)] });
   return h('div', { className: 'pf-tab' }, strip(h, items),
-    sec(h, 'margin', 'Margin', 'Throughput fees less operating cost, energy and demurrage, plus losses and gains at market value. Terminals charge Rp ' + P.FEE_IDR_L + ' a litre of throughput; the superhub charges blending and filling tolls.',
+    sec(h, 'margin', 'Margin', 'Contract fees less operating cost, energy and demurrage. Stock differences are shown separately. See Shift desk for custody terms and tickets.',
       h('div', { className: 'pf-2' }, card(h, 'Margin per day', `US$, last ${days} days`, null, h('div', { ref: o.wref('m-margin') }, margin)), card(h, 'Stock value by product', 'At today\'s market price', null, valueBars))),
     sec(h, 'prices', 'Market prices', `Daily assessments in the style of MOPS (Mean of Platts Singapore), with the rupiah rate of the day: ${nf(Math.min(...fxH))} to ${nf(Math.max(...fxH))} per US$ over ${days} days.`,
       h('div', { className: 'pf-2' }, card(h, `${Pp.label}`, 'US$ a barrel', chips, h('div', { ref: o.wref('m-price') }, price)), card(h, 'Today', `Change over ${days} days`, null, priceTbl))),
