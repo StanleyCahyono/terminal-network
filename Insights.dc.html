@@ -18,6 +18,13 @@
 <body>
 <x-dc>
 <div ref="{{ boxRef }}" style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ outdated }}" hint-placeholder-val="{{ false }}">
+  <section role="status" style="padding:28px;max-width:540px;line-height:1.5">
+    <h2 style="font-size:20px;margin:0 0 8px">Updating the console</h2>
+    <div>The screen and the calculation engine are from different releases. Your saved records will stay on this device.</div>
+    <button type="button" onClick="{{ retryUpdate }}" style="margin-top:16px;padding:9px 14px;border:0;border-radius:8px;background:var(--acc);color:var(--accInk);cursor:pointer">Retry update</button>
+  </section>
+</sc-if>
 <sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
 <div style="padding:{{ pad }};display:flex;flex-direction:column;gap:28px;min-width:0;max-width:1680px">
   <div class="tn-rise" style="display:flex;flex-direction:column;gap:4px;min-width:0">
@@ -39,11 +46,27 @@ class Component extends DCLogic {
     this.projRef = el => { if (el === this.projEl) return; if (this.ro) this.ro.disconnect(); this.projEl = el; if (!el || typeof ResizeObserver === 'undefined') return;
       this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - this.state.projW) > 1) this.setState({ projW: w }); }); this.ro.observe(el); };
   }
-  componentDidMount() { import(new URL('./insights.js?v=42', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e)); }
+  // This template is revalidated separately from the shell. Update the full
+  // module graph together, so every screen uses the same clock and ledger.
+  needsUpdate() { return this.props.d && typeof this.props.d.cargoReconciliation !== 'function'; }
+  updateConsole(manual = false) {
+    const url = new URL(location.href);
+    if (!manual && url.searchParams.has('tn-refresh')) return;
+    url.searchParams.set('tn-refresh', String(Date.now()));
+    location.replace(url.href);
+  }
+  componentDidMount() {
+    if (this.needsUpdate()) {
+      this.updateConsole();
+      return;
+    }
+    import(new URL('./insights.js?v=43', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e));
+  }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
   pick(t, code) { this.setState({ sel: { t, code }, delays: {}, hover: null }, () => this.props.d.ui.save('ins', { sel: this.state.sel })); }
   renderVals() {
     const D = this.props.d, ctx = this.props.ctx;
+    if (this.needsUpdate()) return { ready: false, outdated: true, retryUpdate: () => this.updateConsole(true) };
     if (!D || !ctx || !this.IN) return { ready: false, boxRef: this.boxRef };
     const s = this.state, mobile = !!ctx.mobile, wide = (ctx.vw || 1280) >= 1280;
     // the whole model is recomputed once per tick (or after an action), not on every pointer move over the chart

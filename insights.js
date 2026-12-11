@@ -114,7 +114,7 @@ function projection(h, D, M, o) {
   return h('div', { className: 'in-proj' },
     h('div', { className: 'in-proj-h' }, h('h3', null, `${P.label} at ${t.name}`), h('span', { className: 'in-verdict', 'data-st': verdict.st }, h('i', { className: 'in-dot', 'aria-hidden': true }), verdict.txt)),
     h('div', { className: 'in-proj-sub' }, `${D.fmt(p.start)} kL available · ${D.fmt(p.reserved)} kL reserved · ${D.fmt(p.demand)} kL/day expected`),
-    h('div', { className: 'in-proj-sub' }, `${p.stats.n} days · ${p.stats.simulatedDays} estimated · 90th percentile ${D.fmt(p.stats.p90)} kL/day · marine release estimated ${D.RELEASE_LAG / 60} h after discharge, subject to lab approval`),
+    h('div', { className: 'in-proj-sub' }, p.stats ? `${p.stats.n} days · ${p.stats.simulatedDays} estimated · 90th percentile ${D.fmt(p.stats.p90)} kL/day · marine release estimated ${D.RELEASE_LAG / 60} h after discharge, subject to lab approval` : 'Forecast history is unavailable for this release.'),
     h('div', { className: 'in-chart', ref: o.projRef, onPointerMove: move, onPointerLeave: () => o.setHover(null) },
       h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Projected sellable ${P.label} at ${t.name} over 72 hours. ${verdict.txt}.` }, ...kids), tip),
     h('div', { className: 'in-inb' },
