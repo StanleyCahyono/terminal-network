@@ -228,7 +228,7 @@ test('network map terminals are buttons the keyboard can reach and select', asyn
 test('sign out returns to the sign-in page, and Phone view opens the app', async ({ page, context }) => {
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
   // a one-off session (not an init script), so signing out really ends it
-  await page.goto('/login.html'); await page.evaluate(() => localStorage.setItem('tnops:session', JSON.stringify({ user: 'management', exp: Date.now() + 3600e3 })));
+  await page.goto('/sim/clock.js'); await page.evaluate(() => localStorage.setItem('tnops:session', JSON.stringify({ user: 'management', exp: Date.now() + 3600e3 })));
   await H.openConsole(page);
   const [pop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Phone view' }).click()]);
   await expect(pop).toHaveURL(/\/app\//, { timeout: 10000 }); await pop.close();

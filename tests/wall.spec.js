@@ -61,7 +61,7 @@ test('wall mode shows every terminal: one view each, the four aviation fuel term
   await H.signIn(page);
   await page.goto('/wall.html?dwell=600');
   await expect(current(page)).toHaveText('Network', { timeout: 20000 });
-  const T = await page.evaluate(async () => { const D = await import('./data.js?v=17'); return D.TERMINALS.map(t => ({ id: t.id, name: t.name, short: t.short, kind: t.kind })); });
+  const T = await page.evaluate(async () => { const D = await import('./data.js?v=42'); return D.TERMINALS.map(t => ({ id: t.id, name: t.name, short: t.short, kind: t.kind })); });
   const aft = T.filter(t => /^Aviation fuel/.test(t.kind)), others = T.filter(t => !/^Aviation fuel/.test(t.kind));
   expect(aft.map(t => t.short).sort()).toEqual(['AFT Juanda', 'AFT Kualanamu', 'AFT Ngurah Rai', 'AFT Soekarno-Hatta']);
   expect(others.map(t => t.id)).toContain('BLG'); // strategic aviation storage is a terminal of its own

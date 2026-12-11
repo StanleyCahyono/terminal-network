@@ -7,12 +7,13 @@ import * as SU from '../superhub-ui.js';
 
 const AREAS = [
   ['marine', 'Marine', 'ship', '#2f6fc0'], ['tanks', 'Tank farms', 'tank', '#7a59c9'], ['blend', 'Blending', 'flask', '#c97a12'], ['fill', 'Filling', 'box', '#2a9d74'],
+  ['orders', 'Orders & lots', 'truck', '#2f6fc0'],
   ['wh', 'Warehouse & gate', 'warehouse', '#3b4450'], ['iso', 'ISO & rail', 'train', '#1d8fd1'], ['lab', 'Quality lab', 'lab', '#3d9638'], ['util', 'Utilities', 'bolt', '#b08a00'], ['events', 'Events', 'history', '#6b737c'],
 ];
 const AREA = Object.fromEntries(AREAS.map(a => [a[0], a]));
 const ZONE_AREA = { marine: 'marine', bot: 'tanks', add: 'tanks', fpt: 'tanks', blend: 'blend', grease: 'blend', fill: 'fill', wh: 'wh', docks: 'wh', gate: 'wh', bulk: 'wh', iso: 'iso', stuff: 'iso', rail: 'iso', lab: 'lab', util: 'util' };
-const TAB_AREA = { plan: null, marine: 'marine', tanks: 'tanks', blend: 'blend', fill: 'fill', wh: 'wh', iso: 'iso', lab: 'lab', products: null, log: 'events' };
-const KIND_LABEL = { vessel: 'Vessel', tank: 'Tank', blender: 'Blender', gunit: 'Grease unit', hopper: 'Hopper', batch: 'Batch', line: 'Line', blow: 'Blow moulder', sample: 'Sample', truck: 'Truck', bay: 'Bay', box: 'Container', crane: 'ISO crane', iso: 'ISO tank', train: 'Train', rmg: 'Rail crane', grade: 'Product', sc: 'Stacker crane', wash: 'Wash bay', jetty: 'Jetty', track: 'Track', slot: 'Yard slot', gaux: 'Equipment', instr: 'Instrument' };
+const TAB_AREA = { plan: null, orders: 'orders', marine: 'marine', tanks: 'tanks', blend: 'blend', fill: 'fill', wh: 'wh', iso: 'iso', lab: 'lab', products: null, log: 'events' };
+const KIND_LABEL = { order: 'Road order', qa: 'Quality investigation', vessel: 'Vessel', tank: 'Tank', blender: 'Blender', gunit: 'Grease unit', hopper: 'Hopper', batch: 'Batch', line: 'Line', blow: 'Blow moulder', sample: 'Sample', truck: 'Truck', bay: 'Bay', box: 'Container', crane: 'ISO crane', iso: 'ISO tank', train: 'Train', rmg: 'Rail crane', grade: 'Product', sc: 'Stacker crane', wash: 'Wash bay', jetty: 'Jetty', track: 'Track', slot: 'Yard slot', gaux: 'Equipment', instr: 'Instrument' };
 export const hubRoute = (D, id) => SU.resolve(D, id);
 export function hubTitle(D, e) { const p = e.p || []; return e.s === 'hub' ? 'Maiza Lubrika' : e.s === 'hubArea' ? (AREA[p[0]] || [0, 'Area'])[1] : e.s === 'hubItem' ? p[1] : null; }
 const tone = s => { const t = SU.tone(s); return t === 'off' ? 'idle' : t; };
@@ -26,6 +27,7 @@ function Hub({ app }) {
   const alarms = []; // alarms are not shown in this product
   const trainsW = S.trains.filter(t => t.state === 'Working').length, op = K.out.pct;
   const sub = {
+    orders: S.orderStats.open + ' open · ' + S.orderStats.late + ' overdue',
     marine: `${K.berths.busy} of 9 berths busy · ${K.berths.anchorage} at anchorage`, tanks: `Base oil ≥ ${Math.min(...K.base.map(b => b.days)).toFixed(1)} days · ${fmt(K.fin.rel)} t finished`,
     blend: `${K.blend.inProcess} of 23 blenders busy · ${fmt(K.blend.t)} t today`, fill: `${K.lines.running} of 34 lines running · ${big(X.units)} units`,
     wh: `${S.gate.onSite} trucks on site · ${S.gate.queue} at the gate`, iso: `${S.iso.occ} of 250 ISO tanks · ${trainsW} train${trainsW === 1 ? '' : 's'} working`,
@@ -56,7 +58,23 @@ function HubArea({ p, app }) {
   const a = AREA[p[0]] || AREAS[0], S = D.HUB.state, K = S.kpi, push = (k, id) => app.push('hubItem', [k, id]);
   const [v, setV] = useMem('v', null);
   let body = [];
-  if (a[0] === 'marine') {
+  if (a[0] === 'orders') {
+    const mode = v || 'open', k = S.orderStats;
+    const rows = S.orders.filter(o => mode === 'done' ? o.delivered != null : o.delivered == null &&
+      (mode !== 'risk' || (o.eta ?? (Math.max(S.slot, o.appointment) + o.transit + 60)) > o.due || o.short))
+      .sort((x, y) => mode === 'done' ? y.delivered - x.delivered : x.due - y.due);
+    body = [
+      h(Section, { key: 'k' }, h('div', { className: 'grid2' },
+        h(Stat, { label: 'On time and in full', value: k.otif == null ? '—' : pct(k.otif), sub: k.met + ' of ' + k.due + ' due in last 24 h' }),
+        h(Stat, { label: 'Overdue', value: String(k.late), sub: k.risk + ' others at risk', t: k.late ? 'warn' : null }))),
+      h(Section, { key: 's' }, h(Seg, { value: mode, onChange: setV, label: 'Orders', items: [['open', 'Open'], ['risk', 'At risk'], ['done', 'Delivered']] })),
+      h(Section, { key: 'o', title: 'Road orders · ' + Math.min(100, rows.length) + ' of ' + rows.length, small: true },
+        rows.length ? h(Group, null, ...rows.slice(0, 100).map(o => h(Row, {
+          key: o.id, compact: true, title: o.customer, sub: o.code + ' · ' + o.pack,
+          value: when(o.delivered ?? o.due), valueSub: o.state, onPress: () => push('order', o.id),
+        }))) : h(Empty, { icon: 'truck', title: 'No matching orders' })),
+    ];
+  } else if (a[0] === 'marine') {
     const exp = S.vessels.filter(x => x.state === 'Expected' || x.state === 'At anchorage').sort((x, y) => x.eta - y.eta);
     body = [
       h(Section, { key: 'k' }, h('div', { className: 'grid2' }, h(Stat, { label: 'Berths busy', value: `${K.berths.busy}/9` }), h(Stat, { label: 'At anchorage', value: String(K.berths.anchorage), t: K.berths.anchorage > 2 ? 'warn' : null }), h(Stat, { label: 'Received by sea', value: big(K.rec.sea), unit: 't' }), h(Stat, { label: 'Loaded to ships', value: big(S.today.sea), unit: 't' }))),
@@ -98,6 +116,9 @@ function HubArea({ p, app }) {
     const g = v || 'cranes';
     body = [
       h(Section, { key: 'k' }, h('div', { className: 'grid2' }, h(Stat, { label: 'ISO yard', value: `${S.iso.occ}`, unit: '/250', t: S.iso.occ >= 225 ? 'warn' : null }), h(Stat, { label: 'Cranes working', value: `${K.iso.busy}/18`, t: 'run' }), h(Stat, { label: 'Fills today', value: String(K.iso.fills) }), h(Stat, { label: 'Rail moves today', value: fmt(K.rail.movesToday) }))),
+      h(Section, { key: 'd' }, h('div', { className: 'grid2' },
+        h(Stat, { label: 'Beyond free time', value: String(K.iso.overFree), t: K.iso.overFree ? 'warn' : null }),
+        h(Stat, { label: 'Yard P90', value: K.iso.dwellP90 == null ? '—' : durS(K.iso.dwellP90), sub: K.iso.exited + ' exits in 24 h' }))),
       h(Section, { key: 's' }, h(Seg, { value: g, onChange: setV, label: 'ISO and rail view', items: [['cranes', 'Cranes'], ['trains', 'Trains'], ['tanks', 'ISO tanks']] })),
       g === 'cranes' ? h(Section, { key: 'c' }, h(Group, null, ...S.isoCranes.map(c => h(Row, { key: c.id, onPress: () => push('crane', c.id), lead: h(Dot, { t: c.fault ? 'crit' : c.iso ? 'run' : 'idle', pulse: !!c.iso }), title: `${c.id} · bay ${c.bay}`, sub: c.iso ? `${c.op === 'fill' ? 'Filling' : 'Discharging'} ${(prod(c.iso.code) || {}).short || c.iso.code}` : c.fault ? 'Fault' : 'Free', plainValue: c.iso ? c.iso.id : null }))))
       : g === 'trains' ? h(Section, { key: 't' }, h(Group, null, ...S.trains.filter(t => t.state !== 'Departed' && t.state !== 'Cancelled').sort((x, y) => x.eta - y.eta).map(t => h(Row, { key: t.id, onPress: () => push('train', t.id), icon: 'train', iconBg: t.state === 'Working' ? 'var(--acc)' : undefined, iconSoft: t.state !== 'Working', title: `${t.id} · ${t.service}`, sub: t.name, value: t.state === 'Expected' ? hm(t.eta) : t.state, valueSub: t.state === 'Working' ? `${Math.round(t.done)}/${t.moves} moves` : t.track || null }))))
@@ -106,6 +127,9 @@ function HubArea({ p, app }) {
   } else if (a[0] === 'lab') {
     body = [
       h(Section, { key: 'k' }, h('div', { className: 'grid2' }, h(Stat, { label: 'Queued', value: String(K.lab.queue) }), h(Stat, { label: 'In test', value: `${K.lab.inTest}/${S.lab.cap}`, t: 'run' }), h(Stat, { label: 'Turnaround', value: K.lab.tatAvg != null ? (K.lab.tatAvg / 60).toFixed(1) : '—', unit: 'h' }), h(Stat, { label: 'Right first time', value: pct(K.blend.rft) }))),
+      S.qaCases.length ? h(Section, { key: 'qa', title: 'Investigations', small: true }, h(Group, null, ...S.qaCases.map(c => h(Row, {
+        key: c.id, title: c.asset, sub: c.history[0].prop, plainValue: c.state, onPress: () => push('qa', c.id),
+      })))) : null,
       h(Section, { key: 's', title: 'Samples', small: true }, h(Group, null, ...S.samples.slice(0, 50).map(x => h(Row, { key: x.id, compact: true, onPress: () => push('sample', x.id), lead: h(Sw, { c: x.code }), title: x.id.replace('S-MLB-', ''), sub: `${x.type} · ${(prod(x.code) || {}).short || x.code}`, right: h(Pill, { t: tone(x.status) }, x.status) })))),
     ];
   } else if (a[0] === 'events') {
@@ -195,6 +219,7 @@ function HubTruck({ app, D, o: x }) {
   return h(Screen, { title: x.plate, large: true, kicker: h(Fragment, null, h(Dot, { t }), h('span', null, U.truckType(x))), sub: x.carrier },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'figs' }, h(Fig, { l: 'On site', v: durS((x.gout || D.NOW) - x.arr) }), h(Fig, { l: 'Arrived', v: hm(x.arr) }), h(Fig, { l: 'Bay', v: x.bay || '—' }), h(Fig, { l: gone ? 'Left' : 'Next step', v: gone ? hm(x.gout) : x.until ? hm(x.until) : '—' })),
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' } }, h(Pill, { t }, gone ? 'Left the site' : x.state), h('span', { className: 'ell', style: { fontSize: 14.5, color: 'var(--ink2)', minWidth: 0 } }, U.cargoOf(x))))),
+    x.order ? h(Section, null, h(Group, null, h(Row, { icon: 'box', iconSoft: true, title: x.order.id, sub: x.order.customer, onPress: () => app.push('hubItem', ['order', x.order.id]) }))) : null,
     x.note ? h(Section, null, h('div', { className: 'callout', style: { background: 'var(--warnSoft)' } }, h('span', { style: { color: 'var(--warnInk)', marginTop: 1 } }, ic('warn', 22, { w: 2.2 })), h('div', null, x.note))) : null,
     h(Section, { title: 'Details', small: true }, h(KV, { rows: [['Plate', x.plate, { mono: true }], ['Haulier', x.carrier], ['Type', U.truckType(x)], ['Cargo', U.cargoOf(x)], ['State', gone ? 'Left the site' : x.state], ['Arrived', when(x.arr)], x.gin != null ? ['Gate-in', when(x.gin)] : null, x.bayAt != null ? ['At bay since', when(x.bayAt)] : null, x.gout != null ? ['Gate-out', when(x.gout)] : null] })),
     x.bay ? h(Section, null, h(Group, null, h(Row, { icon: 'warehouse', iconSoft: true, title: x.bay, sub: 'Truck bay', onPress: () => app.push('hubItem', ['bay', x.bay]) }))) : null);

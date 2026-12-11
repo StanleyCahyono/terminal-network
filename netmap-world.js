@@ -6,7 +6,7 @@
 // Light graphics: no wind streaks, still rain cells, fewer refreshes. Reduced motion: nothing drifts; positions move
 // only when the data does.
 import * as THREE from './vendor/three.module.min.js';
-import * as W from './sim/world.js?v=2';
+import * as W from './sim/world.js?v=42';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

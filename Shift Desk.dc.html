@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Terminal Network">
+<script>
+  // sign-in first: without a session in this browser, go to the sign-in page and come back here afterwards
+  (function () {
+    try { var s = JSON.parse(localStorage.getItem('tnops:session')); if (s && s.exp > Date.now()) return; } catch (e) {}
+    location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash));
+  })();
+</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div style="position:absolute;inset:0;overflow:auto">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">{{ body }}</sc-if>
+<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><p style="padding:24px">Could not load the shift desk. Check the connection and reload.</p></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  componentDidMount() {
+    import(new URL('./shift-desk.js?v=1',document.baseURI).href).then(m=>{
+      if(this.disposed)return;
+      this.Desk=m.Desk;
+      if(!document.getElementById('desk-css')){
+        const el=document.createElement('style'); el.id='desk-css';el.textContent=m.css;document.head.appendChild(el);
+      }
+      this.forceUpdate();
+    }).catch(e=>{ console.error(e);this.failed=true;this.forceUpdate(); });
+  }
+  componentWillUnmount(){this.disposed=true;}
+  renderVals() {
+    if(!this.Desk||!this.props.d)return {ready:false,failed:!!this.failed};
+    return {ready:true,failed:false,body:React.createElement(this.Desk,this.props)};
+  }
+}
+</script>
+</body>
+</html>

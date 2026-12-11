@@ -644,6 +644,28 @@ function iso6346(owner, serial) {
   return `${owner} ${serial} ${sum % 11 % 10}`;
 }
 
+// Capacity per slot. Product and discrete packaging have to exist before the stock ledger moves.
+// Pallets and film are charged in pallet equivalents, consistent with partial open pallets in WIP.
+export function packLimit(stock, use, perPal, planned, sparePallets = Infinity) {
+  let units = Math.max(0, Math.floor(planned + 1e-8)), constraint = null;
+  function limit(id, n) {
+    n = Math.max(0, Math.floor(n + 1e-8));
+    if (n < units) { units = n; constraint = id; }
+  }
+  for (const m of Object.keys(use)) if (use[m] > 0) limit(m, (stock[m]?.stock ?? 0) / use[m]);
+  limit('pallets', (stock.pallets?.stock ?? 0) * perPal);
+  limit('film', (stock.film?.stock ?? 0) * perPal * 25);
+  limit('storage', sparePallets * perPal);
+  return { units, constraint };
+}
+
+export function countFirstRelease(day, sample) {
+  if (!sample.retest && (sample.type === 'Release' || sample.type === 'Grease')) {
+    day.rftN++;
+    if (!sample.fail) day.rftPass++;
+  }
+}
+
 export function createSuperhub(api) {
   const { REF, R, tm, hhmm, dur, fmt, ymd, seq, TRANSFERS, EXCEPTIONS } = api;
   const T = api.term ? api.term('MLB') : null;
@@ -672,7 +694,7 @@ export function createSuperhub(api) {
   const SLOTN = new Int32Array(NB).fill(-1e9);
   const avail = k => k.v0 - k.pOut - k.heel;                                      // kL that can still be drawn this slot
   const ullage = k => k.moc - k.v0 - k.pIn;                                        // kL that can still be received this slot
-  const usable = k => k.state === 'Released' && k.q === 'Released';
+  const usable = k => k.state === 'Released' && k.q === 'Released' && !k.recv;
   const byCode = {}; [...BOT, ...ADDT].forEach(k => { (byCode[k.code] = byCode[k.code] || []).push(k); });
 
   // ── grades, SKUs and the warehouse ──
@@ -693,9 +715,44 @@ export function createSuperhub(api) {
   });
   const NS = SKUS.length, whU = new Float64Array(NS);
   const zonePal = { HBW: 0, DRM: 0 };
+  const inboundPal = { HBW: 0, DRM: 0 };
+  const palletRoom = zone => WH_CAP[zone] - zonePal[zone] - inboundPal[zone];
   const skuOf = {}; SKUS.forEach(k => { (skuOf[k.gi] = skuOf[k.gi] || []).push(k); });
-  const whAdd = (k, units) => { whU[k.i] += units; whT[k.gi] += units * k.unitT; zonePal[k.zone] += units / k.perPal; };
-  const dPalTot = SKUS.reduce((a, k) => a + k.dPal, 0);
+  // FIFO lots are kept by SKU. Cross-dock and plant stocks have separate ownership.
+  const plantLots = SKUS.map(() => []), externalLots = SKUS.map(() => []), externalU = new Float64Array(NS);
+  const demandU = new Float64Array(NS), dueAt = new Float64Array(NS).fill(Infinity);
+  const batchOrigins = new Map(), rawStoreLots = {};
+  const markSource = (sources, id) => { if (sources && id && !sources.includes(id)) sources.push(id); };
+  const rawSource = (sources, k) => {
+    if (!sources) return;
+    for (const id of k.receipts || [k.batch || k.id]) markSource(sources, id);
+  };
+  function releasedSource(sources, k) {
+    if (!sources) return;
+    for (const id of k.lineage || [k.batch || k.id]) {
+      markSource(sources, id);
+      for (const src of batchOrigins.get(id) || []) markSource(sources, src);
+    }
+    if (k.releaseSample) markSource(sources, k.releaseSample);
+  }
+  function stockLot(k, units, id, sources, external = false) {
+    if (!Number.isSafeInteger(units) || units <= 0) return;
+    const lots = (external ? externalLots : plantLots)[k.i], prev = lots[lots.length - 1];
+    if (prev && prev.id === id) {
+      prev.units += units;
+      for (const src of sources) markSource(prev.sources, src);
+    } else lots.push({ id, units, sources: [...sources] });
+    const pal = units / k.perPal, t = units * k.unitT;
+    if (external) {
+      externalU[k.i] += units;
+      S.xdock[k.zone] += pal;
+      S.xdock.t += t;
+    } else {
+      whU[k.i] += units;
+      whT[k.gi] += t;
+    }
+    zonePal[k.zone] += pal;
+  }
 
   // ── state the workspace renders ──
   const S = {
@@ -704,6 +761,7 @@ export function createSuperhub(api) {
     weather: { state: 'Clear', text: 'Clear', since: REF, until: null, season: '', tempC: 30, wind: 8 },
     jetties: JETTIES.map(j => ({ ...j, vessel: null, state: 'Free', closed: null })),
     vessels: [], trains: [], trucks: [], isos: [], boxes: [], samples: [], batches: [], wos: [], events: [], alarms: [], days: [],
+    orders: [], qaCases: [], isoMoves: [], orderStats: {},
     blenders: BLENDERS.map(b => ({ ...b, state: 'Idle', step: 'Idle', stepUntil: null, batch: null, since: REF, busyMin: 0, last: null, fault: null, pm: null, waitSince: null, alarm: null })),
     grease: { units: GREASE_UNITS.map(u => ({ ...u, state: 'Idle', step: 'Idle', stepUntil: null, batch: null, since: REF, fault: null })), hoppers: HOPPERS.map(h => ({ ...h, code: null, t: 0, q: 'Empty', since: REF, batch: null, relAt: null })), aux: [...['HM-1', 'HM-2'].map(id => ({ id, kind: 'Homogeniser', state: 'Idle', fault: null })), ...['DA-1', 'DA-2'].map(id => ({ id, kind: 'Deaerator', state: 'Idle', fault: null })), ...['TOH-1', 'TOH-2'].map(id => ({ id, kind: 'Thermal-oil heater', state: 'Running', fault: null }))], queue: [] },
     lab: { cap: 24, busy: 0, queue: 0, inTest: 0, doneToday: 0, tatAvg: 0, tatP90: 0, onTime: 1, rft: 1, instruments: [['VIS', 'Automatic viscometers', 6], ['ICP', 'ICP-OES', 2], ['XRF', 'XRF', 2], ['FTIR', 'FTIR', 3], ['TBN', 'TBN/TAN titrators', 2], ['KF', 'Karl Fischer', 2], ['FLASH', 'Flash point (COC/PMCC)', 2], ['POUR', 'Automatic pour point', 2], ['CCS', 'CCS', 2], ['FOAM', 'Foam testers', 4], ['DEMUL', 'Demulsibility', 2], ['PEN', 'Cone penetrometers', 4], ['DROP', 'Dropping point', 2], ['4BALL', 'Four-ball tester', 1]].map(([id, label, n]) => ({ id, label, n, down: 0, until: null })) },
@@ -757,27 +815,28 @@ export function createSuperhub(api) {
   // component draws (t) from released service tanks, or from the drum and bag stores
   const STORE = {}; [...DRUM_STORE, ...BAG_STORE].forEach(c => { STORE[c] = 0; });
   const compAvailT = code => { if (STORE[code] != null) return STORE[code]; let a = 0; for (const k of byCode[code] || []) if (usable(k)) a += Math.max(0, avail(k)) * k.d; return a; };
-  function drawComp(code, t, who) {
+  function drawComp(code, t, who, sources) {
     if (!(t > 0)) return 0;
-    if (STORE[code] != null) { const q = Math.min(t, STORE[code]); STORE[code] -= q; return q; }
+    if (STORE[code] != null) { const q = Math.min(t, STORE[code]); STORE[code] -= q;
+      for (const lot of rawStoreLots[code] || ['Opening · ' + code]) markSource(sources, lot); return q; }
     const ks = (byCode[code] || []).filter(usable).sort((a, b) => avail(a) - avail(b));
     let left = t;
     for (const k of ks) { // run one tank down at a time
       const a = Math.max(0, avail(k)) * k.d; if (a < .05) continue;
-      const q = Math.min(left, a); k.pOut += q / k.d; k.duty = who; left -= q; if (left <= 1e-6) break;
+      const q = Math.min(left, a); rawSource(sources, k); k.pOut += q / k.d; k.duty = who; left -= q; if (left <= 1e-6) break;
     }
     return t - left;
   }
   // finished-product draws (kL) from released tanks of a grade; lowest first so tanks empty and free up
   function gradeTanks(code) { const out = []; for (const k of FPT) if (k.code === code && !k.free) out.push(k); return out; }
-  function drawGrade(code, kL, who) {
+  function drawGrade(code, kL, who, sources) {
     if (!(kL > 0)) return 0;
     const ks = gradeTanks(code).filter(usable).sort((a, b) => avail(a) - avail(b));
     let left = kL;
-    for (const k of ks) { const a = Math.max(0, avail(k)); if (a < .01) continue; const q = Math.min(left, a); k.pOut += q; k.duty = who; left -= q; if (left <= 1e-6) break; }
+    for (const k of ks) { const a = Math.max(0, avail(k)); if (a <= 0) continue; const q = Math.min(left, a); releasedSource(sources, k); k.pOut += q; k.duty = who; left -= q; if (left <= 1e-6) break; }
     return kL - left;
   }
-  const drawBulk = (code, kL, who) => { const gi = GI[code], free = gradeAvailK(code) - (typeof resK !== 'undefined' && gi != null ? resK[gi] : 0); return drawGrade(code, Math.min(kL, Math.max(0, free)), who); };
+  const drawBulk = (code, kL, who, sources) => { const gi = GI[code], free = gradeAvailK(code) - (typeof resK !== 'undefined' && gi != null ? resK[gi] : 0); return drawGrade(code, Math.min(kL, Math.max(0, free)), who, sources); };
   const gradeAvailK = code => { let a = 0; for (const k of FPT) if (k.code === code && !k.free && usable(k)) a += Math.max(0, avail(k)); return a; };
   function gradeStocks() {
     relK.fill(0); qcK.fill(0);
@@ -787,7 +846,7 @@ export function createSuperhub(api) {
       if (usable(k)) relK[gi] += v; else qcK[gi] += v;
     }
   }
-  const S_TODAY = () => ({ out: 0, pkgT: 0, bulkT: 0, road: 0, rail: 0, sea: 0, recSea: 0, recRail: 0, recRoad: 0, recIso: 0, blendT: 0, greaseT: 0, batches: 0, rftPass: 0, rftN: 0, isoFills: 0, isoDisch: 0, railMoves: 0, feederMoves: 0, trucksIn: 0, trucksOut: 0, palIn: 0, palOut: 0, boxes: 0, calls: 0, slopT: 0, coMin: 0, runMin: 0, planMin: 0, samples: 0, tatSum: 0, tatN: 0, late: 0, tats: [], wos: 0, alarms: 0, events: 0, units: 0, reexp: 0, reexpSea: 0, reexpIso: 0, reexpRoad: 0, recXd: 0 });
+  const S_TODAY = () => ({ out: 0, pkgT: 0, bulkT: 0, road: 0, rail: 0, sea: 0, recSea: 0, recRail: 0, recRoad: 0, recIso: 0, blendT: 0, greaseT: 0, batches: 0, rftPass: 0, rftN: 0, isoFills: 0, isoDisch: 0, railMoves: 0, feederMoves: 0, trucksIn: 0, trucksOut: 0, palIn: 0, palOut: 0, boxes: 0, calls: 0, slopT: 0, coMin: 0, runMin: 0, planMin: 0, samples: 0, tatSum: 0, tatN: 0, late: 0, tats: [], wos: 0, alarms: 0, events: 0, units: 0, rejected: 0, rejectedT: 0, materialLost: 0, reexp: 0, reexpSea: 0, reexpIso: 0, reexpRoad: 0, recXd: 0 });
   S.today = S_TODAY();
 
   // ── plan use of components and bulk channels ──
@@ -801,7 +860,7 @@ export function createSuperhub(api) {
   const EXP_CH = { sea: .67, iso: .15, road: .18 }, BO_CODES = Object.keys(BO_EXP), EXP_D = BO_CODES.reduce((a, c) => a + BO_EXP[c], 0);
   const useB = { ...useT }; BO_CODES.forEach(c => { useT[c] = (useT[c] || 0) + BO_EXP[c]; }); // cover counts blending and re-export
   const expAvailT = c => Math.max(0, compAvailT(c) - (useB[c] || 0) * 2); // re-export never takes a grade below 2 days of blending
-  const drawExport = (c, t, who) => { const q = Math.min(t, expAvailT(c)); return q > .01 ? drawComp(c, q, who) : 0; };
+  const drawExport = (c, t, who, sources) => { const q = Math.min(t, expAvailT(c)); return q > .01 ? drawComp(c, q, who, sources) : 0; };
   const RAIL_G1 = 30 * 19.5;                                  // t/d of Group I by the daily ISO shuttle
   const ROAD_G1 = 800;                                        // t/d of Group I by road tanker from the refinery
   const ISO_ADD = TANK_ADD.filter(c => useT[c] > 0); // tank additives also arrive by ISO (feeder and road)
@@ -939,10 +998,14 @@ export function createSuperhub(api) {
       api.derive(tr);
     });
   }
-  function settleReceipt(k, s, src, small) {
-    if (small) { k.state = 'Released'; k.q = 'Released'; k.since = s; k.duty = null; return; } // ISO and road receipts are tested before discharge
-    k.state = 'QC hold'; k.q = 'Awaiting test results'; k.since = s; k.duty = null;
-    k.batch = `RCP-${k.id}-${ymd(s).slice(2)}`;
+  function settleReceipt(k, s, src, pretested) {
+    // Keep all contributing receipt identifiers for commingled tanks, including the heel.
+    k.receipts ||= k.batch ? [k.batch] : [];
+    k.batch = 'RCP-' + k.id + '-' + ymd(s).slice(2) + '-' + (k.receipts.length + 1);
+    k.receipts.push(k.batch + ' · ' + src);
+    k.since = s; k.duty = null;
+    if (pretested) { k.state = k.q = 'Released'; return; }
+    k.state = 'QC hold'; k.q = 'Awaiting test results';
     labSubmit(s, 'Receipt', k.code, k.batch, k.id, src, { kind: 'releaseTank', tank: k.id });
   }
   function pickRecvTank(code, need, big) {
@@ -1150,8 +1213,23 @@ export function createSuperhub(api) {
     S.iso.slots[i] = ++nIsoObj; x.key = nIsoObj; x.slot = i; x.loc = yardLoc(i); x.since = s; return true;
   }
   function isoUnslot(x) { if (x.slot >= 0) { S.iso.slots[x.slot] = -1; x.slot = -1; } }
-  function isoAdd(x, s, heat) { x.type = x.type || ISO_TYPE; if (!isoPlace(x, s, heat)) return null; S.isos.push(x); return x; }
-  function isoGone(x, s) { isoUnslot(x); const i = S.isos.indexOf(x); if (i >= 0) S.isos.splice(i, 1); }
+  // Yard dwell is measured from arrival through hand-off, including heat, wash and staging.
+  // These are simulated free-time allowances, never a tariff or customer invoice.
+  const freeMinutes = { road: 1440, rail: 2880, sea: 4320 };
+  function isoAdd(x, s, heat) {
+    x.type ||= ISO_TYPE;
+    if (!isoPlace(x, s, heat)) return null;
+    x.inMode = x.mode; x.freeUntil = x.arrived + freeMinutes[x.mode];
+    S.isos.push(x); return x;
+  }
+  function isoGone(x, s) {
+    const i = S.isos.indexOf(x); if (i < 0) return;
+    isoUnslot(x); S.isos.splice(i, 1);
+    S.isoMoves.unshift({ id: x.id, order: x.order, code: x.code, mode: x.ret || x.mode,
+      state: x.qcFail ? 'Returned full' : x.cat === 'FO' ? 'Outbound' : 'Returned empty',
+      t: x.t, arrival: x.arrived, exit: s, dwell: s - x.arrived, over: Math.max(0, s - x.freeUntil), due: x.due });
+    while (S.isoMoves.length && S.isoMoves.at(-1).exit < s - 1440) S.isoMoves.pop();
+  }
   function isoArrive(s, r, mode, code) { // inbound full ISO into the yard
     const c = code || pick(r, ISO_ADD), { own, id } = newIsoId(r), heat = needsHeat(c);
     const x = { id, own, cat: 'IF', code: c, t: +U(r, 18.5, 21).toFixed(1), tempC: heat ? Math.round(U(r, 28, 36)) : 31, heat, heatUntil: heat ? s + Math.round(U(r, 480, 960) + (r() < .1 ? U(r, 240, 480) : 0)) : s + Math.round(U(r, 0, 240)), slot: -1, loc: '', since: s, mode, ret: mode === 'rail' ? 'rail' : r() < .6 ? 'sea' : 'road', arrived: s };
@@ -1183,7 +1261,8 @@ export function createSuperhub(api) {
     }
     const nb = poisson(r, EXP_D * EXP_CH.iso / 19.5 / 288 * (.7 + .3 * df)); // base-oil hub: re-export by ISO
     for (let i = 0; i < nb; i++) { const c = wpick(r, BO_CODES, x => BO_EXP[x]), u = r(), mode = u < .4 ? 'road' : u < .6 ? 'rail' : 'sea'; S.iso.orders.push({ id: 'ISO-ORD-' + (++nOrder), code: c, mode, due: Math.round(nextDeparture(mode, s)), at: s, iso: null, base: true }); }
-    if (S.iso.orders.length > 90) S.iso.orders.splice(0, S.iso.orders.length - 90);
+    // Keep unserved commitments in the queue, including overdue orders.
+    S.iso.orders.sort((a, b) => a.due - b.due || a.at - b.at);
   }
   function isoSupply(s, r) { // every 6 h: book inbound ISO tanks for components below their cover target
     const plan = c => { const tgt = SPEC.includes(c) ? 12 : 7, cov = (stockT(c) + (pendIso[c] || 0) - heelT(c)) / useT[c]; return cov < tgt ? Math.ceil((tgt - cov) * useT[c] / 19.5 / 3) : 0; };
@@ -1203,16 +1282,32 @@ export function createSuperhub(api) {
       const x = c.iso;
       if (S.wx && (c.step === 'Lifting in' || c.step === 'Lifting out')) continue; // outdoor lifts stop in lightning
       if (c.step === 'Filling') {
-        const k = TK[c.src], d = densOf(x.code), want = Math.min(c.rate * 5 / 60, (c.target - x.t) / d);
-        const got = k && usable(k) ? Math.min(want, Math.max(0, avail(k))) : 0;
-        if (got > 0) { k.pOut += got; k.duty = c.id; x.t += got * d; if (COMP[x.code]) { S.today.reexp += got * d; S.today.reexpIso += got * d; } else { S.today.bulkT += got * d; S.today.out += got * d; } }
-        if (x.t >= c.target - .05 || got < want * .2) { c.step = 'Sealing & sampling'; c.state = 'Sealing'; c.until = s + 20 + (x.t < c.target * .84 ? 15 : 0); }
+        let k = TK[c.src];
+        const d = densOf(x.code), want = Math.min(c.rate * 5 / 60, (c.target - x.t) / d);
+        if (!k || !usable(k) || k.code !== x.code || avail(k) <= 0) {
+          const tanks = COMP[x.code] ? byCode[x.code] : gradeTanks(x.code);
+          k = tanks.find(t => usable(t) && avail(t) > 0 && !t.recv);
+          if (k) c.src = k.id;
+        }
+        const room = COMP[x.code] ? expAvailT(x.code) / d : gradeAvailK(x.code) - resK[GI[x.code]];
+        const got = k ? Math.min(want, Math.max(0, Math.min(room, avail(k)))) : 0;
+        if (got > 0) {
+          if (COMP[x.code]) rawSource(x.sources, k); else releasedSource(x.sources, k);
+          k.pOut += got; k.duty = c.id; x.t += got * d; c.state = 'Filling';
+          if (COMP[x.code]) { S.today.reexp += got * d; S.today.reexpIso += got * d; }
+          else { S.today.bulkT += got * d; S.today.out += got * d; }
+        } else c.state = 'Waiting for released stock';
+        if (x.t >= c.target - 1e-6) { c.step = 'Sealing & sampling'; c.state = 'Sealing'; c.until = s + 20; }
         continue;
       }
       if (c.step === 'Discharging') {
         const k = TK[c.dst], d = densOf(x.code), want = Math.min(c.rate * 5 / 60, x.t / d), q = k ? Math.min(want, Math.max(0, ullage(k))) : 0;
         if (q > 0) { k.pIn += q; k.duty = c.id; x.t -= q * d; if (x.mode === 'rail') S.today.recRail += q * d; else S.today.recIso += q * d; pendIso[x.code] = Math.max(0, (pendIso[x.code] || 0) - q * d); }
-        if (x.t <= .05 || (k && ullage(k) < 1)) { if (k) { k.recv = null; settleReceipt(k, s, x.id, true); } x.t = 0; x.cat = 'ER'; c.step = 'Lifting out'; c.state = 'Lifting'; c.until = s + 10; S.today.isoDisch++; S.iso.dischToday++; }
+        if (x.t <= 1e-6 || (k && ullage(k) < .001)) {
+          if (k) { k.recv = null; settleReceipt(k, s, x.id + ' · ' + x.sample, true); }
+          if (x.t <= 1e-6) { x.t = 0; x.cat = 'ER'; x.emptyAt = s; S.today.isoDisch++; S.iso.dischToday++; }
+          c.step = 'Lifting out'; c.state = 'Lifting'; c.until = s + 10;
+        }
         continue;
       }
       if (s < c.until) continue;
@@ -1223,12 +1318,12 @@ export function createSuperhub(api) {
         x.cat = 'FO'; x.filled = s; c.step = 'Lifting out'; c.state = 'Lifting'; c.until = s + 10; S.today.isoFills++; S.iso.fillsToday++;
         labSubmit(s, 'Retain', x.code, x.id, x.id, c.id, null);
       } else if (c.step === 'Lifting out') {
-        if (!isoPlace(x, s, false)) { x.loc = 'Off-site depot'; S.iso.divert++; }
+        if (!isoPlace(x, s, false)) { x.loc = 'Off-site depot'; }
         c.movesToday += 2; c.iso = null; c.op = null; c.step = null; c.state = 'Free'; c.since = s;
       }
     }
     // assign free cranes: discharges first (inbound stock), then fills by due time
-    const ready = S.isos.filter(x => x.cat === 'IF' && x.slot >= 0 && x.qcOK && s >= x.heatUntil).sort((a, b) => a.arrived - b.arrived);
+    const ready = S.isos.filter(x => x.cat === 'IF' && x.slot >= 0 && x.qcOK && s >= x.heatUntil).sort((a, b) => a.freeUntil - b.freeUntil);
     const orders = S.iso.orders.filter(o => !o.iso).sort((a, b) => a.due - b.due);
     for (const c of S.isoCranes) {
       if (c.iso || c.fault || c.pm || S.wx) continue;
@@ -1248,29 +1343,30 @@ export function createSuperhub(api) {
           let src;
           if (o.base) { // base-oil re-export: bays A and B, bright stock (heated) at bay C
             if (o.code === 'G1-BS150' ? c.bay !== 'C' : c.bay !== 'A' && c.bay !== 'B') continue;
-            src = (byCode[o.code] || []).filter(usable).sort((a, b) => avail(b) - avail(a))[0]; if (!src || avail(src) < 24 || expAvailT(o.code) < 22) continue;
+            src = (byCode[o.code] || []).filter(k => usable(k) && !k.recv && !S.isoCranes.some(y => y.iso && y.src === k.id)).sort((a, b) => avail(b) - avail(a))[0]; if (!src || avail(src) < 24 || expAvailT(o.code) < 22) continue;
           } else {
             const G = GRADE[o.code], seg = G.P.seg, heavy = G.P.visc === 'H' || G.P.visc === 'X';
             const okBay = c.bay === 'D' ? (seg === 'CLEAN' || seg === 'FG' || seg === 'PAG') : c.bay === 'C' ? heavy : c.bay === 'B' ? (seg === 'MIN' || seg === 'SYN') : seg === 'MIN';
             if (!okBay) continue;
-            src = gradeTanks(o.code).filter(usable).sort((a, b) => avail(b) - avail(a))[0]; if (!src || avail(src) < 24) continue;
+            src = gradeTanks(o.code).filter(k => usable(k) && !S.isoCranes.some(y => y.iso && y.src === k.id)).sort((a, b) => avail(b) - avail(a))[0]; if (!src || avail(src) < 24 || gradeAvailK(o.code) - resK[GI[o.code]] < 24) continue;
           }
-          const e = S.isos.find(x => x.cat === 'EC' && x.slot >= 0); if (!e) break;
+          const e = S.isos.filter(x => x.cat === 'EC' && x.slot >= 0).sort((a, b) => a.freeUntil - b.freeUntil)[0]; if (!e) break;
           job = { op: 'fill', x: e, o, k: src }; break;
         }
       }
       if (!job) continue;
       const x = job.x; isoUnslot(x); x.loc = c.id; c.iso = x; c.op = job.op; c.since = s; c.step = 'Lifting in'; c.state = 'Lifting'; c.until = s + 10;
       if (job.op === 'disch') { c.dst = job.k.id; c.src = null; c.rate = U(r, 20, 30); job.k.recv = x.id; ready.splice(ready.indexOf(x), 1); }
-      else { const G = GRADE[job.o.code], heavy = G ? G.P.visc === 'H' || G.P.visc === 'X' : job.o.code === 'G1-BS150'; x.code = job.o.code; x.t = 0; x.mode = job.o.mode; x.due = job.o.due; x.order = job.o.id; job.o.iso = x.id; c.src = job.k.id; c.dst = null; c.rate = heavy ? U(r, 25, 35) : U(r, 40, 80); c.target = U(r, 20, 24) * .95 * densOf(x.code) * (r() < .01 ? .8 : 1); S.iso.orders.splice(S.iso.orders.indexOf(job.o), 1); }
+      else { const G = GRADE[job.o.code], heavy = G ? G.P.visc === 'H' || G.P.visc === 'X' : job.o.code === 'G1-BS150'; x.code = job.o.code; x.t = 0; x.mode = job.o.mode; x.due = job.o.due; x.order = job.o.id; x.sources = []; x.started = s; job.o.iso = x.id; c.src = job.k.id; c.dst = null; c.rate = heavy ? U(r, 25, 35) : U(r, 40, 80); c.target = U(r, 20, 24) * .95 * densOf(x.code) * (r() < .01 ? .8 : 1); x.target = c.target; S.iso.orders.splice(S.iso.orders.indexOf(job.o), 1); }
     }
     // heating points, wash bays, repairs
     let heatUsed = 0; for (let i = HEAT0; i < HEAT1; i++) if (S.iso.slots[i] >= 0) heatUsed++; S.iso.heatUsed = heatUsed;
     S.iso.wash.forEach(w => {
-      if (w.iso && s >= w.until) { const x = w.iso; w.iso = null; x.cat = 'EC'; isoPlace(x, s, false) || (x.loc = 'Off-site depot'); }
+      if (w.iso && s >= w.until) { const x = w.iso; w.iso = null; x.cat = 'EC'; x.washed = s; isoPlace(x, s, false) || (x.loc = 'Off-site depot'); }
       if (!w.iso) { const x = S.isos.find(y => y.cat === 'ED' && y.slot >= 0); if (x) { isoUnslot(x); x.loc = w.id; w.iso = x; w.until = s + Math.round(U(r, 120, 180)); } }
     });
     S.isos.forEach(x => { if (x.cat === 'RP' && x.repairUntil != null && s >= x.repairUntil) { x.cat = 'EC'; x.repairUntil = null; } });
+    for (const x of S.isos) if (x.loc === 'Off-site depot' && slotTake(x.heat) >= 0) isoPlace(x, s, x.heat);
     // staging for departures and road moves
     const nextTrain = S.trains.filter(x => x.service !== 'ISO' && (x.state === 'Expected' || x.state === 'Shunting' || x.state === 'Inspection')).sort((a, b) => a.eta - b.eta)[0];
     const nextFeeder = S.vessels.filter(v => v.cls === 'FDR' && (v.state === 'Expected' || v.state === 'At anchorage' || v.state === 'Berthing' || v.state === 'Pre-operations')).sort((a, b) => a.eta - b.eta)[0];
@@ -1281,7 +1377,7 @@ export function createSuperhub(api) {
       else if (x.mode === 'road' && !x.pickup && x.due - s < 720) { x.pickup = true; truckJob(s + Math.round(U(r, 30, Math.max(60, x.due - s))), 'ISO', { pick: x.id }); }
     }
     // supplier empties going back by road
-    S.isos.forEach(x => { if (x.cat === 'ER' && x.ret === 'road' && !x.pickup && x.slot >= 0) { x.pickup = true; truckJob(s + Math.round(U(r, 120, 1440)), 'ISO', { pick: x.id }); } });
+    S.isos.forEach(x => { if (x.cat === 'ER' && x.ret === 'road' && !x.pickup && x.slot >= 0) { x.pickup = true; truckJob(s + Math.round(U(r, 60, Math.max(60, Math.min(1440, x.freeUntil - s - 90)))), 'ISO', { pick: x.id }); } });
     // C6: clean empties from the depot by road, suspended when the yard is nearly full
     const occ = S.isos.reduce((a, x) => a + (x.slot >= 0 ? 1 : 0), 0) / 250, ec = S.isos.reduce((a, x) => a + (x.cat === 'EC' && x.slot >= 0 ? 1 : 0), 0);
     if (occ < .86 && ec < 60 && r() < (60 - ec) / 12 * 5 / 60) truckJob(s + Math.round(U(r, 30, 180)), 'ISO', { drop: true });
@@ -1325,25 +1421,99 @@ export function createSuperhub(api) {
       const smp = SMP_RUN[i]; if (s < smp.due) continue;
       SMP_RUN.splice(i, 1);
       const rr = RS('res|' + smp.id);
-      const pFail = smp.type === 'Release' || smp.type === 'Grease' ? (smp.retest ? 0 : .03) : smp.type === 'In-process' ? .08 : smp.type === 'Receipt' ? .008 : 0;
+      const pFail = smp.type === 'Release' || smp.type === 'Grease' ? .03 : smp.type === 'In-process' ? .08 : smp.type === 'Receipt' ? .008 : 0;
       smp.fail = rr() < pFail; smp.tests = labTests(smp, rr); smp.failAt = smp.fail ? smp.tests.findIndex(x => x.status === 'Failed') : -1;
       if (smp.fail && smp.failAt < 0 && smp.tests.length) { smp.failAt = Math.floor(rr() * smp.tests.length); smp.tests = labTests(smp, RS('res2|' + smp.id)); }
       smp.status = smp.fail ? 'Failed' : 'Passed'; smp.done = s;
       const tat = s - smp.at; S.today.tatSum += tat; S.today.tatN++; S.today.tats.push(tat); if (tat > (smp.type === 'Release' && GRADE[smp.code] && GRADE[smp.code].P.fam === 'TB' ? 540 : 300)) S.today.late++;
-      if (smp.type === 'Release' || smp.type === 'Grease') { S.today.rftN++; if (!smp.fail) S.today.rftPass++; }
+      countFirstRelease(S.today, smp);
       labDone(smp, s, rr);
     }
     while (SMP_RUN.length < cap && SMP_WAIT.length) { const smp = SMP_WAIT.shift(); smp.start = s; smp.due = s + Math.max(10, smp.tat - (s - smp.at) * .2); smp.status = 'In test'; SMP_RUN.push(smp); }
     // keep queued and in-test samples plus the most recent 220 completed ones
     let n = 0; for (let i = 0; i < S.samples.length; i++) { const x = S.samples[i]; if (x.status === 'Passed' || x.status === 'Failed' || x.status === 'Retained') { n++; if (n > 220) { S.samples.splice(i, 1); i--; } } }
   }
+  // A timer schedules another test. A release requires a separate passing result.
+  function retryQC(smp, s, until, remedy, valid, prepare) {
+    const asset = smp.src, prop = smp.tests[smp.failAt]?.prop || 'Test';
+    const file = smp.caseId && S.qaCases.find(c => c.id === smp.caseId);
+    const issue = file || { id: smp.id, asset, code: smp.code, opened: s, history: [],
+      alert: alarm(s, 'attention', 'Quality', asset, asset + ' held · ' + prop + ' outside specification', remedy, 'Quality officer · MLB') };
+    if (!file) S.qaCases.unshift(issue);
+    issue.history.push({ id: smp.id, at: s, outcome: 'Failed', prop, remedy });
+    issue.next = until; issue.state = 'On hold'; smp.caseId = issue.id;
+    later(until, at => {
+      if (!valid()) return;
+      prepare?.();
+      const next = labSubmit(at, smp.type, smp.code, smp.batch, asset, 'Quality officer', smp.cb);
+      next.retest = true; next.previous = smp.id; next.caseId = issue.id;
+      issue.state = 'Retest submitted'; issue.next = null; issue.sample = next.id;
+      log(at, 'info', 'Quality', asset, remedy + ' · ' + next.id + ' submitted against ' + smp.id);
+    });
+  }
+  function recordRelease(smp, s) {
+    const issue = smp.caseId && S.qaCases.find(c => c.id === smp.caseId);
+    if (!issue) return;
+    const inProcess = smp.type === 'In-process';
+    const remedy = inProcess ? 'Cleared to finish blending' : 'Released by simulated QA';
+    issue.history.push({ id: smp.id, at: s, outcome: 'Passed', remedy });
+    issue.state = inProcess ? 'Cleared' : 'Released'; issue.closed = s;
+    clear(issue.alert, s, 'Quality officer', smp.id + ' passed · ' + remedy);
+  }
   function labDone(smp, s, r) {
     const cb = smp.cb; if (!cb) return;
-    if (cb.kind === 'releaseTank') { const k = TK[cb.tank]; if (k && k.state === 'QC hold') { if (smp.fail) { k.state = 'QC hold'; k.q = 'On hold'; later(s + Math.round(U(r, 120, 360)), at => { k.state = 'Released'; k.q = 'Released'; k.since = at; log(at, 'info', 'Quality', k.id, `${k.id} released after re-sampling`); }); log(s, 'attention', 'Quality', k.id, `${smp.id} · ${smp.tests[smp.failAt].prop} outside specification for ${k.id} receipt — tank on hold, re-sampling`); } else { k.state = 'Released'; k.q = 'Released'; k.since = s; } } }
-    else if (cb.kind === 'isoOK') { const x = S.isos.find(y => y.id === cb.iso); if (x) { if (smp.fail) { x.cat = 'RP'; x.qcFail = true; x.repairUntil = s + 2880; log(s, 'attention', 'ISO', x.id, `${x.id} rejected on receipt — ${smp.tests[smp.failAt].prop} outside the supplier certificate; returned to supplier`); } else x.qcOK = true; } }
-    else if (cb.kind === 'inproc') { const b = S.batches.find(x => x.id === cb.batch); if (b) { b.ipc = smp.fail ? 'trim' : 'ok'; b.ipSample = smp.id; } }
+    if (cb.kind === 'releaseTank') {
+      const k = TK[cb.tank];
+      if (!k || k.state !== 'QC hold' || k.batch !== smp.batch) return;
+      if (smp.fail) {
+        k.q = 'On hold';
+        retryQC(smp, s, s + Math.round(U(r, 120, 360)), 'Investigate receipt and resample',
+          () => k.batch === smp.batch && k.q === 'On hold');
+      } else {
+        k.q = k.state = 'Released'; k.releaseSample = smp.id; k.since = s; recordRelease(smp, s);
+      }
+    } else if (cb.kind === 'isoOK') {
+      const x = S.isos.find(y => y.id === cb.iso);
+      if (!x) return;
+      if (!smp.fail) { x.qcOK = true; x.sample = smp.id; return; }
+      x.qcFail = true;
+      pendIso[x.code] = Math.max(0, (pendIso[x.code] || 0) - x.t);
+      log(s, 'attention', 'ISO', x.id, smp.id + ' failed · returned full to supplier');
+      isoGone(x, s);
+    } else if (cb.kind === 'roadReceipt') {
+      const x = S.trucks.find(y => y.id === cb.truck);
+      if (!x) return;
+      x.receipt = smp.id; x.qcOK = !smp.fail;
+      if (smp.fail) {
+        x.note = 'Rejected by QA · ' + smp.id;
+        if (x.iso) pendIso[x.code] = Math.max(0, (pendIso[x.code] || 0) - x.payload);
+        log(s, 'attention', 'Quality', x.id, x.note); exitTruck(x, s, r);
+      }
+    }
+    else if (cb.kind === 'inproc') {
+      const b = S.batches.find(x => x.id === cb.batch);
+      if (!b || b.step !== 'In-process QC') return;
+      b.ipSample = smp.id;
+      if (smp.fail) {
+        b.trim = true; b.ipc = null;
+        retryQC(smp, s, s + Math.round(U(r, 40, 60)), 'Adjust blend and retest',
+          () => b.state === 'In progress' && b.step === 'In-process QC');
+      } else { b.ipc = 'ok'; recordRelease(smp, s); }
+    }
     else if (cb.kind === 'releaseBatch') releaseBatch(cb, smp, s, r);
-    else if (cb.kind === 'hopper') { const hp = S.grease.hoppers.find(x => x.id === cb.hopper); const b = S.batches.find(x => x.id === cb.batch); if (hp && hp.batch === cb.batch) { if (smp.fail) { hp.q = 'On hold'; log(s, 'attention', 'Grease', hp.id, `${smp.id} · ${smp.tests[smp.failAt].prop} outside specification — ${hp.id} on hold for re-work`); later(s + Math.round(U(r, 120, 240)), at => { if (hp.batch === cb.batch) { hp.q = 'Released'; hp.relAt = at; if (b) b.state = 'Released'; } }); if (b) b.state = 'On hold'; } else { hp.q = 'Released'; hp.relAt = s; if (b) { b.state = 'Released'; b.rel = s; } } } }
+    else if (cb.kind === 'hopper') {
+      const hp = S.grease.hoppers.find(x => x.id === cb.hopper), b = S.batches.find(x => x.id === cb.batch);
+      if (!hp || hp.batch !== cb.batch) return;
+      if (smp.fail) {
+        hp.q = 'On hold';
+        if (b) { b.state = 'On hold'; b.refail = true; }
+        retryQC(smp, s, s + Math.round(U(r, 120, 240)), 'Grease rework and resample',
+          () => hp.batch === cb.batch && hp.q === 'On hold');
+      } else {
+        hp.q = 'Released'; hp.relAt = s; hp.releaseSample = smp.id; recordRelease(smp, s);
+        if (b) { b.state = 'Released'; b.rel = s; b.rft = !b.refail; }
+      }
+    }
   }
 
   // ── blending: 3 in-line blenders, 10 automated batch blenders, 10 simple batch blenders ──
@@ -1411,6 +1581,7 @@ export function createSuperhub(api) {
     const comps = G.recipe.map(([c, pct]) => ({ c, pct, need: t * pct / 100, drawn: 0 }));
     const bt = { id, code: G.code, gi, product: G.P.name, grade: G.grade, fam: G.P.fam, blender: b.id, type: b.type, t, done: 0, charged: 0, dst: k.id, comps, start: s, eta: null, end: null, rel: null,
       state: 'In progress', step: null, steps: batchSteps(b, G, t, r, flushMin(b, G)), si: 0, stepAt: s, trim: false, ipc: null, sample: null, low: !G.runner };
+    bt.sources = []; batchOrigins.set(id, bt.sources);
     let tot = 0; bt.steps.forEach(([, m]) => { tot += m; }); bt.eta = s + tot;
     if (k.fill) { k.fill.pend += t / (G.dens / 1000); k.fill.lastBatch = s; k.fill.batches.push(id); k.batch = id; k.duty = b.id; }
     else { k.inBatch = id; if (k.free) { k.free = false; k.code = G.code; k.d = G.dens / 1000; k.dens15 = G.dens; } k.state = 'Blending'; k.q = 'Awaiting test results'; k.batch = id; k.since = s; k.duty = b.id; }
@@ -1428,7 +1599,10 @@ export function createSuperhub(api) {
   }
   function cancelBatch(b, bt, s, why) {
     const k = TK[bt.dst]; wipT[bt.gi] = Math.max(0, wipT[bt.gi] - bt.t);
-    if (k && k.fill) { k.fill.pend = Math.max(0, k.fill.pend - Math.max(0, bt.t - bt.done) / k.d); k.fill.batches = k.fill.batches.filter(x => x !== bt.id); }
+    if (k && k.fill) {
+      k.fill.pend = Math.max(0, k.fill.pend - Math.max(0, bt.t - bt.done) / k.d);
+      if (bt.done <= 0) k.fill.batches = k.fill.batches.filter(x => x !== bt.id);
+    }
     else if (k) { k.inBatch = null; if (k.v0 - k.heel < .5 && !k.dedicated) { k.state = 'Free'; k.free = true; } else { k.state = 'Released'; k.q = 'Released'; } k.duty = null; }
     bt.state = 'Cancelled'; bt.end = s; bt.step = 'Cancelled · ' + why; b.batch = null; b.state = 'Idle'; b.step = 'Idle'; b.stepUntil = null; b.waitSince = null;
     if (b.alarm) { clear(b.alarm, s, 'Blend supervisor', `${bt.id} cancelled — ${why}.`); b.alarm = null; }
@@ -1446,6 +1620,9 @@ export function createSuperhub(api) {
   function releaseBatch(cb, smp, s, r) {
     const bt = S.batches.find(x => x.id === cb.batch), k = TK[cb.tank]; if (!k) return;
     if (!smp.fail) {
+      recordRelease(smp, s);
+      k.releaseSample = smp.id;
+      k.lineage = [...new Set([...(k.lineage || []), ...(cb.fill || [smp.batch])])];
       k.state = 'Released'; k.q = 'Released'; k.since = s; if (bt) { bt.state = 'Released'; bt.rel = s; bt.rft = !bt.refail; }
       if (cb.fill) S.batches.forEach(x => { if (cb.fill.includes(x.id) && x.state !== 'Released') { x.state = 'Released'; x.rel = s; x.rft = !x.refail; } });
       if (bt && bt.low) { // campaign: the batch is filled out by format; slivers under 4 kL join the largest format
@@ -1455,12 +1632,12 @@ export function createSuperhub(api) {
       }
       return;
     }
-    const prop = smp.tests[smp.failAt] ? smp.tests[smp.failAt].prop : 'Test';
     const adj = r() < .8, until = s + Math.round(adj ? U(r, 180, 360) : U(r, 360, 720));
     k.state = adj ? 'Adjusting' : 'On hold'; k.q = 'On hold'; k.since = s; if (bt) { bt.state = adj ? 'Adjusting' : 'On hold'; bt.refail = true; }
     if (cb.fill) S.batches.forEach(x => { if (cb.fill.includes(x.id)) { x.state = adj ? 'Adjusting' : 'On hold'; x.refail = true; } });
-    const e = alarm(s, 'attention', 'Blending', k.id, `${bt ? bt.id : k.id} failed release — ${prop} outside specification`, adj ? `${k.id} recirculating with trim, re-test due ${tm(until, 'WIB')}` : `${k.id} on hold for re-blend correction`, 'Quality officer · MLB');
-    later(until, at => { if (k.state !== 'Adjusting' && k.state !== 'On hold') return; k.state = 'QC hold'; k.q = 'Awaiting test results'; clear(e, at, 'Quality officer', adj ? 'Trim added; re-test submitted.' : 'Correction blended in; re-test submitted.'); const sm = labSubmit(at, 'Release', k.code, bt ? bt.id : k.batch, k.id, 'Quality officer', { kind: 'releaseBatch', batch: bt ? bt.id : null, tank: k.id, fill: cb.fill }); sm.retest = true; if (bt) bt.state = 'QC hold'; });
+    retryQC(smp, s, until, adj ? 'Trim and resample' : 'Reblend and resample',
+      () => k.state === 'Adjusting' || k.state === 'On hold',
+      () => { k.state = 'QC hold'; k.q = 'Awaiting test results'; if (bt) bt.state = 'QC hold'; });
   }
   function blendNeeds() {
     const out = [];
@@ -1484,16 +1661,16 @@ export function createSuperhub(api) {
         const k = TK[bt.dst], d = GRADE[bt.code].dens / 1000, want = Math.min(b.size * d * 5 / 60, bt.t - bt.done, Math.max(0, ullage(k)) * d);
         let f = 1; for (const c of bt.comps) { const a = compAvailT(c.c); if (a < want * c.pct / 100) f = Math.min(f, a / (want * c.pct / 100)); }
         const q = want * Math.max(0, f);
-        if (q > .01) { fillFlow(k, s); bt.comps.forEach(c => { c.drawn += drawComp(c.c, q * c.pct / 100, b.id); }); k.pIn += q / d; bt.done += q; bt.charged += q; b.state = 'Running'; if (k.fill) k.fill.pend = Math.max(0, k.fill.pend - q / d); }
+        if (q > .01) { fillFlow(k, s); bt.comps.forEach(c => { c.drawn += drawComp(c.c, q * c.pct / 100, b.id, bt.sources); }); k.pIn += q / d; bt.done += q; bt.charged += q; b.state = 'Running'; if (k.fill) k.fill.pend = Math.max(0, k.fill.pend - q / d); }
         else { b.state = 'Waiting raw material'; b.waitSince = b.waitSince ?? s; }
-        if (q < .01 && bt.done < 1 && s - (b.waitSince ?? s) > 120) { cancelBatch(b, bt, s, 'no raw material'); continue; }
+        if (q < .01 && bt.done <= 0 && s - (b.waitSince ?? s) > 120) { cancelBatch(b, bt, s, 'no raw material'); continue; }
         if (bt.done >= bt.t - .05 || (q < .01 && s - (b.waitSince ?? s) > 120)) { wipT[bt.gi] -= bt.t - bt.done; bt.t = bt.done; b.waitSince = null; nextStep(b, bt, s, r); }
         continue;
       }
       if (step === 'Charging base oils' || step === 'Charging' || step === 'Dosing additives') {
         const add = step === 'Dosing additives', slotsLeft = Math.max(1, Math.ceil((b.stepUntil - s) / 5));
         let short = false;
-        bt.comps.forEach(c => { const isAdd = !(COMP[c.c] && COMP[c.c].kind === 'base'); if (isAdd !== add) return; const want = (c.need - c.drawn) / slotsLeft; if (want <= 0) return; const got = drawComp(c.c, want, b.id); c.drawn += got; bt.charged += got; if (got < want * .999) short = true; });
+        bt.comps.forEach(c => { const isAdd = !(COMP[c.c] && COMP[c.c].kind === 'base'); if (isAdd !== add) return; const want = (c.need - c.drawn) / slotsLeft; if (want <= 0) return; const got = drawComp(c.c, want, b.id, bt.sources); c.drawn += got; bt.charged += got; if (got < want * .999) short = true; });
         if (short) { b.state = 'Waiting raw material'; b.waitSince = b.waitSince ?? s; b.stepUntil = Math.max(b.stepUntil, s + 5); if (!b.alarm && s - b.waitSince >= 60) b.alarm = alarm(s, 'attention', 'Blending', b.id, `${b.id} waiting raw material for ${bt.id} more than 60 min`, `${GRADE[bt.code].label}`, 'Blend supervisor'); continue; }
         b.state = 'Running'; if (b.alarm) { clear(b.alarm, s, 'Blend supervisor', 'Raw material available; charging resumed.'); b.alarm = null; } b.waitSince = null;
       }
@@ -1502,7 +1679,10 @@ export function createSuperhub(api) {
         const want = Math.max(0, (bt.charged - bt.done) / slotsLeft), q = Math.min(want, Math.max(0, ullage(k)) * d);
         if (q > 0) fillFlow(k, s); k.pIn += q / d; bt.done += q; if (k.fill) k.fill.pend = Math.max(0, k.fill.pend - q / d);
       }
-      if (step === 'In-process QC') { if (!bt.ipc) { b.stepUntil = Math.max(b.stepUntil, s + 5); continue; } if (bt.ipc === 'trim' && !bt.trim) { bt.trim = true; bt.steps.splice(bt.si + 1, 0, ['Trim adjustment', Math.round(U(r, 40, 60))], ['Re-test', 30]); log(s, 'info', 'Blending', b.id, `${bt.id} in-process result off target — trim adjustment`); } }
+      if (step === 'In-process QC' && bt.ipc !== 'ok') {
+        b.stepUntil = Math.max(b.stepUntil, s + 5);
+        continue;
+      }
       if (s >= b.stepUntil) { if (step === 'Transfer to tank' && bt.done < bt.charged - .05) { b.stepUntil = s + 5; continue; } nextStep(b, bt, s, r); }
     }
     // planned maintenance: each blender 12 h every 6 weeks, from 08:00
@@ -1538,7 +1718,7 @@ export function createSuperhub(api) {
   function swingTanks(s, r) {
     for (const k of FPT) {
       if (k.dedicated) continue;
-      if (k.state === 'Cleaning') { if (s >= k.cleanUntil) { k.state = 'Free'; k.status = 'Free'; k.free = true; k.batch = null; k.since = s; } continue; }
+      if (k.state === 'Cleaning') { if (s >= k.cleanUntil) { k.state = 'Free'; k.status = 'Free'; k.free = true; k.batch = null; k.lineage = null; k.releaseSample = null; k.since = s; } continue; }
       if (k.state === 'Released' && !k.free && !k.inBatch && k.v0 - k.heel < .5 && k.pOut === 0) {
         const rest = Math.max(0, k.v0 - k.pOut); if (rest > 0) { k.pOut += rest; const sl = AUXT.filter(x => x.code === 'SLOP' || x.code === 'REWORK').sort((a, b) => ullage(b) - ullage(a))[0]; sl.pIn += Math.min(rest, Math.max(0, ullage(sl))); S.today.slopT += rest * k.d; }
         k.state = 'Cleaning'; k.q = 'Released'; k.cleanUntil = s + Math.round(U(r, 75, 150)); k.since = s; k.duty = null;
@@ -1568,7 +1748,7 @@ export function createSuperhub(api) {
   }
   function grease(s) {
     const r = RS('grs|' + s), units = S.grease.units, hops = S.grease.hoppers;
-    hops.forEach(h => { if (h.code && h.t < .05 && (h.q === 'Released' || h.q === 'Empty')) { h.code = null; h.batch = null; h.q = 'Empty'; h.t = 0; } });
+    hops.forEach(h => { if (h.code && h.t < .05 && (h.q === 'Released' || h.q === 'Empty')) { h.code = null; h.batch = null; h.lineage = null; h.releaseSample = null; h.q = 'Empty'; h.t = 0; } });
     const freeHopper = G => hops.find(h => h.code === G.code && h.q === 'Released' && h.t < 2) || hops.find(h => !h.code || (h.t < .05 && !h.batch));
     for (const u of units) {
       if (u.fault) { if (s >= u.fault.until) { clear(u.fault.alarm, s, 'Maintenance', `${u.id} back in service.`); u.fault = null; } else continue; }
@@ -1589,17 +1769,34 @@ export function createSuperhub(api) {
           let hp = freeHopper(G);
           if (!hp && u.state === 'Waiting hopper' && s - (u.waitSince ?? s) >= 30) { // clear a remnant: fill it out into drums or pails
             const rem = hops.filter(h => h.code && h.q === 'Released' && h.t < 2).sort((a, b) => a.t - b.t)[0];
-            if (rem) { const ks = (skuOf[GI[rem.code]] || []).sort((a, b) => b.size - a.size), k = ks[0]; if (k) { whAdd(k, Math.floor(rem.t * 1000 / k.size)); S.today.pkgT += rem.t; S.today.out += rem.t; } log(s, 'info', 'Grease', rem.id, `${rem.id} remnant ${fmt(rem.t, 1)} t ${(GRADE[rem.code] || {}).short || rem.code} filled out into ${k ? k.label.toLowerCase() + 's' : 'drums'} to free the hopper`); rem.code = null; rem.batch = null; rem.q = 'Empty'; rem.t = 0; hp = rem; }
+            if (rem) {
+              const k = [...(skuOf[GI[rem.code]] || [])].sort((a, b) => b.size - a.size)
+                .find(k => rem.t >= k.unitT && packLimit(MS, USE[k.pk], k.perPal, 1, palletRoom(k.zone)).units);
+              if (k) {
+                const n = packLimit(MS, USE[k.pk], k.perPal, rem.t / k.unitT, palletRoom(k.zone)).units;
+                const sources = []; releasedSource(sources, rem);
+                stockLot(k, n, 'REPACK-' + rem.batch + '-' + s, sources);
+                consumePacks(k, n, n); rem.t -= n * k.unitT;
+                S.today.pkgT += n * k.unitT; S.today.out += n * k.unitT; S.today.units += n;
+                S.today.palIn += n / k.perPal;
+                log(s, 'info', 'Grease', rem.id, rem.id + ' packed ' + n + ' × ' + k.label + ' from ' + rem.batch);
+              }
+              if (rem.t < .05) {
+                S.today.slopT += Math.max(0, rem.t);
+                rem.code = rem.batch = rem.lineage = rem.releaseSample = null;
+                rem.q = 'Empty'; rem.t = 0; hp = rem;
+              }
+            }
           }
           if (!hp || S.grease.aux.filter(x => x.kind === 'Homogeniser' && !x.fault).length === 0) { if (u.state !== 'Waiting hopper') u.waitSince = s; u.state = 'Waiting hopper'; u.stepUntil = s + 5; continue; }
-          u.waitSince = null; hp.code = G.code; hp.batch = bt.id; hp.q = 'Awaiting test results'; hp.since = s; bt.hopper = hp.id; hp.t += bt.t; S.today.greaseT += bt.t; }
+          u.waitSince = null; hp.lineage = [...(hp.lineage || (hp.batch ? [hp.batch] : [])), bt.id]; hp.code = G.code; hp.batch = bt.id; hp.q = 'Awaiting test results'; hp.since = s; bt.hopper = hp.id; hp.t += bt.t; S.today.greaseT += bt.t; }
         bt.state = 'QC hold'; bt.end = s; wipT[bt.gi] = Math.max(0, wipT[bt.gi] - bt.t);
         labSubmit(s, 'Grease', bt.code, bt.id, bt.hopper, u.id, { kind: 'hopper', hopper: bt.hopper, batch: bt.id });
         u.batch = null; u.state = 'Idle'; u.step = 'Idle'; u.stepUntil = null; u.since = s; continue;
       }
       u.si++; if (u.si >= u.steps.length) { u.batch = null; u.state = 'Idle'; u.step = 'Idle'; continue; }
       u.step = u.steps[u.si][0]; u.stepUntil = s + u.steps[u.si][1]; u.state = 'Running';
-      if (u.step === 'Additives') drawComp('DI-GRS', bt.t * .03, u.id);
+      if (u.step === 'Additives') drawComp('DI-GRS', bt.t * .03, u.id, bt.sources);
     }
     // homogeniser and deaerator status follow the finishing kettles
     const milling = units.filter(x => x.batch && x.step === 'Milling & deaeration to hopper').length;
@@ -1614,9 +1811,11 @@ export function createSuperhub(api) {
       const G = it[0], gi = GI[G.code], t = u.size * U(r, .9, 1);
       const base = G.recipe.filter(([c]) => COMP[c] && COMP[c].kind === 'base');
       if (base.some(([c, p]) => compAvailT(c) < t * p / 100)) continue;
-      G.recipe.forEach(([c, p]) => { if (c !== 'DI-GRS') drawComp(c, t * p / 100, u.id); });
+      const sources = [];
+      G.recipe.forEach(([c, p]) => { if (c !== 'DI-GRS') drawComp(c, t * p / 100, u.id, sources); });
       const id = `BLD-MLB-${yymm(s)}-${String(++nBatch).padStart(4, '0')}`;
       const bt = { id, code: G.code, gi, product: G.P.name, grade: G.grade, fam: 'GR', blender: u.id, type: u.kind === 'Contactor' ? 'Grease · contactor' : 'Grease · open kettle', t: Math.round(t * 10) / 10, done: Math.round(t * 10) / 10, start: s, state: 'In progress', grease: true, comps: G.recipe.map(([c, pct]) => ({ c, pct })) };
+      bt.sources = sources; batchOrigins.set(id, sources);
       u.batch = bt; u.steps = greaseSteps(G, u.kind, r); u.si = 0; u.step = u.steps[0][0]; u.stepUntil = s + u.steps[0][1]; u.state = 'Running'; u.since = s;
       let tot = 0; u.steps.forEach(([, m]) => { tot += m; }); bt.eta = s + tot + (u.kind === 'Contactor' ? 460 : 0); bt.step = u.step;
       wipT[gi] += bt.t; S.batches.unshift(bt); S.today.batches++;
@@ -1636,6 +1835,12 @@ export function createSuperhub(api) {
     pallets: ['Pallets', 'pcs', 15000, 500], film: ['Stretch film', 'rolls', 2400, 600],
   };
   const USE = { B1: { bottles: 1, caps: 1, labels: 1, cartons: 1 / 12 }, B4: { cans: 1, caps: 1, labels: 1, cartons: .25 }, B5: { cans: 1, caps: 1, labels: 1, cartons: .25 }, P18: { pails: 1, caps: 1, labels: 1 }, P20: { pails: 1, caps: 1, labels: 1 }, D209: { drums: 1, caps: 2, labels: 1 }, IBC: { ibcs: 1, labels: 2 }, G04: { gpacks: 1, labels: 1, cartons: 1 / 24 }, G05: { gpacks: 1, labels: 1, cartons: 1 / 24 }, G5: { gpacks: 1, labels: 1 }, G16: { gdrums: 1, labels: 1 }, G180: { gdrums: 1, labels: 1 } };
+  function consumePacks(k, gross, good) {
+    const use = USE[k.pk];
+    for (const m in use) MS[m].stock = Math.max(0, MS[m].stock - use[m] * gross);
+    MS.pallets.stock = Math.max(0, MS.pallets.stock - good / k.perPal);
+    MS.film.stock = Math.max(0, MS.film.stock - good / k.perPal / 25);
+  }
   const matUse = {}; Object.keys(MAT).forEach(m => { matUse[m] = 0; });
   SKUS.forEach(k => { const u = USE[k.pk] || {}; Object.entries(u).forEach(([m, x]) => { matUse[m] += k.dU * x; }); matUse.pallets += k.dPal; matUse.film += k.dPal / 25; });
   matUse.resin = matUse.bottles * .045 / 1000 + matUse.cans * .18 / 1000;
@@ -1700,7 +1905,8 @@ export function createSuperhub(api) {
     for (const c of campaigns) {
       const left = c.left[l.fmt] || 0; const gi = GI[c.code];
       const ks = l.skus.filter(i => SKUS[i].gi === gi); if (!ks.length) continue;
-      const k = SKUS[ks[Math.floor(r() * ks.length)]], per = perUnit(k);
+      ks.sort((a, b) => dueAt[a] - dueAt[b] || whU[a] / SKUS[a].dU - whU[b] / SKUS[b].dU);
+      const k = SKUS[ks[0]], per = perUnit(k);
       if (left < Math.min(per * l.rate * l.oee, 4)) continue;
       const units = Math.max(1, Math.min(Math.floor(left / per), Math.ceil(l.rate * l.oee * 9)));
       c.left[l.fmt] = Math.max(0, left - units * per);
@@ -1709,25 +1915,26 @@ export function createSuperhub(api) {
     // 2. lowest relative cover with released, unreserved product; the current family and class are preferred (campaign rule)
     let best = null, bs = 1e9, minCov = 1e9, minBatch = 1e9;
     for (const i of l.skus) {
-      const k = SKUS[i], G = k.G, tgt = WH_TGT[k.zone], cov = whU[i] / (k.dU * tgt);
+      const k = SKUS[i], G = k.G, tgt = WH_TGT[k.zone], cov = Math.max(0, whU[i] - demandU[i]) / (k.dU * tgt);
       if (G.runner) { if (cov < minCov) minCov = cov; }                                                      // a runner out of stock is a shortage
       else if ((wipT[k.gi] > 0 || relFor(G) > 0 || (G.P.fam === 'GR' && S.grease.hoppers.some(h => h.code === G.code))) && cov < minBatch) minBatch = cov; // a batch in process
       const avl = relFor(G) - resK[k.gi], hour = l.rate * l.oee * perUnit(k);
       if (avl < hour * 3 && !(cov < .3 && avl > hour)) continue; // a run is planned for at least 3 h of released product
       let sc = cov; // the planner groups runs: same pack, then same grade, then same family and class
       if (l.last) { const LG = GRADE[l.last.code]; if (l.last.pk === k.pk) sc *= .8; if (LG.code === G.code) sc *= .8; else if (LG.P.fam === G.P.fam && LG.P.seg === G.P.seg) sc *= .9; }
+      if (Number.isFinite(dueAt[i]) && demandU[i] > whU[i]) sc = -1 - clamp((s + 720 - dueAt[i]) / 720, 0, 4);
       if (sc < bs) { bs = sc; best = k; }
     }
     l.minCov = minCov; l.minBatch = minBatch;
     if (!best || bs > 1.6) return null;
     const per = perUnit(best), avl = relFor(best.G) - resK[best.gi];
-    const hrs = U(r, 6, 12), want = clamp(best.dU * WH_TGT[best.zone] * 1.35 - whU[best.i], l.rate * l.oee * 5, l.rate * l.oee * hrs);
+    const hrs = U(r, 6, 12), want = clamp(best.dU * WH_TGT[best.zone] * 1.35 + demandU[best.i] - whU[best.i], l.rate * l.oee * 5, l.rate * l.oee * hrs);
     const units = Math.max(1, Math.floor(Math.min(want, avl * .95 / per)));
     resK[best.gi] += units * per;
     return { k: best, units };
   }
-  function drawGrease(code, t, who) {
-    let left = t; for (const h of S.grease.hoppers) { if (h.code !== code || h.q !== 'Released' || h.t <= 0) continue; const q = Math.min(left, h.t); h.t -= q; left -= q; if (left <= 1e-6) break; }
+  function drawGrease(code, t, who, sources) {
+    let left = t; for (const h of S.grease.hoppers) { if (h.code !== code || h.q !== 'Released' || h.t <= 0) continue; const q = Math.min(left, h.t); releasedSource(sources, h); h.t -= q; left -= q; if (left <= 1e-6) break; }
     return t - left;
   }
   function hourBucket(l, s) { const hn = Math.floor(s / 60), i = ((hn % 48) + 48) % 48; if (l.hbN !== hn) { if (l.hbI !== i) { for (let j = 0; j < 5; j++) l.hb[i * 5 + j] = 0; } l.hbN = hn; l.hbI = i; } return i * 5; }
@@ -1737,7 +1944,6 @@ export function createSuperhub(api) {
     const brk = g => g === 0 ? 0 : (g === 1 ? (cm >= 690 && cm < 720) || (cm >= 1050 && cm < 1065) || (cm >= 90 && cm < 105) : (cm >= 720 && cm < 750) || (cm >= 1080 && cm < 1095) || (cm >= 120 && cm < 135));
     const scDown = S.warehouse.cranes.filter(c => c.fault).length;
     const fill = { HBW: zonePal.HBW / WH_CAP.HBW, DRM: zonePal.DRM / WH_CAP.DRM };
-    const peakDock = S.bays.filter(b => b.cls === 'PKG' && b.state !== 'Free').length > 48;
     for (const l of S.lines) {
       const uF = r(), uR = r(), uQ = r(); // three draws per line per slot keep the stream aligned
       const hb = hourBucket(l, s);
@@ -1770,22 +1976,35 @@ export function createSuperhub(api) {
       if (uF < 5 / (45 * 60)) { const m = Math.round(25 + 95 * uR * uR); setLine(l, 'Fault', s, s + m); l.fault = m > 60 ? alarm(s, 'attention', 'Filling', l.id, `${l.id} breakdown — ${pick(r, ['filler valve', 'capper torque', 'labeller', 'conveyor', 'check-weigher', 'palletiser infeed'])}`, `${l.wo.label} stopped`, 'Line technician') : { since: s, status: 'Open', soft: true }; if (l.fault.soft) l.fault = null; continue; }
       if (uF > 1 - 1 / 90) { setLine(l, 'Jam', s, s + 5 + Math.round(uR * 10)); continue; }
       if (fill[l.zone] > .97 || (l.zone === 'HBW' && scDown >= 3)) { setLine(l, 'Blocked – warehouse', s); continue; }
-      const use = USE[k.pk] || {}; let shortM = null; for (const m in use) if (MS[m].stock < use[m] * 50) { shortM = m; break; }
-      if (shortM) { setLine(l, 'Starved – ' + MS[shortM].label.toLowerCase(), s); if (!l.starvedSince) l.starvedSince = s; if (!l.alarm && s - l.starvedSince >= 30) l.alarm = alarm(s, 'attention', 'Filling', l.id, `${l.id} starved of ${MS[shortM].label.toLowerCase()} more than 30 min`, 'Delivery called forward', 'Warehouse supervisor'); continue; }
       const vf = { H: .8, X: .6 }[G.P.visc] || 1, perf = .86 + uQ * .10;
-      let units = Math.min(l.wo.units - l.wo.done, l.rate * (PACK_RATE[k.pk] || 1) * 5 / 60 * perf * vf * (handover ? .7 : 1) * (peakDock && l.zone === 'HBW' ? 1 : 1));
-      const perU = k.unitT / (G.P.fam === 'GR' ? 1 : G.dens / 1000); // kL (or t of grease) per unit
-      const got = G.P.fam === 'GR' ? drawGrease(G.code, units * perU, l.id) : drawGrade(G.code, units * perU, l.id);
-      if (got < units * perU * .999) units = Math.floor(got / perU);
+      const plan = Math.min(l.wo.units - l.wo.done, l.rate * (PACK_RATE[k.pk] || 1) * 5 / 60 * perf * vf * (handover ? .7 : 1));
+      // Carry sub-unit machine time, never fractional finished goods or unsupplied packs.
+      const exact = Math.min(l.wo.units - l.wo.done, plan + (l.wo.carry || 0));
+      const planned = Math.floor(exact); l.wo.carry = exact - planned;
+      if (!planned) { setLine(l, 'Running', s); continue; }
+      const cap = packLimit(MS, USE[k.pk], k.perPal, planned, palletRoom(k.zone));
+      if (cap.constraint) {
+        S.today.materialLost += planned - cap.units;
+        if (!cap.units) {
+          const label = cap.constraint === 'storage' ? 'warehouse space' : MS[cap.constraint].label.toLowerCase();
+          setLine(l, 'Starved – ' + label, s); l.starvedSince ??= s;
+          if (!l.alarm && s - l.starvedSince >= 30) l.alarm = alarm(s, 'attention', 'Filling', l.id, l.id + ' waiting for ' + label, 'Check deliveries and stock', 'Warehouse supervisor');
+          continue;
+        }
+      }
+      const perU = perUnit(k), grease = G.P.fam === 'GR';
+      const ready = grease ? S.grease.hoppers.reduce((a, h) => a + (h.code === G.code && h.q === 'Released' ? h.t : 0), 0) : gradeAvailK(G.code);
+      const units = Math.min(cap.units, Math.floor(ready / perU + 1e-8));
+      if (units) (grease ? drawGrease : drawGrade)(G.code, units * perU, l.id, l.wo.sources);
       if (units < 1) { setLine(l, 'Starved – no released product', s); if (!l.starvedSince) l.starvedSince = s; if (s - l.starvedSince > 30) closeWO(l, s, 'Short-closed'); continue; }
       if (l.alarm) { clear(l.alarm, s, 'Line supervisor', `${l.id} running again.`); l.alarm = null; }
       l.starvedSince = null; setLine(l, 'Running', s);
       const rej = Math.round(units * (.004 + uR * .008)), good = units - rej;
       l.wo.done += units; l.wo.good += good; l.credit -= 5;
-      whAdd(k, good); const t = good * k.unitT;
+      stockLot(k, good, l.wo.id, l.wo.sources); const t = good * k.unitT;
+      S.today.rejected += rej; S.today.rejectedT += rej * k.unitT;
       S.today.pkgT += t; S.today.out += t; S.today.units += good; S.today.palIn += good / k.perPal; S.today.runMin += 5; l.unitsToday += good; l.tToday += t;
-      for (const m in use) MS[m].stock = Math.max(0, MS[m].stock - use[m] * units);
-      MS.pallets.stock = Math.max(0, MS.pallets.stock - good / k.perPal); MS.film.stock = Math.max(0, MS.film.stock - good / k.perPal / 25);
+      consumePacks(k, units, good);
       l.hb[hb + 1] += 5; l.hb[hb + 2] += l.rate * (PACK_RATE[k.pk] || 1) * vf * 5 / 60; l.hb[hb + 3] += units; l.hb[hb + 4] += good;
     }
     for (let i = campaigns.length - 1; i >= 0; i--) { const c = campaigns[i], k = TK[c.tank]; if (!k || k.code !== c.code || k.free || (Object.values(c.left).every(v => v < .3) && !S.lines.some(l => l.wo && l.wo.campaign === c))) campaigns.splice(i, 1); }
@@ -1793,7 +2012,7 @@ export function createSuperhub(api) {
   function setLine(l, st, s, until) { if (l.state !== st) { l.state = st; l.since = s; } l.until = until != null ? until : null; }
   function openWO(l, w, s) {
     const k = w.k, id = `WO-${yymm(s)}-${String(++nWo).padStart(4, '0')}`;
-    l.wo = { id, line: l.id, sku: k.i, code: k.G.code, label: k.G.label, pack: k.pk, packLabel: k.label, units: w.units, done: 0, good: 0, start: s, eta: s + Math.round(w.units / (l.rate * (PACK_RATE[k.pk] || 1) * .9) * 60), end: null, state: 'Running', campaign: w.campaign || null, camp: !!w.campaign };
+    l.wo = { id, sources: [], due: Number.isFinite(dueAt[k.i]) ? dueAt[k.i] : null, line: l.id, sku: k.i, code: k.G.code, label: k.G.label, pack: k.pk, packLabel: k.label, units: w.units, done: 0, good: 0, start: s, eta: s + Math.round(w.units / (l.rate * (PACK_RATE[k.pk] || 1) * .9) * 60), end: null, state: 'Running', campaign: w.campaign || null, camp: !!w.campaign };
     S.wos.unshift(l.wo); if (S.wos.length > 160) S.wos.length = 160; S.today.wos++;
   }
   function closeWO(l, s, how) {
@@ -1806,25 +2025,149 @@ export function createSuperhub(api) {
   // cross-dock: packaged lubricants from other lube plants, consolidated here and shipped on with the plant's own
   // pallets; kept apart from the plant's stock so they never stand in for production
   const XD_T = 3000, XD_PAY = 18.2, XD_PLANTS = ['Production Unit Jakarta', 'Production Unit Cilacap', 'Production Unit Gresik', 'Contract filler Cikarang', 'Contract filler Surabaya'];
-  const XD_SHARE = XD_T / (XD_T + PLAN - BULK_D), XD_HBW = SKUS.filter(k => k.zone === 'HBW').reduce((a, k) => a + k.dPal, 0) / dPalTot;
   S.xdock = { HBW: 0, DRM: 0, t: 0 };
-  function xdockIn(x) { const X = S.xdock, hb = x.pallets * XD_HBW; X.HBW += hb; X.DRM += x.pallets - hb; X.t += x.t; zonePal.HBW += hb; zonePal.DRM += x.pallets - hb; S.today.recXd += x.t; S.today.palIn += x.pallets; }
-  function takePallets(n, label) { // pick pallets by the dispatch mix; returns { t, pal }
-    let have = zonePal.HBW + zonePal.DRM; if (have < n * 3) return { t: 0, pal: 0 };
-    let t = 0, pal = 0;
-    const X = S.xdock, xp = X.HBW + X.DRM;
-    if (xp > .5) { const q = Math.min(n * XD_SHARE * 1.1, xp), per = X.t / xp, qh = q * X.HBW / xp; X.HBW -= qh; X.DRM -= q - qh; zonePal.HBW -= qh; zonePal.DRM -= q - qh; X.t = Math.max(0, X.t - q * per); t += q * per; pal += q; }
-    for (let pass = 0; pass < 2 && pal < n - .01; pass++) {
-      const want = n - pal;
-      for (const k of SKUS) {
-        const share = pass === 0 ? k.dPal / dPalTot : (whU[k.i] / k.perPal) / Math.max(1, zonePal.HBW + zonePal.DRM);
-        let q = Math.min(want * share, whU[k.i] / k.perPal); if (q <= 0) continue;
-        if (pal + q > n) q = n - pal;
-        const u = q * k.perPal; whU[k.i] -= u; whT[k.gi] = Math.max(0, whT[k.gi] - u * k.unitT); zonePal[k.zone] -= q; t += u * k.unitT; pal += q;
-        if (pal >= n - .01) break;
+  function xdockIn(x) {
+    const k = SKUS[x.sku];
+    inboundPal[k.zone] -= x.pallets;
+    stockLot(k, x.pallets * k.perPal, 'XD-' + x.id, [x.from], true);
+    S.today.recXd += x.t; S.today.palIn += x.pallets;
+  }
+
+  // Commit exact grade, format and lot quantities atomically. A short pick leaves every bin untouched.
+  const freeUnits = k => whU[k.i] + externalU[k.i];
+  function pickUnits(k, units) {
+    if (!(Number.isSafeInteger(units) && units > 0 && freeUnits(k) >= units)) return null;
+    const picks = [];
+    let left = units;
+    for (const external of [true, false]) {
+      const lots = (external ? externalLots : plantLots)[k.i];
+      while (left > 0 && lots.length) {
+        const lot = lots[0], n = Math.min(left, lot.units), t = n * k.unitT, pal = n / k.perPal;
+        picks.push({ id: lot.id, units: n, code: k.G.code, pack: k.pk, sources: [...lot.sources], external });
+        if (external) {
+          externalU[k.i] -= n; S.xdock[k.zone] -= pal; S.xdock.t -= t;
+        } else { whU[k.i] -= n; whT[k.gi] -= t; }
+        zonePal[k.zone] -= pal; S.today.palOut += pal;
+        left -= n; lot.units -= n;
+        if (!lot.units) lots.shift();
       }
     }
-    S.today.palOut += pal; return { t, pal };
+    if (left) throw new Error('Warehouse lot reconciliation failed for ' + k.G.code + ' ' + k.pk);
+    return picks;
+  }
+
+  // Consolidate rail and feeder replenishments in whole pallets. Protect customer commitments.
+  function takePallets(n) {
+    const lines = [], candidates = [];
+    for (const k of SKUS) {
+      const available = freeUnits(k) - demandU[k.i];
+      if (available >= k.perPal) candidates.push({ k, available, cover: available / k.dU });
+    }
+    // Prefer slow-moving excess rather than draining every grade on a rotation.
+    candidates.sort((a, b) => b.cover - a.cover || a.k.i - b.k.i);
+    let left = n;
+    for (const { k, available } of candidates) {
+      if (!left) break;
+      const pal = Math.min(left, Math.floor(available / k.perPal));
+      if (pal <= 0) continue;
+      lines.push({ k, pal }); left -= pal;
+    }
+    if (left) return { t: 0, pal: 0, lots: [] };
+    const lots = []; let t = 0;
+    for (const { k, pal } of lines) {
+      const units = pal * k.perPal;
+      lots.push(...pickUnits(k, units)); t += units * k.unitT;
+    }
+    return { t, pal: n, lots };
+  }
+
+  // Fictional standing contracts. Transit times and customer promises are scenario inputs.
+  const contracts = [
+    ['D01', 'Semarang distributor', 90, 270], ['D02', 'Solo distributor', 180, 375],
+    ['D03', 'Surabaya distributor', 390, 600], ['D04', 'Jakarta distributor', 540, 810],
+    ['D05', 'Yogyakarta distributor', 230, 430], ['D06', 'Cirebon distributor', 260, 460],
+  ];
+  function bookOrder(x, s, r) {
+    const [contract, customer, transit, window] = pick(r, contracts);
+    const appointment = s + pick(r, [180, 240, 300, 360]);
+    const k = x.cls === 'PKG' ? wpick(r, SKUS, k => k.dU * k.unitT) : null;
+    if (k) {
+      x.code = k.G.code;
+      x.pallets = Math.floor(x.payload / (k.unitT * k.perPal));
+    }
+    const units = k ? x.pallets * k.perPal : null;
+    const o = { id: 'SO-' + x.id.slice(4), contract, customer, transit, due: appointment + window, at: s, appointment,
+      truck: x.id, plate: x.plate, code: x.code, base: x.base, type: x.cls, sku: k?.i,
+      pack: k?.label || 'Bulk', units, qty: k ? units * k.unitT : x.payload,
+      state: 'Scheduled', picked: null, shipped: 0, lots: [], sources: [], attempts: 1 };
+    S.orders.unshift(o); return o;
+  }
+  function pendingDemand() {
+    demandU.fill(0); dueAt.fill(Infinity);
+    const pending = S.orders.filter(o => o.sku != null && o.picked == null && o.gate == null)
+      .sort((a, b) => a.due - b.due || a.at - b.at);
+    for (const o of pending) {
+      const k = SKUS[o.sku];
+      const ready = Math.max(0, freeUnits(k) - demandU[o.sku]);
+      o.allocated = Math.min(ready, o.units);
+      o.short = (o.units - o.allocated) * k.unitT;
+      demandU[o.sku] += o.units; dueAt[o.sku] = Math.min(dueAt[o.sku], o.due);
+    }
+  }
+  function startOrder(x, s, r) {
+    const o = x.order;
+    // Driver can be rebooked but a different product can never discharge this obligation.
+    const k = SKUS[o.sku];
+    const reservedT = k ? 0 : S.trucks.reduce((t, y) => t + (y.state === 'At bay' && y.cls === 'BLK' && y.code === x.code ? Math.max(0, y.payload - y.done) : 0), 0);
+    const available = k ? Math.min(o.allocated ?? 0, freeUnits(k)) * k.unitT :
+      (x.base ? expAvailT(x.code) : (gradeAvailK(x.code) - resK[GI[x.code]]) * densOf(x.code)) - reservedT;
+    if (o.code !== x.code || available + 1e-8 < o.qty) {
+      o.state = 'Awaiting stock'; o.short = Math.max(0, o.qty - Math.max(0, available));
+      x.note = 'Awaiting contracted grade · ' + o.id;
+      if (s - x.arr >= 120) {
+        o.state = 'Rebooked'; o.truck = null; o.plate = null; x.order = null;
+        o.appointment = s + 180;
+        truckJob(o.appointment, o.type, { retry: o, base: o.base });
+        log(s, 'attention', 'Gate', x.id, o.id + ' rebooked · no grade substitution');
+        exitTruck(x, s, r);
+      }
+      return false;
+    }
+    if (k) {
+      const lots = pickUnits(k, o.units); if (!lots) return false;
+      o.lots = lots; x.t = o.qty; x.palGot = o.units / k.perPal;
+      demandU[k.i] = Math.max(0, demandU[k.i] - o.units);
+    }
+    o.short = 0; o.picked = s; o.state = 'Loading'; x.note = null;
+    return true;
+  }
+  function shipOrder(x, s) {
+    if (x.cls === 'PKG' || x.cls === 'BLK' && x.code !== 'SLOP' || x.cls === 'ISO') S.today.road += x.t;
+    if (!x.order) return;
+    const o = x.order;
+    o.gate = s; o.shipped = x.t; o.inFull = x.t + 1e-6 >= o.qty;
+    o.state = x.t > 0 ? 'In transit' : 'Unfilled';
+    if (!x.t) return;
+    o.eta = s + Math.round(o.transit * U(RS('delivery|' + o.id), .85, 1.35));
+    later(o.eta, at => {
+      o.delivered = at; o.pod = 'POD-' + o.id.slice(3);
+      o.state = o.inFull ? 'Delivered' : 'Short delivery'; o.onTime = at <= o.due;
+    });
+  }
+  function orderStats(s) {
+    let due = 0, met = 0, open = 0, late = 0, risk = 0, short = 0, transit = 0;
+    for (const o of S.orders) {
+      if (o.due <= s && o.due > s - 1440) {
+        due++; if (o.onTime && o.inFull) met++;
+      }
+      if (o.delivered != null) { if (!o.inFull) short++; continue; }
+      open++;
+      if (o.state === 'In transit') transit++;
+      if (o.state === 'Unfilled') short++;
+      if (o.due < s) late++;
+      else if ((o.eta ?? (Math.max(s, o.appointment) + o.transit + 60)) > o.due) risk++;
+    }
+    return { due, met, otif: due ? met / due : null, open, late, risk, short, transit };
   }
   function warehouse(s, r) {
     const W = S.warehouse;
@@ -1860,7 +2203,7 @@ export function createSuperhub(api) {
         icy.dryEmpty--; need--;
         const mins = (big ? U(r, 110, 140) : drums ? U(r, 90, 110) : U(r, 60, 80)) + 10 + 15;
         const own = pick(r, BOX_OWNERS), id = iso6346(own, String(100000 + ((++nBox * 104729) % 890000)).padStart(6, '0'));
-        const x = { id, size: big ? '40HC' : '20DV', dest, bay: bay.id, pallets: Math.round(got.pal), t: got.t, start: s, until: s + Math.round(mins), cutoff, state: 'Stuffing', staged: null };
+        const x = { id, size: big ? '40HC' : '20DV', dest, lots: got.lots, bay: bay.id, pallets: Math.round(got.pal), t: got.t, start: s, until: s + Math.round(mins), cutoff, state: 'Stuffing', staged: null };
         bay.box = x; bay.state = 'Stuffing'; bay.since = s; bay.until = x.until; bay.pct = 0;
         S.boxes.unshift(x); if (S.boxes.length > 90) S.boxes.length = 90;
       }
@@ -1878,11 +2221,27 @@ export function createSuperhub(api) {
   function newTruck(s, cls, r, job) {
     const id = `TRK-${yymm(s)}-${String(++nTrk).padStart(4, '0')}`, rr = RS('tk|' + id);
     const x = { id, plate: plate(rr), carrier: pick(rr, CARRIERS), cls, job: job || null, state: 'Queue', arr: s, gin: null, bay: null, bayAt: null, until: null, gout: null, payload: 0, pallets: 0, t: 0, code: null, note: null, pct: 0 };
-    if (cls === 'PKG') { x.payload = wpick(rr, PAYLOAD, p => p[1])[0]; x.pallets = Math.max(4, Math.round(x.payload / .62)); }
-    if (cls === 'XDK') { x.pallets = Math.round(U(rr, 22, 30)); x.t = +(x.pallets * U(rr, .62, .78)).toFixed(1); x.payload = x.t; x.from = pick(rr, XD_PLANTS); }
+    if (cls === 'PKG') x.payload = wpick(rr, PAYLOAD, p => p[1])[0];
+    if (cls === 'XDK') {
+      const k = wpick(rr, SKUS, k => k.dPal);
+      x.sku = k.i; x.code = k.G.code; x.from = pick(rr, XD_PLANTS);
+      x.pallets = Math.min(Math.floor(24 / (k.unitT * k.perPal)), Math.round(U(rr, 22, 30)));
+      x.t = x.payload = x.pallets * k.perPal * k.unitT;
+    }
     if (cls === 'BLK') { if (job && job.slop) { x.payload = 18; x.code = 'SLOP'; } else if (job && job.base) { const c = wpick(rr, BO_CODES, y => BO_EXP[y]); x.code = c; x.base = true; x.payload = pick(rr, [16, 20, 24, 24]) * densOf(c); } else { const G = wpick(rr, BULKG, g => g.dBulk); x.code = G.code; x.payload = pick(rr, [8, 12, 16, 16, 20, 24]) * G.dens / 1000; } }
     if (cls === 'MAT') x.load = job && (job.mat || job.store) ? { mat: job.mat, qty: job.qty, store: job.store, t: job.t } : matToBring(rr);
     if (cls === 'UNL') { x.code = job ? job.code : pick(rr, SPEC); x.payload = job ? job.t : 18; x.iso = !!(job && job.iso); if (job && job.from) x.from = job.from; }
+    if (job?.retry) {
+      const o = x.order = job.retry; o.attempts++; o.state = 'Booked'; o.truck = id; o.plate = x.plate;
+      x.code = o.code; x.payload = o.qty; x.base = o.base;
+      if (o.sku != null) x.pallets = o.units / SKUS[o.sku].perPal;
+    } else if (cls === 'PKG' || cls === 'BLK' && x.code !== 'SLOP') {
+      x.order = bookOrder(x, s, rr);
+      // A booked truck is not physically on site. Its order already participates in production planning.
+      x.arr = x.order.appointment;
+      truckJob(x.arr, cls, { appointment: x });
+      return x;
+    }
     S.trucks.push(x); S.today.trucksIn++;
     return x;
   }
@@ -1900,7 +2259,13 @@ export function createSuperhub(api) {
     for (const cls of ['PKG', 'BLK', 'MAT', 'XDK']) { const n = poisson(r, lam[cls]); for (let i = 0; i < n; i++) newTruck(s, cls, r); }
     { const n = poisson(r, lam.BXR); for (let i = 0; i < n; i++) newTruck(s, 'BLK', r, { base: true }); } // base-oil re-export by road tanker
     { const n = poisson(r, lam.RIN); for (let i = 0; i < n; i++) { const c = wpick(r, G1, y => Math.max(0, capT(y) * .9 - stockT(y)) * (useT[y] || 1)); if (c) newTruck(s, 'UNL', r, { code: c, t: 24, from: 'Cilacap refinery' }); } } // Group I base oil by road tanker
-    while (PEND.length && PEND[0].at <= s) { const p = PEND.shift(); newTruck(s, p.cls, r, p.job); }
+    while (PEND.length && PEND[0].at <= s) {
+      const p = PEND.shift();
+      if (p.job?.appointment) {
+        const x = p.job.appointment;
+        x.order.state = 'Booked'; x.arr = s; S.trucks.push(x); S.today.trucksIn++;
+      } else newTruck(s, p.cls, r, p.job);
+    }
     // gate lanes (gate-in, ID, documents, safety check, weigh-in)
     if (!S.gate.outage && r() < 4 / 30 / 288) { S.gate.outage = { until: s + Math.round(U(r, 30, 90)) }; S.gate.outage.alarm = alarm(s, 'attention', 'Gate', 'Gate system', 'Gate system outage — manual check-in, service time doubled', 'Gate queue growing', 'Gate supervisor'); }
     if (S.gate.outage && s >= S.gate.outage.until) { clear(S.gate.outage.alarm, s, 'Gate supervisor', 'Gate system restored.'); S.gate.outage = null; }
@@ -1920,24 +2285,31 @@ export function createSuperhub(api) {
       else if (x.state === 'Yard' && s >= x.until) { yardJob(x, s, r); exitTruck(x, s, r); }
       else if (x.state === 'At bay') bayWork(x, s, r);
       else if (x.state === 'Weigh-out' && s >= x.until) { x.state = 'Gate-out'; x.until = s + 3; }
-      else if (x.state === 'Gate-out' && s >= x.until) { x.state = 'Gone'; x.gout = s; S.today.trucksOut++; S.today['ta' + x.cls] = (S.today['ta' + x.cls] || []); S.today['ta' + x.cls].push(s - x.arr); }
+      else if (x.state === 'Gate-out' && s >= x.until) { x.state = 'Gone'; x.gout = s; shipOrder(x, s); S.today.trucksOut++; S.today['ta' + x.cls] = (S.today['ta' + x.cls] || []); S.today['ta' + x.cls].push(s - x.arr); }
     }
     const open = { PKG: true, MAT: cm >= 420 && cm < 1140, BLK: true, UNL: true };
     for (const b of S.bays) if (b.state === 'Free' && !b.fault && b.cls !== 'STF') (free[b.cls] = free[b.cls] || []).push(b);
-    for (const x of S.trucks) {
-      if (x.state !== 'Park') continue;
+    const parked = S.trucks.filter(x => x.state === 'Park').sort((a, b) => (a.order?.due ?? a.arr) - (b.order?.due ?? b.arr));
+    for (const x of parked) {
+      if (x.cls === 'UNL' && !x.qcOK) {
+        if (!x.sample) x.sample = labSubmit(s, 'Receipt', x.code, x.id, x.id, x.plate, { kind: 'roadReceipt', truck: x.id }).id;
+        continue;
+      }
       // a road ISO with no tank room after 45 min is dropped in the ISO yard as rolling stock and discharged later by a crane
       if (x.cls === 'UNL' && x.iso && s - x.arr > 45 && !pickRecvTank(x.code, x.payload / densOf(x.code) + 2)) { x.state = 'Yard'; x.until = s + Math.round(U(r, 20, 40)); x.job = { ...(x.job || {}), dropFull: true }; continue; }
       const bc = x.cls === 'XDK' ? 'PKG' : x.cls, fl = free[bc]; if (!fl || !fl.length || !open[bc]) continue; // cross-dock trucks unload at the packaged docks
-      if (x.cls === 'PKG') { const got = takePallets(x.pallets, 'road'); if (!got.pal) continue; x.t = got.t; x.palGot = got.pal; }
-      if (x.cls === 'BLK' && x.base) { if (expAvailT(x.code) < x.payload) { if (s - x.arr > 120) { const c = wpick(r, BO_CODES.filter(y => expAvailT(y) > x.payload * 1.5), y => BO_EXP[y]); if (c) { x.code = c; x.note = 'Grade switched · first choice held for blending'; } } continue; } }
-      else if (x.cls === 'BLK' && x.code !== 'SLOP' && gradeAvailK(x.code) - resK[GI[x.code]] < x.payload / (GRADE[x.code].dens / 1000)) { if (s - x.arr > 120) { const G = wpick(r, BULKG.filter(g => gradeAvailK(g.code) - resK[GI[g.code]] > x.payload / (g.dens / 1000)), g => g.dBulk); if (G) { x.code = G.code; x.note = 'Grade switched · first choice not released'; } } continue; }
+      if (x.cls === 'XDK') {
+        const zone = SKUS[x.sku].zone;
+        if (palletRoom(zone) < x.pallets) { x.note = 'Awaiting space in ' + zone; continue; }
+        inboundPal[zone] += x.pallets; x.note = null;
+      }
+      if (x.order && !startOrder(x, s, r)) continue;
       if (x.cls === 'UNL') { const k = pickRecvTank(x.code, x.payload / densOf(x.code) + 2); if (!k) continue; x.dst = k.id; k.recv = x.id; k.duty = x.plate; }
       const b = fl.shift(); b.state = x.cls === 'PKG' || x.cls === 'BLK' ? 'Loading' : 'Unloading'; b.truck = x.id; b.since = s; b.pct = 0;
       x.state = 'At bay'; x.bay = b.id; x.bayAt = s; x.done = 0;
       const mins = x.cls === 'PKG' ? 5 + x.palGot * U(r, 2.5, 4) * (S.bays.filter(y => y.cls === 'PKG' && y.state !== 'Free').length > 48 ? 1.2 : 1) + 15 : x.cls === 'XDK' ? 5 + x.pallets * U(r, 1.6, 2.6) + 10 : x.cls === 'MAT' ? U(r, 45, 110) : x.cls === 'BLK' ? 10 + x.payload / densOf(x.code) / U(r, 35, 60) * 60 + 12 : 15 + x.payload / densOf(x.code) / U(r, 20, 30) * 60;
       x.until = s + Math.round(mins); b.until = x.until;
-      if (x.cls === 'PKG') { S.today.road += x.t; }
+      if (x.order) x.order.bay = b.id;
       if (r() < .008) { b.fault = { until: s + Math.round(U(r, 45, 120)) }; b.fault.alarm = alarm(s, 'attention', 'Gate', b.id, `Truck ${x.plate} broke down at ${b.id} — bay blocked`, 'Tow truck called', 'Bay supervisor'); }
     }
     // gate queue and turnaround statistics
@@ -1952,8 +2324,8 @@ export function createSuperhub(api) {
     if (b.fault) return;
     if (x.cls === 'BLK') {
       if (x.code === 'SLOP') { const k = TK[x.job && x.job.slop]; if (k) { const q = Math.min(Math.max(0, avail(k) + k.heel - 1), 45 * 5 / 60); k.pOut += Math.max(0, q); x.done += Math.max(0, q) * .88; } if (s >= x.until) { if (k) k.slopOut = false; finishBay(x, b, s, r); } return; }
-      const d = densOf(x.code), want = Math.min(x.payload - x.done, 48 * 5 / 60 * d), got = x.base ? drawExport(x.code, want, b.id) : drawBulk(x.code, want / d, b.id) * d;
-      x.done += got; x.t = x.done; S.today.road += got; if (x.base) { S.today.reexp += got; S.today.reexpRoad += got; } else { S.today.bulkT += got; S.today.out += got; } b.pct = x.done / x.payload;
+      const d = densOf(x.code), want = Math.min(x.payload - x.done, 48 * 5 / 60 * d), got = x.base ? drawExport(x.code, want, b.id, x.order?.sources) : drawBulk(x.code, want / d, b.id, x.order?.sources) * d;
+      x.done += got; x.t = x.done; if (x.base) { S.today.reexp += got; S.today.reexpRoad += got; } else { S.today.bulkT += got; S.today.out += got; } b.pct = x.done / x.payload;
       if (got > .01) x.lastFlow = s;
       const stalled = s - (x.lastFlow ?? x.bayAt) >= 60; // no released, unreserved product for an hour: the driver leaves with what is loaded
       if (x.done >= x.payload - .05 || stalled) {
@@ -1966,19 +2338,20 @@ export function createSuperhub(api) {
       const k = TK[x.dst], d = densOf(x.code), q = k ? Math.min((x.payload - x.done) / d, 25 * 5 / 60, Math.max(0, ullage(k))) : 0;
       if (k && q > 0) { k.pIn += q; x.done += q * d; S.today.recRoad += q * d; pendIso[x.code] = Math.max(0, (pendIso[x.code] || 0) - q * d); }
       b.pct = x.done / x.payload;
-      if (x.done >= x.payload - .05 || s >= x.until + 60) { if (k) { k.recv = null; settleReceipt(k, s, x.plate, true); } finishBay(x, b, s, r); }
+      if (x.done >= x.payload - .05 || s >= x.until + 60) { if (k) { k.recv = null; settleReceipt(k, s, x.id + ' · ' + x.receipt, true); } finishBay(x, b, s, r); }
       return;
     }
     b.pct = clamp((s - x.bayAt) / Math.max(5, x.until - x.bayAt), 0, 1);
     if (s >= x.until) {
       if (x.cls === 'XDK') xdockIn(x);
-      if (x.cls === 'MAT') { const L = x.load; if (L.store) { STORE[L.store] += L.t; booked[L.store] = Math.max(0, (booked[L.store] || 0) - L.t); } else if (L.mat) { MS[L.mat].stock = Math.min(MS[L.mat].cap * 1.1, MS[L.mat].stock + L.qty); booked[L.mat] = Math.max(0, (booked[L.mat] || 0) - L.qty); } }
+      if (x.cls === 'MAT') { const L = x.load; if (L.store) { (rawStoreLots[L.store] ||= ['Opening · ' + L.store]).push(x.id + ' · ' + L.store); STORE[L.store] += L.t; booked[L.store] = Math.max(0, (booked[L.store] || 0) - L.t); } else if (L.mat) { MS[L.mat].stock = Math.min(MS[L.mat].cap * 1.1, MS[L.mat].stock + L.qty); booked[L.mat] = Math.max(0, (booked[L.mat] || 0) - L.qty); } }
       finishBay(x, b, s, r);
     }
   }
   function finishBay(x, b, s, r) {
     b.state = 'Free'; b.truck = null; b.since = s; b.until = null; b.pct = 0;
     if (x.cls === 'PKG' && r() < .015) { x.note = 'Overweight at weigh-out · re-work at dock'; x.state = 'At bay'; x.until = s + Math.round(U(r, 30, 45)); b.state = 'Loading'; b.truck = x.id; b.until = x.until; x.cls2 = true; return; }
+    if (x.order) { x.order.loaded = s; x.order.state = 'Weigh-out'; }
     exitTruck(x, s, r);
   }
   function exitTruck(x, s, r) { x.state = 'Weigh-out'; x.until = s + Math.round(U(r, 3, 6)); x.bay = x.bay || null; }
@@ -1987,7 +2360,7 @@ export function createSuperhub(api) {
     if (x.cls === 'BOX') { S.rail.icy.dryEmpty += 1; return; }
     if (j.dropFull) { const y = isoArrive(s, r, 'road', x.code); if (y) { y.t = +x.payload.toFixed(1); x.note = `Dropped full ${y.id} in the ISO yard · receiving tank full`; } else { x.note = 'ISO yard full · tank sent to the off-site depot'; pendIso[x.code] = Math.max(0, (pendIso[x.code] || 0) - x.payload); } return; }
     if (j.drop) { const y = isoArriveEmpty(s, r, 'road'); if (y) x.note = `Dropped ${y.id}`; return; }
-    if (j.pick) { const y = S.isos.find(z => z.id === j.pick); if (y) { if (y.cat === 'FO') { S.today.road += y.t; x.t = y.t; x.code = y.code; } x.note = `Collected ${y.id}`; isoGone(y, s); } }
+    if (j.pick) { const y = S.isos.find(z => z.id === j.pick); if (y) { if (y.cat === 'FO') {  x.t = y.t; x.code = y.code; } x.note = `Collected ${y.id}`; isoGone(y, s); } }
   }
 
   // ── calendar, weather and utilities ──
@@ -2014,7 +2387,7 @@ export function createSuperhub(api) {
   const cum = k => (CUM0[k] || 0) + (S.today[k] || 0);
   function dayRoll(s, d) {
     const X = S.today, ta = c => { const a = X['ta' + c] || []; if (!a.length) return null; const b = [...a].sort((p, q) => p - q); return { avg: Math.round(b.reduce((p, q) => p + q, 0) / b.length), p90: b[Math.floor(b.length * .9)] }; };
-    S.days.unshift({ day: d, at: midnight(d), label: api.day(midnight(d) + 720, 'WIB'), out: X.out, pkgT: X.pkgT, bulkT: X.bulkT, road: X.road, rail: X.rail, sea: X.sea, recSea: X.recSea, recRail: X.recRail, recRoad: X.recRoad + X.recIso, blendT: X.blendT, greaseT: X.greaseT, reexp: X.reexp, recXd: X.recXd, batches: X.batches, rft: X.rftN ? X.rftPass / X.rftN : 1, isoFills: X.isoFills, isoDisch: X.isoDisch, railMoves: Math.round(X.railMoves), trucks: X.trucksIn, boxes: X.boxes, units: X.units, synthetic: false, partial: S.days.length === 0 && S.warm });
+    S.days.unshift({ day: d, at: midnight(d), label: api.day(midnight(d) + 720, 'WIB'), out: X.out, pkgT: X.pkgT, bulkT: X.bulkT, road: X.road, rail: X.rail, sea: X.sea, recSea: X.recSea, recRail: X.recRail, recRoad: X.recRoad + X.recIso, blendT: X.blendT, greaseT: X.greaseT, reexp: X.reexp, recXd: X.recXd, batches: X.batches, rft: X.rftN ? X.rftPass / X.rftN : null, isoFills: X.isoFills, isoDisch: X.isoDisch, railMoves: Math.round(X.railMoves), trucks: X.trucksIn, boxes: X.boxes, units: X.units, synthetic: false, partial: S.days.length === 0 && S.warm });
     if (S.days.length > 14) S.days.length = 14;
     CUMK.forEach(k => { CUM0[k] = (CUM0[k] || 0) + (X[k] || 0); });
     S.today = S_TODAY(); S.iso.fillsToday = 0; S.iso.dischToday = 0;
@@ -2079,6 +2452,7 @@ export function createSuperhub(api) {
   }
   function kpis(s) {
     const X = S.today, K = S.kpi, cm = minOf(s);
+    S.orderStats = orderStats(s);
     const brkDip = 0.97; K.out = { today: X.out, planToNow: PLAN / 1440 * cm * brkDip, pct: cm > 30 ? X.out / (PLAN / 1440 * cm * brkDip) : null, pkg: X.pkgT, bulk: X.bulkT };
     const dw = dowOf(s), PK = PLAN - BULK_D + XD_T, roadPlan = PK * PKG_SHARE.road * DOWF[dw] + BULK_D * (CH.road + CH.iso * .25) + EXP_D * (EXP_CH.road + EXP_CH.iso * .4);
     K.disp = { road: X.road, rail: X.rail, sea: X.sea, roadPlan, railPlan: PK * PKG_SHARE.rail + BULK_D * CH.iso * .25 + EXP_D * EXP_CH.iso * .2, seaPlan: PK * PKG_SHARE.sea + BULK_D * (CH.iso * .5 + CH.FBC + CH.SPOB) + EXP_D * (EXP_CH.sea + EXP_CH.iso * .4) };
@@ -2100,6 +2474,10 @@ export function createSuperhub(api) {
     const byCat = { EC: 0, ED: 0, FO: 0, IF: 0, ER: 0, RP: 0 }; let occ = 0; S.isos.forEach(x => { if (x.slot >= 0) { byCat[x.cat]++; occ++; } });
     S.iso.byCat = byCat; S.iso.occ = occ;
     K.iso = { occ: occ / 250, byCat, fills: X.isoFills, fillPlan: (BULK_D * CH.iso + EXP_D * EXP_CH.iso) / 19.5, disch: X.isoDisch, heat: S.iso.heatUsed, busy: S.isoCranes.filter(c => c.iso).length, orders: S.iso.orders.length };
+    const dwell = S.isoMoves.filter(x => x.exit > s - 1440).map(x => x.dwell);
+    K.iso.dwellP90 = p90(dwell); K.iso.exited = dwell.length;
+    K.iso.overFree = S.isos.filter(x => x.freeUntil < s).length;
+    K.iso.excessMins = S.isos.reduce((sum, x) => sum + Math.max(0, s - x.freeUntil), 0);
     K.rail = { movesHour: S.rail.movesHour, movesToday: X.railMoves };
     K.berths = { busy: S.jetties.filter(j => j.vessel).length, anchorage: S.vessels.filter(v => v.state === 'At anchorage').length, expected72: S.vessels.filter(v => v.state === 'Expected' && v.eta - s < 4320).length };
     K.lab = { queue: SMP_WAIT.length, inTest: SMP_RUN.length, tatAvg: X.tatN ? X.tatSum / X.tatN : null, tatP90: p90(X.tats), onTime: X.tatN ? 1 - X.late / X.tatN : null, done: X.tatN, samples: X.samples };
@@ -2183,7 +2561,7 @@ export function createSuperhub(api) {
         k.vol = k.v0; if (!k.batch) k.batch = `BLD-MLB-${yymm(t0)}-0${200 + Math.floor(r() * 99)}`;
       });
     });
-    SKUS.forEach(k => whAdd(k, k.dU * WH_TGT[k.zone] * U(r, .72, .95)));
+    SKUS.forEach(k => stockLot(k, Math.floor(k.dU * WH_TGT[k.zone] * U(r, .72, .95)), 'OPEN-' + k.i, ['Opening balance']));
     // grease hoppers with released stock
     S.grease.hoppers.forEach((h, i) => { const G = GRSG[(i * 3 + 1) % GRSG.length]; h.code = G.code; h.t = U(r, 5, 12); h.q = 'Released'; h.batch = `BLD-MLB-${yymm(t0)}-0${150 + i}`; h.relAt = t0 - 600; });
     // ISO yard ≈ 185: clean and dirty empties, fulls waiting to leave, inbound fulls, empties to return, repairs
@@ -2200,7 +2578,11 @@ export function createSuperhub(api) {
     const anchor = (cls, etaAgo) => { const v = nominate(cls, REF - etaAgo, RS('story|' + cls)); return v; };
     lastDay = dayOf(t0); railDay(lastDay - 1); railDay(lastDay); railDay(lastDay + 1);
     anchor('IMP', 1320); anchor('CST', 540); const f = anchor('FDR', 300); f.fday = dayOf(f.eta); f.svc = 'B'; f.service = 'Service B · Singapore–Jakarta–Kendal';
-    { const X = S.xdock, p = XD_T / .7 * U(r, .8, 1.2), hb = p * XD_HBW; X.HBW = hb; X.DRM = p - hb; X.t = p * .7; zonePal.HBW += hb; zonePal.DRM += p - hb; } // about a day of cross-dock stock
+    const inbound = XD_T * U(r, .8, 1.2);
+    for (const k of SKUS) {
+      const units = Math.round(inbound * k.dU / (PLAN - BULK_D));
+      stockLot(k, units, 'XD-OPEN-' + k.i, ['Cross-dock opening balance'], true);
+    }
     lineup(t0);
     T.tanks.forEach(k => { k.vol = k.v0; });
   }
@@ -2216,9 +2598,14 @@ export function createSuperhub(api) {
     blending(s); swingTanks(s, RS('swg|' + s)); grease(s);
     lab(s);
     gradeStocks(); relG.fill(0); S.grease.hoppers.forEach(h => { if (h.code && h.q === 'Released') relG[GI[h.code]] += h.t; });
+    pendingDemand();
     lines(s); blowMoulding(s, RS('bm|' + s)); if (minOf(s) % 60 === 0) bookMaterials(s, RS('mat|' + s));
     warehouse(s, RS('wh|' + s)); stuffing(s, RS('stf|' + s));
     trucks(s, df);
+    S.warehouse.hbw.occ = Math.round(zonePal.HBW); S.warehouse.hbw.pct = zonePal.HBW / WH_CAP.HBW;
+    S.warehouse.drm.occ = Math.round(zonePal.DRM); S.warehouse.drm.pct = zonePal.DRM / WH_CAP.DRM;
+    S.warehouse.inbound = { ...inboundPal };
+    pendingDemand(); // reflect this slot's new appointments, completed picks and rebookings
     tankStatus(); kpis(s); history(s);
     for (let i = S.batches.length - 1; i >= 0; i--) { const b = S.batches[i]; if (b.end != null && b.end < s - 2880 && b.state !== 'QC hold' && b.state !== 'In progress') S.batches.splice(i, 1); }
     S.events.length > 400 && (S.events.length = 400);
@@ -2240,7 +2627,9 @@ export function createSuperhub(api) {
     id: 'MLB', state: S, generate: boundary, advance, flow, schedule, tests: testsFor, measure: measureFor, series: seriesOf,
     info: { FAMILIES, PRODS, GRADES, GRADE, COMP, FMTS, PACKS, JETTIES, LINES, BLENDERS, HALLS, BAY_CLASSES, ISO_CRANES, ISO_BLOCKS, RMGS, VCLS, PLAN, NAMEPLATE, groupOf },
     gradeStock: code => { const gi = GI[code]; if (gi == null) return null; const G = GRADES[gi], d = G.dens / 1000; return { rel: relK[gi] * d, qc: qcK[gi] * d, wip: wipT[gi], wh: whT[gi], d: G.d, cover: G.d ? (relK[gi] * d + whT[gi]) / G.d : null, tanks: FPT.filter(k => k.code === code && !k.free).map(k => k.id) }; },
-    whOf: code => { const gi = GI[code]; return (skuOf[gi] || []).map(k => ({ pack: k.pk, label: k.label, units: whU[k.i], pallets: whU[k.i] / k.perPal, days: k.dU ? whU[k.i] / k.dU : null })); },
+    whOf: code => { const gi = GI[code]; return (skuOf[gi] || []).map(k => ({ pack: k.pk, label: k.label, units: whU[k.i], crossDock: externalU[k.i], committed: demandU[k.i], free: Math.max(0, freeUnits(k) - demandU[k.i]), pallets: whU[k.i] / k.perPal, days: k.dU ? whU[k.i] / k.dU : null })); },
+    lots: () => SKUS.flatMap(k => [false, true].flatMap(external => (external ? externalLots : plantLots)[k.i]
+      .map(l => ({ ...l, code: k.G.code, pack: k.pk, external, sources: [...l.sources] })))),
     stock: code => ({ t: stockT(code), days: coverD(code), cap: capT(code), use: useT[code] || 0 }),
     store: () => ({ ...STORE }), campaigns: () => campaigns.map(c => ({ ...c, left: { ...c.left } })), samplesQueued: () => SMP_WAIT.length,
     _why: id => { // diagnostics: why a line has nothing to run

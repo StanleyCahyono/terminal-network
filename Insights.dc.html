@@ -39,7 +39,7 @@ class Component extends DCLogic {
     this.projRef = el => { if (el === this.projEl) return; if (this.ro) this.ro.disconnect(); this.projEl = el; if (!el || typeof ResizeObserver === 'undefined') return;
       this.ro = new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - this.state.projW) > 1) this.setState({ projW: w }); }); this.ro.observe(el); };
   }
-  componentDidMount() { import(new URL('./insights.js?v=1', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e)); }
+  componentDidMount() { import(new URL('./insights.js?v=42', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e)); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
   pick(t, code) { this.setState({ sel: { t, code }, delays: {}, hover: null }, () => this.props.d.ui.save('ins', { sel: this.state.sel })); }
   renderVals() {
@@ -57,7 +57,9 @@ class Component extends DCLogic {
       setDelay: (id, m) => this.setState({ delays: { ...s.delays, [id]: m } }),
       setHover: hh => { if (hh !== this.state.hover) this.setState({ hover: hh }); },
       onTerm: id => go('terminal', { terminalId: id, scope: 'terminal' }),
-      onShip: d => go('transfers', { terminalId: d.term, scope: 'terminal' }),
+      onShip: d => go('transfers', { terminalId: d.term, scope: 'terminal', focus: { type: 'transfer', id: d.id } }),
+      actor: { name: ctx.user, allowed: !!ctx.perm?.resolve },
+      refreshSettlement: () => { this.mKey = null; this.forceUpdate(); },
     });
     const n = M.terms.length;
     return { ready: true, boxRef: this.boxRef, body,

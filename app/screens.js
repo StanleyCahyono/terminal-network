@@ -2,7 +2,7 @@
 import { h, useState, useContext, useMemo, useEffect, useRef, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
-import { insightsModel, coverState } from '../insights.js?v=1';
+import { insightsModel, coverState } from '../insights.js?v=42';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
@@ -148,10 +148,39 @@ function Terminals({ app }) {
 // ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan.
 // Replay 24 h scrubs the plan back through the last day (tank levels from D.volAt, movements running at that minute). ──
 const pausedAt = (tr, m) => (tr.pauses || []).some(([a, b]) => m >= a && m < (b == null ? Infinity : b));
+// Use a separate mobile history entry for each spatial view. Wait for the
+// site entry to pop before opening a nested cutaway or gantry.
+function showBay(app,trId,bay){
+  return import('../bay3d.js?v=42').then(m=>{
+    const onPop=()=>{window.removeEventListener('popstate',onPop);m.closeBay3D();};
+    m.openBay3D({D:app.D,trId,bay,theme:app.theme,reduced:document.documentElement.dataset.motion==='off',
+      onClose:()=>{window.removeEventListener('popstate',onPop);if(history.state?.b3d)history.back();}});
+    history.pushState({...history.state,b3d:1},'',location.hash);
+    window.addEventListener('popstate',onPop);
+  }).catch(()=>app.toast('The 3D view could not open on this phone.'));
+}
+function showSite(app,t,asset){
+  const hash=location.hash;
+  return import('../site3d.js?v=1').then(m=>{
+    if(location.hash!==hash||history.state?.site3d)return;
+    const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
+    let next=null;
+    const onPop=()=>{view?.close();if(location.hash===hash)next?.();};
+    const view=m.openSite3D({...options,asset,gfx:document.documentElement.dataset.gfx,
+      onTank:tankId=>{next=()=>import('../tank3d.js?v=42').then(mod=>mod.openTank3D({...options,tankId,history:true})).catch(()=>app.toast('Tank cutaway unavailable.'));},
+      onBay:(trId,bay)=>{next=()=>showBay(app,trId,bay);},
+      onClose:()=>{if(history.state?.site3d)history.back();}
+    });
+    if(!view)return;
+    history.pushState({...history.state,site3d:1},'',hash);
+    window.addEventListener('popstate',onPop,{once:true});
+  }).catch(()=>app.toast('Could not open the 3D site. The plan is still available.'));
+}
 function SitePlan({ app, t }) {
+  const [mode,setMode]=useMem('siteMode','level');
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
   const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
-  useEffect(() => { let on = true; import('../schematic.js?v=27').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=42').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   const stop = () => { clearInterval(timer.current); setPlaying(false); };
   const play = () => {
@@ -166,13 +195,16 @@ function SitePlan({ app, t }) {
     const tS = at == null ? t : { ...t, tanks: t.tanks.map(k => ({ ...k, vol: Math.max(0, D.volAt(k, at)) })) }, L = S.layout(D, tS, { plan: true });
     const active = at == null ? D.TRANSFERS.filter(x => x.term === t.id && x.active)
       : D.TRANSFERS.filter(tr => tr.term === t.id && tr.start <= at && (tr.end == null || tr.end > at) && !(tr.state === 'Scheduled' || tr.state === 'Delayed')).map(tr => { const p = pausedAt(tr, at); return { ...tr, state: p ? 'Paused' : 'In progress', flow: p ? 0 : Math.round(tr.avgRate || tr.flow || tr.lastFlow || 0), active: true }; });
-    return S.render(h, D, tS, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: 'level', plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
-      onTank: id => app.push('tank', [t.id, id]), onEq: openEq, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id, at]);
+    return S.render(h, D, tS, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: at==null?mode:'level', replay:at!=null, plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
+      onSite:at==null?asset=>showSite(app,t,asset):null, on3d:at==null?(trId,bay)=>showBay(app,trId,bay):null, onTank: id => app.push('tank', [t.id, id]), onEq: openEq, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id, at, mode]);
   // terminal stock through the day, drawn behind the slider
   const spark = useMemo(() => { const pts = Array.from({ length: 49 }, (_, i) => t.tanks.reduce((a, k) => a + Math.max(0, D.volAt(k, D.NOW - 1440 + i * 30)), 0)), lo = Math.min(...pts), hi = Math.max(...pts), sp = Math.max(1, hi - lo);
     return pts.map((v, i) => `${i ? 'L' : 'M'}${(i / 48 * 100).toFixed(2)} ${(22 - (v - lo) / sp * 18).toFixed(2)}`).join(''); }, [t.id, Math.floor(D.NOW / 15)]);
   const back = -(rp || 0), agoTxt = back < 5 ? 'Now' : back < 60 ? `${back} min ago` : `${Math.floor(back / 60)} h ${back % 60 ? (back % 60) + ' min ' : ''}ago`;
   return h(Section, { title: 'Site plan', small: true, action: zoom ? 'Fit' : 'Zoom', onAction: () => setZoom(!zoom) },
+    at==null?h('div',{style:{display:'grid',gap:8,margin:'0 var(--gut) 10px'}},
+      h(Seg,{label:'Plan layer',value:mode,onChange:setMode,items:[['level','Level'],['temp','Temp'],['status','Quality'],['available','Available']]}),
+      h(Btn,{icon:'layers',onPress:()=>showSite(app,t)},'Explore 3D site')):null,
     h('div', { className: cx('card siteplan', rp != null && 'replaying'), style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
       svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…'),
       rp != null ? h('span', { className: 'rp-badge' }, ic('history', 14, { w: 2.2 }), `Replay · ${hm(at, tz)}`) : null),
@@ -237,7 +269,7 @@ function SdsRow({ app, code, term }) {
 }
 // opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
 export function Tank3dRow({ app, term, tank }) {
-  const open = () => import('../tank3d.js?v=1').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open = () => import('../tank3d.js?v=42').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
 }
 function Tank({ p, app }) {
@@ -290,11 +322,7 @@ function Transfer({ p, app }) {
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
   // the 3D view takes a history entry, so the phone's back button or gesture closes it instead of leaving the screen underneath
-  const open3d = () => import('../bay3d.js?v=16').then(m => {
-    const onPop = () => { window.removeEventListener('popstate', onPop); m.closeBay3D(); };
-    m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', onClose: () => { window.removeEventListener('popstate', onPop); if (history.state && history.state.b3d) history.back(); } });
-    history.pushState({ ...(history.state || {}), b3d: 1 }, '', location.hash); window.addEventListener('popstate', onPop);
-  }).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open3d = () => showBay(app,tr.id);
   return h(Screen, { title: `${plabel(tr.code)} · ${tl}`, navTitle: tr.id, large: true, sub: `${T.name} · ${tr.id}` },
     h(Section, null, h('div', { className: 'card' }, h('div', { className: 'split', style: { gap: 18 } },
       h(Ring, { v: f, size: 104, w: 9, color: t === 'warn' ? 'var(--warn)' : t === 'ok' ? 'var(--ok)' : P.color || 'var(--acc)', label: `${pct(f)} done` }, h('b', { className: 'num', style: { fontSize: 23, letterSpacing: '-.02em' } }, pct(f)), h('span', { style: { fontSize: 11.5, color: 'var(--ink3)' } }, tr.state === 'Completed' ? 'complete' : 'done')),

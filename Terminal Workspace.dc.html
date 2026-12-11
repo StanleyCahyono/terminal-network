@@ -37,6 +37,10 @@
         </div>
       </sc-for>
     </div>
+    <button onClick="{{ openSite }}" aria-haspopup="dialog" title="Explore tanks, berths and loading areas in 3D" style="height:34px;padding:0 14px;display:flex;align-items:center;gap:7px;border:0;border-radius:var(--r-c);background:var(--acc);font-weight:500;color:var(--accInk);white-space:nowrap" style-hover="filter:brightness(1.08)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20.5 7.6v8.8L12 21.2 3.5 16.4V7.6zM3.5 7.6 12 12.4l8.5-4.8M12 12.4v8.8"/></svg>
+      3D site
+    </button>
     <sc-if value="{{ showViewToggle }}" hint-placeholder-val="{{ true }}">
       <div role="group" aria-label="View" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
         <button onClick="{{ setSplit }}" title="Schematic and table" style="height:32px;padding:0 10px;border:0;display:flex;align-items:center;gap:6px;background:{{ splitBg }};color:{{ splitFg }};white-space:nowrap">{{ I.schematic }}Schematic</button>
@@ -79,8 +83,8 @@
               </sc-for>
             </div>
             <span style="font-size:12.5px;color:var(--ink3)">Show on tags</span>
-            <div role="group" aria-label="Tag content" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
-              <sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+            <div role="group" aria-label="Tag content" style="display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
+              <sc-for list="{{ modes }}" as="m" hint-placeholder-count="4">
                 <button onClick="{{ m.onClick }}" aria-pressed="{{ m.on }}" style="height:28px;padding:0 12px;border:0;border-right:1px solid var(--line);background:{{ m.bg }};color:{{ m.fg }};font-size:12.5px;white-space:nowrap;--tabHov:{{ m.hov }}" style-hover="background:var(--tabHov)">{{ m.label }}</button>
               </sc-for>
             </div>
@@ -418,8 +422,8 @@ class Component extends DCLogic {
     this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { import(new URL('./schematic.js?v=27', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=11', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
-  componentDidUpdate(pp) { this.bindCanvas(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
+  componentDidMount() { this.mounted = true; import(new URL('./schematic.js?v=42', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=11', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidUpdate(pp) { this.bindCanvas(); if (pp.ctx && this.props.ctx && pp.ctx.terminalId !== this.props.ctx.terminalId && this.siteView) this.siteView.close(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   // ── replay: scrub the schematic back through the last 24 hours ──
   setReplay(v) { this.setState({ replay: v == null ? null : Math.max(-1440, Math.min(0, v)) }); }
   togglePlay() {
@@ -448,15 +452,26 @@ class Component extends DCLogic {
       replayText: at != null ? `${D.tm(at, t.tz)}, ${Math.round(ago / 60)} hours ago` : 'Now',
     };
   }
-  componentWillUnmount() { clearInterval(this.tour); clearInterval(this.play); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
+  componentWillUnmount() { this.mounted = false; if (this.siteView) this.siteView.close(); clearInterval(this.tour); clearInterval(this.play); if (this.onPresKey) window.removeEventListener('keydown', this.onPresKey); if (this.onFs) document.removeEventListener('fullscreenchange', this.onFs); window.removeEventListener('pointermove', this.onPM); window.removeEventListener('pointerup', this.onPU); window.removeEventListener('pointercancel', this.onPU); this.stopAnim(); clearTimeout(this.wheelT); }
+  openSite(asset) {
+    const { d: D, ctx } = this.props, termId = ctx.terminalId;
+    clearInterval(this.play); this.setState({ replay: null, playing: false });
+    import(new URL('./site3d.js?v=1', document.baseURI).href).then(m => {
+      if (!this.mounted || this.props.ctx.terminalId !== termId) return;
+      this.siteView = m.openSite3D({ D, termId, asset, theme: ctx.theme, gfx: ctx.gfx,
+        reduced: document.querySelector('.tn-root')?.dataset.motion === 'off',
+        onTank: id => { this.select({ tank: id, tr: null, eq: null }); this.openTank3D(termId, id); },
+        onBay: (id, bay) => this.open3D(id, bay), onClose: () => { this.siteView = null; } });
+    }).catch(e => { console.error(e); this.props.toast && this.props.toast('3D site unavailable. The 2D plan remains available.'); });
+  }
   applyFocus() { const f = this.props.ctx && this.props.ctx.focus; if (!f || f.n === this.lastFocus) return; this.lastFocus = f.n; if (f.type === 'tank') this.select({ tank: f.id, tr: null, eq: null }); if (f.type === 'transfer') this.select({ tr: f.id, tank: null, eq: null }); }
   cur() { return (this.state.sel || {})[this.props.ctx.terminalId] || {}; }
   // the 3D bay view: gantry, road-tanker unloading or jetty of a live transfer
   can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && tr.state !== 'Completed'; }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
-    import(new URL('./bay3d.js?v=16', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./bay3d.js?v=42', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   openTank3D(termId, tankId) { const D = this.props.d, root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
-    import(new URL('./tank3d.js?v=1', document.baseURI).href).then(m => m.openTank3D({ D, termId, tankId, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./tank3d.js?v=42', document.baseURI).href).then(m => m.openTank3D({ D, termId, tankId, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   select(patch) { const tid = this.props.ctx.terminalId; if (patch.tank) setTimeout(() => this.revealTank(patch.tank), 0); this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
   upd(p) { this.setState(p, () => { const { hl, ht, scale, zv, hov, panning, ...rest } = this.state; this.props.d.ui.save('tw', rest); }); }
 
@@ -673,7 +688,7 @@ class Component extends DCLogic {
       stockStrip, showViewToggle: !mobile, h1fs: mobile ? '24px' : '30px',
       kpi: mobile ? { disp: 'grid', cols: 'repeat(3,minmax(0,1fr))', flex: '1 1 100%', pad: '5px 8px', minW: '0', fs: '12px' } : { disp: 'flex', cols: 'none', flex: '0 1 auto', pad: '6px 12px', minW: '92px', fs: '12.5px' }, setSplit: () => this.upd({ view: 'split' }), setTable: () => this.upd({ view: 'table' }),
       splitBg: s.view !== 'table' ? 'var(--ink)' : 'var(--surf)', splitFg: s.view !== 'table' ? 'var(--surf)' : 'var(--ink)', tableBg: s.view === 'table' ? 'var(--ink)' : 'var(--surf)', tableFg: s.view === 'table' ? 'var(--surf)' : 'var(--ink)',
-      showSchematic, wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
+      showSchematic, openSite: () => this.openSite(), wrapRef: this.wrapRef, cursor: s.panning ? 'grabbing' : 'grab',
       ...this.replayVals(D, t, s, at),
       secRef: this.secRef, saveImage: () => this.saveImage(), chrome: !s.present, realLegend: !!(L.real && L.real.extra.length), present: !!s.present, startPresent: () => this.present(true), stopPresent: () => this.present(false), toggleTour: () => this.toggleTour(), nextArea: () => this.tourNext(), tourLabel: s.tourOn ? 'Pause tour' : 'Resume tour',
       secStyle: s.present ? 'position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden' : 'flex:none;background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p);overflow:hidden;color:var(--ink)',
@@ -683,10 +698,10 @@ class Component extends DCLogic {
         const cur = list[s.tourI || 0] || list[0];
         return { name: t.name, area: cur.label, caption: this.caption(cur, { t, active, sm, inQ, outQ }), time: D.tm(ctx.now, tz), dots: list.map((a2, i) => ({ w: i === (s.tourI || 0) ? '22px' : '6px', bg: i === (s.tourI || 0) ? 'var(--ink)' : 'var(--ink4)' })),
           figs: [{ v: Math.round(sm.inv / Math.max(1, sm.cap) * 100), u: '%', l: 'Tank farm full' }, { v: D.fmt(sm.inv), u: 'kL', l: 'Stock' }, { v: D.fmt(inQ), u: 'kL/h', l: 'Coming in' }, { v: D.fmt(outQ), u: 'kL/h', l: 'Going out' }, { v: String(active.length), u: '', l: 'Live movements' }, { v: String(active.filter(x => x.marine && x.state === 'In progress').length), u: '', l: 'Ships discharging' }] }; })(),
-      svg: showSchematic && S ? S.render(React.createElement, D, tS, L, { svgRef: this.svgRef, theme: ctx.theme, on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', contrast: ctx.contrast, gfx: ctx.gfx, present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
+      svg: showSchematic && S ? S.render(React.createElement, D, tS, L, { svgRef: this.svgRef, theme: ctx.theme, replay: at != null, onSite: asset => this.openSite(asset), on3d: (id, bay) => this.open3D(id, bay), active, selIds, selTank, selEq, related, focus: new Set([...(selTank ? [selTank] : []), ...related]), has, mode: s.mode, plan: s.lay !== 'process', contrast: ctx.contrast, gfx: ctx.gfx, present: !!s.present, hover: s.hov, view: this.view(), onTank: id => { if (this.dragged) return; this.select({ tank: id === selTank ? null : id, eq: null, tr: null }); }, onEq: id => { if (this.dragged) return; this.select({ eq: selEq === id ? null : id, tank: null, tr: null }); }, onHover: id => { if (this.state.hov !== id) this.setState({ hov: id }); }, onBg: () => {} }) : null,
       areas: [{ id: 'all', label: 'Whole site', box: null }, ...(L.areas || [])].map(a => { const on = (s.area || 'all') === a.id; return { label: a.label, on: on ? 'true' : 'false', bg: on ? 'var(--accSoft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink2)', onClick: () => this.flyArea(a) }; }),
       lays: [['plan', 'Site plan'], ['process', 'Process']].map(([id, label]) => { const on = (s.lay || 'plan') === id; return { label, on: on ? 'true' : 'false', onClick: () => this.upd({ lay: id }), bg: on ? 'var(--ink)' : 'transparent', fg: on ? 'var(--surf)' : 'var(--ink)', hov: on ? 'var(--ink)' : 'var(--surf2)' }; }),
-      modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
+      modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status'], ['available', 'Available (kL)']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
       zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: (this.S && this.S.W) || 1540 }),
       noZoomIn: !!(s.zv && s.zv.w <= 321), zoomInOp: s.zv && s.zv.w <= 321 ? 0.35 : 1, noZoomOut: !!(s.zv && this.S && s.zv.w >= this.maxW() - 1), zoomOutOp: s.zv && this.S && s.zv.w >= this.maxW() - 1 ? 0.35 : 1,
       zoomSel: () => { const a2 = selTank && L.tanks[selTank]; if (a2) this.animView({ x: a2.cx - 300, y: a2.top - 170, w: 640 }); }, noSelZoom: !selTank, selZoomOp: selTank ? 1 : 0.35,

@@ -1,3 +1,4 @@
+import { settlementRows, recordSettlement } from './sim/settlements.js?v=42';
 // Insights: the questions a terminal manager asks every morning, answered from the live simulation.
 // Stock cover and a 72 h stock-out forecast (with what-if delays on inbound ships), ships and demurrage,
 // losses and gains, truck turnaround. Built as React elements from data.js so it updates with every tick.
@@ -10,7 +11,7 @@ const pctTxt = (v, dp = 2) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 export function coverState(c) { if (!c) return 'none';
   if (c.heldNow) return c.heldH != null && c.heldH <= 24 ? 'warn' : 'crit';
   if ((c.stockoutH != null && c.stockoutH <= 24) || c.days < 1) return 'crit'; if (c.stockoutH != null || c.days < 3) return 'warn'; return c.days < 7 ? 'mid' : 'ok'; }
-const cellNote = r => r.heldNow ? (r.heldH != null ? `held ${r.heldH} h` : 'on hold') : r.stockoutH != null ? `out ${Math.round(r.stockoutH)} h` : 'days';
+const cellNote = r => r.heldNow ? (r.heldH != null ? `held ${r.heldH} h` : 'none free') : r.stockoutH != null ? `out ${Math.round(r.stockoutH)} h` : 'days';
 const daysTxt = d => d >= 30 ? '30+' : d >= 9.95 ? String(Math.round(d)) : d.toFixed(1);
 const klTxt = (D, v) => Math.abs(v) < 1 ? '<1 kL' : `${D.sgn(v)} kL`;
 const inH = h => h <= 0 ? 'now' : h < 1 ? 'within the hour' : `in ${Math.round(h)} h`;
@@ -23,12 +24,14 @@ export function insightsModel(D) {
   const flat = cover.flatMap(x => x.rows.map(r => ({ ...r, t: x.t })));
   const outs = flat.filter(r => r.stockoutH != null).sort((a, b) => a.stockoutH - b.stockoutH), held = flat.filter(r => r.heldNow);
   const lowest = flat.filter(r => !r.heldNow).sort((a, b) => a.days - b.days)[0];
-  const dem = D.demurrage().filter(d => !D.term(d.term).superhub), occ = terms.map(t => ({ t, o: D.berthOccupancy(t) })).filter(x => x.o);
+  const calls = D.demurrage(null, { includeCompleted: true }).filter(d => !D.term(d.term).superhub);
+  const dem = calls.filter(d => !d.completed), closed = settlementRows(calls);
+  const occ = terms.map(t => ({ t, o: D.berthOccupancy(t) })).filter(x => x.o);
   const lg = terms.map(t => ({ t, ...D.lossGain(t) }));
-  const thr = lg.reduce((a, x) => a + x.throughput, 0) || 1, lgNet = lg.reduce((a, x) => a + x.today * x.throughput, 0) / thr;
+  const thr = lg.reduce((a, x) => a + x.throughput, 0) || 1, lgNet = lg.reduce((a, x) => a + x.kl, 0) * 100 / thr;
   const trucks = terms.map(t => ({ t, p: D.truckPerformance(t) })).filter(x => x.p);
   const tatNet = trucks.length ? trucks.reduce((a, x) => a + x.p.tat * x.p.today, 0) / Math.max(1, trucks.reduce((a, x) => a + x.p.today, 0)) : 0;
-  return { terms, cover, codes, flat, outs, held, lowest, dem, occ, lg, lgNet, trucks, tatNet };
+  return { terms, cover, codes, flat, outs, held, lowest, dem, closed, occ, lg, lgNet, trucks, tatNet };
 }
 
 function strip(h, D, M, o) {
@@ -36,7 +39,7 @@ function strip(h, D, M, o) {
   const lgOut = M.lg.filter(x => x.over);
   const w = M.trucks.reduce((a, x) => a + x.p.wait * x.p.today, 0) / Math.max(1, M.trucks.reduce((a, x) => a + x.p.today, 0));
   const items = [
-    { k: 'Stock-outs in 72 h', v: M.outs.length, st: M.outs.some(r => r.stockoutH <= 24) ? 'crit' : M.outs.length ? 'warn' : 'ok', sub: (out0 ? `First: ${D.prod(out0.code).short} at ${out0.t.short || out0.t.name}, ${inH(out0.stockoutH)}` : 'Every product holds for 72 h') + (M.held.length ? ` · ${M.held.length} with nothing sellable until a release` : ''), on: out0 ? () => o.pick(out0.t.id, out0.code) : null },
+    { k: 'Stock-outs in 72 h', v: M.outs.length, st: M.outs.some(r => r.stockoutH <= 24) ? 'crit' : M.outs.length ? 'warn' : 'ok', sub: (out0 ? `First: ${D.prod(out0.code).short} at ${out0.t.short || out0.t.name}, ${inH(out0.stockoutH)}` : 'No new stock-outs in 72 h') + (M.held.length ? ` · ${M.held.length} with no free stock` : ''), on: out0 ? () => o.pick(out0.t.id, out0.code) : null },
     { k: 'Lowest cover', v: low ? low.days.toFixed(1) : '—', u: 'days', st: coverState(low), sub: low ? `${D.prod(low.code).short} at ${low.t.short || low.t.name}, sellable stock only` : '', on: low ? () => o.pick(low.t.id, low.code) : null },
     { k: 'Demurrage forecast', v: usd(proj), st: overs.length ? 'crit' : proj > 0 ? 'warn' : 'ok', sub: overs.length ? `${usd(acc)} accrued · ${overs.length} ship${overs.length > 1 ? 's' : ''} past laytime` : proj > 0 ? 'No ship past laytime yet' : `${M.dem.length} ships within laytime` },
     { k: 'Losses and gains today', v: pctTxt(M.lgNet), st: Math.abs(M.lgNet) > D.LG_TOL ? 'crit' : lgOut.length ? 'warn' : 'ok', sub: lgOut.length ? `${lgOut.length} terminal${lgOut.length > 1 ? 's' : ''} outside ±${D.LG_TOL.toFixed(2)}%` : `All terminals within ±${D.LG_TOL.toFixed(2)}%` },
@@ -60,7 +63,7 @@ function heatmap(h, D, M, o) {
         ...cols.map(c => { const r = rows.find(x => x.code === c); if (!r) return h('span', { key: t.id + c, className: 'in-hm-x', 'aria-hidden': true }, '—');
           const st = coverState(r), on = sel && sel.t === t.id && sel.code === c;
           return h('button', { key: t.id + c, type: 'button', className: cls('in-cell', on && 'sel'), 'data-st': st, 'aria-pressed': on ? 'true' : 'false', onClick: () => o.pick(t.id, c),
-            title: `${D.prod(c).label} at ${t.name}: ${D.fmt(r.sellable)} kL sellable, demand about ${D.fmt(r.demand)} kL a day, ${r.days.toFixed(1)} days of cover${r.heldNow ? (r.heldH != null ? `, nothing sellable until a release in ${r.heldH} h` : ', all stock on quality hold') : ''}${r.stockoutH != null ? `, runs out ${inH(r.stockoutH)}` : ''}` },
+            title: `${D.prod(c).label} at ${t.name}: ${D.fmt(r.sellable)} kL sellable, demand about ${D.fmt(r.demand)} kL a day, ${r.days.toFixed(1)} days of cover${r.heldNow ? (r.heldH != null ? `, nothing sellable until a release in ${r.heldH} h` : ', no free stock in 72 h') : ''}${r.stockoutH != null ? `, runs out ${inH(r.stockoutH)}` : ''}` },
             h('b', null, daysTxt(r.days)), h('small', null, cellNote(r))); }),
       ])),
     h('div', { className: 'in-hm-list', role: 'list', 'aria-label': 'Days of cover by terminal' }, ...M.cover.map(({ t, rows }) => h('div', { key: t.id, className: 'in-hl', role: 'listitem' },
@@ -102,24 +105,27 @@ function projection(h, D, M, o) {
   if (p.stockoutH != null) { const x = X(p.stockoutH); kids.push(h('g', { key: 'out' }, h('line', { x1: x, x2: x, y1: T, y2: T + ih, className: 'in-outl' }), h('circle', { cx: x, cy: Y(0), r: 5, className: 'in-outc' }), h('text', { x: x + (x > W - 140 ? -8 : 8), y: Y(0) - 8, textAnchor: x > W - 140 ? 'end' : 'start', className: 'in-tk in-outt' }, 'Stock-out, demand not met'))); }
   let tip = null;
   if (hover != null) { const pt = pv[hover], x = X(hover), right = x > W * 0.62; kids.push(h('line', { key: 'cx', x1: x, x2: x, y1: T, y2: T + ih, className: 'in-cross' }), h('circle', { key: 'cd', cx: x, cy: Y(pt.v), r: 4.5, fill: P.color, className: 'in-cdot' }));
-    tip = h('div', { className: 'in-tip', style: { left: x + (right ? -12 : 12) + 'px', top: T + 'px', transform: right ? 'translateX(-100%)' : 'none' } }, h('b', null, D.tm(D.NOW + hover * 60, tz, { date: true })), h('span', null, pt.short ? 'Out of stock, demand not met' : `${D.fmt(pt.v)} kL sellable`), pt.short ? null : h('span', null, `${(pt.v / p.demand).toFixed(1)} days of cover`)); }
+    tip = h('div', { className: 'in-tip', style: { left: x + (right ? -12 : 12) + 'px', top: T + 'px', transform: right ? 'translateX(-100%)' : 'none' } }, h('b', null, D.tm(D.NOW + hover * 60, tz, { date: true })), h('span', null, pt.short ? 'Out of stock, demand not met' : `${D.fmt(pt.v)} kL sellable`), pt.short || !p.demand ? null : h('span', null, `${(pt.v / p.demand).toFixed(1)} days of cover`)); }
   const move = e => { const r = e.currentTarget.getBoundingClientRect(), hh = ((e.clientX - r.left) / r.width * W - L) / iw * 72; o.setHover(hh < -2 || hh > 74 ? null : Math.max(0, Math.min(72, hh))); };
   const verdict = p.stockoutH != null ? { st: p.stockoutH <= 24 ? 'crit' : 'warn', txt: `Runs out ${inH(p.stockoutH)}, ${D.tm(D.NOW + p.stockoutH * 60, tz, { date: true })}` }
-    : p.heldNow ? { st: p.heldH != null && p.heldH <= 24 ? 'warn' : 'crit', txt: p.heldH != null ? `Nothing sellable until ${D.tm(D.NOW + p.heldH * 60, tz, { date: true })}` : 'All stock on quality hold' }
+    : p.heldNow ? { st: p.heldH != null && p.heldH <= 24 ? 'warn' : 'crit', txt: p.heldH != null ? `Nothing sellable until ${D.tm(D.NOW + p.heldH * 60, tz, { date: true })}` : 'No free stock forecast within 72 h' }
     : p.lowH != null ? { st: 'warn', txt: `Falls under one day of demand ${inH(p.lowH)}` } : { st: 'ok', txt: 'Holds more than one day of demand for the next 72 h' };
   const delayable = p.events.filter(e => e.delayable), draws = p.events.filter(e => e.draw);
   return h('div', { className: 'in-proj' },
     h('div', { className: 'in-proj-h' }, h('h3', null, `${P.label} at ${t.name}`), h('span', { className: 'in-verdict', 'data-st': verdict.st }, h('i', { className: 'in-dot', 'aria-hidden': true }), verdict.txt)),
-    h('div', { className: 'in-proj-sub' }, `${D.fmt(p.start)} kL sellable now · demand about ${D.fmt(p.demand)} kL a day · product received is sellable about ${D.RELEASE_LAG / 60} h after the receipt ends`),
+    h('div', { className: 'in-proj-sub' }, `${D.fmt(p.start)} kL available · ${D.fmt(p.reserved)} kL reserved · ${D.fmt(p.demand)} kL/day expected`),
+    h('div', { className: 'in-proj-sub' }, `${p.stats.n} days · ${p.stats.simulatedDays} estimated · 90th percentile ${D.fmt(p.stats.p90)} kL/day · marine release estimated ${D.RELEASE_LAG / 60} h after discharge, subject to lab approval`),
     h('div', { className: 'in-chart', ref: o.projRef, onPointerMove: move, onPointerLeave: () => o.setHover(null) },
       h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Projected sellable ${P.label} at ${t.name} over 72 hours. ${verdict.txt}.` }, ...kids), tip),
     h('div', { className: 'in-inb' },
-      h('div', { className: 'in-inb-h' }, h('b', null, draws.length ? 'Inbound and blend draws' : 'Inbound'), h('span', null, delayable.length ? 'Delay a ship to see what happens to cover' : evs.length ? '' : 'Nothing inbound within 72 h')),
-      ...p.events.map(e => { const d = o.delays[e.id] || 0, rel = e.rel != null ? D.tm(D.NOW + e.rel * 60, tz, { date: true }) : 'after 72 h';
+      h('div', { className: 'in-inb-h' }, h('b', null, draws.length ? 'Receipts and commitments' : 'Inbound'), h('span', null, delayable.length ? 'Delay a ship to see what happens to cover' : evs.length ? '' : 'Nothing inbound within 72 h')),
+      ...p.events.map(e => { const d = o.delays?.[e.id] || 0, rel = e.rel != null ? D.tm(D.NOW + e.rel * 60, tz, { date: true }) : e.relAt == null ? 'pending approval' : 'after 72 h';
         return h('div', { key: e.id, className: 'in-inb-r' },
-          h('span', { className: 'in-inb-n' }, h('b', null, e.label), h('small', null, e.draw ? `−${D.fmt(-e.kl)} kL · drawn until ${D.tm(e.relAt, tz, { date: true })}` : `${D.fmt(e.kl)} kL · sellable ${rel}`)),
+          h('span', { className: 'in-inb-n' }, h('b', null, e.label), h('small', null, e.draw
+            ? `−${D.fmt(-e.kl)} kL · until ${D.tm(e.relAt, tz, { date: true })}${e.reserved ? ' · ' + D.fmt(e.reserved) + ' kL reserved' : ''}`
+            : `${D.fmt(e.kl)} kL · ${e.relAt == null ? rel : 'sellable ' + rel}${e.residual ? ' · ' + D.fmt(e.residual) + ' kL short of space' : ''}`)),
           e.delayable ? h('span', { className: 'in-seg', role: 'group', 'aria-label': `Delay for ${e.label}` }, ...[0, 12, 24].map(m => h('button', { key: m, type: 'button', 'aria-pressed': d === m * 60 ? 'true' : 'false', onClick: () => o.setDelay(e.id, m * 60) }, m ? `+${m} h` : 'On time')))
-            : h('span', { className: 'in-inb-s' }, e.draw ? 'Blend draw' : e.kind === 'lab' ? 'Awaiting results' : e.kind === 'hold' ? 'On hold' : e.kind === 'ship' ? 'Discharging' : e.kind === 'blend' ? 'Blending' : 'Receiving')); })));
+            : h('span', { className: 'in-inb-s' }, e.kind === 'dispatch' ? 'Booked out' : e.draw ? 'Blend draw' : e.kind === 'lab' ? 'Awaiting results' : e.kind === 'hold' ? 'On hold' : e.kind === 'ship' ? 'Discharging' : e.kind === 'blend' ? 'Blending' : 'Receiving')); })));
 }
 
 function ships(h, D, M, o) {
@@ -130,13 +136,58 @@ function ships(h, D, M, o) {
     ...rows.map(d => { const sc = Math.max(d.allowed * 1.25, d.projUsed * 1.05, 1), w = v => Math.min(100, v / sc * 100) + '%';
       const st = d.over ? 'crit' : d.willOver ? 'warn' : 'ok';
       return h('button', { key: d.id, type: 'button', className: 'in-tr', role: 'row', 'data-st': st, onClick: () => o.onShip(d), title: `Open ${d.vessel} in Transfers` },
-        h('span', { className: 'in-ship' }, h('b', null, d.vessel), h('small', null, `${D.term(d.term).short || d.tName} · ${d.waiting ? `at anchor ${Math.round(d.waitH)} h${d.reason ? ', ' + d.reason.charAt(0).toLowerCase() + d.reason.slice(1) : ''}` : d.berth} · ${d.codes.map(c => D.prod(c).short).join(', ')} · ${D.fmt(d.qty)} kL`)),
+        h('span', { className: 'in-ship' }, h('b', null, d.vessel + ' · ' + d.direction), h('small', null, `${D.term(d.term).short || d.tName} · ${d.waiting ? `at anchor ${Math.round(d.waitH)} h${d.reason ? ', ' + d.reason.charAt(0).toLowerCase() + d.reason.slice(1) : ''}` : d.berth} · ${d.codes.map(c => D.prod(c).short).join(', ')} · ${D.fmt(d.qty)} kL`)),
         h('span', { className: 'in-lay' },
           h('span', { className: 'in-lay-bar', 'aria-hidden': true }, h('i', { className: 'in-lay-p', style: { width: w(d.projUsed) } }), h('i', { className: 'in-lay-u', style: { width: w(d.used) } }), h('i', { className: 'in-lay-a', style: { left: w(d.allowed) } })),
           h('small', null, `${d.used.toFixed(1)} of ${d.allowed} h used · ${d.projUsed > d.allowed ? `${(d.projUsed - d.allowed).toFixed(1)} h over at finish` : `finishes at ${d.projUsed.toFixed(1)} h`}`)),
         h('span', { className: 'in-dem' }, h('b', null, d.projected > 0 ? usd(d.projected) : '—'), h('small', null, d.accrued > 0 ? `${usd(d.accrued)} so far · ${usd(d.perHour)} an hour` : d.projected > 0 ? 'starts at laytime end' : 'within laytime')),
-        h('span', { className: 'in-rate' }, usd(d.rate), h('small', null, 'a day')));
+        h('span', { className: 'in-rate' }, usd(d.rate), h('small', null, d.estimated ? 'a day · est.' : 'a day')));
     }));
+}
+
+
+function closedCalls(h, D, M, o) {
+  const rows = M.closed;
+  if (!rows?.length) return null;
+  const dollars = v => '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const sum = key => dollars(rows.reduce((s, c) => s + c[key], 0));
+  const flex = { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', alignItems: 'baseline' };
+  const formField = { width: '100%', border: '1px solid var(--line)', borderRadius: 6, color: 'var(--ink)', background: 'var(--surf)', font: 'inherit', padding: '7px 8px', marginTop: 4, boxSizing: 'border-box' };
+  const button = { ...formField, cursor: 'pointer', width: 'auto' };
+  const field = (r, key, title) => h('label', { style: { flex: key === 'note' ? '2 1 190px' : '1 1 100px' } }, title,
+    h('input', { name: key, type: key === 'note' ? 'text' : 'number', step: '0.01', min: 0, maxLength: 240, required: true,
+      defaultValue: key === 'note' ? '' : r[key].toFixed(2), style: formField }));
+  const save = (ev, r) => {
+    ev.preventDefault();
+    const form = ev.currentTarget, message = form.querySelector('output');
+    try {
+      recordSettlement(r, Object.fromEntries(new FormData(form)), o.actor);
+      o.refreshSettlement();
+    } catch (error) { message.textContent = error.message; }
+  };
+  return h('details', { style: { marginTop: 16, fontSize: 13, color: 'var(--ink2)' } },
+    h('summary', { style: { cursor: 'pointer', fontWeight: 500, color: 'var(--ink)' } },
+      'Demurrage register · ' + rows.length + ' completed calls · ' + sum('open') + ' open'),
+    h('div', { style: { ...flex, padding: '12px 0' }},
+      ...[['accrued', 'Accrued'], ['claimed', 'Claimed'], ['disputed', 'Disputed'], ['settled', 'Settled']].map(([key, label]) =>
+        h('span', { key }, label + ' ', h('b', null, sum(key))))),
+    h('p', { style: { margin: '0 0 12px' } }, 'Open includes disputed amounts. Claims default to estimated accrual until reviewed. Decisions stay on this device.'),
+    ...rows.map(r => h('details', { key: r.chargeKey, style: { borderTop: '1px solid var(--line)', padding: '10px 0' } },
+      h('summary', { style: { cursor: 'pointer', color: 'var(--ink)' } },
+        [r.vessel, r.voyage || r.id, r.tName, dollars(r.accrued) + ' accrued', dollars(r.open) + ' open'].join(' · ')),
+      h('div', { style: { ...flex, padding: '10px 0' } },
+        h('span', null, [r.direction, r.berth, new Date(r.finished).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'].join(' · ')),
+        h('span', null, r.used.toFixed(1) + ' of ' + r.allowed + ' h · ' + usd(r.rate) + '/day' + (r.estimated ? ' estimated' : '')),
+        r.current ? h('button', { type: 'button', style: button, onClick: () => o.onShip(r) }, 'Open transfer') : h('span', null, 'Archived call')),
+      h('div', { style: flex }, h('span', null, dollars(r.claimed) + ' claimed'), h('span', null, dollars(r.disputed) + ' disputed'), h('span', null, dollars(r.settled) + ' settled')),
+      o.actor?.allowed ? h('form', { key: r.version || 'new', onSubmit: ev => save(ev, r), style: { ...flex, alignItems: 'end', marginTop: 10 } },
+        field(r, 'claimed', 'Claim total (USD)'), field(r, 'disputed', 'In dispute (USD)'), field(r, 'settled', 'Settled to date (USD)'),
+        field(r, 'note', 'Decision or document reference'), h('button', { style: button, type: 'submit' }, 'Save decision'),
+        h('output', { role: 'status', style: { width: '100%', color: 'var(--critInk)' } })) :
+        h('p', null, 'A shift supervisor can record a decision.'),
+      ...r.history.map(x => h('p', { key: x.ts, style: { overflowWrap: 'anywhere', marginBottom: 0 } },
+        [new Date(x.ts).toISOString().slice(0,16).replace('T',' ') + ' UTC', x.who, x.note, dollars(x.claimed) + ' claimed',
+          dollars(x.disputed) + ' disputed', dollars(x.settled) + ' settled'].join(' · '))))));
 }
 
 function berths(h, D, M) {
@@ -159,7 +210,7 @@ function losses(h, D, M) {
     ...M.lg.map(x => h('div', { key: x.t.id, className: 'in-tr', role: 'row', 'data-st': x.over ? 'crit' : 'ok' },
       h('span', { className: 'in-ship' }, h('b', null, x.t.short || x.t.name), h('small', null, `${D.fmt(x.throughput)} kL moved today`)),
       h('span', null, spark(h, D, x)),
-      h('span', { className: 'in-num' }, h('b', { className: x.over ? 'in-bad' : '' }, pctTxt(x.today)), h('small', null, klTxt(D, x.kl))),
+      h('span', { className: 'in-num' }, h('b', { className: x.over ? 'in-bad' : '' }, x.throughput ? pctTxt(x.today) : '—'), h('small', null, klTxt(D, x.kl))),
       h('span', { className: 'in-num' }, pctTxt(x.avg30, 3)),
       h('span', { className: 'in-num' }, x.overDays ? `${x.overDays} of 30` : 'None'))));
 }
@@ -168,7 +219,7 @@ function marineR1(h, D, M) {
   if (!rows.length) return null;
   return h('div', { className: 'in-r1' }, h('div', { className: 'in-occ-h' }, h('b', null, 'Ship receipts against bill of lading'), h('span', null, `Tolerance ±${D.R1_TOL.toFixed(2)}%`)),
     ...rows.map(m => h('div', { key: m.id, className: 'in-r1-r', 'data-st': Math.abs(m.r1) > D.R1_TOL ? 'crit' : 'ok' },
-      h('span', null, h('b', null, m.vessel), h('small', null, `${m.t.short || m.t.name} · ${D.prod(m.code).short}`)),
+      h('span', null, h('b', null, m.vessel), h('small', null, `${m.t.short || m.t.name} · ${D.prod(m.code).short}${m.shortQty ? ' · ' + D.fmt(m.shortQty) + ' kL outstanding' : m.provisional ? ' · provisional' : ''}`)),
       h('span', { className: 'in-num' }, D.fmt(m.bl), h('small', null, 'B/L kL')), h('span', { className: 'in-num' }, D.fmt(m.shore), h('small', null, 'shore kL')),
       h('b', { className: cls('in-num', Math.abs(m.r1) > D.R1_TOL && 'in-bad') }, pctTxt(m.r1)))));
 }
@@ -204,11 +255,11 @@ export function insightsView(h, D, o) {
   const sec = (key, title, sub, ...body) => h('section', { key, className: 'in-sec', 'aria-label': title }, h('header', { className: 'in-sh' }, h('h2', null, title), sub ? h('p', null, sub) : null), ...body);
   return h('div', { className: 'in-root' }, h('style', null, INS_CSS),
     strip(h, D, M, o),
-    sec('cover', 'Stock cover', 'Sellable stock divided by forecast demand. Stock held for quality or blending is not counted. Pick a cell to see the next 72 hours.',
+    sec('cover', 'Stock cover', 'Available stock excludes reserves, tank bottoms and quality holds. Booked dispatches replace forecast demand up to the daily estimate. Select a cell for the 72-hour outlook.',
       h('div', { className: 'in-cover' }, heatmap(h, D, M, o), o.sel ? projection(h, D, M, o) : null)),
-    sec('ships', 'Ships and demurrage', 'Laytime runs from six hours after notice of readiness, or from berthing if that comes first. Rates and allowances are from each charter.',
-      h('div', { className: 'in-split' }, ships(h, D, M, o), berths(h, D, M))),
-    sec('lg', 'Losses and gains', `Book stock against measured stock, each day. Tolerance ±${D.LG_TOL.toFixed(2)}% of the volume moved.`,
+    sec('ships', 'Ships and demurrage', 'Loading and discharge share the berth calendar. The model uses a six-hour notice period or earlier berthing unless the call specifies other terms. Estimated charges are provisional.',
+      h('div', { className: 'in-split' }, ships(h, D, M, o), berths(h, D, M)), closedCalls(h, D, M, o)),
+    sec('lg', 'Losses and gains', `Today compares gauge readings with the movement ledger. Prior days use signed cutoffs where available and simulated figures otherwise. Tolerance ±${D.LG_TOL.toFixed(2)}% of throughput.`,
       h('div', { className: 'in-split' }, losses(h, D, M), marineR1(h, D, M))),
     sec('trucks', 'Truck turnaround', 'Gate in to gate out at the loading gantries, today.', trucks(h, D, M, o), hourly(h, D, M)));
 }

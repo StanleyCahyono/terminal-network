@@ -14,7 +14,7 @@ function inNode(body, { offsetMs = 0, fixed = true } = {}) {
     globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
     const real = Date.now; Date.now = ${fixed ? `() => ${T0} + ${offsetMs}` : `() => real() + ${offsetMs}`};
     const D = await import(${href('data.js')}); D.tick();
-    const W = await import(${href('sim/world.js', '?v=2')}), G = await import(${href('sim/world-geo.js', '?v=2')});
+    const W = await import(${href('sim/world.js', '?v=42')}), G = await import(${href('sim/world-geo.js', '?v=42')});
     const res = await (async () => { ${body} })();
     console.log('\\n@@' + JSON.stringify(res));`], { maxBuffer: 64 << 20 }).toString();
   return JSON.parse(out.slice(out.lastIndexOf('@@') + 2));
@@ -75,18 +75,29 @@ test('ships: tied to the transfers, at sea, heading somewhere, due within two da
   for (const k of ['alongside', 'inbound', 'departing']) expect(r.V.some(v => v.kind === k), k).toBe(true);
 });
 
-test('station stock follows sales down and deliveries up; trucks run on the roads', () => {
+test('station stock follows sales and completed unloads; planned loads have no physical effect', () => {
   const r = inNode(`const out = [];
-    for (const id of W.STATION_TERMS) { const S = W.stationState(id, D.NOW); for (const s of S.stations) { if (!s.last) continue; const a = W.stationState(id, s.last.arr - 11).stations.find(x => x.id === s.id), b = W.stationState(id, s.last.arr + 12).stations.find(x => x.id === s.id); out.push({ id: s.id, kl: s.last.kl, before: a.stock, after: b.stock }); } }
-    const S0 = W.stationState('PLM', D.NOW), S1 = W.stationState('PLM', D.NOW + 30), quiet = S0.stations.filter(s => !s.last || s.last.arr < D.NOW - 60).filter(s => !(s.next && s.next.arr <= D.NOW + 30));
-    return { out, falls: quiet.every(s => S1.stations.find(x => x.id === s.id).stock <= s.stock + 0.05), quiet: quiet.length, trucks: W.trucks('PLM', D.NOW).length, sum: W.stationNetwork(D.NOW) && { n: W.stationNetwork(D.NOW).n, planned: W.stationNetwork(D.NOW).planned } };`);
+    for (const id of W.STATION_TERMS) {
+      const S = W.stationState(id, D.NOW);
+      for (const s of S.stations) {
+        if (!s.last) continue;
+        const at = t => W.stationState(id,t).stations.find(x => x.id === s.id).grades.find(x=>x.code === s.last.code).stock;
+        const {gateAt,acceptAt,acceptedKL} = s.last;
+        out.push({ id: s.id, kl: acceptedKL, gate: at(gateAt), before: at(acceptAt - 0.01), after: at(acceptAt + 0.01), lag: acceptAt-gateAt });
+      }
+    }
+    const S0 = W.stationState('PLM', D.NOW), S1 = W.stationState('PLM', D.NOW + 30);
+    const quiet = S0.stations.filter(s => !s.next || s.next.acceptAt > D.NOW + 30), net = W.stationNetwork();
+    const planned = net.terms.flatMap(x => x.appointments.filter(a=>!a.confirmed));
+    return { out, falls: quiet.every(s => S1.stations.find(x => x.id === s.id).stock <= s.stock + 0.05),
+      quiet: quiet.length, trucks: W.trucks('PLM', D.NOW).length, n: net.n, provisional: planned.length,
+      clean: planned.every(x => x.acceptedKL === 0 && !x.ticket && !x.onRoad) };`);
   expect(r.out.length).toBeGreaterThan(20);
-  // a delivery raises the station's stock by about the load (less what it sold in those minutes)
-  const bad = r.out.filter(x => x.after - x.before < x.kl * 0.7);
+  const bad = r.out.filter(x => x.lag < 34.99 || x.before > x.gate + 1e-5 || Math.abs(x.after - x.before - x.kl) > 0.01);
   expect(bad).toEqual([]);
   expect(r.quiet).toBeGreaterThan(5); expect(r.falls).toBe(true);
   expect(r.trucks).toBeGreaterThan(5);
-  expect(r.sum.n).toBeGreaterThan(150); expect(r.sum.planned).toBeGreaterThan(0);
+  expect(r.n).toBeGreaterThan(150); expect(r.provisional).toBeGreaterThan(0); expect(r.clean).toBe(true);
 });
 
 test('weather closes berths above the limits, and the what-if planner can apply it', () => {
@@ -103,7 +114,7 @@ test('weather closes berths above the limits, and the what-if planner can apply 
   expect(r.worse).toBeGreaterThan(0);
   expect(r.one).toBeGreaterThan(0); expect(r.nowx).toBe(0);
   expect(r.text).toBe('Wind and waves close IT Surabaya berths for 24 h');
-  expect(r.keys).toBe(98); // sim/world.js is imported directly, never re-exported by data.js
+  expect(r.keys).toBe(99); // data.js includes cargo reconciliation. The map API remains a direct import.
   for (const p of r.dl) expect(['Day', 'Dawn', 'Dusk', 'Night']).toContain(p);
   expect(Math.abs(r.sun.lat)).toBeLessThan(23.5);
 });
@@ -117,7 +128,7 @@ test('console map: ships under way, the weather in the map card, and the voyage 
   // the map card shows the weather at the terminal
   await expect(page.locator('.nm-card .nm-wx')).toContainText(/Weather · [NESW]+ \d+ kn · waves/);
   // a ship picked on the map (the map fires the same event for a click on a ship) opens its voyage card
-  const v = await page.evaluate(async () => { const W = await import('/sim/world.js?v=2'), D = await import('/data.js?v=17'); const x = W.voyages(D.NOW).find(y => y.atSea && y.tr && y.code); return { id: x.id, vessel: x.vessel }; });
+  const v = await page.evaluate(async () => { const W = await import('/sim/world.js?v=42'), D = await import('/data.js?v=42'); const x = W.voyages(D.NOW).find(y => y.atSea && y.tr && y.code); return { id: x.id, vessel: x.vessel }; });
   await page.locator('section[aria-label="Network map"] .nm3d').evaluate((el, id) => el.parentElement.dispatchEvent(new CustomEvent('terminalselect', { detail: 'ship:' + id })), v.id);
   const card = page.locator('.nm-voyage');
   await expect(card).toContainText(v.vessel);

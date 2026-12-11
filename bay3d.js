@@ -2,11 +2,12 @@
 // Trucks are drawn with see-through tanks so each compartment can be watched filling (or draining) live;
 // the HUD carries the same live numbers as text, so everything is readable without WebGL too.
 // Everything shown comes from data.js (bayDetail, gantryBoard, unloadBoard, berthDetail).
+import { enhanceScene, truckDress } from './industrial3d.js?v=1';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { makeTanker, makeWater, seededRng } from './ship3d.js?v=9';
+import { makeTanker, makeWater, seededRng } from './ship3d.js?v=42';
 
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }
@@ -49,11 +50,24 @@ const HAZ = fam => /^Gasoline/.test(fam || '') ? ['33', '1203'] : /Diesel/.test(
 function adrTexture(h) { const c = document.createElement('canvas'); c.width = 512; c.height = 400; const x0 = c.getContext('2d'); x0.scale(2, 2); const x = x0; x.fillStyle = '#f28a1a'; x.fillRect(0, 0, 256, 200); x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(6, 6, 244, 188);
   if (h) { x.beginPath(); x.moveTo(6, 100); x.lineTo(250, 100); x.stroke(); x.fillStyle = '#111'; x.font = "700 70px 'Hanken Grotesk', Arial, sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(h[0], 128, 56); x.fillText(h[1], 128, 148); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+// Truck parts and decals are unique per vehicle. Reclaim them as each queue
+// entry departs, including the instance buffers used for its reflective trim.
+function retireTruck(group) {
+  const materials = new Set();
+  group.removeFromParent();
+  group.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    o.geometry?.dispose();
+    if (o.material) for (const m of [].concat(o.material)) materials.add(m);
+  });
+  for (const m of materials) { m.map?.dispose(); m.dispose(); }
+}
 function makeTruck(P, size, nComp, prodColor, haz) {
   const g = new THREE.Group(); g.name = 'truck';
   const semi = size >= 24, tankLen = size >= 32 ? 11.2 : size >= 24 ? 9.2 : 6.6, a = 1.22, b = 0.98; // semi-axes of the elliptical barrel
   const cabLen = 2.4, gap = semi ? 0.9 : 0.35, total = cabLen + gap + tankLen + 0.6;
   const zCab = total / 2 - cabLen / 2, zTank0 = zCab - cabLen / 2 - gap, zTankC = zTank0 - tankLen / 2;
+  truckDress(g, zCab + cabLen / 2, total, zTankC, tankLen);
   const mat = {
     cab: new THREE.MeshStandardMaterial({ color: P.cab, metalness: 0.15, roughness: 0.32 }),
     glass: new THREE.MeshStandardMaterial({ color: P.light ? 0x2a3442 : 0x1d2632, metalness: 0.25, roughness: 0.04, envMapIntensity: 2.2 }),
@@ -224,6 +238,7 @@ class BayView {
     this.onResize();
     window.addEventListener('resize', this.onResize);
     if (this.kind === 'gantry') this.buildGantry(); else if (this.kind === 'unload') this.buildUnload(); else this.buildJetty();
+    enhanceScene(this, this.kind);
   }
   mat(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: o.r ?? 0.7, metalness: o.m ?? 0.2, ...(o.e ? { emissive: o.e, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.t ? { transparent: true, opacity: o.t } : {}) }); }
   box(w, h, d, m, x, y, z, parent = this.scene, shadow = true) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = shadow; b.receiveShadow = true; parent.add(b); return b; }
@@ -250,7 +265,7 @@ class BayView {
       const lanes = along ? Math.max(1, Math.round(w / 7)) : 1, slots = Math.ceil(nb / lanes), pA = along ? l / slots : pitch, laneW = w / lanes;
       for (let j = 0; j < nb; j++) {
         no++; const bg = new THREE.Group(), depth = along ? pA : w, Wl = along ? Math.min(laneW, 6.2) : pitch, lane = Math.floor(j / slots), m = j % slots;
-        if (along) { bg.position.set(-l / 2 + (m + 0.5) * pA, 0, (lane - (lanes - 1) / 2) * laneW); bg.rotation.y = Math.PI / 2; } else bg.position.set(-l / 2 + (j + 0.5) * pitch, 0, 0); bg.userData.depth = depth; shed.add(bg); this.bayG[no] = bg;
+        if (along) { bg.position.set(-l / 2 + (m + 0.5) * pA, 0, (lane - (lanes - 1) / 2) * laneW); bg.rotation.y = Math.PI / 2; } else bg.position.set(-l / 2 + (j + 0.5) * pitch, 0, 0); bg.userData.width = Wl; bg.userData.depth = depth; shed.add(bg); this.bayG[no] = bg;
         this.box(1.3, 0.28, depth - 2, conc, -Wl / 2, 0.14, 0, bg); if (!along && j === nb - 1) this.box(1.3, 0.28, depth - 2, conc, Wl / 2, 0.14, 0, bg);
         this.box(1.1, 0.1, Math.max(2, depth - 6), plat, -Wl / 2, 3.95, 0, bg); [4.5, 5.05].forEach(yy => [-1, 1].forEach(s2 => this.box(0.04, 0.04, Math.max(2, depth - 6), steel, -Wl / 2 + s2 * 0.52, yy, 0, bg, false)));
         const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, Math.max(2, depth - 4)), this.mat(0xffffff, { e: 0xffffff, ei: P.light ? 0.5 : 0.9 })); strip.rotation.x = Math.PI / 2; strip.position.set(0, 7.38, 0); bg.add(strip);
@@ -400,7 +415,10 @@ class BayView {
     this.selectView = { pos: new THREE.Vector3(mid.x + 46, 24, mid.z + 40), look: new THREE.Vector3(mid.x - 4, mid.y + 2.5, mid.z - 2) };
     const bc = new THREE.Vector3(bankX, deckY + 9, faceZ + 2);
     this.selectView = { pos: new THREE.Vector3(bc.x + 30, 17, bc.z + 30), look: new THREE.Vector3(bc.x - 2, bc.y + 1, bc.z - 4) };
-    this.jettyViews = { arm: this.selectView };
+    const look = new THREE.Vector3(sg.position.x, 7.2, -ship.B * 0.32);
+    const distance = ship.L * Math.max(1.12, 0.55 / (this.cam.aspect * Math.tan(this.cam.fov * Math.PI / 360)));
+    const pos = look.clone().addScaledVector(new THREE.Vector3(0.55, 0.39, 0.82).normalize(), distance);
+    this.jettyViews = { arm: this.selectView, quay: { pos, look } };
   }
   makeArm(base, active, no) { // riser with caged ladder, trunnion, inboard arm with walkway, counterweight on its tail, sheaves, outboard arm, swivels, coupler and ERS
     const sc = this.scene, white = this.mat(0xe4e6e8, { m: 0.35, r: 0.4 }), grey = this.mat(0x8f969e, { m: 0.5, r: 0.45 }), yellow = this.mat(0xe8b021, { m: 0.3, r: 0.45 }), cwM = this.mat(0x4a5058, { m: 0.4, r: 0.5 }), dark = this.mat(0x23272d, { m: 0.4 });
@@ -445,7 +463,7 @@ class BayView {
     if (!tr) { this.q('.b3d-left').innerHTML = '<p class="b3d-empty">This transfer is no longer active.</p>'; return; }
     if (this.kind === 'jetty') this.detail = D.berthDetail(tr); else this.detail = D.bayDetail(tr);
     this.board = this.kind === 'gantry' ? D.gantryBoard(this.t) : null;
-    if (first && this.sel == null && this.kind === 'jetty') this.sel = 'arm';
+    if (first && this.sel == null && this.kind === 'jetty') this.sel = 'quay';
     if (first && this.sel == null && this.kind !== 'jetty') this.sel = this.detail.slots[0] ? this.detail.slots[0].bay : null;
     this.renderHud(tr); if (this.scene) this.syncScene(first);
   }
@@ -476,7 +494,7 @@ class BayView {
     else { const b = this.slotFor(this.sel) || d.slots[0]; if (b) right = this.truckCard(b, d); }
     this.q('.b3d-right').innerHTML = right;
     // bay pills
-    if (this.kind === 'jetty') this.q('.b3d-bays').innerHTML = [['all', 'Overview'], ['arm', 'Loading arms']].map(([k, l]) => `<button data-bay="${k}" aria-pressed="${k === 'all' ? this.sel == null : this.sel === k}">${l}</button>`).join('');
+    if (this.kind === 'jetty') this.q('.b3d-bays').innerHTML = [['all', 'Overview'], ['quay', 'Alongside'], ['arm', 'Loading arms']].map(([k, l]) => `<button data-bay="${k}" aria-pressed="${k === 'all' ? this.sel == null : this.sel === k}">${l}</button>`).join('');
     if (this.kind !== 'jetty') {
       const bays = this.kind === 'gantry' && this.board ? this.board.bays : d.slots.map(s => ({ ...s, idle: false, tr: tr.id }));
       this.q('.b3d-bays').innerHTML = `<button data-bay="all" aria-pressed="${this.sel == null}">Overview</button>` + bays.map(b => { const mine = b.tr === tr.id, st = b.idle ? 'idle' : b.phase === 'Isolated' ? 'fault' : /Loading|Unloading/.test(b.phase) ? 'run' : /Stopped/.test(b.phase || '') ? 'warn' : 'busy';
@@ -501,14 +519,14 @@ class BayView {
   syncScene(first) {
     const d = this.detail;
     if (this.kind === 'jetty') { const live = d.state === 'In progress'; if (first) this.poseMLA(d.ship.armConnected, live); this.mlaTarget = { conn: d.ship.armConnected, on: live };
-      this.shipL.el.innerHTML = `<b>${esc(d.vessel)}</b><span>${nf(d.done)} / ${nf(d.planned)} kL · ${nf(d.flow)} kL/h</span>`; if (first) this.introTo = this.selectView; return; }
+      this.shipL.el.innerHTML = `<b>${esc(d.vessel)}</b><span>${nf(d.done)} / ${nf(d.planned)} kL · ${nf(d.flow)} kL/h</span>`; if (first) this.introTo = this.bayView(this.sel); return; }
     if (this.kind === 'gantry') this.syncGantry(first); else this.syncUnload(first);
     this.syncQueue();
     if (first) this.introTo = this.sel != null ? this.bayView(this.sel) : this.home;
   }
   ensureTruck(key, size, nComp, color, code) {
     let T = this.trucks.get(key);
-    if (T && (T.size !== size || T.nComp !== nComp)) { T.api.group.removeFromParent(); this.trucks.delete(key); T = null; }
+    if (T && (T.size !== size || T.nComp !== nComp)) { retireTruck(T.api.group); this.trucks.delete(key); T = null; }
     if (!T) { const api = makeTruck(this.P, size, nComp, color, HAZ(this.D.prod(code || this.detail.code).fam)); this.scene.add(api.group); T = { api, size, nComp, seq: null }; this.trucks.set(key, T); api.group.userData.pick = key; }
     T.api.setColor(color); return T;
   }
@@ -559,7 +577,7 @@ class BayView {
   }
   syncQueue() { // trucks waiting in the approach lane, nose to tail
     const d = this.detail, n = Math.min(7, d.queue.length), P = this.P, x = this.kind === 'gantry' && this.queueX != null ? this.queueX : (this.kind === 'gantry' ? this.bayX(1) - this.layout.W / 2 - 3.6 : this.bayX(0) - this.layout.W / 2 - 3.2);
-    while (this.queueTrucks.length > n) { const q = this.queueTrucks.pop(); this.scene.remove(q.api.group); q.L.el.remove(); this.labels = this.labels.filter(l => l !== q.L); }
+    while (this.queueTrucks.length > n) { const q = this.queueTrucks.pop(); retireTruck(q.api.group); q.L.el.remove(); this.labels = this.labels.filter(l => l !== q.L); }
     for (let i = 0; i < n; i++) {
       let q = this.queueTrucks[i]; const qt = d.queue[i];
       if (!q) { const api = makeTruck(P, qt.size, qt.size >= 32 ? 4 : qt.size >= 24 ? 3 : 2, this.kind === 'unload' ? this.prodColor : cssColor('#8c929a'), HAZ(this.D.prod(d.code).fam)); api.segs.forEach(s => { s.v = this.kind === 'unload' ? 1 : 0; }); api.group.position.set(x, 0, -this.layout.depth / 2 - 14 - i * 15.5); this.scene.add(api.group); q = { api, L: this.label('b3d-qt', '') }; this.queueTrucks[i] = q; api.apply(); }
@@ -567,8 +585,8 @@ class BayView {
     }
   }
   driveIn(T, x) { const g = T.api.group, from = -((g.parent && g.parent.userData.depth) || this.layout.depth) / 2 - 22, t0 = performance.now(), dur = this.reduced ? 0 : 3200; g.position.set(x, 0, from); this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = from + (0 - from) * ease(k); return k < 1; }); }
-  driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { g.removeFromParent(); return false; } return true; }); }
-  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); if (this.kind === 'gantry' && this.bayG && this.bayG[i]) { const g = this.bayG[i]; g.updateWorldMatrix(true, false); return { pos: g.localToWorld(new THREE.Vector3(17, 15.5, 21)), look: g.localToWorld(new THREE.Vector3(-0.8, 2.0, -2.2)) }; } const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 17, 15.5, 21), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
+  driveOut(T, key) { if (T.leaving) return; T.leaving = true; this.trucks.delete(key); const g = T.api.group, z0 = g.position.z, t0 = performance.now(), dur = this.reduced ? 0 : 3000; this.anims.push(now => { const k = dur ? clamp((now - t0) / dur, 0, 1) : 1; g.position.z = z0 + 45 * ease(k); if (k >= 1) { retireTruck(g); return false; } return true; }); }
+  bayView(bay) { if (this.kind === 'jetty') return (this.jettyViews && this.jettyViews[bay]) || this.selectView; const i = this.kind === 'gantry' ? bay : Math.max(0, this.detail.slots.findIndex(s => s.bay === bay)); if (this.kind === 'gantry' && this.bayG && this.bayG[i]) { const g = this.bayG[i]; g.updateWorldMatrix(true, false); return { pos: g.localToWorld(new THREE.Vector3(14, 17.8, 23)), look: g.localToWorld(new THREE.Vector3(-0.8, 2.0, -2.2)) }; } const x = this.bayX(i); return this.kind === 'gantry' ? { pos: new THREE.Vector3(x + 14, 17.8, 23), look: new THREE.Vector3(x - 0.8, 2.0, -2.2) } : { pos: new THREE.Vector3(x + 15, 13, 20), look: new THREE.Vector3(x + 1, 1.6, -2) }; }
   fly(to, dur = 1500, from) {
     if (!this.cam) return; if (this.reduced) dur = 0;
     if (!dur) { this.cam.position.copy(to.pos); this.ctl.target.copy(to.look); this.ctl.update(); return; }
@@ -596,7 +614,7 @@ class BayView {
     this.trucks.forEach(T => { T.api.segs.forEach(s => { s.v += (s.target - s.v) * Math.min(1, dt * 1.8); }); T.api.apply(); });
     if (this.arms) Object.values(this.arms).forEach(a => { const t = a.target; if (!t) return; a.cur = a.cur || { ...t }; ['dx', 'dz', 'drop'].forEach(k => { a.cur[k] += (t[k] - a.cur[k]) * Math.min(1, dt * 2.2); }); a.pose(a.cur.dx, a.cur.dz, a.cur.drop, t.on); });
     if (this.mlaTarget) this.poseMLA(this.mlaTarget.conn, this.mlaTarget.on);
-    if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0.06 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * Math.min(1, dt * 4); m.depthWrite = m.opacity > 0.95; }); }
+    if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * (this.reduced ? 1 : Math.min(1, dt * 5)); m.depthWrite = m.opacity > 0.95; m.visible = m.opacity > 0.005; }); }
     if (this.tankLiq && this.tankFill != null) { this.tankCur = this.tankCur == null ? this.tankFill : this.tankCur + (this.tankFill - this.tankCur) * Math.min(1, dt * 1.5); this.applyTank(this.tankCur); }
     this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
   }
@@ -608,12 +626,12 @@ class BayView {
       L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; if (L.w == null || (this.frame || 0) % 20 === 0) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; } const w = L.w, hgt = L.h;
       items.push({ L, z: v.z, pri: L.el.dataset.mine === 'true' ? 0 : L.el.classList.contains('b3d-tag') ? 2 : 1, box: [x - w / 2 - 3, y - hgt - 3, x + w / 2 + 3, y + 3] }); });
     items.sort((a, b) => a.pri - b.pri || a.z - b.z);
-    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.b3d-title, .b3d-live, .b3d-x, .b3d-left > *, .b3d-card, .b3d-bays')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
+    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.tn-cam, .b3d-title, .b3d-live, .b3d-x, .b3d-left > *, .b3d-card, .b3d-bays')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
     const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
-    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
+    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.ctl.dispose(); this.scene.environment?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.normalMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (!silent && this.onClose) this.onClose();

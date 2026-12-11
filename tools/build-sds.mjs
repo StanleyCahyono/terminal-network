@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
 const url = f => pathToFileURL(join(root, f)).href;
 const D = await import(url('data.js'));
-const { ALL } = await import(url('sim/catalog.js') + '?v=2');
+const { ALL } = await import(url('sim/catalog.js') + '?v=42');
 const { sdsDocHtml, sdsDocChrome, sdsDocCodes } = await import(url('sds-doc.js'));
 const { sdsFor, sdsPdf } = await import(url('sds.js'));
 

@@ -2,12 +2,14 @@
 // fees, demurrage, losses and gains, margin), equipment and safety, energy and emissions.
 // Part of the simulation, imported directly by the pages that use it (data.js does not re-export it). Every figure here
 // is simulated: seeded per terminal and day, so it is stable for the day and the same on every device. Not plant data.
-import { BASE, NOW, dayNo, hashStr, local, pad, seeded, tm, zone } from './clock.js?v=2';
-import { TERMINALS, prod, term } from './catalog.js?v=2';
-import { MAINT, SAMPLES, equipment } from './records.js?v=2';
-import { HUB } from './engine.js?v=2';
-import { demurrage, lossGain } from './forecast.js?v=2';
-import { dailyHistory } from './history.js?v=2';
+import { commercial } from './commercial.js?v=42';
+import { archiveRows } from './books.js?v=42';
+import { BASE, NOW, dayNo, hashStr, local, pad, seeded, tm, zone } from './clock.js?v=42';
+import { TERMINALS, prod, term } from './catalog.js?v=42';
+import { MAINT, SAMPLES, equipment } from './records.js?v=42';
+import { HUB } from './engine.js?v=42';
+import { demurrage, lossGain } from './forecast.js?v=42';
+import { dailyHistory } from './history.js?v=42';
 
 // ── helpers ─────────────────────────────────────────────────────────────
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,7 +29,7 @@ export const dateOf = (d, tz = 'WIB') => tm(noonOf(d, tz), tz, { date: true, tz:
 const fuelTerms = () => TERMINALS.filter(t => !t.superhub);
 // per-tick memo: every figure is recomputed once per simulated minute, not on every render
 const memo = new Map(); let memoAt = null;
-function cached(key, f) { const k = Math.floor(NOW); if (memoAt !== k) { memo.clear(); memoAt = k; } if (!memo.has(key)) memo.set(key, f()); return memo.get(key); }
+function cached(key, f) { const k = Math.floor(NOW)+'|'+archiveRows().length; if (memoAt !== k) { memo.clear(); memoAt = k; } if (!memo.has(key)) memo.set(key, f()); return memo.get(key); }
 
 // ── 9. Money: market prices, FX, stock value, fees, costs and margin ──────
 const BBL = 6.28981; // litres per barrel / 1000 · kL per barrel inverse
@@ -115,7 +117,7 @@ function terms(t) {
   const cap = sum(t.tanks, k => k.nominal || 0);
   const k = t.superhub ? 'hub' : /Third-party/.test(t.kind) ? 'tps' : /Strategic/.test(t.kind) ? 'str' : /Aviation/.test(t.kind) ? 'avi' : 'fuel';
   const P = {
-    // terminals charge one handling fee on every litre of throughput (in and out), in rupiah
+    // fuel handling, storage and minimums use the dated custody agreements in commercial.js
     fuel: { idrL: FEE_IDR_L, var: 0.5 },
     avi: { idrL: FEE_IDR_L, var: 0.54 },
     str: { idrL: FEE_IDR_L, var: 0.46 },
@@ -145,11 +147,12 @@ export function moneyHistory(t, days = 30) {
     const P = terms(t), sv = stockValue(t), avgKl = sv.kl ? sv.usd / sv.kl : 700;
     const E = energyHistory(t, days);
     return history(t, days).map((r, i) => {
-      const fx = fxRate(r.day), thr = r.rec + r.dis, fees = P.idrL ? thr * 1000 * P.idrL / fx : r.dis * P.out + r.rec * P.in;
-      const opex = P.fixed * (0.94 + seeded(`opx:${t.id}:${r.day}`)() * 0.12) + thr * P.var;
+      const fx = fxRate(r.day), thr = r.rec + r.dis, feeBook = P.idrL ? (r.contracts || commercial(t,r.day,r.day===today(t.tz)?null:r)) : null;
+      const fees = feeBook ? feeBook.fees / fx : r.dis * P.out + r.rec * P.in;
+      const opex = P.fixed * (0.94 + seeded(`opx:${t.id}:${r.day}`)() * 0.12) + (feeBook ? feeBook.cost/fx : thr * P.var);
       const e = E[i] || { elec: 0, heat: 0 }, energy = e.elec * 1115 / fx + e.heat * 0.036;
       const lg = r.lgKl * avgKl * (1 + 0.45 * crude(r.day)) / (1 + 0.45 * crude(today(t.tz)));
-      const dem = r.demurrage || 0, margin = fees - opex - energy - dem + lg;
+      const dem = r.demurrage || 0, margin = fees - opex - energy - dem;
       return { day: r.day, date: r.date, thr, rec: r.rec, dis: r.dis, fees, opex, energy, dem, lgKl: r.lgKl, lg, margin, fx };
     });
   });

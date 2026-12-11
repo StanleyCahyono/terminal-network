@@ -91,7 +91,7 @@ async function sweepRoute(page, base, route, o = {}) {
 
 async function routes(page, base) {
   await open(page, base, '#/home');
-  const ids = await page.evaluate(async () => { const D = await import('/data.js?v=17');
+  const ids = await page.evaluate(async () => { const D = await import('/data.js?v=42');
     const live = D.TRANSFERS.find(x => x.state === 'In progress' && x.marine), truck = D.TRANSFERS.find(x => x.state === 'In progress' && x.node === 'gantry'), sch = D.TRANSFERS.find(x => x.state === 'Scheduled' && !D.term(x.term).superhub), done = D.TRANSFERS.find(x => x.state === 'Completed');
     const smp = D.SAMPLES.find(x => x.decision === 'Pending' && x.status === 'Passed') || D.SAMPLES[0], b = D.BLENDS.find(x => x.state === 'In progress') || D.BLENDS[0];
     return { live: live && live.id, truck: truck && truck.id, sch: sch && sch.id, done: done && done.id, smp: smp && smp.id, b: b && b.id }; });

@@ -2,7 +2,7 @@
 // gains, ships and trucks, demurrage. Export to Excel (real .xlsx via SheetJS, CSV if it cannot load) and print to PDF.
 // Built as React elements from data.js so it updates with every tick. Printing (the button or Ctrl/Cmd+P) swaps the
 // page for an A4 company document in the safety data sheets' style: see reportPrint() below.
-import { day, hhmm, MON } from './sim/clock.js?v=2';
+import { day, hhmm, MON } from './sim/clock.js?v=42';
 
 const usd = v => '$' + Math.round(v).toLocaleString('en-US');
 const pct = (v, dp = 2) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(dp) + '%';

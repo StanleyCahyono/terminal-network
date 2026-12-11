@@ -66,6 +66,16 @@ export function makeTanker(o) {
       float top = ${deckTopAt.toFixed(2)} + sheer;
       vec3 c = vHY < ${redTop.toFixed(2)} ? vec3(0.20, 0.018, 0.012) : (vHY < ${(redTop + 0.6).toFixed(2)} ? vec3(0.006, 0.007, 0.008) : vec3(${top3.map(v => v.toFixed(3)).join(', ')}));
       ${strake ? 'if (vHY > top - 0.38) c = vec3(0.70, 0.71, 0.72);' : ''}
+      // Welded plate rhythm, variable paint below the scuppers and waterline.
+      vec2 seam = abs(fract(vec2(vHX * 0.14, vHY * 0.42)) - 0.5);
+      float panel = smoothstep(0.004, 0.014, min(seam.x, seam.y));
+      float streak = pow(max(0.0, sin(vHX * 3.0) * sin(vHX * 0.71)), 10.0);
+      c *= (0.87 + 0.13 * panel) * (0.84 + 0.16 * smoothstep(0.0, 2.0, vHY));
+      c += vec3(0.022, 0.008, 0.002) * streak * smoothstep(top - 2.3, top, vHY);
+      // Metric graduation strokes printed on the hull, referenced to keel depth.
+      float offset = min(abs(vHX + ${(L * 0.37).toFixed(2)}), abs(vHX - ${(L * 0.31).toFixed(2)}));
+      float height = vHY + ${T.toFixed(2)};
+      if (vHY < top - 1.3 && mod(height, 0.2) < 0.065 && offset < (mod(height, 1.0) < 0.1 ? 0.31 : 0.15)) c = vec3(0.82);
       diffuseColor.rgb = c;`);
   };
   const hull = new THREE.Mesh(hullGeometry(L, B, D, T, f), hm); hull.castShadow = hull.receiveShadow = true; g.add(hull);
@@ -105,7 +115,7 @@ export function makeTanker(o) {
   // accommodation: five tiers stepping back, window bands, wraparound bridge with wings, compass deck, radar mast, funnel, lifeboat
   const ax0 = X(0.035), aDepth = L * 0.115, aY = deckAt(ax0 + aDepth / 2), tierH = 2.85, cols = 22, win = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#e6e8ea'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) { const x0 = 10 + i * (w / cols), ww = w / cols - 20; x.fillStyle = '#b9bec4'; x.fillRect(x0 - 2, 8, ww + 4, h - 16); const gr = x.createLinearGradient(0, 10, 0, h - 10); gr.addColorStop(0, '#3b4a5c'); gr.addColorStop(1, '#1c2530'); x.fillStyle = gr; x.fillRect(x0, 10, ww, h - 20); } }),
     lit = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) if ((i * 7) % 6 === 0) { x.fillStyle = '#ffd99a'; x.fillRect(10 + i * (w / cols), 10, w / cols - 20, h - 20); } });
-  const winMat = new THREE.MeshStandardMaterial({ map: win, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: o.light ? 0 : 0.55, roughness: 0.3, metalness: 0.15 });
+  const winMat = new THREE.MeshStandardMaterial({ map: win, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: o.light ? 0 : 1.15, roughness: 0.3, metalness: 0.15 });
   for (let i = 0; i < tiers; i++) { const w = B * 0.86 - i * 0.7, dp = aDepth - i * 1.1, xc = ax0 + dp / 2, y = aY + tierH * (i + 0.5);
     add(new THREE.Mesh(new RoundedBoxGeometry(dp, tierH - 0.05, w, 2, 0.2), white), xc, y, 0);
     const fw = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.88, 1.0), winMat); fw.rotation.y = Math.PI / 2; add(fw, ax0 + dp + 0.02, y + 0.15, 0);
@@ -128,6 +138,17 @@ export function makeTanker(o) {
   // forecastle: windlasses, foremast, anchor pockets
   const fx = X(0.95), fY = f.deck(0.95); [-1, 1].forEach(sd => { add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), grey), fx - 3, fY + 0.55, sd * 2.2); const ap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.2), dark); add(ap, X(0.93), fY - 2.0, sd * (f.hb(0.93) + 0.02)); });
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 9, 8), white), X(0.9), fY + 4.5, 0);
+  // Floodlights, aerials and satellite domes above the bridge.
+  const beacon = new THREE.MeshBasicMaterial({ color: 0xffe2a7, toneMapped: false });
+  for (const s of [-1, 1]) {
+    const az = s * B * 0.24;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1, 12), grey), bx + 1.2, bY + 3.72, az);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.73, 16, 10), white), bx + 1.2, bY + 4.68, az);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 5.25, 6), grey), bx + 1.9, bY + 5.8, az * 1.22);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.26, 0.42), beacon), mastX, bY + 6.97, 2.35 * s);
+  }
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 3.8), white), X(0.9), fY + 7.18, 0);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), beacon), X(0.9), fY + 9.15, 0);
   // names: bow on both sides, stern with port of registry
   const nameTex = canvasTex(1024, 140, (x, w, h) => { x.fillStyle = '#ffffff'; x.font = "600 92px 'Hanken Grotesk', Arial, sans-serif"; const tw = x.measureText(o.name.toUpperCase()).width, k = Math.min(1, (w - 40) / tw); x.font = `600 ${Math.floor(92 * k)}px 'Hanken Grotesk', Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.name.toUpperCase(), w / 2, h / 2 + 4); });
   const tN = 0.76, nx = X(tN), slope = Math.atan2(f.hb(tN - 0.02) - f.hb(tN + 0.02), 0.04 * L), nW = Math.min(11, B * 0.42);
@@ -138,12 +159,56 @@ export function makeTanker(o) {
     fairleads: { bow: new THREE.Vector3(X(0.95), f.deck(0.95) + 0.9, f.hb(0.95) + 0.1), fwd: new THREE.Vector3(X(0.72), f.deck(0.72) + 0.9, f.hb(0.72) + 0.1), aft: new THREE.Vector3(X(0.24), f.deck(0.24) + 0.9, f.hb(0.24) + 0.1), stern: new THREE.Vector3(X(0.05), f.deck(0.05) + 0.9, f.hb(0.05) + 0.1) } };
 }
 
-// water with moving ripples: a tiled normal map generated once, scrolled every frame
+// Two crossing wind-wave fields share one tile. The normal texture is periodic so
+// changing the phase costs two uniforms per frame and never needs an upload.
 export function makeWater(light) {
-  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
-  const hgt = new Float32Array(N * N); for (let k = 0; k < 7; k++) { const fx = 1 + Math.floor(Math.random() * 6), fy = 1 + Math.floor(Math.random() * 6), ph = Math.random() * 6.28, a = 1 / (k + 1.5); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hgt[j * N + i] += a * Math.sin((i * fx + j * fy) / N * Math.PI * 2 + ph); }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = hgt[j * N + (i + 1) % N] - hgt[j * N + (i + N - 1) % N], dy = hgt[((j + 1) % N) * N + i] - hgt[((j + N - 1) % N) * N + i], p = (j * N + i) * 4; img.data[p] = 128 + dx * 60; img.data[p + 1] = 128 + dy * 60; img.data[p + 2] = 255; img.data[p + 3] = 255; }
-  x.putImageData(img, 0, 0); const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(60, 60);
-  const m = new THREE.MeshStandardMaterial({ color: light ? 0x6f8794 : 0x0a1a23, roughness: 0.16, metalness: 0.35, normalMap: nt, normalScale: new THREE.Vector2(0.45, 0.45) });
-  const w = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), m); w.rotation.x = -Math.PI / 2; w.receiveShadow = true; return { mesh: w, tick: dt => { nt.offset.x += dt * 0.004; nt.offset.y += dt * 0.0025; } };
+  const n = 256, field = new Float32Array(n * n), rng = seededRng('channel');
+  for (let k = 0; k < 18; k++) {
+    const angle = (rng() - 0.5) * 1.9, freq = 2 + k * 1.47;
+    const fx = Math.round(Math.sin(angle) * freq), fy = Math.round(Math.cos(angle) * freq);
+    const phase = rng() * Math.PI * 2, amplitude = 1.4 / freq;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      field[j * n + i] += amplitude * Math.sin((i * fx + j * fy) * Math.PI * 2 / n + phase);
+    }
+  }
+  const data = new Uint8ClampedArray(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = field[j * n + (i + 1) % n] - field[j * n + (i + n - 1) % n];
+    const dy = field[((j + 1) % n) * n + i] - field[((j + n - 1) % n) * n + i];
+    const q = (j * n + i) * 4;
+    data[q] = 128 + dx * 106; data[q + 1] = 128 + dy * 106;
+    data[q + 2] = 255; data[q + 3] = 255;
+  }
+  const nt = new THREE.DataTexture(new Uint8Array(data.buffer), n, n);
+  nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(46, 46);
+  nt.minFilter = THREE.LinearMipmapLinearFilter; nt.magFilter = THREE.LinearFilter;
+  nt.generateMipmaps = true; nt.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({
+    color: light ? 0x236f80 : 0x0c394a, roughness: 0.26, metalness: 0.21,
+    normalMap: nt, normalScale: new THREE.Vector2(0.62, 0.62)
+  });
+  const phase = { value: new THREE.Vector2() };
+  const sky = { value: new THREE.Color(light ? 0x91c9d4 : 0x276282) };
+  m.onBeforeCompile = shader => {
+    shader.uniforms.chopPhase = phase;
+    shader.uniforms.waterSky = sky;
+    const ripple = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `
+      vec2 windUV = mat2(1.79, 0.87, -0.87, 1.79) * vNormalMapUv + chopPhase;
+      vec2 chop = texture2D(normalMap, windUV).xy * 2.0 - 1.0;
+      mapN.xy = (mapN.xy + mat2(0.65,-0.31,0.31,0.65) * chop) * normalScale;
+    `);
+    shader.fragmentShader = 'uniform vec2 chopPhase; uniform vec3 waterSky;\n' + shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', ripple)
+      .replace('#include <opaque_fragment>', `
+        float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.5);
+        outgoingLight = mix(outgoingLight, waterSky, 0.04 + 0.68 * rim);
+        #include <opaque_fragment>
+      `);
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), m);
+  mesh.rotation.x = -Math.PI / 2; mesh.receiveShadow = true;
+  return { mesh, tick(dt) {
+    nt.offset.x += dt * 0.004; nt.offset.y += dt * 0.009;
+    phase.value.x -= dt * 0.012; phase.value.y -= dt * 0.017;
+  } };
 }

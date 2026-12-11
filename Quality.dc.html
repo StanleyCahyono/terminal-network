@@ -27,8 +27,8 @@
       <div style="font-size:12px;color:var(--ink3);margin-top:4px">{{ scopeText }}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0">
-      <div role="group" aria-label="View" style="display:flex;border:1px solid var(--line);background:var(--surf)">
-        <sc-for list="{{ viewOpts }}" as="o" hint-placeholder-count="2">
+      <div role="group" aria-label="View" style="display:flex;flex-wrap:wrap;border:1px solid var(--line);background:var(--surf)">
+        <sc-for list="{{ viewOpts }}" as="o" hint-placeholder-count="3">
           <button onClick="{{ o.onClick }}" aria-pressed="{{ o.on }}" style="height:{{ L.ctlHi }};padding:0 11px;border:0;border-radius:var(--r-c);background:{{ o.bg }};color:{{ o.fg }};font-size:12px;white-space:nowrap;--hbg:{{ o.hbg }}" style-hover="background:var(--hbg)">{{ o.label }}</button>
         </sc-for>
       </div>
@@ -47,6 +47,9 @@
     </div>
   </div>
 
+  <sc-if value="{{ showResearch }}" hint-placeholder-val="{{ false }}">
+    <section aria-label="Blend science" class="tn-rise" style="min-width:0">{{ researchBody }}</section>
+  </sc-if>
   <sc-if value="{{ showTrends }}" hint-placeholder-val="{{ false }}">
     <section aria-label="Quality trends" class="tn-rise" style="min-width:0">{{ trendsBody }}</section>
   </sc-if>
@@ -200,7 +203,7 @@ class Component extends DCLogic {
     // w/h: measured page size (drives the responsive layout); open: phone detail sheet; flash: one-shot decision confirmation
     this.state = { filter: saved.filter || 'All', sel: saved.sel || null, net: !!saved.net, traceBatch: saved.traceBatch || null, w: 0, h: 0, open: false, flash: null,
       // trends: per-batch control charts from sim/perf.js, drawn by perf-ui.js (loaded on first use)
-      view: saved.view === 'trends' ? 'trends' : 'samples', series: saved.series || null, prop: saved.prop || null, tHover: null, tW: 0 };
+      view: ['trends','science'].includes(saved.view) ? saved.view : 'samples', series: saved.series || null, prop: saved.prop || null, tHover: null, tW: 0, research: {} };
     this.rootRef = React.createRef();
     this.traceRef = React.createRef();
     this.backRef = React.createRef();
@@ -211,7 +214,9 @@ class Component extends DCLogic {
     this.onKey = e => { if (e.key === 'Escape' && this.state.open) this.setState({ open: false }); };
   }
   componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey);
-    Promise.all([import(new URL('./sim/perf.js?v=3', document.baseURI).href), import(new URL('./perf-ui.js?v=3', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
+    import(new URL('./blend-research.js?v=2', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
+      .catch(() => this.setState({ researchError: true }));
+    Promise.all([import(new URL('./sim/perf.js?v=42', document.baseURI).href), import(new URL('./perf-ui.js?v=42', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
 
   componentDidUpdate() { this.observe(); this.applyFocus(); this.sheetFocus(); }
   // phone sheet: focus moves into the sheet when it opens and back to the selected sample when it closes
@@ -231,7 +236,17 @@ class Component extends DCLogic {
     if (window.ResizeObserver) { this.ro = new ResizeObserver(measure); this.ro.observe(el); }
     measure();
   }
-  applyFocus() { const f = this.props.ctx && this.props.ctx.focus; const D = this.props.d; if (!f || f.n === this.lf) return; this.lf = f.n; if (f.type === 'sample') this.upd({ sel: f.id, traceBatch: null, filter: 'All', open: true, view: 'samples' }); if (f.type === 'batch') { const s = D.SAMPLES.find(x => x.batch === f.id); this.upd({ sel: s ? s.id : this.state.sel, traceBatch: f.id, filter: 'All', view: 'samples' }); } }
+  applyFocus() {
+    const f = this.props.ctx && this.props.ctx.focus, D = this.props.d;
+    if (!f || f.n === this.lf) return;
+    this.lf = f.n;
+    if (f.type === 'science') this.upd({ view:'science', research:{code:f.id}, open:false, traceBatch:null });
+    if (f.type === 'sample') this.upd({ sel: f.id, traceBatch: null, filter: 'All', open: true, view: 'samples' });
+    if (f.type === 'batch') {
+      const s = D.SAMPLES.find(x => x.batch === f.id);
+      this.upd({ sel: s ? s.id : this.state.sel, traceBatch: f.id, filter: 'All', view: 'samples' });
+    }
+  }
   upd(p) { const n = { ...this.state, ...p }; this.props.d.ui.save('qa', { filter: n.filter, sel: n.sel, net: n.net, traceBatch: n.traceBatch, view: n.view, series: n.series, prop: n.prop }); this.setState(p); }
   flash(id) { this.flashN += 1; this.setState({ flash: { id, n: this.flashN } }); }
   still() { const el = this.rootRef.current; return window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!(el && el.closest('[data-motion="off"]')); }
@@ -311,11 +326,13 @@ class Component extends DCLogic {
         decision: dec, decIcon: iconFor(dec === 'Pending' ? 'Pending' : dec), decBy: sel.by ? `Recorded by ${sel.by.who} · ${D.tm(sel.by.at, T.tz, { date: true })}` : 'No decision recorded.',
         decBg: dec === 'Released' || dec === 'Accepted for discharge' ? 'var(--okSoft)' : dec === 'On hold' ? 'var(--warnSoft)' : 'var(--surf2)',
         decKey: `dec-${sel.id}-${fl}`, decCls: fl ? 'tn-glow' : '', decAnim: fl ? 'tnpop var(--t-med) var(--ease-out) both' : 'none' };
-      const allPass = sel.tests.every(x => x.status === 'Passed');
+      const linked = D.BLENDS.find(b=>b.id===sel.batch);
+      const reasons = this.B ? this.B.releaseBlockers(sel, linked, D.TRANSFERS) : ['Waiting for evidence checks'];
+      const allPass = !reasons.length;
       const isRel = dec === 'Released' || dec === 'Accepted for discharge';
       if (!ctx.perm.release) relTitle = `Release decisions require the Quality officer role · current: ${ctx.roleLabel}`;
       else if (isRel) relTitle = 'Already released.';
-      else if (!allPass) relTitle = 'Release blocked until every required test is Passed. A completed transfer or blend never releases product by itself.';
+      else if (!allPass) relTitle = 'Release blocked. ' + reasons.join('. ') + '.';
       else relTitle = 'All required tests passed. Release records your name and time.';
       relDisabled = !ctx.perm.release || isRel || !allPass; holdDisabled = !ctx.perm.release || dec === 'On hold';
       holdTitle = !ctx.perm.release ? `Hold decisions require the Quality officer role · current: ${ctx.roleLabel}` : dec === 'On hold' ? 'Already on hold.' : 'Place this batch on hold. The hold records your name and time.';
@@ -354,13 +371,18 @@ class Component extends DCLogic {
       w: () => s.tW, wref: () => this.chartRef, hov: () => s.tHover, setHov: (id, i) => { if (i !== this.state.tHover) this.setState({ tHover: i }); },
       openSample: id => { const x = D.SAMPLES.find(y => y.id === id); if (x) this.upd({ view: 'samples', sel: id, traceBatch: null, filter: 'All', net: net || x.term !== t.id, open: phone }); },
     });
+    const research = s.view === 'science';
+    const researchBody = research && (this.B ? this.B.researchView(React.createElement, D, this.P, {
+      terminal:t, net, preferred:prods[0] || (sel && sel.code), options:s.research,
+      set:patch=>this.setState(prev=>({research:{...prev.research,...patch}}))
+    }) : s.researchError ? 'Research module unavailable. Refresh to retry.' : 'Loading blend research…');
     const onT = (on, hov) => ({ bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : hov });
     return {
       ready: true, rootRef: this.rootRef, traceRef: this.traceRef, backRef: this.backRef, I, L, M, TL, statusChips, rows, empty: !rows.length, emptyTitle, emptyText, emptyAct, emptyActLabel,
-      showTrends: trends, showSamples: !trends, trendsBody,
-      viewOpts: [['samples', 'Samples'], ['trends', 'Trends']].map(([id, label]) => { const on = (s.view === 'trends') === (id === 'trends'); return { label, on, bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : 'var(--surf2)', onClick: () => this.upd({ view: id, tHover: null, open: false }) }; }),
+      showTrends: trends, showResearch: research, researchBody, showSamples: !trends && !research, trendsBody,
+      viewOpts: [['samples', 'Samples'], ['trends', 'Trends'], ['science','Blend science']].map(([id, label]) => { const on = s.view===id; return { label, on, bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : 'var(--surf2)', onClick: () => this.upd({ view: id, tHover: null, open: false }) }; }),
       listKey: `list-${s.filter}-${net ? 'net' : t.id}`, hasSel: !!sel, noSel: !sel, showDetail: phone ? sheet && !!sel : true, sd, tr,
-      scopeText: trends ? `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · per-batch results over the last 60 days with control limits` : `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
+      scopeText: research ? 'Simulated recipes and assays · External references for planning only' : trends ? `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · per-batch results over the last 60 days with control limits` : `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
       scopeOpts: [
         { label: 'This terminal', on: !net, ...onT(!net, 'var(--surf2)'), onClick: () => { if (shellNet) this.props.setCtx && this.props.setCtx({ scope: 'terminal' }); this.upd({ net: false }); } },
         { label: 'All terminals', on: net, ...onT(net, 'var(--surf2)'), onClick: () => this.upd({ net: true }) },
@@ -370,7 +392,7 @@ class Component extends DCLogic {
       relDisabled, relOp: relDisabled ? 0.4 : 1, relCur: relDisabled ? 'not-allowed' : 'pointer', relHover: relDisabled ? 'var(--ink)' : 'var(--ink2)', relTitle, relIcon: relDisabled ? I.lock : I.st.ok,
       holdDisabled, holdOp: holdDisabled ? 0.4 : 1, holdCur: holdDisabled ? 'not-allowed' : 'pointer', holdHover: holdDisabled ? 'var(--line)' : 'var(--ink3)', holdTitle,
       // decisions go through the action journal (sim/actions.js): applied here, shared with other tabs and devices, and logged
-      doRelease: () => { D.act('sample.decide', { sample: sel.id, decision: 'Released' }, `${ctx.user} · Quality officer`, { term: sel.term }); this.props.toast && this.props.toast(`${sel.batch} released by ${ctx.user}.`); ctx.bump(); this.flash(sel.id); },
+      doRelease: () => { if (relDisabled) return; const ok = D.act('sample.decide', { sample: sel.id, decision: 'Released' }, `${ctx.user} · Quality officer`, { term: sel.term }); this.props.toast && this.props.toast(ok ? `${sel.batch} released by ${ctx.user}.` : 'Release blocked. Refresh the test evidence.'); ctx.bump(); if (ok) this.flash(sel.id); },
       doHold: () => { D.act('sample.decide', { sample: sel.id, decision: 'On hold' }, `${ctx.user} · Quality officer`, { term: sel.term }); this.props.toast && this.props.toast(`${sel.batch} placed on hold.`); ctx.bump(); this.flash(sel.id); },
     };
   }

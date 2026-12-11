@@ -6,6 +6,7 @@
 // Same idiom as bay3d.js and hub3d.js: dark studio, ACES tone mapping, room-environment light, key and rim lights.
 // Light graphics: no antialiasing or shadows, 1x resolution, about 30 frames a second. Reduced motion: no camera flight,
 // no moving pulses, the level jumps to its value.
+import { enhanceScene, tankDress } from './industrial3d.js?v=1';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -69,7 +70,12 @@ export function tankModel(D, t, k) {
   let toLabel = 'No movement', toMin = null;
   if (net > 1) { if (vol >= k.hla) toLabel = 'Above high level'; else { toLabel = 'To high level'; toMin = (k.hla - vol) / net * 60; } }
   else if (net < -1) { if (vol <= k.heel) toLabel = 'At the heel'; else { toLabel = 'To the heel'; toMin = (vol - k.heel) / -net * 60; } }
-  return { area, H, D: k.diam, R: k.diam / 2, vol, nominal: k.nominal, moc: k.moc, hla: k.hla, heel: k.heel, lvl, lvlHla: Math.min(H, k.hla / area), lvlMoc: Math.min(H, k.moc / area),
+  // A finite balance of active transfers. Never project an observed rate past
+  // completion or extrapolate the superhub's retrospective movement average.
+  const finish = flows.length && flows.every(f => Number.isFinite(f.tr.remaining))
+    ? vol + flows.reduce((v, f) => v + f.sign * (f.share ?? 1) * Math.max(0, f.tr.remaining), 0)
+    : null;
+  return { area, H, D: k.diam, R: k.diam / 2, vol, finish, nominal: k.nominal, moc: k.moc, hla: k.hla, heel: k.heel, lvl, lvlHla: Math.min(H, k.hla / area), lvlMoc: Math.min(H, k.moc / area),
     pct: k.nominal ? vol / k.nominal : 0, rin, rout, net, flows, temp, manual, heated, layers, toLabel, toMin, roof: roofKind(k), over: vol >= k.hla };
 }
 
@@ -109,7 +115,7 @@ class TankView {
     r.innerHTML = `<style>${CSS}</style><div class="t3d-stage"></div><div class="t3d-vig" aria-hidden="true"></div><div class="t3d-labels" aria-hidden="true"></div><div class="t3d-scrim" aria-hidden="true"></div>
       <header class="t3d-top"><div class="t3d-title"><h2></h2><span class="t3d-k"></span></div><div class="t3d-live"><i></i><span></span></div><button class="t3d-x" aria-label="Close 3D view" title="Close (Esc)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
       <aside class="t3d-left" aria-live="polite"></aside><aside class="t3d-right"></aside>
-      <nav class="t3d-modes" aria-label="Choose a view"><button data-mode="cut" aria-pressed="true">Cutaway</button><button data-mode="xray" aria-pressed="false">Whole tank</button></nav>
+      <nav class="t3d-modes" aria-label="Choose a view"><button data-mode="cut" aria-pressed="true">Cutaway</button><button data-mode="xray" aria-pressed="false">X-ray</button><button data-mode="shell" aria-pressed="false" title="Show exterior">Whole tank</button></nav>
       <div class="t3d-hint">Drag to orbit · scroll to zoom</div>`;
     document.body.appendChild(r);
     this.q = s => r.querySelector(s);
@@ -122,7 +128,7 @@ class TankView {
   setMode(m) {
     if (m === this.mode) return; this.mode = m;
     this.root.querySelectorAll('.t3d-modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-    if (this.ok) { this.buildBody(); this.applyLevel(this.levelCur); }
+    if (this.ok) { this.buildBody(); this.syncScene(this.model); this.applyLevel(this.levelCur); }
   }
 
   // ── data → HUD ──
@@ -149,12 +155,24 @@ class TankView {
       big(nf(M.vol), 'kL', 'Volume', `of ${nf(k.nominal)} kL · ${nf(Math.max(0, k.moc - M.vol))} kL to the operating limit`) +
       big(M.temp != null ? nf(M.temp, 1) : '—', '°C', 'Temperature', M.manual ? 'manual dip · probe fault' : M.heated ? `heated to ${nf(M.heated)} °C` : 'multi-point average') +
       big((M.net > 0 ? '+' : M.net < 0 ? '−' : '') + nf(Math.abs(M.net)), 'kL/h', rateL, rateSub) +
-      big(M.toMin != null ? D.dur(M.toMin) : '—', '', M.toLabel, at ? `at ${at}` : M.over ? 'the high-level alarm is active' : '');
+      (M.finish == null
+        ? big(M.toMin != null ? D.dur(M.toMin) : '—', '', M.toLabel, at ? `if the rate holds · ${at}` : M.over ? 'the high-level alarm is active' : '')
+        : big(nf(M.finish), 'kL', 'After active transfers', M.finish < k.heel ? `${nf(k.heel - M.finish)} kL below heel` :
+            M.finish >= k.hla ? `${nf(M.finish - k.hla)} kL at or above high level` :
+              `${nf(k.hla - M.finish)} kL below high level`, M.finish < k.heel || M.finish >= k.hla ? 't3d-over' : ''));
+    const stock = D.stock(k);
     const row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
     const flows = M.flows.map(f => { const tr = f.tr; return `<div class="t3d-mv"><span class="t3d-dot" data-dir="${f.sign > 0 ? 'in' : 'out'}"></span><span><b>${f.sign > 0 ? 'In' : 'Out'} · ${nf(tr.flow * (f.share || 1))} kL/h</b><em>${esc(tr.type)} · ${f.sign > 0 ? 'from ' + esc(tr.marine ? tr.vessel : tr.src) : 'to ' + esc(tr.dst)}${tr.etaMin ? ' · ends ' + D.tm(tr.etaMin, tz, { tz: false }) : ''}</em></span></div>`; }).join('');
     this.q('.t3d-right').innerHTML = `<div class="t3d-card">
       <dl class="t3d-dl">${row('Product', esc(P.label))}${row('Quality', esc(k.q || '—'))}${k.batch ? row('Batch', esc(k.batch)) : ''}${row('Roof', esc(k.roof))}${row('Size', `Ø ${nf(k.diam, 1)} m × ${nf(M.H, 1)} m`)}${row('High level', `${nf(k.hla)} kL · ${nf(M.lvlHla, 2)} m`)}${row('Operating limit', `${nf(k.moc)} kL · ${nf(M.lvlMoc, 2)} m`)}${row('Heel', `${nf(k.heel)} kL`)}</dl>
-      ${M.layers.length ? `<div class="t3d-layers"><span class="t3d-l">Temperature layers</span>${M.layers.slice().reverse().map(L => `<div><span>${L.name}</span><b>${nf(L.t, 1)} °C</b></div>`).join('')}</div>` : ''}
+      <div class="t3d-layers"><span class="t3d-l">Inventory now</span>
+        <div><span>Available to dispatch</span><b>${nf(stock.avail)} kL</b></div>
+        ${stock.held ? `<div><span>Quality hold</span><b>${nf(stock.held)} kL</b></div>` : ''}
+        ${stock.reserved ? `<div><span>Reserved</span><b>${nf(stock.reserved)} kL</b></div>` : ''}
+        <div><span>Receiving capacity</span><b>${nf(stock.rx)} kL</b></div>
+        ${M.finish != null && at ? `<div><span>${M.toLabel} if rate holds</span><b>${D.dur(M.toMin)}</b></div>` : ''}
+      </div>
+      ${M.layers.length ? `<div class="t3d-layers"><span class="t3d-l">Temperature layers · estimated</span>${M.layers.slice().reverse().map(L => `<div><span>${L.name}</span><b>${nf(L.t, 1)} °C</b></div>`).join('')}</div>` : ''}
       ${flows ? `<div class="t3d-mvs"><span class="t3d-l">Moving now</span>${flows}</div>` : ''}</div>`;
   }
 
@@ -205,7 +223,8 @@ class TankView {
     look.addScaledVector(new THREE.Vector3(dir.z, 0, -dir.x).normalize(), R * (tall ? 0.14 : 0.16)); // sit the tank a little left: its scale labels read to the right
     this.home = { pos: look.clone().addScaledVector(dir, dist), look };
     ctl.minDistance = Math.max(4, R * 0.7); ctl.maxDistance = dist * 2.6;
-    sc.fog = new THREE.Fog(P.bg, dist * 1.5, dist * 3.6); // the floor fades into the studio instead of ending at a horizon
+    sc.fog = new THREE.Fog(P.bg, dist * 1.5, dist * 3.6);
+    enhanceScene(this, 'tank');
   }
   m(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = !this.lite; o.receiveShadow = !this.lite; (parent || this.scene).add(o); return o; }
   ring(radius, tube, y, a0, al, mat, parent) { const g = new THREE.TorusGeometry(radius, tube, 6, Math.max(24, Math.round(al / DEG / 3)), al); g.rotateX(-Math.PI / 2); const o = this.m(g, mat, parent, 0, y, 0); o.rotation.y = a0 - Math.PI / 2; o.castShadow = false; return o; }
@@ -216,9 +235,12 @@ class TankView {
     const P = this.P, M = this.model, R = M.R, H = M.H, B = this.B = 0.45, mt = this.mat, k = this.k;
     const pr = this.pr = clamp(R * 0.018, 0.12, 0.42);
     this.m(new THREE.CylinderGeometry(R + 0.9, R + 1.25, B, 96), mt.conc, null, 0, B / 2, 0);
-    // bund walls behind the tank, like a studio backdrop (the front stays open)
-    const bw = R + 7, wallM = new THREE.MeshStandardMaterial({ color: P.wall, roughness: 0.9 });
-    this.m(new THREE.BoxGeometry(bw * 2, 1.2, 0.5), wallM, null, 0, 0.6, -bw); this.m(new THREE.BoxGeometry(0.5, 1.2, bw * 2), wallM, null, -bw, 0.6, 0);
+    // Projected product surface along the two exposed faces of the cutaway.
+    const marks = [new THREE.Vector3(R, 0, 0.13), new THREE.Vector3(0.13, 0, 0.13), new THREE.Vector3(0.13, 0, R)];
+    this.finishMark = new THREE.Line(new THREE.BufferGeometry().setFromPoints(marks),
+      new THREE.LineDashedMaterial({ color: 0xfabd4a, dashSize: 0.58, gapSize: 0.34, toneMapped: false }));
+    this.finishMark.computeLineDistances(); this.scene.add(this.finishMark);
+    this.finishL = this.label('t3d-tag', '', new THREE.Vector3());
     // helical stair up the shell to the roof platform (on the left of the cut, so it stays in view)
     const TS = 112 * DEG, steps = clamp(Math.round(H / 0.24), 20, 90), sweep = clamp(H / (R * 1.1), 0.9, 2.2);
     const stepG = new THREE.BoxGeometry(0.9, 0.05, 0.28), rail = [];
@@ -262,11 +284,24 @@ class TankView {
 
   // parts that change with the view mode: shell, roof, product, floating deck, alarm rings, coils, jets
   buildBody() {
-    if (this.body) { this.body.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.scene.remove(this.body); }
+    if (this.body) {
+      const shared = new Set(Object.values(this.mat));
+      this.body.traverse(o => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+        if (o.material) for (const m of [].concat(o.material)) {
+          if (shared.has(m)) continue;
+          if (m.map !== this.jetTex && m.map !== this.layerTex) m.map?.dispose();
+          m.dispose();
+        }
+      });
+      this.scene.remove(this.body);
+      if (this.deckL) { this.deckL.el.remove(); this.labels = this.labels.filter(L => L !== this.deckL); this.deckL = null; }
+    }
     const g = this.body = new THREE.Group(); this.scene.add(g);
     const cut = this.mode === 'cut', a0 = cut ? CUT0 : 0, al = cut ? CUTL : Math.PI * 2, M = this.model, R = M.R, H = M.H, B = this.B, mt = this.mat, P = this.P;
-    const shellM = cut ? mt.shell : mt.xray;
-    const shellG = new THREE.CylinderGeometry(R, R, H, 128, 1, true, a0, al), shell = this.m(shellG, shellM, g, 0, B + H / 2, 0); shell.renderOrder = cut ? 0 : 6; if (!cut) shell.castShadow = false;
+    const xray = this.mode === 'xray', shellM = xray ? mt.xray : mt.shell;
+    const shellG = new THREE.CylinderGeometry(R, R, H, 128, 1, true, a0, al), shell = this.m(shellG, shellM, g, 0, B + H / 2, 0); shell.renderOrder = xray ? 6 : 0; if (xray) shell.castShadow = false;
     if (cut) this.m(shellG, mt.inner, g, 0, B + H / 2, 0).castShadow = false;
     this.m(new THREE.CylinderGeometry(R + 0.18, R + 0.18, 0.06, 128, 1, false, a0, al), mt.dark, g, 0, B + 0.03, 0);
     if (cut) { [CUT0, 0].forEach(th => { const e = this.m(new THREE.BoxGeometry(0.09, H, 0.09), mt.cut, g); e.position.copy(polar(R, th, B + H / 2)); e.rotation.y = th; }); }
@@ -276,7 +311,7 @@ class TankView {
       this.ring(R + 0.05, 0.09, B + H, a0, al, mt.steel, g); // top angle
       this.ring(R + 0.4, 0.14, B + H - 1.1, a0, al, mt.dark, g); // wind girder
     } else {
-      const rise = R * 0.16, roofG = new THREE.ConeGeometry(R + 0.08, rise, 128, 1, true, a0, al), roof = this.m(roofG, cut ? mt.roof : mt.xray, g, 0, B + H + rise / 2, 0); roof.renderOrder = cut ? 0 : 6;
+      const rise = R * 0.16, roofG = new THREE.ConeGeometry(R + 0.08, rise, 128, 1, true, a0, al), roof = this.m(roofG, xray ? mt.xray : mt.roof, g, 0, B + H + rise / 2, 0); roof.renderOrder = xray ? 6 : 0;
       if (cut) this.m(roofG, mt.inner, g, 0, B + H + rise / 2, 0).castShadow = false;
       if (cut) [140, 185, 230, 275, 320].forEach(d => { const th = d * DEG, rf = this.m(new THREE.BoxGeometry(0.1, 0.22, R * 0.98), mt.dark, g); rf.position.copy(polar(R * 0.49, th, B + H + rise * 0.5 - 0.18)); rf.rotation.order = 'YXZ'; rf.rotation.y = th; rf.rotation.x = Math.atan2(rise, R); rf.castShadow = false; });
       this.m(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 16), mt.steel, g, 0, B + H + rise + 0.2, 0); this.m(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 16), mt.steel, g, 0, B + H + rise + 0.5, 0);
@@ -315,16 +350,16 @@ class TankView {
         [-0.32, 0.32].forEach(x => this.m(new THREE.BoxGeometry(0.06, 0.08, Lh), mt.steel, lad, x, 0, Lh / 2).castShadow = false);
         for (let z = 0.6; z < Lh; z += 0.8) this.m(new THREE.BoxGeometry(0.64, 0.04, 0.12), mt.steel, lad, 0, 0, z).castShadow = false;
       } else this.ladder = null;
-      this.deckL = this.label('t3d-tag', efr ? 'Floating roof · rides on the product' : 'Internal floating deck', new THREE.Vector3());
+      if (efr || cut || xray) this.deckL = this.label('t3d-tag', efr ? 'Floating roof · rides on the product' : 'Internal floating deck', new THREE.Vector3());
     } else { this.ladder = null; if (this.deckL) { this.deckL.el.remove(); this.labels = this.labels.filter(L => L !== this.deckL); this.deckL = null; } }
     // jets on the cut faces while product flows: in through the inlet and rising, down into the outlet
     this.jets = {};
     if (cut) ['in', 'out'].forEach(dir => { const jm = new THREE.MeshBasicMaterial({ color: this.prodColor.clone().lerp(new THREE.Color(1, 1, 1), 0.5), map: this.jetTex, transparent: true, opacity: 0, depthWrite: false }); this.jets[dir] = { jm, mesh: null, lvl: -1 }; });
     // temperature band labels on the right cut face
     this.labels.filter(L => L.cls === 't3d-band').forEach(L => L.el.remove()); this.labels = this.labels.filter(L => L.cls !== 't3d-band');
-    this.bandL = M.layers.map(() => this.label('t3d-band', '', new THREE.Vector3()));
+    this.bandL = (cut || xray ? M.layers : []).map(() => this.label('t3d-band', '', new THREE.Vector3()));
     if (this.layerTex && this.oldTex && this.oldTex !== this.layerTex) this.oldTex.dispose(); this.oldTex = this.layerTex;
-    void P;
+    tankDress(this, g, a0, al);
   }
   jetMesh(dir, lvl) { // a tube on the cut face from (or into) the nozzle, sized to the depth of product above it
     const J = this.jets[dir]; if (!J) return; const R = this.model.R, B = this.B, y0 = this.yN - 0.06 - B, pr = this.pr, rise = clamp(lvl - y0 - 0.4, 0.2, Math.max(0.4, this.model.H * 0.35)), off = pr * 1.1 + 0.05;
@@ -335,6 +370,15 @@ class TankView {
   }
   syncScene(M) {
     this.target = M.lvl;
+    const forecast = M.finish == null ? null : M.finish / M.area;
+    this.finishMark.visible = this.mode === 'cut' && forecast != null && forecast > 0 &&
+      forecast < M.H && Math.abs(forecast - M.lvl) > 0.06;
+    this.finishL.el.innerHTML = '';
+    if (this.finishMark.visible) {
+      this.finishMark.position.y = this.B + 0.06 + forecast;
+      this.finishL.pos.set(M.R * 0.48, this.finishMark.position.y + 0.36, 0.2);
+      this.finishL.el.innerHTML = `After transfers · ${nf(forecast, 2)} m`;
+    }
     this.nozzles.forEach(N => {
       const on = N.dir === 'in' ? M.rin > 1 : M.rout > 1, rate = N.dir === 'in' ? M.rin : M.rout;
       N.fm.opacity = on ? 0.95 : 0; N.vm.color.copy(on ? this.prodColor : new THREE.Color(this.P.steelIn));
@@ -367,7 +411,8 @@ class TankView {
   fly(to, dur, from) {
     if (this.reduced || !dur) { this.cam.position.copy(to.pos); this.ctl.target.copy(to.look); this.ctl.update(); return; }
     const sp = from ? from.pos.clone() : this.cam.position.clone(), sl = from ? from.look.clone() : this.ctl.target.clone(), t0 = performance.now();
-    this.anims.push(now => { const k = clamp((now - t0) / dur, 0, 1), e = ease(k); this.cam.position.lerpVectors(sp, to.pos, e); this.ctl.target.lerpVectors(sl, to.look, e); return k < 1; });
+    if (this.flyAnim) this.anims = this.anims.filter(a => a !== this.flyAnim);
+    this.anims.push(this.flyAnim = now => { const k = clamp((now - t0) / dur, 0, 1), e = ease(k); this.cam.position.lerpVectors(sp, to.pos, e); this.ctl.target.lerpVectors(sl, to.look, e); return k < 1; });
   }
   intro() { const from = { pos: this.home.pos.clone().multiplyScalar(1.6).add(new THREE.Vector3(0, this.model.H, 0)), look: this.home.look.clone() }; this.cam.position.copy(from.pos); this.ctl.target.copy(from.look); this.ctl.update(); this.fly(this.home, 2400, from); }
 
@@ -392,13 +437,13 @@ class TankView {
       if (L.w == null || (this.fr = (this.fr || 0) + 1) % 30 === 0) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
       const bx = left || band ? x : x - L.w / 2; items.push({ L, pri: /t3d-lvl/.test(L.el.className) ? 0 : /t3d-(mark|flow)/.test(L.el.className) ? 1 : band ? 2 : 3, box: [bx - 3, y - L.h / 2 - 2, bx + L.w + 3, y + L.h / 2 + 2] }); });
     items.sort((a, b) => a.pri - b.pri);
-    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 500) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.t3d-title, .t3d-live, .t3d-x, .t3d-left > *, .t3d-card, .t3d-modes')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
+    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 500) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.tn-cam, .t3d-title, .t3d-live, .t3d-x, .t3d-left > *, .t3d-card, .t3d-modes')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
     const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent, fromPop) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('resize', this.onResize);
     if (this.onPop) window.removeEventListener('popstate', this.onPop);
-    const done = () => { try { if (this.rend) { this.ctl.dispose(); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); if (this.scene.environment) this.scene.environment.dispose(); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
+    const done = () => { try { if (this.rend) { this.ctl.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); if (this.scene.environment) this.scene.environment.dispose(); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (this.onPop && !fromPop && history.state && history.state.t3d) history.back();

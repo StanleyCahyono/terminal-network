@@ -2,11 +2,12 @@
 // Loaded lazily from superhub-ui.js. The house style follows bay3d.js: a full-screen overlay on a dark studio (light
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
 // blender levels and agitators, line speed and stops, stacker-crane jobs, the ship's cargo and pump rate.
+import { enhanceScene } from './industrial3d.js?v=1';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { makeTanker, makeWater } from './ship3d.js?v=9';
+import { makeTanker, makeWater } from './ship3d.js?v=42';
 
 let OPEN = null;
 export function openHub3D(opts) { if (OPEN) OPEN.close(true); OPEN = new HubView(opts); return OPEN; }
@@ -124,6 +125,7 @@ class HubView {
     this.scene.fog.near = 90; this.scene.fog.far = 260;
     const fn = { blend: this.buildBlend, fill: this.buildFill, wh: this.buildWarehouse, marine: this.buildMarine }[this.kind];
     fn.call(this);
+    enhanceScene(this, this.kind, this.world);
     if (this.rend) this.rend.shadowMap.needsUpdate = true;
     if (!first && this.home) this.fly(this.home, 1300);
     this.update(true);
@@ -135,7 +137,7 @@ class HubView {
   flowPipe(points, r, color, parent = this.world) { const m = new THREE.MeshBasicMaterial({ color, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
   label(cls, html, pos) { const el = document.createElement('div'); el.className = 'h3d-lab ' + (cls || ''); el.innerHTML = html; this.q('.h3d-labels').appendChild(el); const L = { el, pos: pos ? pos.clone() : new THREE.Vector3() }; this.labels.push(L); return L; }
   floor(w, d, y = 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
-  disposeTree(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== this.flowTex) m.map.dispose(); m.dispose(); }); }); }
+  disposeTree(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== this.flowTex) m.map.dispose(); m.normalMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }); }
 
   // ── blend hall: vessels through an operators' platform, headers overhead, agitators turning, levels live ──
   buildBlend() {
@@ -500,7 +502,7 @@ class HubView {
       L.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; if (L.w == null || (this.frame || 0) % 20 === 0) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
       items.push({ L, z: v.z, pri: L.el.dataset.mine === 'true' ? 0 : L.el.classList.contains('h3d-tag') ? 2 : 1, box: [x - L.w / 2 - 3, y - L.h - 3, x + L.w / 2 + 3, y + 3] }); });
     items.sort((a, b) => a.pri - b.pri || a.z - b.z);
-    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.h3d-title, .h3d-live, .h3d-x, .h3d-left > *, .h3d-right > *, .h3d-pills')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
+    const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 400) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.tn-cam, .h3d-title, .h3d-live, .h3d-x, .h3d-left > *, .h3d-right > *, .h3d-pills')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
     const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent) {

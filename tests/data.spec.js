@@ -41,8 +41,9 @@ test('airports carry their real aprons and the hydrant serves only hydrant apron
   for (const p of r.per) { expect(p.aprons, p.id).toBeGreaterThan(1); expect(p.offHyd, p.id).toBe(0); expect(p.over, p.id).toBe(false); }
   expect(r.juaA).toBe(14);
 });
-test('the product surfaces no alarms', () => {
-  expect(inNode(`D.tick(); return D.TERMINALS.map(t => D.tsum(t, []).ex.length).reduce((a, b) => a + b, 0);`)).toBe(0);
+test('shift summaries include every unresolved event exactly once', () => {
+  const [actual, expected] = inNode(`return [D.TERMINALS.flatMap(t=>D.tsum(t,[]).ex.map(e=>e.id)).sort(), D.EXCEPTIONS.filter(e=>e.status!=='Resolved').map(e=>e.id).sort()];`);
+  expect(actual).toEqual(expected);
 });
 test('true site layouts place every modelled tank on the plan without overlaps', () => {
   const bad = inNode(`const bad = [];
@@ -90,13 +91,14 @@ test('every gantry matches the published bay and shed counts, and every view dra
 });
 test('the split simulation keeps its public API', () => {
   const keys = inNode(`return Object.keys(D).length;`);
-  expect(keys).toBe(98); // 82 from the split, the what-if API (4), the action journal (7), the operations models (4) and the published gantry figures (1)
+  expect(keys).toBe(99); // + independent cargo reconciliation
+   // 82 from the split, the what-if API (4), the action journal (7), the operations models (4) and the published gantry figures (1)
 });
 test('every product in the catalogue has a full 16-section safety data sheet PDF', () => {
   const r = inNode(`return { codes: sdsDocCodes(D, ALL), all: Object.keys(ALL).length, files: sdsDocCodes(D, ALL).map(c => S.sdsPdf(c)),
     chrome: sdsDocChrome('R92', D, { logo: 'data:image/png;base64,AA' }).header,
     html: ['R92', 'B40', 'MSX-15W40', 'GLC-N2', 'LIOH', 'DI-HDD', 'PAO-6', 'SLOP'].map(c => sdsDocHtml(c, D, { date: '2026-01-01' })) };`,
-    { mods: `const { sdsDocHtml, sdsDocCodes, sdsDocChrome } = await import(${url('sds-doc.js')}), S = await import(${url('sds.js')}), { ALL } = await import(${url('sim/catalog.js')} + '?v=2');` });
+    { mods: `const { sdsDocHtml, sdsDocCodes, sdsDocChrome } = await import(${url('sds-doc.js')}), S = await import(${url('sds.js')}), { ALL } = await import(${url('sim/catalog.js')} + '?v=42');` });
   expect(r.codes.length).toBe(r.all);
   const fs = require('fs'), missing = r.files.filter(f => { try { return fs.readFileSync(path.resolve(__dirname, '..', decodeURIComponent(f))).subarray(0, 5).toString() !== '%PDF-'; } catch (e) { return true; } });
   expect(missing, 'run node tools/build-sds.mjs').toEqual([]);

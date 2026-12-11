@@ -255,11 +255,17 @@
           <section aria-label="Progress" style="background:var(--surf);border:1px solid var(--pBd);border-radius:var(--r-p)">
             <div style="background:var(--bar);color:var(--barInk);padding:9px 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-weight:500">Progress</span></div>
             <div style="padding:{{ secPad }};display:flex;flex-direction:column;gap:16px">
+              <sc-if value="{{ x.hasShort }}" hint-placeholder-val="{{ false }}">
+                <div role="status" style="border-left:3px solid var(--warn);padding:10px 14px;background:var(--warnSoft);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                  <span style="flex:1 1 220px"><strong>{{ x.shortTitle }}</strong><br>Record the disposition of the outstanding quantity before closing the order.</span>
+                  <button type="button" onClick="{{ x.goDesk }}" style="color:var(--ink);background:var(--surf);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;font:inherit">Open shift desk</button>
+                </div>
+              </sc-if>
               <div style="display:flex;flex-wrap:wrap;gap:14px 20px;align-items:stretch">
                 <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">Planned</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.planned }}</div></div>
                 <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">{{ x.recvWord }}</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.recv }}</div><div style="font-size:12.5px;color:var(--ink2)">{{ x.pctText }}</div></div>
                 <div style="flex:1 1 {{ numB }}"><div style="font-size:13px;color:var(--ink3)">Remaining</div><div style="font-family:var(--fnum);font-size:{{ numFs }};font-weight:500;line-height:1.15;white-space:nowrap">{{ x.remaining }}</div></div>
-                <div style="flex:1.6 1 210px;padding:10px 14px;background:var(--surf2)"><div style="font-size:13px;color:var(--ink3)">Estimated completion</div><div style="font-size:{{ numFs }};font-weight:500;line-height:1.15;color:{{ x.etaFg }};font-style:{{ x.etaFs }}">{{ x.eta }}</div><div style="font-size:12.5px;color:var(--ink2);text-wrap:pretty">{{ x.etaNote }}</div></div>
+                <div style="flex:1.6 1 210px;padding:10px 14px;background:var(--surf2)"><div style="font-size:13px;color:var(--ink3)">{{ x.completionLabel }}</div><div style="font-size:{{ numFs }};font-weight:500;line-height:1.15;color:{{ x.etaFg }};font-style:{{ x.etaFs }}">{{ x.eta }}</div><div style="font-size:12.5px;color:var(--ink2);text-wrap:pretty">{{ x.etaNote }}</div></div>
               </div>
               <div style="display:flex;flex-direction:column;gap:6px">
                 <div style="position:relative;height:14px;background:var(--surf3)">
@@ -333,7 +339,7 @@
               </sc-for>
             </sc-if>
             <sc-if value="{{ x.hasRecon }}" hint-placeholder-val="{{ true }}">
-              <div style="padding:9px 16px;font-size:12.5px;color:var(--ink3);text-wrap:pretty">Δ = figure − vessel arrival quantity. Negative means lower than the vessel figure. Tolerance ±0.30 %.</div>
+              <div style="padding:9px 16px;font-size:12.5px;color:var(--ink3);text-wrap:pretty">Δ = figure − vessel arrival quantity. Negative means lower than the vessel figure. Tolerance ±{{ x.tolerance }} %.</div>
             </sc-if>
           </section>
         </div>
@@ -419,7 +425,7 @@ class Component extends DCLogic {
   componentDidMount() { this.watch(); this.applyFocus(false); import(new URL('./ops-panels.js?v=8', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); }
   can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && ['In progress', 'Paused'].includes(tr.state); }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root');
-    import(new URL('./bay3d.js?v=16', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./bay3d.js?v=42', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   componentDidUpdate() { this.watch(); this.applyFocus(true); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); this.ro = null; this.roEl = null; clearTimeout(this.xfT); }
   // page width drives the layout (board table / compact table / cards, one or two columns), whatever the nav rail does
@@ -470,7 +476,7 @@ class Component extends DCLogic {
       const hull = `${x0},${(y0 + y1) / 2} ${x0 + 50},${y0} ${x1 - 8},${y0} ${x1},${y0 + 8} ${x1},${y1 - 8} ${x1 - 8},${y1} ${x0 + 50},${y1}`;
       const m = tr.comp.match(/(\d)\s*[–-]\s*(\d)/); const act = new Set();
       if (m) { for (let i = +m[1]; i <= +m[2]; i++) { act.add(i + 'P'); act.add(i + 'S'); } } else (tr.comp.match(/\d[PSC]/g) || []).forEach(x => { act.add(x); if (x.endsWith('C')) { act.add(x[0] + 'P'); act.add(x[0] + 'S'); } });
-      const frac = done ? 0 : 1 - tr.recv / tr.planned;
+      const frac = Math.max(0, (done ? tr.shortQty || 0 : tr.remaining) / Math.max(1, tr.planned));
       const kids = [h('polygon', { key: 'h', points: hull, fill: C.hull, stroke: C.eqBd, strokeWidth: 1.4 })];
       const cx0 = x0 + 62, cw = 34;
       for (let i = 0; i < 6; i++) ['P', 'S'].forEach((sd, j) => { const id = (6 - i) + sd; const on = act.has(id); const cx = cx0 + i * (cw + 4), cy = j ? (y0 + y1) / 2 + 2 : y0 + 10, chh = ((y1 - y0) / 2) - 12; kids.push(h('rect', { key: id + 'b', x: cx, y: cy, width: cw, height: chh, fill: 'none', stroke: on ? C.act : C.line, strokeWidth: on ? 1.4 : 1 })); if (on && frac > 0) kids.push(h('rect', { key: id + 'f', x: cx, y: cy + chh * (1 - frac), width: cw, height: chh * frac, fill: p.color, fillOpacity: 0.8 })); kids.push(h('text', { key: id + 't', x: cx + cw / 2, y: cy + 14, textAnchor: 'middle', fontFamily: MONO, fontSize: 10, fill: on ? C.txt : C.faint }, id)); });
@@ -484,7 +490,7 @@ class Component extends DCLogic {
       seg(x1, 470);
       K.push(h('circle', { key: k(), cx: 480, cy: Y, r: 10, fill: C.eq, stroke: C.eqBd, strokeWidth: 1.4 }));
       T(480, Y - 22, tr.arm, { fontFamily: MONO, fontSize: 13.5, textAnchor: 'middle', fill: C.txt });
-      val(480, Y + 34, 'Marine arm', tr.active || done ? 'Connected' : 'Free');
+      val(480, Y + 34, 'Marine arm', tr.active ? 'Connected' : 'Free');
       seg(490, 610);
       T(550, Y - 12, 'Jetty line 16"', { fontSize: 12, textAnchor: 'middle', fill: C.faint });
     } else {
@@ -555,11 +561,11 @@ class Component extends DCLogic {
     const dstNode = dst ? node('Destination tank', dst.id, `${D.prod(dst.code).label} · ${dst.q}`, [['Receiving cap.', st ? D.fmt(st.rx) + ' kL' : null], ...(tr.active ? [['Need', D.fmt(tr.remaining) + ' kL']] : [])], { sel: insp === 'dst', onClick: () => this.upd({ insp: 'dst' }), aria: 'Destination tank ' + dst.id, aside: tr.active && st.rx < tr.remaining ? 'Short of room' : '', asideFg: 'var(--critInk)', bar: [Math.min(100, st.fill * 100).toFixed(1) + '%', p.color, `${Math.round(st.fill * 100)}% · ${D.fmt(dst.vol)} kL`] })
       : node('Destination', tr.dst, '', [], { sel: insp === 'dst', onClick: () => this.upd({ insp: 'dst' }), aria: 'Destination ' + tr.dst });
     if (tr.marine) {
-      const frac = done ? 0 : Math.max(0, 1 - tr.recv / tr.planned);
+      const frac = Math.max(0, (done ? tr.shortQty || 0 : tr.remaining) / Math.max(1, tr.planned));
       return [
-        node('Source · vessel', tr.vessel, `${tr.voyage} · ${tr.comp}`, [['Cargo pump', tr.vesselPress != null && tr.active && !paused ? D.fmt(tr.vesselPress, 1) + ' bar' : (tr.active ? (paused ? '0.0 bar' : null) : '—')], ['Cargo temp.', tr.vesselTemp != null ? D.fmt(tr.vesselTemp, 1) + ' °C' : null]], { sel: insp === 'src', onClick: () => this.upd({ insp: 'src' }), aria: 'Source vessel ' + tr.vessel, bar: [(frac * 100).toFixed(1) + '%', p.color, `${Math.round(frac * 100)}% of parcel on board`] }),
+        node('Source · vessel', tr.vessel, `${tr.voyage} · ${tr.comp}`, [['Cargo pump', tr.vesselPress != null && tr.active && !paused ? D.fmt(tr.vesselPress, 1) + ' bar' : (tr.active ? (paused ? '0.0 bar' : null) : '—')], ['Cargo temp.', tr.vesselTemp != null ? D.fmt(tr.vesselTemp, 1) + ' °C' : null]], { sel: insp === 'src', onClick: () => this.upd({ insp: 'src' }), aria: 'Source vessel ' + tr.vessel, bar: [(frac * 100).toFixed(1) + '%', p.color, `${Math.round(frac * 100)}% outstanding`] }),
         conn('Ship manifold'),
-        node('Marine connection', tr.arm, `${tr.berth} · 12" arm`, [['Status', tr.active || done ? 'Connected' : 'Free']]),
+        node('Marine connection', tr.arm, `${tr.berth} · 12" arm`, [['Status', tr.active ? 'Connected' : 'Free']]),
         conn('Jetty line 16"'),
         node('Shore manifold', 'M-01', 'Receipt header', [['Pressure', manifoldV]]),
         conn(''),
@@ -670,7 +676,7 @@ class Component extends DCLogic {
       const p = D.prod(tr.code), sel = tr.id === selId, pc = tr.planned ? tr.recv / tr.planned * 100 : 0;
       const title = tr.vessel || tr.type;
       const sub = tr.marine ? `${tr.berth} → ${tr.dst} · ${p.short}` : tr.vessel ? `${tr.type} · ${tr.src} → ${tr.berth} · ${p.short}` : tr.truck ? `${tr.src} → ${tr.dst} · ${tr.trucksDone}/${tr.truckN} trucks` : `${tr.src} → ${tr.dst} · ${p.short}`;
-      return { id: tr.id, title, sub, tip: `${title} · ${sub} · ${tr.id}`, color: p.color, state: tr.state, icon: I.st[D.statKind(tr.state)], stFg: tone(tr.state), pct: pc.toFixed(1) + '%', pctW: Math.min(100, pc).toFixed(1) + '%', barBg: barOf(tr.state),
+      return { id: tr.id, title, sub, tip: `${title} · ${sub} · ${tr.id}`, color: p.color, state: tr.shortQty > 0 && !tr.shortResolved ? 'Short' : tr.state, icon: tr.shortQty > 0 && !tr.shortResolved ? I.st.attention : I.st[D.statKind(tr.state)], stFg: tr.shortQty > 0 && !tr.shortResolved ? 'var(--warnInk)' : tone(tr.state), pct: pc.toFixed(1) + '%', pctW: Math.min(100, pc).toFixed(1) + '%', barBg: barOf(tr.state),
         pressed: sel ? 'true' : 'false', bg: sel ? 'var(--accSoft)' : 'transparent', cbg: sel ? 'var(--accSoft)' : 'var(--surf)', sbd: sel ? 'var(--acc)' : 'var(--line)', hbg: sel ? 'var(--accSoft)' : 'var(--surf2)', sh: sel ? 'inset 3px 0 0 var(--acc)' : 'none',
         onClick: () => this.upd({ sel: { ...s.sel, [t.id]: tr.id } }) };
     };
@@ -709,7 +715,13 @@ class Component extends DCLogic {
       kv('Average rate', tr.avgRate ? D.fmt(tr.avgRate) : '—', 'kL/h while pumping'),
     ];
     let eta, etaNote, etaFg = 'var(--ink)', etaFs = 'normal';
-    if (tr.state === 'Completed') { eta = D.tm(tr.end, tz, { date: true }); etaNote = 'Completed. Release requires laboratory results.'; }
+    const hasShort = tr.shortQty > 0, shortOpen = hasShort && !tr.shortResolved;
+    const shortTitle = tr.shortResolved ? tr.shortResolved.outcome + ' for ' + D.fmt(tr.shortQty, 1) + ' kL' : hasShort ? `${D.fmt(tr.shortQty, 1)} kL outstanding against nomination` : '';
+    if (tr.state === 'Completed') {
+      eta = D.tm(tr.end, tz, { date: true });
+      etaNote = hasShort ? shortTitle : tr.marine ? 'Movement ended. Check receipt evidence and quality status.' : 'Movement ended.';
+      if (shortOpen) etaFg = 'var(--warnInk)';
+    }
     else if (tr.state === 'Scheduled' || tr.state === 'Delayed') { eta = 'Not started'; etaNote = `Planned start ${D.tm(tr.start, tz, { date: true })}${tr.state === 'Delayed' ? ' · delayed, berth closed' : ''}`; etaFg = 'var(--ink3)'; }
     else if (etaMin) { eta = D.tm(etaMin, tz); etaNote = `At current flow ${D.fmt(flow)} kL/h · ${D.dur(etaMin - D.NOW)} remaining`; }
     else { eta = 'Unavailable'; etaFg = 'var(--ink3)'; etaFs = 'italic'; etaNote = paused ? 'Transfer paused — no flow to estimate from.' : `Flow information insufficient — ${tr.meter || 'meter'} offline since ${D.tm(lostAt, tz)}.`; }
@@ -744,40 +756,51 @@ class Component extends DCLogic {
     const B = v => [D.fmt(v / vcf), D.fmt(v), D.fmt(v * dens / 1000)];
     const P = B(tr.planned), R = B(tr.recv), M = B(tr.remaining);
     const basis = [{ label: 'Observed volume (GOV)', unit: `kL @ ${D.fmt(temp, 1)} °C`, p: P[0], r: R[0], m: M[0] }, { label: 'Standard volume (GSV)', unit: 'kL @ 15 °C', p: P[1], r: R[1], m: M[1] }, { label: 'Mass', unit: 't · in vacuum', p: P[2], r: R[2], m: M[2] }];
-    const basisNote = `Reference temperature 15 °C (terminal setting) · VCF ${vcf.toFixed(4)} (Table 54B) · density ${D.fmt(dens, 1)} kg/m³ @ 15 °C`;
-    // reconciliation
-    let recon = [], reconState, reconNote;
-    if (tr.recon) {
-      const ref = tr.recon.rows[2][1];
-      recon = tr.recon.rows.map((r, i) => ({ label: r[0], v: D.fmt(r[1]), mass: D.fmt(r[1] * dens / 1000, 1), d: i === 2 ? 'Reference' : D.sgn(r[1] - ref), dp: i === 2 ? '' : D.sgn((r[1] - ref) / ref * 100, 2) + ' %', dFg: i === 2 ? 'var(--ink3)' : Math.abs((r[1] - ref) / ref) > 0.003 ? 'var(--critInk)' : 'var(--ink)', doc: r[2], fw: i === 4 ? 600 : 400, bg: i === 2 ? 'var(--surf2)' : 'transparent', fs: 'normal', vf: 'var(--ink)' }));
-      reconState = 'Final'; reconNote = 'Shore tank vs vessel arrival −0.11 % — within tolerance.';
-    } else {
-      const bl = D.billOfLading(tr), arr = Math.round(tr.planned * 0.99935);
-      const started = tr.recv > 0;
-      const meterSoFar = started ? tr.recv + 8 : null;
-      const rows = [['Nominated quantity', tr.planned, 'Nomination'], ['Vessel figures — bill of lading', bl, 'B/L (load port)'], ['Vessel figures — arrival ullage, VEF applied', arr, 'Ullage report'], ['Shore meter ' + (tr.meter || ''), null, 'Meter ticket on completion'], ['Shore tank ' + tr.dst, null, 'Closing gauge on completion']];
-      recon = rows.map((r, i) => ({ label: r[0], v: r[1] == null ? 'Pending completion' : D.fmt(r[1]), mass: r[1] == null ? '' : D.fmt(r[1] * dens / 1000, 1), d: i === 2 ? 'Reference' : r[1] == null ? '' : D.sgn(r[1] - arr), dp: i === 2 || r[1] == null ? '' : D.sgn((r[1] - arr) / arr * 100, 2) + ' %', dFg: 'var(--ink)', doc: r[2], fw: 400, bg: i === 2 ? 'var(--surf2)' : 'transparent', fs: r[1] == null ? 'italic' : 'normal', vf: r[1] == null ? 'var(--ink3)' : 'var(--ink)' }));
-      reconState = started ? 'Provisional' : 'Not started';
-      reconNote = started ? `So far: meter ${D.fmt(meterSoFar)} kL vs tank gain ${D.fmt(tr.recv)} kL (${D.sgn(tr.recv - meterSoFar)} kL). Final figures after completion.` : 'Available after the transfer completes.';
+    const basisNote = `Reference temperature 15 °C (terminal setting) · VCF ${vcf.toFixed(4)} (simulation estimate) · density ${D.fmt(dens, 1)} kg/m³ @ 15 °C`;
+    // No provisional gauge or meter ticket is manufactured from moved volume.
+    let recon = [], reconState = 'Not applicable', reconNote = 'Reconciled in the daily inventory balance.';
+    const evidence = tr.marine ? D.cargoReconciliation(tr) : null;
+    if (evidence) {
+      const { rows, arrival, tolerance, difference, pct, missing, over, complete, discrepancy, review } = evidence;
+      recon = rows.map(([label, value, doc], i) => {
+        const valid = Number.isFinite(value), delta = valid && arrival > 0 ? value - arrival : null;
+        const rate = delta == null ? null : delta * 100 / arrival;
+        return { label, v: valid ? D.fmt(value) : 'Pending', mass: valid ? D.fmt(value * dens / 1000, 1) : '',
+          d: delta == null ? '—' : i === 2 ? 'Reference' : D.sgn(delta), dp: rate == null || i === 2 ? '' : D.sgn(rate, 2) + ' %',
+          dFg: Math.abs(rate) > tolerance ? 'var(--critInk)' : 'var(--ink)', doc,
+          fw: i === 4 ? 600 : 400, bg: i === 4 ? 'var(--surf2)' : 'transparent', fs: valid ? 'normal' : 'italic', vf: valid ? 'var(--ink)' : 'var(--ink3)' };
+      });
+      reconState = review ? 'Review required' : complete ? 'Evidence received' : tr.state === 'Completed' ? 'Awaiting documents' : tr.active ? 'Provisional' : 'Planned';
+      const notes = [];
+      if (hasShort) notes.push(shortTitle);
+      if (pct != null) notes.push(`Shore vs arrival ${D.sgn(difference, 1)} kL (${D.sgn(pct, 2)} %), ${over ? 'outside' : 'within'} tolerance`);
+      if (discrepancy) notes.push(`Gauge vs movement ${D.sgn(evidence.shore - tr.recv, 1)} kL`);
+      if (missing.length) notes.push('Pending ' + missing.join(', '));
+      reconNote = notes.join(' · ') || 'Arrival reference required';
     }
-    if (!tr.marine) { reconState = 'Not applicable'; reconNote = 'Reconciled in the daily inventory balance.'; recon = []; }
     // stacked (phone) form of the same rows
     recon = recon.map(r => ({ ...r, ws: r.mass ? 'nowrap' : 'normal', vU: r.mass ? r.v + ' kL' : r.v, line2: [r.mass ? `Mass ${r.mass} t` : '', r.d === 'Reference' ? 'Reference figure' : r.d ? `Δ ${r.d} kL${r.dp ? ' · ' + r.dp : ''}` : ''].filter(Boolean).join(' · ') }));
     // events
     const ev = [];
     const E = (label, time, note, kind) => ev.push({ label, time, note, kind });
     if (tr.marine) {
-      E('Vessel arrival', tr.arrive, `Notice of readiness tendered · ${tr.berth}`, 'done');
-      E('Documentation', tr.arrive + 190, 'B/L, cargo manifest and certificate of quality received', 'done');
-      E('Sampling', tr.arrive + 285, `Vessel composite sample ${tr.comp}`, 'done');
-      E('Route readiness', tr.start - 35, `Line-up ${tr.arm} → M-01 → ${tr.meter} → ${tr.dst} verified`, 'done');
+      E('Vessel arrival', tr.arrive, tr.berth, tr.arrive <= D.NOW ? 'done' : 'future');
+      const noticeAt = tr.charter?.noticeAt;
+      if (noticeAt != null) E('Notice of readiness', noticeAt, tr.vessel, noticeAt <= D.NOW ? 'done' : 'future');
+      D.SAMPLES.filter(s => s.link?.type === 'transfer' && s.link.id === tr.id).forEach(s => E('Vessel sample', s.at, s.id + ' · ' + s.status, 'done'));
     }
-    E('Transfer commenced', tr.start, tr.marine ? 'Vessel pumps started' : 'Pump started', 'done');
+    E(tr.active || tr.state === 'Completed' ? 'Transfer commenced' : 'Booked start', tr.start, tr.id, tr.active || tr.state === 'Completed' ? 'done' : 'future');
     (tr.pauses || []).forEach(([a, b, why]) => { E('Paused', a, why, 'warn'); if (b != null) E('Resumed', b, 'Flow re-established', 'done'); });
     if (meterLost) E('Meter data lost', lostAt, `${tr.meter} communication lost — flow and completion estimate unavailable`, 'warn');
     (tr.notes || []).forEach(l => E('Operator note', l.at, `${l.text} · ${l.who}`, 'done'));
-    if (tr.state === 'Completed') { E('Completion', tr.end, 'Vessel pumps stopped · line drained', 'done'); E('Reconciliation', tr.end + 95, 'Final figures agreed · ship/shore difference −0.11 %', 'done'); }
-    else { E('Completion', etaMin || null, etaMin ? 'Estimated at current flow' : 'Estimate unavailable', 'future'); E('Reconciliation', null, 'After completion: meter ticket, tank closing gauge, vessel ullage', 'future'); }
+    if (tr.state === 'Completed') {
+      E(hasShort ? 'Stopped short' : 'Movement ended', tr.end, hasShort ? D.fmt(tr.shortQty, 1) + ' kL short of plan' : D.fmt(tr.recv) + ' kL moved', hasShort ? 'warn' : 'done');
+      if (tr.shortResolved) E('Disposition', tr.shortResolved.at, shortTitle + ' - ' + tr.shortResolved.note + ' - ' + tr.shortResolved.by, 'done');
+      if (tr.marine) E('Reconciliation', tr.recon?.at ?? (evidence.complete ? tr.end : null), reconNote, evidence.review ? 'warn' : evidence.complete ? 'done' : 'future');
+    } else {
+      E('Completion', etaMin || null, etaMin ? 'Estimated at current flow' : 'Estimate unavailable', 'future');
+      if (tr.marine) E('Reconciliation', null, 'Check meter ticket, closing gauge and arrival evidence.', 'future');
+    }
     const done = ev.filter(e => e.time != null && e.kind !== 'future' && e.time <= D.NOW).sort((a, b) => a.time - b.time);
     const seen = this.evSeen && this.evSeen.id === tr.id ? this.evSeen.keys : null;
     const fut = ev.filter(e => !(e.time != null && e.kind !== 'future' && e.time <= D.NOW));
@@ -790,14 +813,22 @@ class Component extends DCLogic {
     const row = (k, v) => ({ k, v: v == null ? 'Unavailable' : v, fs: v == null ? 'italic' : 'normal', vf: v == null ? 'var(--ink3)' : 'var(--ink)' });
     let inspObj;
     if (insp === 'src' && tr.marine) {
-      const bl = D.billOfLading(tr), arr = Math.round(tr.planned * 0.99935);
-      inspObj = { title: `${tr.vessel} · ${tr.voyage}`, sub: `Source · ${tr.comp} · vessel-reported values`, rows: [row('Cargo pump discharge pressure', tr.vesselPress != null && tr.active && !paused ? D.fmt(tr.vesselPress, 1) + ' bar' : null), row('Cargo temperature', tr.vesselTemp != null ? D.fmt(tr.vesselTemp, 1) + ' °C' : null), row('Quantity on board (est.)', tr.state === 'Completed' ? '0 kL' : D.fmt(arr - tr.recv) + ' kL'), row('B/L quantity', D.fmt(bl) + ' kL'), row('Arrival quantity (VEF applied)', D.fmt(arr) + ' kL'), row('Vessel experience factor', '0.9984'), row('Water on board', tr.id.endsWith('0418') ? null : '0.0 kL')], link: null };
+      inspObj = { title: `${tr.vessel} · ${tr.voyage}`, sub: `Source · ${tr.comp} · cargo record`, rows: [
+        row('Cargo pump discharge pressure', tr.vesselPress != null && tr.active && !paused ? D.fmt(tr.vesselPress, 1) + ' bar' : null),
+        row('Cargo temperature', tr.vesselTemp != null ? D.fmt(tr.vesselTemp, 1) + ' °C' : null),
+        row(tr.shortResolved ? 'Original shortfall' : 'Outstanding nomination', D.fmt(tr.remaining) + ' kL'),
+        row(evidence.simulatedBill ? 'B/L estimate' : 'B/L quantity', D.fmt(evidence.bill) + ' kL'),
+        row('Arrival quantity', evidence.arrival != null ? D.fmt(evidence.arrival) + ' kL' : null)
+      ], link: null };
     } else if (dst) {
       const ds = D.stock(dst);
       inspObj = { title: `${dst.id} · ${D.prod(dst.code).label}`, sub: `Destination · ${dst.status} · ${dst.q}`, rows: [row('Liquid level', D.fmt(ds.level) + ' mm'), row('Current volume', D.fmt(dst.vol) + ' kL @ 15 °C'), row('Temperature', dst.tempSrc === 'unavailable' ? null : D.fmt(dst.temp, 1) + ' °C'), row('Receiving capacity to MOC', D.fmt(ds.rx) + ' kL'), row('Margin to high level', D.fmt(dst.hla - dst.vol) + ' kL'), row('Water bottom', dst.water != null ? D.fmt(dst.water) + ' mm' : null), row('Inlet valve MOV-1' + dst.id.slice(2), tr.active ? 'Open' : 'Closed')], link: 'Open tank in terminal workspace', onLink: () => this.props.go('terminal', { terminalId: t.id, focus: { type: 'tank', id: dst.id } }) };
     } else inspObj = { title: tr.dst, sub: 'Destination outside tank register', rows: [], link: null };
     // berth chart: bookings that overlap in time are stacked on their own row instead of covering each other
-    const sch = D.scheduleFor(t.id);
+    const berthGroups = D.shipSchedule({ term: t.id, from: D.NOW - 720, to: D.NOW + 3600 }).groups;
+    const sch = berthGroups.length ? { items: berthGroups[0].berths.flatMap(b => b.bars.map(x => ({
+      lane: b.name, ref: x.id, label: x.vessel + ' · ' + D.prod(x.code).short, a: x.feasible.start, b: x.feasible.free
+    }))) } : D.scheduleFor(t.id);
     const X0 = D.NOW - 12 * 60, X1 = D.NOW + 60 * 60;
     const frac = v => Math.max(0, Math.min(1, (v - X0) / (X1 - X0))), pos = v => (frac(v) * 100).toFixed(2) + '%';
     const bLanes = (t.marine || []).map(b => {
@@ -816,10 +847,12 @@ class Component extends DCLogic {
     const routeListOn = narrow;
     return {
       ...base,
-      x: { hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(tr.code), can3d: this.can3d(tr), open3d: () => this.open3D(tr.id), title: tr.marine ? `${tr.vessel} · ${tr.voyage}` : `${tr.type} · ${tr.src} → ${tr.dst}`, id: tr.id, state: tr.state, stIcon: I.st[D.statKind(tr.state)], stFg: tone(tr.state), prod: p.label, color: p.color, batch: tr.batch || '—', where: tr.marine ? `${tr.berth} · ${tr.comp} → ${tr.dst}` : `${tr.src} → ${tr.dst}`,
+      x: { hasSds: !!ctx.openSds, openSds: () => ctx.openSds && ctx.openSds(tr.code), can3d: this.can3d(tr), open3d: () => this.open3D(tr.id), title: tr.marine ? `${tr.vessel} · ${tr.voyage}` : `${tr.type} · ${tr.src} → ${tr.dst}`, id: tr.id, state: tr.shortResolved?.outcome || (hasShort ? 'Stopped short' : tr.state), stIcon: shortOpen ? I.st.attention : I.st[D.statKind(tr.state)], stFg: shortOpen ? 'var(--warnInk)' : tone(tr.state), prod: p.label, color: p.color, batch: tr.batch || '—', where: tr.marine ? `${tr.berth} · ${tr.comp} → ${tr.dst}` : `${tr.src} → ${tr.dst}`,
         frLabel, frSub, frFg, frBg, frBd, frIcon, canSim: false,
         routeText: tr.marine ? `Vessel cargo compartment → marine connection → shore manifold → receiving tank` : `${tr.src} → ${tr.dst}`,
-        planned: D.fmt(tr.planned), recv: D.fmt(tr.recv), remaining: D.fmt(tr.remaining), recvWord: tr.type.includes('dispatch') ? 'Dispatched' : 'Received', pctText: `${(tr.recv / tr.planned * 100).toFixed(1)} % of planned`,
+        hasShort: shortOpen, shortTitle, goDesk: () => this.props.go('desk', { terminalId: t.id }), tolerance: (evidence?.tolerance ?? D.R1_TOL).toFixed(2),
+        completionLabel: tr.state === 'Completed' ? 'Movement ended' : 'Estimated completion',
+        planned: D.fmt(tr.planned), recv: D.fmt(tr.recv), remaining: D.fmt(tr.remaining), recvWord: /dispatch|loading/i.test(tr.type) ? 'Dispatched' : 'Received', pctText: `${(tr.recv / tr.planned * 100).toFixed(1)} % of planned`,
         pct: (tr.recv / scale * 100).toFixed(2) + '%', pausedW: paused ? '0.6%' : '0%', capPos: (capLimit / scale * 100).toFixed(2) + '%', capText,
         eta, etaNote, etaFg, etaFs, kpis, flowCaption, basis, basisNote, recon, hasRecon: recon.length > 0, reconState, reconNote, events },
       chart, inspTabs: [['src', tr.marine ? 'Source · vessel' : 'Source'], ['dst', 'Destination · tank']].map(([id, label]) => ({ label, on: insp === id ? 'true' : 'false', onClick: () => this.upd({ insp: id }), bg: insp === id ? 'var(--surf)' : 'transparent', fg: insp === id ? 'var(--ink)' : 'var(--barInk2)', hbg: insp === id ? 'var(--surf)' : 'rgba(255,255,255,.08)' })),

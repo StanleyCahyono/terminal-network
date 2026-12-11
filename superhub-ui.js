@@ -2,7 +2,7 @@
 // Rendered with React.createElement by Superhub.dc.html. Simulation only; no equipment is controlled.
 let h = null, D = null, ctx = null, I = null, ST = null, A = null, HUB = null, S = null, tz = 'WIB';
 const NB = ' ';
-export const TABS = [['plan', 'Site plan'], ['marine', 'Marine'], ['tanks', 'Tank farms'], ['blend', 'Blending'], ['fill', 'Filling'], ['wh', 'Warehouse & gate'], ['iso', 'ISO & rail'], ['lab', 'Quality lab'], ['products', 'Products'], ['log', 'Events']];
+export const TABS = [['plan', 'Site plan'], ['orders', 'Orders & lots'], ['marine', 'Marine'], ['tanks', 'Tank farms'], ['blend', 'Blending'], ['fill', 'Filling'], ['wh', 'Warehouse & gate'], ['iso', 'ISO & rail'], ['lab', 'Quality lab'], ['products', 'Products'], ['log', 'Events']];
 
 // ── formatting ──
 const T0 = (v, dp = 0) => v == null || !isFinite(v) ? '—' : D.fmt(v, dp) + NB + 't';
@@ -1490,7 +1490,7 @@ let H3D = null;
 function open3D(kind, focus) {
   const go = m => m.openHub3D({ D, kind, focus, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion(), onPick: (k2, id) => A.sel && A.sel(k2, id) });
   if (H3D) return go(H3D);
-  import('./hub3d.js?v=1').then(m => { H3D = m; go(m); }).catch(e => { console.error(e); if (ctx.toast) ctx.toast('The 3D view could not open in this browser.'); });
+  import('./hub3d.js?v=42').then(m => { H3D = m; go(m); }).catch(e => { console.error(e); if (ctx.toast) ctx.toast('The 3D view could not open in this browser.'); });
 }
 export { open3D };
 
@@ -1795,6 +1795,8 @@ function fillTab() {
       kpi('Changeover share', PCT(K.lines.coShare), 'of planned time today', K.lines.coShare > .2 ? 'warn' : null),
       kpi('Work orders today', String(X.wos), `${S.lines.filter(l => l.wo).length} open now`),
       kpi('Pallets to store', D.fmt(X.palIn), `${D.fmt(X.palOut)} picked for dispatch`),
+      kpi('Rejected packs', D.fmt(X.rejected), T0(X.rejectedT, 2) + ' rejected today'),
+      kpi('Capacity lost', D.fmt(X.materialLost), 'units blocked by packaging or space'),
     ], 8),
     div({ display: 'grid', gridTemplateColumns: ctx.tablet ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 12, minWidth: 0 },
       trend('Packed per hour, last 24 h', [{ key: 'pkgT', label: 'Packed', color: 'var(--acc)', mul: 4 }, { key: 'bulkT', label: 'Bulk & ISO', color: 'var(--ink3)', mul: 4 }], { unit: 't/h', sub: 't per hour' }),
@@ -1840,6 +1842,133 @@ function bayCell(b) {
     span({ position: 'relative', zIndex: 1 }, b.id.replace(/^[A-Z]+-/, '')),
     b.state !== 'Free' && b.pct ? span({ position: 'absolute', left: 0, bottom: 0, height: 3, width: (c01(b.pct) * 100).toFixed(0) + '%', background: TC[t] }) : null);
 }
+const orderRisk = o => o.delivered == null && (o.eta ?? (Math.max(S.slot, o.appointment) + o.transit + 60)) > o.due;
+const orderTone = o => o.delivered != null ? (o.inFull && o.onTime ? 'ok' : 'warn')
+  : D.NOW > o.due || o.state === 'Unfilled' ? 'crit' : orderRisk(o) || o.short ? 'warn' : 'run';
+const traceText = (o, q) => !q || [o.id, o.code, o.customer, o.contract, o.plate, o.truck, o.pack, o.pod, ...(o.sources || [])]
+  .some(v => v && v.toLowerCase().includes(q)) || o.lots?.some(l => traceText(l, q));
+
+function exportOrders(rows) {
+  const header = ['Simulation', 'Order', 'Contract', 'Customer', 'Grade', 'Pack', 'Ordered units',
+    'Ordered tonnes', 'Allocated units', 'Short tonnes', 'Truck', 'Plate', 'Bay', 'Status', 'Appointment WIB',
+    'Gate-out WIB', 'Shipped tonnes', 'Promised WIB', 'ETA WIB', 'Delivered WIB', 'POD', 'OTIF',
+    'Picked lots and units', 'Source references'];
+  const stamp = m => m == null ? '' : D.tm(m, tz, { date: true, tz: false });
+  const lines = rows.map(o => ['MLB model', o.id, o.contract, o.customer, o.code, o.pack, o.units, o.qty.toFixed(4),
+    o.allocated, o.short?.toFixed(4), o.truck, o.plate, o.bay, o.state, stamp(o.appointment), stamp(o.gate),
+    o.shipped.toFixed(4), stamp(o.due), stamp(o.eta), stamp(o.delivered), o.pod,
+    o.delivered == null ? (o.due < S.slot ? 'Missed' : 'Pending') : o.onTime && o.inFull ? 'Met' : 'Missed',
+    o.lots.map(l => l.id + ' × ' + l.units).join(' | '), [...new Set([...o.sources, ...o.lots.flatMap(l => l.sources)])].join(' | ')]);
+  const cell = x => '"' + String(x ?? '').replace(/"/g, '""') + '"';
+  const csv = [header, ...lines].map(row => row.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+  a.href = url; a.download = 'MLB-orders-simulation.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function ordersTab() {
+  const stats = S.orderStats, filter = ST.orderFilter || 'open', q = (ST.orderQuery || '').trim().toLowerCase();
+  const rows = S.orders.filter(o => (filter === 'all' || (filter === 'open' ? o.delivered == null
+    : filter === 'risk' ? orderRisk(o) || o.short || o.inFull === false : o.delivered != null)) && traceText(o, q));
+  rows.sort((a, b) => (a.delivered != null) - (b.delivered != null) || (a.delivered == null ? a.due - b.due : b.delivered - a.delivered));
+  const page = Math.min(ST.orderPage || 0, Math.max(0, Math.ceil(rows.length / 50) - 1));
+  const matches = q ? HUB.lots().filter(l => traceText(l, q)) : [];
+  const boxes = q ? S.boxes.filter(b => traceText(b, q)) : [];
+  const opts = { onRow: o => A.sel('order', o.id), selected: o => isSel('order', o.id), key: o => o.id, sticky: true, scroll: true, minW: 910, max: 490, empty: 'No orders match these filters.' };
+  const due = S.orders.filter(o => o.due <= S.slot && o.due > S.slot - 1440);
+  const byContract = [...new Set(S.orders.map(o => o.contract))].sort().map(id => {
+    const lines = due.filter(o => o.contract === id), all = S.orders.filter(o => o.contract === id);
+    return { id, customer: all[0].customer, n: lines.length, met: lines.filter(o => o.inFull && o.onTime).length,
+      open: all.filter(o => o.delivered == null).length, late: all.filter(o => o.delivered == null && o.due < S.slot).length };
+  });
+  const search = h('input', { type: 'search', value: ST.orderQuery || '', placeholder: 'Order, customer, lot, receipt or truck', 'aria-label': 'Search orders and lots',
+    onChange: e => A.set({ orderQuery: e.target.value, orderFilter: 'all', orderPage: 0 }),
+    style: { flex: '1 1 250px', minWidth: 0, width: '100%', maxWidth: 360, padding: '8px 10px', background: 'var(--surf)', color: 'var(--ink)', border: '1px solid var(--line)', fontSize: 13 } });
+  return div({ display: 'flex', flexDirection: 'column', gap: 12 },
+    grid(152, [
+      kpi('On time and in full', PCT(stats.otif, 1), stats.met + ' of ' + stats.due + ' due in the past 24 h'),
+      kpi('Open orders', D.fmt(stats.open), stats.transit + ' in transit'),
+      kpi('Overdue', D.fmt(stats.late), 'past promised delivery', stats.late ? 'crit' : 'ok'),
+      kpi('At risk', D.fmt(stats.risk), 'ETA after promise', stats.risk ? 'warn' : 'ok'),
+      kpi('Short or unfilled', D.fmt(stats.short), 'this simulation run', stats.short ? 'warn' : 'ok'),
+    ]),
+    section('Road orders', note('Simulated distributor contracts · WIB'), [
+      div({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }, search,
+        seg([['open', 'Open'], ['risk', 'Exceptions'], ['done', 'Delivered'], ['all', 'All']], filter, v => A.set({ orderFilter: v, orderPage: 0 }), 'Order status'),
+        rows.length ? btn('Export ' + D.fmt(rows.length) + ' orders', () => exportOrders(rows)) : null),
+      table([
+        { label: 'Sales order', w: '122px', f: o => o.id, mono: true },
+        { label: 'Customer', w: 'minmax(140px,1.5fr)', f: o => o.customer },
+        { label: 'Grade · pack', w: 'minmax(160px,1.7fr)', f: o => o.code + ' · ' + o.pack },
+        { label: 'Ordered', w: '80px', align: 'right', f: o => T0(o.qty, 2), mono: true },
+        { label: 'Promised', w: '106px', f: o => D.tm(o.due, tz, { tz: false }), mono: true },
+        { label: 'ETA / received', w: '110px', f: o => D.tm(o.delivered ?? o.eta, tz, { tz: false }) || '—', mono: true },
+        { label: 'Status', w: '136px', f: o => chip(o.short > 0 && o.state === 'Scheduled' ? 'Stock short' : o.state, orderTone(o)) },
+      ], rows.slice(50 * page, 50 * page + 50), opts),
+      div({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
+        note(rows.length ? (page * 50 + 1) + '–' + Math.min(rows.length, (page + 1) * 50) + ' of ' + rows.length : '0 orders'),
+        page ? btn('Previous', () => A.set({ orderPage: page - 1 })) : null,
+        rows.length > (page + 1) * 50 ? btn('Next', () => A.set({ orderPage: page + 1 })) : null),
+      para('Select a row for its lot history and simulated proof of delivery. Before departure the risk estimate allows one hour for loading and gate checks.'),
+    ]),
+    q ? section('Stock and containers matching this search', note(matches.length + ' stored lots · ' + boxes.length + ' recent containers'), [
+      table([
+        { label: 'Lot', w: 'minmax(152px,1fr)', f: l => l.id, mono: true },
+        { label: 'Grade', w: 'minmax(108px,1fr)', f: l => l.code },
+        { label: 'Format', w: 'minmax(110px,1fr)', f: l => HUB.info.PACKS[l.pack]?.[0] || l.pack },
+        { label: 'Units', w: '86px', f: l => D.fmt(l.units), align: 'right' },
+        { label: 'Origin', w: '112px', f: l => l.external ? 'Cross-dock' : 'Plant' },
+      ], matches, { minW: 640, scroll: true, max: 245, empty: 'No matching on-hand lots.', onRow: l => A.set({ orderQuery: l.id, orderFilter: 'all', orderPage: 0 }) }),
+      boxes.length ? div({ display: 'flex', gap: 6, flexWrap: 'wrap' }, ...boxes.map(b => btn(b.id, () => A.sel('box', b.id)))) : null,
+      para('Commingled stock includes all known contributing receipts. Opening balances have no earlier lot history.'),
+    ]) : null,
+    section('Contract performance', note('Customer delivery promises due in the past 24 hours'), [table([
+      { label: 'Contract', w: '86px', f: c => c.id },
+      { label: 'Customer', w: 'minmax(160px,2fr)', f: c => c.customer },
+      { label: 'Open', w: '74px', f: c => String(c.open), align: 'right' },
+      { label: 'Overdue', w: '78px', f: c => String(c.late), align: 'right' },
+      { label: 'Met / due', w: '112px', f: c => c.met + ' / ' + c.n, align: 'right' },
+      { label: 'OTIF', w: '88px', f: c => PCT(c.n ? c.met / c.n : null, 1), align: 'right' },
+    ], byContract, { minW: 660, scroll: true, onRow: c => A.set({ orderQuery: c.customer, orderFilter: 'all', orderPage: 0 }) })]));
+}
+
+function showTrace(id) {
+  A.close(); A.tab('orders', { orderQuery: id, orderFilter: 'all', orderPage: 0 });
+}
+function traceLinks(ids) {
+  return div({ display: 'flex', flexWrap: 'wrap', gap: '6px 12px' }, ...[...new Set(ids)].map(id => {
+    const batch = S.batches.find(b => b.id === id), sample = S.samples.find(s => s.id === id);
+    if (batch || sample) return link(id, () => A.sel(batch ? 'batch' : 'sample', id));
+    return span({ fontSize: 12, overflowWrap: 'anywhere', color: 'var(--ink2)' }, id);
+  }));
+}
+function dOrder(o) {
+  const x = S.trucks.find(t => t.id === o.truck), k = GRD(o.code);
+  const active = S.lines.filter(l => l.wo && l.wo.sku === o.sku);
+  const qty = o.units ? D.fmt(o.units) + ' × ' + o.pack : 'Bulk';
+  return [
+    dl([['Contract', o.contract], ['Customer', o.customer, { f: 'sans', wrap: true }],
+      ['Grade', k ? link(k.label, () => A.sel('grade', o.code)) : shortOf(o.code), { f: 'sans', wrap: true }],
+      ['Quantity', qty, { f: 'sans', wrap: true }], ['Ordered', T0(o.qty, 3)],
+      o.allocated != null ? ['Allocated packs', D.fmt(o.allocated) + ' / ' + D.fmt(o.units)] : null,
+      ['Dispatched', o.gate != null ? T0(o.shipped, 3) : 'Awaiting gate-out'],
+      o.short ? ['Shortfall', T0(o.short, 3)] : null, ['Delivery due', TM(o.due)],
+      ['Status', chip(o.state, orderTone(o))], ['Booking attempts', String(o.attempts)],
+      ['Truck', x ? link(o.plate, () => A.sel('truck', x.id)) : o.plate || 'Rebooking']]),
+    o.short ? para('Dispatch is waiting for the ordered grade and pack. The original promise stays in effect when a truck is rebooked.') : null,
+    o.short && o.sku != null ? sub('Filling schedule', active.length ? dl(active.map(l => [l.id, link(l.wo.id + ' · ' + TM(l.wo.eta), () => A.sel('line', l.id))])) :
+      para('No matching work order is running. Review released product, packaging and demand before confirming the next slot.')) : null,
+    sub('Movement', dl([['Order booked', TM(o.at)], ['Appointment', TM(o.appointment)], ['Picked', TM(o.picked)], ['Loading finished', TM(o.loaded)],
+      ['Gate-out', TM(o.gate)], ['Estimated arrival', TM(o.eta)], ['Delivered', TM(o.delivered)], ['Simulated POD', o.pod],
+      o.delivered != null ? ['On time and in full', o.onTime && o.inFull ? 'Yes' : 'No'] : null])),
+    o.lots.length ? sub('Picked lots', ...o.lots.map(l => div({ key: l.id, padding: '8px 0', borderTop: '1px solid var(--line2)' },
+      ctx.embed ? note(l.id) : link(l.id, () => showTrace(l.id)),
+      para(D.fmt(l.units) + ' units · ' + (l.external ? 'Cross-dock' : 'Plant')), traceLinks(l.sources)))) : null,
+    o.sources.length ? sub('Source lots', traceLinks(o.sources)) : null,
+  ];
+}
+
 function whTab() {
   const K = S.kpi, W = S.warehouse, G_ = S.gate, X = S.today, tf = ST.tf || 'all';
   const on = S.trucks.filter(x => x.state !== 'Gone');
@@ -1943,7 +2072,18 @@ function isoTab() {
       kpi('Cranes working', `${K.iso.busy}/18`, `${Y.orders.length} fill orders open`, 'run'),
       kpi('Heating points', `${Y.heatUsed}/30`, 'Y-D steam points'),
       kpi('Rail moves today', D.fmt(K.rail.movesToday), `${D.fmt(K.rail.movesHour)} moves/h now`),
+      kpi('ISO turnaround P90', HRS(K.iso.dwellP90), K.iso.exited + ' hand-offs in 24 h'),
+      kpi('Beyond free time', D.fmt(K.iso.overFree), HRS(K.iso.excessMins) + ' excess dwell', K.iso.overFree ? 'warn' : 'ok'),
     ], 8),
+    section('Next ISO returns and collections', note('Simulated free time by arrival mode · road 24 h, rail 48 h, sea 72 h'), [table([
+      { label: 'ISO tank', w: '138px', f: x => x.id, mono: true },
+      { label: 'Location', w: 'minmax(125px,1fr)', f: x => x.loc },
+      { label: 'State', w: 'minmax(136px,1fr)', f: x => ISO_CAT[x.cat]?.[0] || x.cat },
+      { label: 'Yard dwell', w: '94px', f: x => HRS(D.NOW - x.arrived), align: 'right' },
+      { label: 'Free until', w: '136px', f: x => TM(x.freeUntil), mono: true },
+      { label: 'Time left', w: '100px', f: x => x.freeUntil < D.NOW ? chip(HRS(D.NOW - x.freeUntil) + ' late', 'warn') : HRS(x.freeUntil - D.NOW) },
+    ], S.isos.filter(x => x.freeUntil <= D.NOW + 720).sort((a,b) => a.freeUntil - b.freeUntil),
+    { onRow: x => A.sel('iso', x.id), key: x => x.id, scroll: true, minW: 822, max: 240, empty: 'No free-time limits within 12 hours.' })]),
     div({ display: 'grid', gridTemplateColumns: ctx.tablet ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 12, minWidth: 0 },
       trend('ISO yard, last 48 h', [{ key: 'isoOcc', label: 'Tanks in the yard', color: 'var(--acc)' }], { hours: 48, unit: 'tanks', y1: 250, sub: 'of 250 slots' }),
       trend('Rail crane moves per hour, last 48 h', [{ key: 'railMoves', label: 'Moves', color: 'oklch(0.58 0.09 250)', mul: 4, smooth: 4 }], { hours: 48, unit: 'moves/h', sub: '4 rail-mounted gantries' })),
@@ -2002,8 +2142,18 @@ function labTab() {
       kpi('Completed today', String(K.lab.done || 0), `${K.lab.samples} samples logged`),
       kpi('Turnaround', HRS(K.lab.tatAvg), `P90 ${HRS(K.lab.tatP90)}`),
       kpi('On time', K.lab.onTime == null ? '—' : PCT(K.lab.onTime), 'within 5 h · turbine oils 9 h', K.lab.onTime != null && K.lab.onTime < .9 ? 'warn' : null),
-      kpi('Right first time', K.blend.rft == null ? '—' : PCT(K.blend.rft, 1), 'release and grease tests', K.blend.rft != null && K.blend.rft < .95 ? 'warn' : null),
+      kpi('Right first time', K.blend.rft == null ? '—' : PCT(K.blend.rft, 1), 'initial release and grease tests only', K.blend.rft != null && K.blend.rft < .95 ? 'warn' : null),
     ], 8),
+    section('Quality investigations', note('Release requires a passing result on a linked sample'), [
+      table([
+        { label: 'Source', w: '100px', f: c => c.asset },
+        { label: 'First test', w: '144px', f: c => c.id },
+        { label: 'Finding', w: 'minmax(120px,1fr)', f: c => c.history[0].prop },
+        { label: 'Disposition', w: 'minmax(162px,1fr)', f: c => c.history.at(-1).remedy },
+        { label: 'Next sample', w: '134px', f: c => c.next != null ? TM(c.next) : c.sample || '—' },
+        { label: 'Status', w: '148px', f: c => chip(c.state, c.closed == null ? 'warn' : 'ok') },
+      ], S.qaCases, { key: c => c.id, minW: 890, max: 260, scroll: true, empty: 'No investigations this run.', onRow: c => A.sel('qa', c.id) }),
+    ]),
     trend('Samples in the lab, last 24 h', [{ key: 'labQ', label: 'Queued and in test', color: 'var(--acc)' }], { unit: 'samples', sub: '24 parallel test streams', wide: true }),
     section('Instruments', note('an instrument out of service slows the tests that need it'), [div({ display: 'flex', gap: 6, flexWrap: 'wrap' }, ...Lb.instruments.map(x => chipBtn(`${x.label} · ${x.n - x.down}/${x.n}${x.down ? ' · back ' + hh(x.until) : ''}`, x.down ? 'warn' : 'ok', () => A.sel('instr', x.id), isSel('instr', x.id), `${x.label}: ${x.n} units`)))], { key: 'inst' }),
     section('Awaiting release', note(`${holds.length} tanks and ${hop.length} hoppers held for results`), [holds.length || hop.length ? table([
@@ -2072,7 +2222,7 @@ function logTab() {
 }
 
 // ── detail drawer: a zone of the site plan or one asset ──
-const KIND = { vessel: 'Vessel', tank: 'Tank', blender: 'Blender', gunit: 'Grease unit', hopper: 'Grease hopper', batch: 'Batch', line: 'Filling line', blow: 'Blow moulder', sample: 'Sample', truck: 'Truck', bay: 'Truck bay', box: 'Container', crane: 'ISO crane position', iso: 'ISO tank', train: 'Train', rmg: 'Rail crane', grade: 'Product grade', sc: 'Stacker crane', wash: 'Wash bay', jetty: 'Jetty', track: 'Rail track', slot: 'ISO yard slot', gaux: 'Grease plant', instr: 'Lab instrument', eq: 'Equipment' };
+const KIND = { order: 'Road order', qa: 'Quality investigation', vessel: 'Vessel', tank: 'Tank', blender: 'Blender', gunit: 'Grease unit', hopper: 'Grease hopper', batch: 'Batch', line: 'Filling line', blow: 'Blow moulder', sample: 'Sample', truck: 'Truck', bay: 'Truck bay', box: 'Container', crane: 'ISO crane position', iso: 'ISO tank', train: 'Train', rmg: 'Rail crane', grade: 'Product grade', sc: 'Stacker crane', wash: 'Wash bay', jetty: 'Jetty', track: 'Rail track', slot: 'ISO yard slot', gaux: 'Grease plant', instr: 'Lab instrument', eq: 'Equipment' };
 function dl(rows) {
   const list = rows.filter(Boolean);
   return div({ display: 'flex', flexDirection: 'column', minWidth: 0 }, ...list.map((r, i) => kv(r[0], r[1] == null || r[1] === '' ? '—' : r[1], { w: 118, ...(r[2] || {}), last: i === list.length - 1 })));
@@ -2115,7 +2265,7 @@ function dTank(t) {
       ['Temperature', t.heated ? `${D.fmt(t.temp, 1)} °C · heated to ${t.heated} °C` : `${D.fmt(t.temp, 1)} °C`], ['Batch', t.batch ? t.batch.replace('BLD-MLB-', '') : null], t.duty ? ['Working with', t.duty, { f: 'sans' }] : null,
       ['Service', `${t.material} · ${t.roof}`, { f: 'sans' }], t.zone === 'FPT' ? ['Duty', t.dedicated ? 'Dedicated to one grade' : t.use === 'swing' ? 'Swing tank for low runners' : `Reserved for ${t.use}`, { f: 'sans' }] : null]),
     t.free ? null : sdsBtn(t.code),
-    ctx && ctx.embed ? null : div({ key: 't3d', display: 'flex' }, btn('View in 3D', () => import('./tank3d.js?v=1').then(m => m.openTank3D({ D, termId: t.term, tankId: t.id, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion() })), { key: 't3db', title: `${t.id} in 3D, cut away to show the level` })),
+    ctx && ctx.embed ? null : div({ key: 't3d', display: 'flex' }, btn('View in 3D', () => import('./tank3d.js?v=42').then(m => m.openTank3D({ D, termId: t.term, tankId: t.id, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion() })), { key: 't3db', title: `${t.id} in 3D, cut away to show the level` })),
     f ? sub('Tank fill in progress', dl([['Target', KL(f.target)], ['Batches', String(f.batches.length)], ['Opened', hh(f.opened)], ['Product flowing', f.flowing ? 'Yes' : 'Not yet', { f: 'sans' }]])) : null,
     sub('Volume, last 24 h', tankChart(t)),
     sub('Today since 00:00', dl([['Opening', KL(m.open)], ['Received', KL(m.rec)], ['Dispatched', KL(m.dis)], ['Now', KL(t.vol)]])),
@@ -2151,6 +2301,8 @@ function dBatch(bt) {
       { label: '%', w: '54px', f: c => D.fmt(c.pct, c.pct < 1 ? 2 : 1), mono: true, align: 'right' },
       bt.grease ? null : { label: 'Charged', w: '90px', f: c => c.need != null ? `${D.fmt(c.drawn || 0, 2)} / ${D.fmt(c.need, 2)} t` : '—', mono: true, align: 'right' },
     ].filter(Boolean), bt.comps, { key: c => c.c })) : null,
+    bt.sources?.length ? sub('Receipt genealogy', traceLinks(bt.sources)) : null,
+    !ctx.embed ? btn('Find affected lots and customers', () => showTrace(bt.id)) : null,
   ];
 }
 function dBlender(b) {
@@ -2179,7 +2331,7 @@ function dLine(l) {
   return [
     dl([['Hall', HUB.info.HALLS[l.hall], { f: 'sans' }], ['Format', FMT_LABEL[l.fmt] || l.fmt, { f: 'sans' }], ['Rated speed', `${D.fmt(l.rate)} units/h`], ['Families', l.fams.map(f => HUB.info.FAMILIES[f].name.replace(/ oils?$/, '')).join(', '), { f: 'sans', wrap: true }],
       ['State', l.state, { f: 'sans', color: TINK[lineTone(l)] === 'var(--ink3)' ? 'var(--ink)' : TINK[lineTone(l)] }], ['Since', `${TM(l.since)} · ${D.dur(D.NOW - l.since)}`], l.until ? ['Expected back', TM(l.until)] : null]),
-    w ? sub('Work order', dl([['Order', w.id], ['Grade', link(w.label, () => A.sel('grade', w.code)), { f: 'sans' }], ['Pack', w.packLabel, { f: 'sans' }], ['Units', `${D.fmt(w.done)} of ${D.fmt(w.units)} · ${D.fmt(w.good)} good`], ['Started', TM(w.start)], ['Expected done', TM(w.eta)], w.camp ? ['Source', 'Low-runner campaign', { f: 'sans' }] : null]), bar(w.done / Math.max(1, w.units), 'var(--acc)', 7)) : null,
+    w ? sub('Work order', dl([['Order', w.id], w.due != null ? ['Customer due', TM(w.due)] : null, ['Grade', link(w.label, () => A.sel('grade', w.code)), { f: 'sans' }], ['Pack', w.packLabel, { f: 'sans' }], ['Units', `${D.fmt(w.done)} of ${D.fmt(w.units)} · ${D.fmt(w.good)} good`], ['Started', TM(w.start)], ['Expected done', TM(w.eta)], w.camp ? ['Source', 'Low-runner campaign', { f: 'sans' }] : null]), bar(w.done / Math.max(1, w.units), 'var(--acc)', 7)) : null,
     sub('Performance', grid(110, [kpi('OEE 24 h', PCT(o.oee)), kpi('Availability', PCT(o.a)), kpi('Performance', PCT(o.p)), kpi('Quality', PCT(o.q, 1)), kpi('OEE this shift', PCT(os.oee)), kpi('Units today', D.fmt(l.unitsToday))], 6), dl([['Tonnes today', T0(l.tToday, 1)], ['Changeovers today', HRS(l.coToday)], ['Standard OEE', PCT(l.oee)]])),
     wos.length ? sub('Recent work orders', ...wos.map(x => itemRow({ key: x.id, id: x.id.slice(-4), label: `${shortOf(x.code)} · ${x.packLabel} · ${D.fmt(x.done)}/${D.fmt(x.units)}`, right: x.state, tone: x.state === 'Running' ? 'run' : x.state === 'Done' ? 'ok' : 'warn', onClick: () => A.sel('grade', x.code) }))) : null,
   ];
@@ -2188,6 +2340,7 @@ function dSample(x) {
   return [
     dl([['Type', x.type, { f: 'sans' }], ['Product', GRD(x.code) ? link(GRD(x.code).label, () => A.sel('grade', x.code)) : shortOf(x.code), { f: 'sans' }], ['Batch / source', String(x.batch || '—').replace('BLD-MLB-', ''), { f: 'sans' }], ['Sampled from', x.src, { f: 'sans' }], ['Taken by', x.by, { f: 'sans' }],
       ['Taken', TM(x.at)], x.start ? ['Testing started', TM(x.start)] : null, x.done ? ['Result', TM(x.done)] : x.due ? ['Result due', TM(x.due)] : null, ['Status', x.status, { f: 'sans', color: x.status === 'Failed' ? 'var(--critInk)' : 'var(--ink)' }], x.done ? ['Turnaround', D.dur(x.done - x.at)] : null]),
+    x.caseId ? link('Investigation · ' + x.caseId, () => A.sel('qa', x.caseId)) : null,
     x.tests && x.tests.length ? sub('Results', table([
       { label: 'Property', w: 'minmax(130px,2fr)', f: r => r.prop },
       { label: 'Spec', w: 'minmax(70px,1fr)', f: r => r.spec || '—', mono: true },
@@ -2197,7 +2350,7 @@ function dSample(x) {
   ];
 }
 function dTruck(x) {
-  return [dl([['Plate', x.plate], ['Haulier', x.carrier, { f: 'sans' }], ['Type', truckType(x), { f: 'sans' }], ['Cargo', cargoOf(x), { f: 'sans', wrap: true }], ['State', x.state, { f: 'sans' }], x.bay ? ['Bay', link(x.bay, () => A.sel('bay', x.bay)), { f: 'sans' }] : null,
+  return [dl([['Plate', x.plate], x.order ? ['Order', link(x.order.id, () => A.sel('order', x.order.id))] : null, ['Haulier', x.carrier, { f: 'sans' }], ['Type', truckType(x), { f: 'sans' }], ['Cargo', cargoOf(x), { f: 'sans', wrap: true }], ['State', x.state, { f: 'sans' }], x.bay ? ['Bay', link(x.bay, () => A.sel('bay', x.bay)), { f: 'sans' }] : null,
     ['Arrived', TM(x.arr)], x.gin ? ['Gate-in', TM(x.gin)] : null, x.bayAt ? ['At bay since', TM(x.bayAt)] : null, x.until && x.state !== 'Gone' ? ['Next step', TM(x.until)] : null, ['On site', D.dur((x.gout || D.NOW) - x.arr)], x.note ? ['Note', x.note, { f: 'sans', wrap: true, color: 'var(--warnInk)' }] : null])];
 }
 function dBay(b) {
@@ -2206,7 +2359,7 @@ function dBay(b) {
     x ? sub('Truck', itemRow({ key: x.id, id: x.plate, label: cargoOf(x), right: x.state, tone: truckTone(x), onClick: () => A.sel('truck', x.id) })) : null,
     b.box ? sub('Container', itemRow({ key: b.box.id, id: b.box.size, label: `${b.box.id} · ${b.box.pallets} pallets`, right: `ready ${hh(b.box.until)}`, tone: 'run', onClick: () => A.sel('box', b.box.id) })) : null];
 }
-function dBox(x) { return [dl([['Size', x.size], ['For', ({ JKT: 'Jakarta liner · Cikarang dry port', SUB: 'Surabaya liner', FDR: 'Container feeder' })[x.dest] || x.dest, { f: 'sans' }], ['Stuffing bay', x.bay], ['Pallets', String(x.pallets)], ['Weight', T0(x.t, 1)], ['Started', TM(x.start)], x.staged ? ['Staged', TM(x.staged)] : ['Ready', TM(x.until)], ['Cut-off', TM(x.cutoff)], ['State', x.state, { f: 'sans' }]])]; }
+function dBox(x) { return [dl([['Size', x.size], ['For', ({ JKT: 'Jakarta liner · Cikarang dry port', SUB: 'Surabaya liner', FDR: 'Container feeder' })[x.dest] || x.dest, { f: 'sans' }], ['Stuffing bay', x.bay], ['Pallets', String(x.pallets)], ['Weight', T0(x.t, 1)], ['Started', TM(x.start)], x.staged ? ['Staged', TM(x.staged)] : ['Ready', TM(x.until)], ['Cut-off', TM(x.cutoff)], ['State', x.state, { f: 'sans' }]]), x.lots?.length ? sub('Packed lots', ...x.lots.map(l => para(l.id + ' · ' + l.code + ' · ' + D.fmt(l.units) + ' × ' + l.pack))) : null]; }
 function dCrane(c) {
   const x = c.iso, k2 = c.src ? findTank(c.src) : c.dst ? findTank(c.dst) : null;
   return [dl([['Bay', `${c.bay} · ${c.role}`, { f: 'sans', wrap: true }], ['State', c.fault ? 'Fault' : c.step || 'Free', { f: 'sans' }], c.until && x ? ['Step ends', TM(c.until)] : null, x ? ['ISO tank', link(x.id, () => A.sel('iso', x.id)), { f: 'sans' }] : null, x ? ['Operation', c.op === 'fill' ? 'Fill from tank' : 'Discharge to tank', { f: 'sans' }] : null,
@@ -2215,7 +2368,7 @@ function dCrane(c) {
 function dIso(x) {
   const cat = ISO_CAT[x.cat] || [x.cat];
   return [dl([['Category', cat[0], { f: 'sans' }], ['Tank type', `${x.type || 'T11'} · IMO portable tank`, { f: 'sans' }], ['Owner code', x.own], ['Product', x.code ? (GRD(x.code) ? link(GRD(x.code).label, () => A.sel('grade', x.code)) : shortOf(x.code)) : '—', { f: 'sans' }], ['Contents', x.t ? T0(x.t, 1) : 'Empty'], ['Location', x.loc || '—'], x.heat ? ['Heating until', TM(x.heatUntil)] : null, x.tempC ? ['Temperature', `${x.tempC} °C`] : null,
-    ['Arrived', TM(x.arrived)], ['Mode', ({ road: 'Road', rail: 'Rail', sea: 'Feeder' })[x.mode] || x.mode, { f: 'sans' }], x.due ? ['Due out', TM(x.due)] : null, x.cat === 'IF' ? ['Receipt test', x.qcOK ? 'Passed' : 'In the lab', { f: 'sans' }] : null, x.repairUntil ? ['Repair until', TM(x.repairUntil)] : null, x.order ? ['Fill order', x.order] : null]), sdsBtn(x.code)];
+    ['Arrived', TM(x.arrived)], ['Yard dwell', HRS(D.NOW - x.arrived)], ['Free time ends', TM(x.freeUntil)], ['Mode', ({ road: 'Road', rail: 'Rail', sea: 'Feeder' })[x.mode] || x.mode, { f: 'sans' }], x.due ? ['Due out', TM(x.due)] : null, x.cat === 'IF' ? ['Receipt test', x.qcOK ? 'Passed' : 'In the lab', { f: 'sans' }] : null, x.repairUntil ? ['Repair until', TM(x.repairUntil)] : null, x.order ? ['Fill order', x.order] : null]), sdsBtn(x.code)];
 }
 function dTrain(t) {
   return [dl([['Service', t.name, { f: 'sans', wrap: true }], ['Scheduled', TM(t.sched)], ['Expected', TM(t.eta), { color: t.eta - t.sched > 120 ? 'var(--warnInk)' : 'var(--ink)' }], t.ata ? ['Arrived', TM(t.ata)] : null, t.atd ? ['Departed', TM(t.atd)] : null, ['State', t.state, { f: 'sans' }], ['Step', t.step, { f: 'sans', wrap: true }], ['Track', t.track || '—'], ['Wagons', String(t.wagons)],
@@ -2230,7 +2383,12 @@ function dGrade(G) {
     sdsBtn(G.code),
     sub('Stock', dl([G.P.fam !== 'GR' ? ['Released in tanks', T0(st.rel, 1)] : null, st.qc ? ['In quality hold', T0(st.qc, 1)] : null, st.wip ? ['Being blended', T0(st.wip, 1)] : null, ['In the warehouse', T0(st.wh, 1)], ['Cover', st.cover == null ? '—' : DAYS(st.cover), { color: st.cover != null && st.cover < 1.5 ? 'var(--critInk)' : 'var(--ink)' }]])),
     tanks.length ? sub('Tanks', ...tanks.map(t => itemRow({ key: t.id, id: t.id, label: `${KL(t.vol)} · ${PCT(t.vol / t.nominal)}`, right: t.state === 'QC hold' ? 'Quality hold' : t.status, tone: t.state === 'QC hold' || t.q === 'On hold' ? 'warn' : tone(t.status), onClick: () => A.sel('tank', t.id) }))) : null,
-    wh.length ? sub('Warehouse by pack', table([{ label: 'Pack', w: 'minmax(100px,1.6fr)', f: r => r.label }, { label: 'Units', w: '80px', f: r => D.fmt(r.units), mono: true, align: 'right' }, { label: 'Pallets', w: '66px', f: r => D.fmt(r.pallets, 1), mono: true, align: 'right' }, { label: 'Cover', w: '60px', f: r => DAYS(r.days), mono: true, align: 'right' }], wh, { key: r => r.pack })) : null,
+    wh.length ? sub('Warehouse by pack', table([
+      { label: 'Pack', w: 'minmax(105px,1.5fr)', f: r => r.label },
+      ...[['Plant', 'units'], ['Cross-dock', 'crossDock'], ['Committed', 'committed'], ['Free', 'free']].map(([label, id]) =>
+        ({ label, w: '80px', f: r => D.fmt(r[id]), mono: true, align: 'right' })),
+      { label: 'Plant cover', w: '86px', f: r => DAYS(r.days), mono: true, align: 'right' },
+    ], wh, { key: r => r.pack, minW: 572, scroll: true }), para('Free packs include cross-dock stock after open road orders. Plant cover excludes outside receipts.')) : null,
     sub('Recipe, % m/m', table([{ label: 'Component', w: 'minmax(130px,2fr)', f: ([c]) => [sw((HUB.info.COMP[c] || {}).color || 'var(--ink3)', true), span({ ...ell }, (HUB.info.COMP[c] || {}).label || c)] }, { label: '%', w: '60px', f: ([, p]) => D.fmt(p, p < 1 ? 2 : 1), mono: true, align: 'right' }], G.recipe, { key: r => r[0] }), note('Treat rates and thickener contents are planning assumptions, not product disclosures.')),
   ];
 }
@@ -2303,6 +2461,8 @@ function dInstr(x) {
 function findSel(sel) {
   const id = sel.id;
   switch (sel.kind) {
+    case 'order': return S.orders.find(x => x.id === id);
+    case 'qa': return S.qaCases.find(x => x.id === id);
     case 'vessel': return S.vessels.find(x => x.id === id);
     case 'tank': return findTank(id);
     case 'blender': return S.blenders.find(x => x.id === id);
@@ -2341,6 +2501,12 @@ function parts() {
     kicker = KIND[sel.kind] || 'Detail';
     if (!o) { title = sel.id; body = [empty(sel.kind === 'truck' ? 'This truck has left the site.' : sel.kind === 'iso' ? 'This ISO tank has left the site.' : sel.kind === 'sample' ? 'This sample is no longer in the recent list.' : 'This item is no longer on site.')]; }
     else switch (sel.kind) {
+      case 'order': title = o.id; subT = o.customer; t = orderTone(o); body = dOrder(o); break;
+      case 'qa':
+        title = o.asset; subT = o.state; t = o.closed == null ? 'warn' : 'ok';
+        body = [dl([['Opened', TM(o.opened)], ['Product', shortOf(o.code)], ['Owner', 'Quality officer'], ['Closed', TM(o.closed)]]),
+          ...o.history.map(v => sub(v.outcome + ' · ' + TM(v.at), traceLinks([v.id]), para([v.prop, v.remedy].filter(Boolean).join(' · ')))),
+          o.closed == null ? para(o.next != null ? 'Resample due ' + TM(o.next) : 'Awaiting ' + o.sample) : null]; break;
       case 'vessel': title = o.name; subT = o.label; t = o.pause ? 'warn' : tone(o.state); body = dVessel(o); break;
       case 'tank': title = o.id; subT = o.free ? 'Free swing tank' : (GRD(o.code) || HUB.info.COMP[o.code] || { label: shortOf(o.code) }).label; t = o.free ? 'idle' : o.state === 'QC hold' || o.q === 'On hold' ? 'warn' : tone(o.status); body = dTank(o); break;
       case 'blender': title = o.id; subT = sizeOf(o); t = blenderTone(o); body = dBlender(o); break;
@@ -2405,13 +2571,14 @@ export function sitePlan(h_, D_, ctx_) { const none = () => {}; return prime(h_,
 export function view(h_, D_, ctx_, st, act) {
   if (!prime(h_, D_, ctx_, st, act)) return null;
   const tab = TABS.some(([id]) => id === ST.tab) ? ST.tab : 'plan';
-  const tabs = { plan: planTab, marine: marineTab, tanks: tanksTab, blend: blendTab, fill: fillTab, wh: whTab, iso: isoTab, lab: labTab, products: productsTab, log: logTab };
+  const tabs = { plan: planTab, orders: ordersTab, marine: marineTab, tanks: tanksTab, blend: blendTab, fill: fillTab, wh: whTab, iso: isoTab, lab: labTab, products: productsTab, log: logTab };
   return { header: header(), tabs: tabBar(tab), body: h('div', { key: 'tab-' + tab, className: 'tn-fade', style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 } }, tabs[tab]()), drawer: drawer() };
 }
 // resolve an asset id from a search result or a focus link to a selection
 export function resolve(D_, id) {
   const S2 = D_.HUB && D_.HUB.state; if (!S2 || !id) return null;
   const x = String(id).split(' ')[0];
+  if (S2.orders.some(o => o.id === x)) return { kind: 'order', id: x };
   if (D_.term('MLB').tanks.some(t => t.id === x)) return { kind: 'tank', id: x };
   if (S2.blenders.some(b => b.id === x)) return { kind: 'blender', id: x };
   if (S2.lines.some(l => l.id === x)) return { kind: 'line', id: x };
