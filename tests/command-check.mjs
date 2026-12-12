@@ -5,8 +5,8 @@ globalThis.localStorage = {getItem(k){ return this[k] ?? null; },setItem(k,v){ t
 const D = await import('../data.js');
 const {commandData,varianceCheck} = await import('../command-data.js');
 const {archive} = await import('../sim/books.js?v=42');
-const {commercial,freight} = await import('../sim/commercial.js?v=42');
-const {stockValue,moneyHistory,today} = await import('../sim/perf.js?v=42');
+const {commercial,freight} = await import('../sim/commercial.js?v=47');
+const {stockValue,moneyHistory,today} = await import('../sim/perf.js?v=47');
 const {stationNetwork} = await import('../sim/world.js?v=42');
 const near = (x,y) => assert.ok(Math.abs(x-y) < 1e-6*Math.max(Math.abs(y),1), x+' vs '+y);
 const sum = (xs,f) => xs.reduce((a,x)=>a+f(x),0);
@@ -17,6 +17,12 @@ assert.equal(sites.length,14);
 assert.equal(hub.id,'MLB');
 near(totals.networkInventoryIdr,sum(D.TERMINALS,t=>stockValue(t).idr));
 near(totals.inventoryIdr+hub.inventoryIdr,totals.networkInventoryIdr);
+near(totals.throughputFees,sum(sites,s=>s.throughputFees));
+near(totals.billableKl,sum(sites,s=>s.billableKl));
+assert.ok(totals.grossUsdKl>=1.50 && totals.grossUsdKl<=2);
+assert.ok(new Set(sites.filter(s=>s.billableKl).map(s=>s.grossUsdKl.toFixed(2))).size>1);
+near(totals.throughputFees,totals.billableKl*totals.grossUsdKl);
+near(totals.revenueIdr,totals.throughputIdr+totals.minimumIdr+totals.storageIdr+totals.freightRevenueIdr);
 near(totals.marginPct,totals.contributionIdr/totals.revenueIdr*100);
 near(totals.operatingPct,totals.operatingIdr/totals.revenueIdr*100);
 near(totals.riskIdr,sum(sites,s=>sum(s.grades,g=>g.unitIdr*g.expectedShortKl)));
@@ -35,6 +41,9 @@ for (const [i,d] of decisions.entries()) {
 for (const s of sites) {
   const t = D.term(s.id), contracts = commercial(t), road = sum(freight(t),r=>r.contribution);
   const perf = moneyHistory(t,1)[0];
+  near(s.billableKl,contracts.quantity);
+  near(s.throughputIdr,contracts.volumeFee);
+  near(s.throughputFees,contracts.throughputFees);
   near(s.contributionIdr,contracts.fees-contracts.cost+road);
   near(s.operatingIdr,perf.margin*perf.fx+road);
   near(s.operatingIdr,s.contributionIdr-s.accruedIdr-s.fixedIdr-s.energyIdr);

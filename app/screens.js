@@ -8,7 +8,7 @@ import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
 import { WORLD_SCREENS, worldTitle } from './stations.js';
-import { PERF_SCREENS, perfTitle } from './perf.js';
+import { PERF_SCREENS, perfTitle } from './perf.js?v=47';
 
 // ── shared helpers ──
 export function useMem(key, init) { const sc = useContext(ScreenCtx); const [v, setV] = useState(() => (sc.mem[key] !== undefined ? sc.mem[key] : init)); return [v, x => { sc.mem[key] = x; setV(x); }]; }
@@ -504,7 +504,7 @@ function CommandScreen({ app }) {
   const [Page,update]=useState(null);
   useEffect(()=>{
     let alive=true;
-    import('../command.js?v=1').then(m=>{if(alive) update(()=>m.Command);})
+    import('../command.js?v=2').then(m=>{if(alive) update(()=>m.Command);})
       .catch(()=>{if(alive)update(false);});
     return ()=>{alive=false;};
   },[]);

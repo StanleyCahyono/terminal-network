@@ -52,11 +52,22 @@ Open **Sources** under each map or above it on your phone for the [site evidence
 | **Shift desk → Decisions** | Filter by asset or owner. Assign a named person, note and next check. A short transfer keeps its nomination. A supervisor records a documented short close or a rebooking reference. Rebooking needs an external confirmation. |
 | **Dispatch** | Check the most urgent grade at each station, then stress a delay. A proposal confers no stock. Review capacity, credit and competing appointments before saving a local decision. Inspect the trip, seals, ticket and quantity. A simulated receipt following unloading is provisional until signed. A short delivery stays on the trip. |
 | **Stock & close** | Inspect expected and measured kL separately. Verify a gap before recording a signed book correction. A reference can be used only once per tank and run. To reverse, enter an offset and cite the earlier record. Download the evidence and sign the local shift or day cutoff. A later revision keeps the original. |
-| **Contracts** | Check the owner share and billable direction for each movement. Model minimum charges, storage and handling separately. Compare freight contribution by destination, truck, carrier and product. Rates and shares are examples. |
+| **Contracts** | Check the owner share and billable direction for each movement. Model minimum charges, storage and handling separately. Compare freight contribution by destination, truck, carrier and product. Review the agreed USD/kL or Rp/L price, effective date and movement breakdown before revising a rate. |
 | **Outlook** | Compare average demand and a repeated 90th percentile demand day over 72 hours. Reservations reduce free stock. Firm orders displace overlapping forecast demand. Estimated releases can move or fail. A stress path is a what-if assumption. |
 | **Scheduling and Insights** | Check overlapping calls, closures, maintenance and berth clearance. Compare cargo documents with shore movements. The voyage register preserves demurrage estimates, disputes and settlements. No payment is initiated. |
 
 The balance is opening + receipts − dispatches + approved corrections. The gap is gauge − expected. Consolidated totals use finished products. The absolute exception measure sums the magnitudes across all tanks. A signed day freezes a report at the signing time, including a partial day. The simulated scenario restarts twice daily. Pre-run tickets and prior-day quantities are fixtures. Unsigned historical days are generated from dates and site profiles. Cross-run continuity requires genuine readings.
+
+## Throughput fees
+
+In **Command centre**, gross throughput is the sum of each agreement’s billable kL multiplied by its USD/kL rate. The displayed rate divides those fees by total billable kL. A dash means there was no billable volume. The range shows what the same volume would earn at US$1.50 and US$2.00 per kL.
+
+An example with 600 kL at US$1.60 and 400 kL at US$1.90 earns US$960 + US$760 = **US$1,720**. The weighted rate is **US$1.72/kL**. Calculations use the full volumes before display rounding.
+
+- Each terminal and custody agreement gets a stable random price in whole cents between US$1.50 and US$2.00 per kL. The price stays fixed across dates and reloads. The weighted rate changes with the mix of volumes.
+- The default counts fuel once as it leaves the terminal by truck, pipeline, hydrant or vessel. Tank transfers and blending remain handling activity. The default excludes incoming parcels to avoid counting the same product twice. Custody shares allocate each movement to the relevant agreements.
+- **Shift desk → Contracts** lets an administrator specify receipt, dispatch or both and save a dated price. For Rp/L agreements, multiply by 1,000 and divide by that day’s IDR per USD rate to get USD/kL. Signed cutoffs retain their booked amounts and use their saved exchange rate when available.
+- **Exposure → Fuel revenue** separates volume fees, minimum shortfalls, storage and freight. **Performance → Money** keeps lubricant hub tolls separate and excludes freight. Its margin per handled kL includes physical handling on both sides. Use the gross fuel rate to compare throughput tariffs.
 
 ## Blend evidence
 

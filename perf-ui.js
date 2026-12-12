@@ -158,20 +158,38 @@ const two = (h, a, b) => h('span', { className: 'pf-two' }, h('b', null, a), b ?
 const stDot = (h, st, word) => h('span', { className: 'pf-stw', 'data-st': st }, h('i', { className: 'pf-dot', 'aria-hidden': true }), word || ST_WORD[st] || '');
 
 // ── 9. Money ───────────────────────────────────────────────────────────
+// Fuel throughput is earned on billable volume. Ancillary charges and the
+// lubricant hub's separate tolls enter service revenue, never the unit rate.
+export function feeSummary(model, tariff) {
+  const t = model.tot;
+  const fuel = model.terms.some(x => !x.t.superhub);
+  const hasHub = model.terms.some(x => x.t.superhub);
+  const rate = Number.isFinite(t.grossUsdKl) ? perKl(t.grossUsdKl) + '/kL' : '—';
+  const basis = fuel ? perKl(tariff.low) + '–' + perKl(tariff.high) + '/kL by agreement · weighted by volume' : 'Blending, filling and receipt tolls';
+  const lines = [];
+  if (fuel) lines.push(['Fuel throughput', t.throughputFees], ['Minimum charges', t.floorFees], ['Storage', t.storageFees]);
+  if (hasHub) lines.push(['Hub tolls', t.hubFees]);
+  lines.push(['Total service fees', t.fees]);
+  return { fuel, rate, basis, lines };
+}
+
 function moneyTab(h, D, P, o) {
   const M = P.moneyModel(o.days, o.ids), one = o.ids && M.terms.length === 1 ? M.terms[0] : null, T = M.tot, days = o.days;
-  const chFees = pctCh(T.fees, M.prev.fees);
+  const { fuel, rate, basis, lines } = feeSummary(M, P.THROUGHPUT);
+  const feeTotals = h('dl', { className: 'pf-fee-mix', 'aria-label': 'Fee breakdown' },
+    ...lines.map(([name, amount]) => h('div', { key: name }, h('dt', null, name),
+      h('dd', { title: 'US$ ' + nf(amount, 2) }, money(amount)))));
   const items = [
     { k: 'Stock value at market prices', v: money(M.value.usd), sub: `${idr(M.value.idr)} at ${nf(M.fx)} rupiah per US$ (${P.fxSource ? P.fxSource() : 'reference rate'}) · ${nf(M.value.kl)} kL` },
-    { k: `Throughput fees, ${days} days`, v: money(T.fees), sub: `${one && one.t.superhub ? 'Blending and filling tolls' : 'Custody contracts · volume and storage'} · ${sgnN(chFees, 1)}% on the ${days} days before · ${nf(T.thr)} kL` },
-    { k: `Demurrage, ${days} days`, v: money(T.dem), st: T.dem > T.fees * 0.04 ? 'warn' : 'none', sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of fees · from ship laytime` },
+    { k: fuel ? 'Gross fuel fee' : 'Hub tolls', v: fuel ? rate : money(T.hubFees), sub: basis },
+    { k: `Demurrage, ${days} days`, v: money(T.dem), st: T.dem > T.fees * 0.04 ? 'warn' : 'none', sub: `${(T.dem / Math.max(1, T.fees) * 100).toFixed(1)}% of service fees · from ship laytime` },
     { k: `Losses and gains, ${days} days`, v: moneyS(T.lg), sub: `${sgnN(T.lgKl)} kL valued at the day's price` },
     { k: `Margin, ${days} days`, v: money(T.margin), st: T.margin < 0 ? 'warn' : 'none', sub: `${perKl(T.perKl)} per kL handled · after operating, energy and demurrage costs` },
   ];
   // margin per day
   const rows = M.net.map(r => ({ ...r, x: r.date, v: r.margin }));
   const margin = barChart(h, { W: o.w('m-margin'), rows, fmt: v => money(v), tick: v => money(v, 1), aria: `Margin per day over ${days} days`, hi: o.hov('m-margin'), onHi: i => o.setHov('m-margin', i),
-    tip: i => { const r = rows[i]; return [r.date, `Margin ${money(r.margin)}`, `Fees ${money(r.fees)}`, `Operating and energy ${money(-(r.opex + r.energy))}`, r.dem ? `Demurrage ${money(-r.dem)}` : null, `Losses and gains ${moneyS(r.lg)}`]; } });
+    tip: i => { const r = rows[i]; return [r.date, `Margin ${money(r.margin)}`, `Service fees ${money(r.fees)}`, fuel ? `Fuel throughput ${money(r.throughputFees)} · ${nf(r.billableKl)} billable kL` : null, `Operating and energy ${money(-(r.opex + r.energy))}`, r.dem ? `Demurrage ${money(-r.dem)}` : null, `Losses and gains ${moneyS(r.lg)}`]; } });
   // stock value by product
   const byP = (one ? one.value.rows.map(r => ({ code: r.code, usd: r.usd, kl: r.kl })) : M.byProd).slice(0, 9);
   const lube = c => c === 'LUBE';
@@ -186,14 +204,19 @@ function moneyTab(h, D, P, o) {
     rows: priceRows.map(r => ({ key: r.c, sel: r.c === code, on: () => o.setProd(r.c), cells: [h('span', { className: 'pf-pn' }, h('i', { style: { background: D.prod(r.c).color } }), D.prod(r.c).label), r.b.toFixed(2), nf(r.b * 6.28981 * M.fx / 1000), `${sgnN(r.ch, 1)}%`] })) });
   const fxH = P.priceHistory('R92', days).map(r => r.fx);
   // ranked table (network) or stock by product (one terminal)
-  const rankRows = () => [['Terminal', 'Stock value US$', 'Handled kL', 'Fees US$', 'Demurrage US$', 'Losses and gains US$', 'Operating and energy US$', 'Margin US$', 'Margin per kL US$'], ...M.terms.map(x => [x.t.name, x.value.usd, x.thr, x.fees, x.dem, x.lg, x.opex + x.energy, x.margin, x.perKl])];
+  const rankRows = () => [
+    ['Terminal', 'Stock value US$', 'Handled kL', 'Billable fuel kL', 'Gross fuel rate US$/kL', 'Fuel throughput US$', 'Minimum charges US$', 'Storage US$', 'Hub tolls US$', 'Service fees US$', 'Demurrage US$', 'Losses and gains US$', 'Operating and energy US$', 'Margin US$', 'Margin per handled kL US$'],
+    ...M.terms.map(x => [x.t.name, x.value.usd, x.thr, x.billableKl, x.grossUsdKl, x.throughputFees, x.floorFees, x.storageFees, x.hubFees, x.fees, x.dem, x.lg, x.opex + x.energy, x.margin, x.perKl])
+  ];
+  const feeCell = r => two(h, money(r.fees), Number.isFinite(r.grossUsdKl) ? perKl(r.grossUsdKl) + '/kL fuel' : r.t?.superhub ? 'Hub tolls' : 'No fuel billed');
   const ranked = one ? table(h, { label: `Stock value by product at ${one.t.name}`, cols: 'minmax(0,1.6fr) repeat(3, minmax(90px,.8fr))', head: ['Product', 'Stock kL', 'Price US$/kL', 'Value'],
       rows: one.value.rows.map(r => ({ key: r.code, cells: [h('span', { className: 'pf-pn' }, h('i', { style: { background: D.prod(r.code).color } }), D.prod(r.code).label), nf(r.kl), nf(r.usdKl), money(r.usd)] })), foot: ['Total', nf(one.value.kl), '', money(one.value.usd)] })
-    : table(h, { cls: 'pf-rank', label: 'Terminals ranked by margin', cols: 'minmax(150px,1.5fr) repeat(7, minmax(78px,.75fr))', head: ['Terminal', 'Stock value', 'Fees', 'Demurrage', 'Losses and gains', 'Costs', 'Margin', 'Per kL'],
-      rows: M.terms.map(x => ({ key: x.t.id, on: () => o.onTerm(x.t.id), title: `Show ${x.t.name}`, st: x.margin < 0 ? 'warn' : undefined, cells: [two(h, tName(x.t), `${nf(x.thr / days)} kL a day`), money(x.value.usd), money(x.fees), x.dem ? money(x.dem) : '—', moneyS(x.lg), money(x.opex + x.energy), h('b', null, money(x.margin)), perKl(x.perKl)] })),
-      foot: ['Network', money(M.value.usd), money(T.fees), money(T.dem), moneyS(T.lg), money(T.opex + T.energy), money(T.margin), perKl(T.perKl)] });
+    : table(h, { cls: 'pf-rank', label: 'Terminals ranked by margin', cols: 'minmax(150px,1.5fr) repeat(7, minmax(78px,.75fr))', head: ['Terminal', 'Stock value', 'Service fees', 'Demurrage', 'Losses and gains', 'Costs', 'Margin', 'Margin/kL'],
+      rows: M.terms.map(x => ({ key: x.t.id, on: () => o.onTerm(x.t.id), title: `Show ${x.t.name}`, st: x.margin < 0 ? 'warn' : undefined, cells: [two(h, tName(x.t), `${nf(x.thr / days)} kL a day`), money(x.value.usd), feeCell(x), x.dem ? money(x.dem) : '—', moneyS(x.lg), money(x.opex + x.energy), h('b', null, money(x.margin)), perKl(x.perKl)] })),
+      foot: ['Network', money(M.value.usd), feeCell(T), money(T.dem), moneyS(T.lg), money(T.opex + T.energy), money(T.margin), perKl(T.perKl)] });
   return h('div', { className: 'pf-tab' }, strip(h, items),
-    sec(h, 'margin', 'Margin', 'Contract fees less operating cost, energy and demurrage. Stock differences are shown separately. See Shift desk for custody terms and tickets.',
+    sec(h, 'margin', 'Margin', (fuel ? nf(T.billableKl, 1) + ' billable fuel kL over ' + days + ' days. ' : '') +
+      'Service fees less operating cost, energy and demurrage. Stock differences are shown separately.', feeTotals,
       h('div', { className: 'pf-2' }, card(h, 'Margin per day', `US$, last ${days} days`, null, h('div', { ref: o.wref('m-margin') }, margin)), card(h, 'Stock value by product', 'At today\'s market price', null, valueBars))),
     sec(h, 'prices', 'Market prices', `Daily assessments in the style of MOPS (Mean of Platts Singapore), with the rupiah rate of the day: ${nf(Math.min(...fxH))} to ${nf(Math.max(...fxH))} per US$ over ${days} days.`,
       h('div', { className: 'pf-2' }, card(h, `${Pp.label}`, 'US$ a barrel', chips, h('div', { ref: o.wref('m-price') }, price)), card(h, 'Today', `Change over ${days} days`, null, priceTbl))),
@@ -472,6 +495,10 @@ button.pf-tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .pf-th{border-top:0;padding-top:11px;padding-bottom:7px;font-size:12px;color:var(--ink3)}
 .pf-tf{font-weight:500;background:var(--surf2)}
 .pf-tr small{font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-fee-mix{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px 20px;background:var(--surf);border:1px solid var(--pBd,var(--line2));border-radius:var(--r-p,16px);padding:14px 16px}
+.pf-fee-mix dt{font-size:12px;color:var(--ink3)}
+.pf-fee-mix dd{margin:3px 0 0;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.pf-fee-mix div:last-child dd{font-weight:650}
 .pf-two{display:flex!important;flex-direction:column;gap:1px;min-width:0}
 .pf-two b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-num.pf-two,.pf-tr>.pf-num{align-items:flex-end}

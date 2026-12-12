@@ -3,7 +3,8 @@ import { ANCHOR,NOW,dayNo,dayStart,shiftNow,shiftSpan,tm,fmt,sgn } from './sim/c
 import { stationNetwork,stationState } from './sim/world.js?v=42';
 import { statement, archiveRows, tickets } from './sim/books.js?v=42';
 import { DispatchPlan } from './dispatch-plan.js?v=1';
-import { commercial, freight, shares, CUSTOMERS } from './sim/commercial.js?v=42';
+import { commercial, freight, shares, CUSTOMERS } from './sim/commercial.js?v=47';
+import { loadLiveFx } from './sim/fx.js?v=1';
 import { liveDay } from './sim/history.js?v=42';
 import { demandStats } from './sim/forecast.js?v=42';
 const {createElement:h,useState}=React;
@@ -250,7 +251,7 @@ function Books({D,ctx,t,post,log,items,go,bookFocus}){
     returnBooks:{type:'books',term:t.id,id:pick.id,period}}});
   const pending=items.filter(x=>x.term===t.id).map(x=>({id:x.id,title:x.title,owner:x.owner,due:x.due,note:x.note,...(x.tank?{tank:x.tank,firstSeen:x.at,cycle:x.cycle,period:x.period}:{})}));
   const snapshot=()=>({...s,period,shift,previous:latest?.id,report:period==='day'?liveDay(t):undefined,
-    contracts:period==='day'&&!t.superhub?(( {rows,fees,cost,quantity} )=>({rows,fees,cost,quantity}))(commercial(t)):undefined,pending});
+    contracts:period==='day'&&!t.superhub?(( {rows,fees,cost,quantity,fx} )=>({rows,fees,cost,quantity,fx}))(commercial(t)):undefined,pending});
   function sign(handover){
     const detail=handover?{shift,pending}:{snapshot:snapshot()};
     if(post(handover?'handover.sign':'close.sign',{term:t.id,...detail,note:len(note,360)}))write('');
@@ -279,17 +280,23 @@ function Books({D,ctx,t,post,log,items,go,bookFocus}){
             btn(a.type==='close.sign'?'Download '+a.payload.snapshot.period+' record':'Download handover',()=>download(a.id,a),'sd-link'))),
           !prev.length&&txt('No signed stock cutoffs yet.')))));
 }
+const dollars=x=>Number.isFinite(x)?'US$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 function Contracts({ctx,t,post}){
+  React.useEffect(()=>{void loadLiveFx();},[]);
   const [id,select]=useState(0),[by,group]=useState('route');
   const result=commercial(t),r=result.rows[id],detail=result.detail.filter(x=>x.contract===r.id),routes=freight(t,by);
-  return div('sd-stack',stats(metric('Billable',num(result.quantity,1)+' kL','Per contract direction'),metric('Service fees',num(result.fees/1e6,2)+'m','IDR · including minimum'),metric('Handling cost',num(result.cost/1e6,2)+'m','IDR · physical throughput'),metric('Contribution',num((result.fees-result.cost)/1e6,2)+'m','IDR · excluding valuation')),
-    div('sd-columns',card(heading('Custody agreements','Today · illustrative splits and rates'),
-      table('Custody agreements',['Owner','Basis','Stored kL','Billed kL¹','Fees (Rp)','Contribution'],result.rows.map(x=>[x.index,x.owner,x.basis,num(x.stored),num(x.eligible,1),num(x.revenue),num(x.contribution)]),select,id),
-      txt('¹ Eligible throughput excludes any minimum charge. Storage accrues against current stock on a 30-day basis.'),
+  return div('sd-stack',stats(
+    metric('Billable fuel',num(result.quantity,3)+' kL','External movements by contract'),
+    metric('Gross throughput',dollars(result.throughputFees),result.quantity?dollars(result.grossUsdKl)+'/kL · Rp '+num(result.volumeFee):'No billable volume'),
+    metric('Service fees',num(result.fees/1e6,2)+'m','IDR · includes minimums and storage'),
+    metric('Contribution',num((result.fees-result.cost)/1e6,2)+'m','IDR · after Rp '+num(result.cost)+' handling')),
+    div('sd-columns',card(heading('Custody agreements','Today · US$1 = Rp '+num(result.fx)),
+      table('Custody agreements',['Owner','Basis','USD/kL','Stored kL','Billed kL¹','Fees (Rp)','Contribution'],result.rows.map(x=>[x.index,x.owner,x.basis,dollars(x.usdKl),num(x.stored),num(x.eligible,1),num(x.revenue),num(x.contribution)]),select,id),
+      txt('¹ Default billing counts each external dispatch once. Blending and internal moves earn no throughput fee. Service fees add minimum shortfalls and storage on a 30-day basis.'),
       heading('Movement fees · '+r.id,detail.length+' ticket lines'),
-      table('Billable events',['Ticket','Tank','Grade','Direction','kL','Fee (Rp)'],detail.slice(-60).reverse().map((x,i)=>[i,x.id,x.tank,x.code,x.direction,num(x.qty,2),x.billable?num(x.fee):'Excluded'])),
+      table('Billable events',['Ticket','Tank','Grade','Movement','kL','Fee (Rp)'],detail.slice(-60).reverse().map((x,i)=>[i,x.id,x.tank,x.code,x.type||x.direction,num(x.qty,2),x.billable?num(x.fee):'Excluded'])),
       btn('Export contract detail',()=>download(t.id+'-service',result))),
-      card(heading(r.owner,r.id),row('Volume fees','Rp '+num(r.volumeFee)),row('Minimum charge','Rp '+num(r.floorFee)),row('Storage','Rp '+num(r.storageFee)),
+      card(heading(r.owner,r.id),row('Gross throughput',dollars(r.volumeFee/r.fx)+' · Rp '+num(r.volumeFee)),row('Minimum shortfall','Rp '+num(r.floorFee)),row('Storage','Rp '+num(r.storageFee)),row('Handling cost','Rp '+num(r.cost)),
         h(Tariff,{key:r.id+r.revision,r,t,ctx,post}))),
     card(div('sd-spread',heading('Departed loads','Separate freight scenario · IDR'),choose('Group by',[['route','Destination'],['truck','Truck'],['customer','Carrier'],['grade','Product']],by,group)),
       table('Freight',['Group','Loads','kL','Avg gate min','Revenue','Cost','Contribution'],routes.map(x=>[x.key,x.key,x.loads,num(x.kl),num(x.minutes/x.loads),num(x.revenue),num(x.cost),num(x.contribution)])),
@@ -298,12 +305,19 @@ function Contracts({ctx,t,post}){
 function Tariff({r,t,ctx,post}){
   const [v,edit]=useState({...r,note:''});
   const change=(k,x)=>edit({...v,[k]:x});
-  const fields=[['rate','Rate (Rp/L)'],['minimum','Daily minimum (kL)'],['storage','Storage (Rp/kL/month)'],['handling','Handling cost (Rp/kL)']];
-  if(!ctx.perm.config)return div('sd-fields',...fields.map(([key,label])=>row(label,num(r[key],2))),txt('Configuration admins can revise the example rates.'));
+  const rateField=v.currency==='USD'?['usdKl','Rate (USD/kL)']:['rate','Rate (Rp/L)'];
+  const fields=[rateField,['minimum','Daily minimum (kL)'],['storage','Storage (Rp/kL/month)'],['handling','Handling cost (Rp/kL)']];
+  function convert(currency){
+    const prev=v[rateField[0]],usd=currency==='USD';
+    const price=prev===''?'':Number((usd?prev*1000/r.fx:prev*r.fx/1000).toPrecision(12));
+    edit({...v,currency,[usd?'usdKl':'rate']:price});
+  }
+  if(!ctx.perm.config)return div('sd-fields',...fields.map(([key,label])=>row(label,num(r[key],3))),txt('Configuration admins can revise these terms.'));
   return div('sd-fields',choose('Charge on',[['dispatch','Dispatch'],['receipt','Receipt'],['both','Both events']],v.basis,x=>change('basis',x)),
+    choose('Rate unit',[['USD','USD per kL'],['IDR','Rp per litre']],v.currency,convert),
     ...fields.map(([k,label])=>input(label,{value:v[k],type:'number',min:0,step:'any',onChange:e=>change(k,e.target.value)})),
     input('Reason for revision',{value:v.note,onChange:e=>change('note',e.target.value),maxLength:200}),
-    btn('Apply from today',()=>post('contract.set',{term:t.id,index:r.index,basis:v.basis,start:dayNo(NOW,t.tz),note:v.note,...Object.fromEntries(fields.map(([k])=>[k,Number(v[k])]))}),'sd-primary',!v.note.trim()||fields.some(([k])=>v[k]===''||Number(v[k])<0||Number(v[k])>1e8)));
+    btn('Apply from today',()=>post('contract.set',{term:t.id,index:r.index,basis:v.basis,start:dayNo(NOW,t.tz),note:v.note,...Object.fromEntries(fields.map(([k])=>[k,Number(v[k])]))}),'sd-primary',!v.note.trim()||fields.some(([k])=>v[k]===''||!Number.isFinite(Number(v[k]))||Number(v[k])<0||Number(v[k])>1e8)));
 }
 
 
@@ -370,7 +384,7 @@ export const css=`
 .sd-muted{color:var(--ink2);font-size:12px;overflow-wrap:anywhere}
 .sd-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .sd-card,.sd-metric{border:1px solid var(--line);background:var(--surf);border-radius:13px;padding:clamp(12px,1.6vw,22px);display:flex;flex-direction:column;gap:15px}
-.sd-metric{gap:3px}.sd-metric strong{font-size:clamp(20px,2.2vw,34px);letter-spacing:-.04em;font-weight:500}
+.sd-metric{gap:3px;min-width:0;overflow-wrap:anywhere}.sd-metric strong{font-size:clamp(20px,2.2vw,34px);letter-spacing:-.04em;font-weight:500}
 .sd-columns{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(295px,1fr);align-items:start;gap:16px}
 .sd-stack,.sd-fields,.sd-record{display:grid;gap:14px;grid-template-columns:100%}
 .sd-record{gap:4px;overflow-wrap:anywhere}.sd-record,.sd-fields{border-top:1px solid var(--line);padding-top:12px}
@@ -393,5 +407,5 @@ export const css=`
 .sd-table td:first-child,.sd-table th:first-child{text-align:left}
 .sd-root summary{cursor:pointer;color:var(--barAcc);font-weight:600}.sd-root svg{width:100%;height:auto;display:block;max-height:365px}
 @media(max-width:1000px){.sd-columns{grid-template-columns:minmax(0,1fr)}.sd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-columns>.sd-card:first-child{max-height:68vh;overflow:auto}}
-@media(max-width:600px){.sd-event{grid-template-columns:58px 1fr 74px;padding:9px;gap:6px;font-size:12px}.sd-stats{gap:7px}.sd-muted{font-size:11px}.sd-root,.sd-card{gap:12px}.sd-root select,.sd-root input{font-size:16px}.sd-root label{width:100%}}
+@media(max-width:600px){.sd-event{grid-template-columns:58px 1fr 74px;padding:9px;gap:6px;font-size:12px}.sd-stats{gap:7px}.sd-stats .sd-metric strong{font-size:clamp(14px,4.2vw,20px)}.sd-muted{font-size:11px}.sd-root,.sd-card{gap:12px}.sd-root select,.sd-root input{font-size:16px}.sd-root label{width:100%}}
 `;

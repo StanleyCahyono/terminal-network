@@ -19,6 +19,7 @@ test('Command centre compares demand, imports dated grades locally and inspects 
   const tab=name=>app.locator('.cc-tabs').getByText(name,{exact:true}).click();
   await expect(app.locator('.cc-decision')).toHaveCount(5);
   await expect(app.locator('.cc-metric')).toHaveCount(6);
+  await expect(app.locator('.cc-gross')).toContainText(/US\$(1\.[5-9]\d|2\.00)\/kL/);
   const initial=await app.locator('.cc-summary').innerText();
   await app.getByLabel('Demand',{exact:true}).selectOption('1.25');
   await expect(app.locator('.cc-summary')).not.toHaveText(initial,{useInnerText:true});
@@ -32,6 +33,7 @@ test('Command centre compares demand, imports dated grades locally and inspects 
   await expect(app.locator('.cc-plan').last()).toHaveAttribute('aria-pressed','true');
   await expect(app.getByRole('table',{name:'Transfer sequence'})).toBeVisible();
   await tab('Exposure');
+  await expect(app.getByRole('table',{name:'Fuel revenue'})).toContainText(/US\$(1\.[5-9]\d|2\.00)/);
   await expect(app.getByRole('table',{name:'Terminal grades'})).toContainText('SBY');
   await tab('Methods');
   const file=app.locator('input[type=file]');

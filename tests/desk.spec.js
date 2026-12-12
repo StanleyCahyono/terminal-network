@@ -26,6 +26,8 @@ for(const [width,user] of [[1440,'r.hakim'],[390,'management']]) {
     }else await expect(page.getByRole('button',{name:'Sign shift cutoff'})).toHaveCount(0);
     await tab('Contracts');
     await expect(page.getByRole('table',{name:'Custody agreements'})).toBeVisible();
+    await expect(page.getByRole('table',{name:'Custody agreements'})).toContainText(/US\$(1\.[5-9]\d|2\.00)/);
+    await expect(page.getByText('Gross throughput',{exact:true}).first()).toBeVisible();
     await tab('Outlook');
     await expect(page.locator('.sd-root svg[aria-label^="Free stock projection"]')).toBeVisible();
     expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(width);
@@ -34,3 +36,35 @@ for(const [width,user] of [[1440,'r.hakim'],[390,'management']]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Contract editor keeps dollar rates per kL and rupiah rates per litre across revisions',async({page,context})=>{
+  await H.vendorReact(context);
+  await H.shell(context,{screen:'desk',scope:'terminal',terminalId:'SBY'});
+  await H.signIn(page,'t.prasetyo');
+  const errors=H.errors(page);
+  await H.openConsole(page,'.sd-root');
+  const open=()=>page.locator('.sd-tabs').getByRole('button',{name:'Contracts',exact:true}).click();
+  await open();
+  const price=page.getByLabel('Rate (USD/kL)',{exact:true}),local=page.getByLabel('Rate (Rp/L)',{exact:true});
+  const unit=page.getByLabel('Rate unit'),apply=page.getByRole('button',{name:'Apply from today'});
+  const first=page.getByRole('table',{name:'Custody agreements'}).locator('tbody tr').first();
+  await price.fill('1.63');
+  await page.getByLabel('Reason for revision').fill('Agreed dollar rate');
+  await apply.click();
+  await expect(first).toContainText('US$1.63');
+  await page.reload();
+  await open();
+  await expect(price).toHaveValue('1.63');
+  await unit.selectOption('IDR');
+  await expect(local).toBeVisible();
+  expect(Number(await local.inputValue())).toBeGreaterThan(1.63);
+  await local.fill('28.4');
+  await page.getByLabel('Reason for revision').fill('Agreed local rate');
+  await apply.click();
+  await expect(apply).toBeDisabled();
+  await page.reload();
+  await open();
+  await expect(unit).toHaveValue('IDR');
+  await expect(local).toHaveValue('28.4');
+  expect(errors).toEqual([]);
+});

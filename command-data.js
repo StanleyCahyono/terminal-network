@@ -1,9 +1,9 @@
 // Read-only command centre. Preserve the distinction between a tank valuation,
 // a contribution earned so far, and a possible future cost.
 import { statement, signedDays } from './sim/books.js?v=42';
-import { commercial, freight } from './sim/commercial.js?v=42';
+import { freight } from './sim/commercial.js?v=47';
 import { stationNetwork } from './sim/world.js?v=42';
-import { fxRate, fxSource, priceUsdKl, moneyHistory, today } from './sim/perf.js?v=42';
+import { fxRate, fxSource, priceUsdKl, moneyHistory, today } from './sim/perf.js?v=47';
 import { stockRisk } from './stock-risk.js?v=1';
 import { flowPlan } from './flow-planner.js?v=1';
 
@@ -66,18 +66,19 @@ function inventory(t) {
   return {day, fx, price, volume, inventoryKl, inventoryIdr};
 }
 
-function economics(t, day) {
+function economics(t) {
   // Use the same cutoff, overhead, energy and incurred demurrage as Performance.
   // Its opex already includes handling, so don't subtract handling twice.
   const m = moneyHistory(t, 1)[0], f = freight(t);
-  const book = signedDays(t.id).get(day)?.contracts || commercial(t);
   const freightRevenueIdr = sum(f, 'revenue'), freightCostIdr = sum(f, 'cost');
   const revenueIdr = m.fees * m.fx + freightRevenueIdr;
-  const costIdr = book.cost + freightCostIdr;
+  const costIdr = m.handlingIdr + freightCostIdr;
   const contributionIdr = revenueIdr - costIdr;
   const operatingIdr = m.margin * m.fx + freightRevenueIdr - freightCostIdr;
-  return { revenueIdr, costIdr, contributionIdr, operatingIdr, freightRevenueIdr, freightCostIdr,
-    fixedIdr:m.opex*m.fx - book.cost, energyIdr:m.energy*m.fx, accruedIdr:m.dem*m.fx,
+  return { billableKl:m.billableKl, throughputFees:m.throughputFees, grossUsdKl:m.grossUsdKl,
+    throughputIdr:m.throughputFees*m.fx, minimumIdr:m.floorFees*m.fx, storageIdr:m.storageFees*m.fx,
+    revenueIdr, costIdr, contributionIdr, operatingIdr, freightRevenueIdr, freightCostIdr,
+    fixedIdr:m.opex*m.fx - m.handlingIdr, energyIdr:m.energy*m.fx, accruedIdr:m.dem*m.fx,
     marginPct:per(contributionIdr,revenueIdr), operatingPct:per(operatingIdr,revenueIdr) };
 }
 
@@ -110,7 +111,7 @@ function siteData(D, t, options, stations) {
     riskIdr:sum(grades,'riskIdr'), expectedShortKl:sum(grades,'expectedShortKl'),
     demurrageUsd:flow.expectedUsd, demurrageIdr:flow.expectedUsd*fx,
     checks, anomalies:checks.filter(r=>r.flagged).sort(byValue), deliveries, deliveryCount:deliveries.length,
-    customerCount:new Set(deliveries.map(r=>r.id)).size, ...economics(t,day) };
+    customerCount:new Set(deliveries.map(r=>r.id)).size, ...economics(t) };
 }
 
 // Rank exposure, not claimed savings. Do not add station-level demand to
@@ -151,6 +152,7 @@ function opportunities(D, site) {
 }
 
 const additive = ['inventoryKl','inventoryIdr','excessKl','excessIdr','riskIdr','expectedShortKl',
+  'billableKl','throughputFees','throughputIdr','minimumIdr','storageIdr',
   'revenueIdr','costIdr','contributionIdr','operatingIdr','energyIdr','fixedIdr','accruedIdr',
   'freightRevenueIdr','freightCostIdr','demurrageUsd','demurrageIdr','deliveryCount','customerCount'];
 
@@ -169,6 +171,7 @@ export function commandData(D, options = {}) {
   const totals = Object.fromEntries(additive.map(key=>[key,sum(sites,key)]));
   totals.networkInventoryIdr = totals.inventoryIdr + (hub?.inventoryIdr || 0);
   totals.networkInventoryKl = totals.inventoryKl + (hub?.inventoryKl || 0);
+  totals.grossUsdKl = totals.billableKl>0 ? totals.throughputFees/totals.billableKl : null;
   totals.marginPct = per(totals.contributionIdr,totals.revenueIdr);
   totals.operatingPct = per(totals.operatingIdr,totals.revenueIdr);
   const decisions = sites.flatMap(s=>opportunities(D,s)).sort(byValue).slice(0,5);
@@ -180,6 +183,7 @@ export function commandData(D, options = {}) {
     'Rupiah per US dollar · '+kl(fxRate())+' · '+fxSource()+'. Each site uses its local pricing day.',
     'Above target counts free stock beyond '+coverDays+' days of forecast demand. Heels, holds and reservations are excluded. A zero demand estimate gives no excess recommendation.',
     'Shortfall value prices the mean peak gap per grade over 72 hours. The gaps can occur at different times. Demurrage estimates cover additional charges only.',
+    'Fuel throughput counts each external kL once at dispatch by default. Planning rates vary by terminal and agreement within US$1.50–2.00/kL. Saved contracts override the rate and direction. Gross USD/kL equals total volume fees divided by billable kL. Internal movements, minimums, storage, hub tolls and freight are excluded.',
     'Contribution uses local days to date. Contract fees and freight less handling and transport costs. Freight earns Rp 45,000/kL against Rp 220,000/trip, Rp 12,000/kL and Rp 1,800/minute waiting.',
     'Operating margin also deducts the daily fixed allocation, energy and accrued demurrage from Performance. A signed day freezes terminal fees at cutoff. Freight includes departures through now.',
     'Each delivery represents the next confirmed or proposed load for one at-risk station and grade. Customers count unique stations. Shift desk opens the most urgent grade per station.',

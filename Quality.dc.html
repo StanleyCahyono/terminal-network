@@ -216,7 +216,7 @@ class Component extends DCLogic {
   componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey);
     import(new URL('./blend-research.js?v=2', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
       .catch(() => this.setState({ researchError: true }));
-    Promise.all([import(new URL('./sim/perf.js?v=42', document.baseURI).href), import(new URL('./perf-ui.js?v=42', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
+    Promise.all([import(new URL('./sim/perf.js?v=47', document.baseURI).href), import(new URL('./perf-ui.js?v=47', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
 
   componentDidUpdate() { this.observe(); this.applyFocus(); this.sheetFocus(); }
   // phone sheet: focus moves into the sheet when it opens and back to the selected sample when it closes

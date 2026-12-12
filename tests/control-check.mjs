@@ -5,7 +5,7 @@ globalThis.localStorage={getItem(k){return this[k]??null},setItem(k,v){this[k]=v
 const D=await import('../data.js');
 const {statement,archiveRows,tickets}=await import('../sim/books.js?v=42');
 const {replaySite}=await import('../site-replay.js?v=1');
-const {bill,commercial}=await import('../sim/commercial.js?v=42');
+const {bill,commercial}=await import('../sim/commercial.js?v=47');
 const {liveDay}=await import('../sim/history.js?v=42');
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
 const t=D.term('SBY'),k=t.tanks.find(k=>k.kind==='product');
@@ -67,6 +67,7 @@ k.vol+=100;
 D.tick(D.NOW+3);
 near(D.dailyHistory(t,1)[0].close,locked.close);
 assert.equal(archiveRows().filter(r=>r.type==='close.sign').length,1);
+// Dated Rp/L overrides still use the original units.
 const contract={rate:16.8,storage:0,handling:8150,minimum:0};
 near(bill({...contract,basis:'dispatch'},24,24,0).revenue,403200);
 near(bill({...contract,basis:'both'},24,24,0).revenue,806400);
