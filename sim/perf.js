@@ -2,7 +2,10 @@
 // fees, demurrage, losses and gains, margin), equipment and safety, energy and emissions.
 // Part of the simulation, imported directly by the pages that use it (data.js does not re-export it). Every figure here
 // is simulated: seeded per terminal and day, so it is stable for the day and the same on every device. Not plant data.
-import { commercial } from './commercial.js?v=42';
+import { commercial, feeParts } from './commercial.js?v=47';
+import { FX, fxRate, loadLiveFx, wave, jitter } from './fx.js?v=1';
+export { FX, FX_BASE, fxRate, fxSource, loadLiveFx } from './fx.js?v=1';
+export { THROUGHPUT } from './commercial.js?v=47';
 import { archiveRows } from './books.js?v=42';
 import { BASE, NOW, dayNo, hashStr, local, pad, seeded, tm, zone } from './clock.js?v=42';
 import { TERMINALS, prod, term } from './catalog.js?v=42';
@@ -19,9 +22,6 @@ const round = (v, dp = 0) => { const k = Math.pow(10, dp); return Math.round(v *
 // seeded streams with nearby keys start out correlated; a few draws are discarded so neighbouring batches are independent
 const sr = key => { const r = seeded(key); r(); r(); r(); return r; };
 const gauss = r => { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-// smooth deterministic noise per day: the sum of a few slow waves plus a small daily jitter
-const wave = (d, key, amp) => { const ph = (hashStr(key) % 1000) / 1000 * 2 * Math.PI; return amp * (0.6 * Math.sin(2 * Math.PI * d / 97 + ph) + 0.3 * Math.sin(2 * Math.PI * d / 31 + ph * 1.7) + 0.1 * Math.sin(2 * Math.PI * d / 11 + ph * 2.3)); };
-const jitter = (d, key, amp) => (seeded(`${key}:${d}`)() - 0.5) * 2 * amp;
 export const today = (tz = 'WIB') => dayNo(NOW, tz);
 // the minute at local noon of day d, and its date label (e.g. "03 Dec")
 export const noonOf = (d, tz = 'WIB') => d * 1440 - zone(tz) - BASE + 720;
@@ -29,7 +29,7 @@ export const dateOf = (d, tz = 'WIB') => tm(noonOf(d, tz), tz, { date: true, tz:
 const fuelTerms = () => TERMINALS.filter(t => !t.superhub);
 // per-tick memo: every figure is recomputed once per simulated minute, not on every render
 const memo = new Map(); let memoAt = null;
-function cached(key, f) { const k = Math.floor(NOW)+'|'+archiveRows().length; if (memoAt !== k) { memo.clear(); memoAt = k; } if (!memo.has(key)) memo.set(key, f()); return memo.get(key); }
+function cached(key, f) { const k = Math.floor(NOW)+'|'+archiveRows().length+'|'+FX.at+'|'+FX.latest; if (memoAt !== k) { memo.clear(); memoAt = k; } if (!memo.has(key)) memo.set(key, f()); return memo.get(key); }
 
 // ── 9. Money: market prices, FX, stock value, fees, costs and margin ──────
 const BBL = 6.28981; // litres per barrel / 1000 · kL per barrel inverse
@@ -37,45 +37,6 @@ const BBL = 6.28981; // litres per barrel / 1000 · kL per barrel inverse
 // calibrated to Brent near US$92 a barrel (December 2026): gasoline cracks US$4–15, gasoil and jet about US$16–19, B40 = 60 % B0 + 40 % FAME
 const BASE_BBL = { R90: 95.5, R92: 98.0, R95: 102.5, R98: 107.0, B0: 108.0, B40: 116.8, J2: 111.0, J53: 113.5, FAME: 130.0, HOMC: 104.0, NAP: 74.0, HEFA: 295.0, JFC: 107.0 };
 const LUBE_KL = { G1: 820, G2: 985, G3: 1150, PAO: 3200, EST: 3650, PAG: 4200, WO: 1900 }; // base oils, US$ per kL
-export const FX_BASE = 16250; // IDR per US$, used only until a live rate has been fetched
-// ── live rupiah rate: fetched in the browser (sources that allow cross-origin requests), kept for 6 hours ──
-// ECB reference rates by day (Frankfurter) give the history; the latest market rate comes from ExchangeRate-API,
-// with the jsDelivr currency feed as a fallback. Days with no fixing (weekends, holidays) use the last fixing before them.
-export const FX = { days: {}, latest: null, at: 0, asOf: null, src: null, state: 'idle' };
-const FX_KEY = 'tnops:fx', FX_TTL = 6 * 3600e3;
-const isoOf = d => new Date(noonOf(d) * 60e3 + BASE * 60e3).toISOString().slice(0, 10);
-try { const c = JSON.parse(localStorage.getItem(FX_KEY) || 'null'); if (c && c.latest > 1000) Object.assign(FX, c, { state: 'cached' }); } catch (e) {}
-export function fxRate(d = today()) {
-  if (FX.latest) {
-    if (d >= today()) return Math.round(FX.latest);
-    const iso = isoOf(d); let best = null;
-    for (const k in FX.days) if (k <= iso && (!best || k > best)) best = k;
-    if (best) return Math.round(FX.days[best]);
-    return Math.round(FX.latest * (1 + wave(d, 'fx', 0.014) - wave(today(), 'fx', 0.014))); // before the history starts
-  }
-  return Math.round(FX_BASE * (1 + wave(d, 'fx', 0.014) + jitter(d, 'fxj', 0.0018)));
-}
-const getJson = async (u, ms = 8000) => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(k); } };
-export async function loadLiveFx(force = false) {
-  if (typeof fetch !== 'function' || typeof document === 'undefined') return FX;
-  if (!force && FX.latest && Date.now() - FX.at < FX_TTL) return FX;
-  FX.state = 'loading';
-  const from = isoOf(today() - 200), next = { days: {}, latest: null, asOf: null, src: null };
-  try { const j = await getJson(`https://api.frankfurter.dev/v1/${from}..?base=USD&symbols=IDR`); for (const k in j.rates || {}) if (j.rates[k].IDR > 1000) next.days[k] = j.rates[k].IDR; } catch (e) {}
-  try { const j = await getJson('https://open.er-api.com/v6/latest/USD'); if (j.rates && j.rates.IDR > 1000) { next.latest = j.rates.IDR; next.asOf = j.time_last_update_unix * 1000; next.src = 'ExchangeRate-API'; } } catch (e) {}
-  if (!next.latest) try { const j = await getJson('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json'); if (j.usd && j.usd.idr > 1000) { next.latest = j.usd.idr; next.asOf = Date.parse(j.date + 'T00:00:00Z'); next.src = 'jsDelivr currency feed'; } } catch (e) {}
-  const ks = Object.keys(next.days).sort();
-  if (!next.latest && ks.length) { next.latest = next.days[ks[ks.length - 1]]; next.asOf = Date.parse(ks[ks.length - 1] + 'T16:00:00Z'); next.src = 'European Central Bank'; }
-  if (next.latest) { Object.assign(FX, next, { at: Date.now(), state: 'live' }); memo.clear(); try { localStorage.setItem(FX_KEY, JSON.stringify({ days: FX.days, latest: FX.latest, at: FX.at, asOf: FX.asOf, src: FX.src })); } catch (e) {} }
-  else FX.state = FX.latest ? 'cached' : 'offline';
-  return FX;
-}
-// a short line for the screens: where today's rate comes from
-export function fxSource() {
-  if (!FX.latest) return 'reference rate';
-  const t = FX.asOf ? new Date(FX.asOf) : null, when = t ? t.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB' : '';
-  return `${FX.src}${when ? ', ' + when : ''}`;
-}
 if (typeof document !== 'undefined') { loadLiveFx(); setInterval(() => loadLiveFx(), 30 * 60e3); }
 // the crude-driven move every fuel price shares, plus a smaller product crack of its own
 const crude = d => wave(d, 'crude', 0.075) + jitter(d, 'crudej', 0.008);
@@ -112,19 +73,10 @@ export function stockValue(t) {
   });
 }
 // tariff and cost profile per terminal (simulated commercial terms)
-export const FEE_IDR_L = 16.8; // handling fee, rupiah per litre of throughput
 function terms(t) {
   const cap = sum(t.tanks, k => k.nominal || 0);
-  const k = t.superhub ? 'hub' : /Third-party/.test(t.kind) ? 'tps' : /Strategic/.test(t.kind) ? 'str' : /Aviation/.test(t.kind) ? 'avi' : 'fuel';
-  const P = {
-    // fuel handling, storage and minimums use the dated custody agreements in commercial.js
-    fuel: { idrL: FEE_IDR_L, var: 0.5 },
-    avi: { idrL: FEE_IDR_L, var: 0.54 },
-    str: { idrL: FEE_IDR_L, var: 0.46 },
-    tps: { idrL: FEE_IDR_L, var: 0.48 },
-    hub: { out: 58, in: 1.2, var: 6.5 }, // blending is charged differently: blending and filling tolls per kL out, plus handling in
-  }[k];
-  return { ...P, kind: k, cap, fixed: (t.superhub ? 1600 + cap * 0.01 + 18000 : 420 + cap * 0.0018) };
+  // Only the lubricant hub earns processing tolls. Fuel sites use custody agreements.
+  return t.superhub ? {out:58, in:1.2, var:6.5, fixed:19600 + cap * .01} : {fixed:420 + cap * .0018};
 }
 // the superhub's bulk throughput history (its own simulation keeps only today), seeded per day
 function hubDay(t, d) {
@@ -147,23 +99,33 @@ export function moneyHistory(t, days = 30) {
     const P = terms(t), sv = stockValue(t), avgKl = sv.kl ? sv.usd / sv.kl : 700;
     const E = energyHistory(t, days);
     return history(t, days).map((r, i) => {
-      const fx = fxRate(r.day), thr = r.rec + r.dis, feeBook = P.idrL ? (r.contracts || commercial(t,r.day,r.day===today(t.tz)?null:r)) : null;
-      const fees = feeBook ? feeBook.fees / fx : r.dis * P.out + r.rec * P.in;
+      const thr = r.rec + r.dis;
+      const feeBook = t.superhub ? null : (r.contracts || commercial(t,r.day,r.day===today(t.tz)?null:r));
+      const fx = feeBook?.fx || fxRate(r.day);
+      const volume = feeBook ? feeParts(feeBook,fx) : {throughputFees:0,billableKl:0,grossUsdKl:null,floorFees:0,storageFees:0};
+      const hubFees = t.superhub ? r.dis * P.out + r.rec * P.in : 0;
+      const fees = feeBook ? feeBook.fees / fx : hubFees;
       const opex = P.fixed * (0.94 + seeded(`opx:${t.id}:${r.day}`)() * 0.12) + (feeBook ? feeBook.cost/fx : thr * P.var);
       const e = E[i] || { elec: 0, heat: 0 }, energy = e.elec * 1115 / fx + e.heat * 0.036;
       const lg = r.lgKl * avgKl * (1 + 0.45 * crude(r.day)) / (1 + 0.45 * crude(today(t.tz)));
       const dem = r.demurrage || 0, margin = fees - opex - energy - dem;
-      return { day: r.day, date: r.date, thr, rec: r.rec, dis: r.dis, fees, opex, energy, dem, lgKl: r.lgKl, lg, margin, fx };
+      return { day: r.day, date: r.date, thr, rec: r.rec, dis: r.dis, ...volume, handlingIdr:feeBook?.cost ?? 0, hubFees, fees, opex, energy, dem, lgKl: r.lgKl, lg, margin, fx };
     });
   });
 }
-const totals = rows => { const o = { thr: 0, fees: 0, opex: 0, energy: 0, dem: 0, lg: 0, lgKl: 0, margin: 0 }; rows.forEach(r => { for (const k in o) o[k] += r[k]; }); o.perKl = o.thr ? o.margin / o.thr : 0; return o; };
+const moneyKeys = ['thr','fees','opex','energy','dem','lg','lgKl','margin','throughputFees','billableKl','floorFees','storageFees','hubFees'];
+function totals(rows) {
+  const o = Object.fromEntries(moneyKeys.map(k=>[k,sum(rows,r=>r[k])]));
+  o.grossUsdKl = o.billableKl>0 ? o.throughputFees/o.billableKl : null;
+  o.perKl = o.thr ? o.margin/o.thr : 0;
+  return o;
+}
 // the money page in one pass: per terminal and for the scope, over 30 or 90 days
 export function moneyModel(days = 30, ids = null) {
   return cached(`mm:${days}:${ids ? ids.join(',') : '*'}`, () => {
     const ts = TERMINALS.filter(t => !ids || ids.includes(t.id));
     const per = ts.map(t => { const rows = moneyHistory(t, days); return { t, rows, value: stockValue(t), ...totals(rows) }; }).sort((a, b) => b.margin - a.margin);
-    const n = days, net = []; for (let i = 0; i < n; i++) { const row = { date: per[0].rows[i].date, day: per[0].rows[i].day }; ['thr', 'fees', 'opex', 'energy', 'dem', 'lg', 'lgKl', 'margin'].forEach(k => { row[k] = sum(per, p => p.rows[i][k]); }); net.push(row); }
+    const net = per[0].rows.map((r,i)=>({day:r.day,date:r.date,...totals(per.map(p=>p.rows[i]))}));
     const value = { usd: sum(per, p => p.value.usd), kl: sum(per, p => p.value.kl) }, fx = fxRate(); value.idr = value.usd * fx;
     const byProd = {}; per.forEach(p => p.value.rows.forEach(r => { const fam = prod(r.code).lube ? 'LUBE' : r.code; (byProd[fam] = byProd[fam] || { code: fam, kl: 0, usd: 0 }); byProd[fam].kl += r.kl; byProd[fam].usd += r.usd; }));
     // previous period of the same length, for the change shown beside each total

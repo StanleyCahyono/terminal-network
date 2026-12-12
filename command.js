@@ -1,7 +1,9 @@
 // Executive view shared by the console and phone. No writes to the operating model.
-import { commandData } from './command-data.js?v=1';
+import { commandData } from './command-data.js?v=2';
 
 import { importDemand,clearDemand,demandInfo } from './demand-input.js?v=1';
+import { FX } from './sim/fx.js?v=1';
+import { THROUGHPUT } from './sim/commercial.js?v=47';
 import { dayNo } from './sim/clock.js?v=42';
 
 const {createElement:h,useState,useMemo,useRef,useEffect}=React;
@@ -132,6 +134,17 @@ function Logistics({D,sites,open,options,change}){
         'No open calls with a demurrage estimate.')));
 }
 
+const dollars=x=>finite(x)?'US$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+function Gross({tot}){
+  const rate=tot.grossUsdKl;
+  return div('cc-gross',
+    div('',sub('Gross throughput fees · today'),b(dollars(tot.throughputFees))),
+    div('',sub('Billable fuel volume'),b(num(tot.billableKl,3)+' kL')),
+    div('',sub('Weighted rate'),b(finite(rate)?dollars(rate)+'/kL':'—')),
+    div('',sub('Planning range · '+dollars(THROUGHPUT.low)+'–'+THROUGHPUT.high.toFixed(2)+'/kL'),
+      b(usd(tot.billableKl*THROUGHPUT.low)+' – '+usd(tot.billableKl*THROUGHPUT.high))));
+}
+
 function Exposure({data,open,D,grades,onGrade}){
   return div('cc-stack',
     box(head('Inventory exposure','Select a grade for the 72-hour distribution'),
@@ -145,7 +158,10 @@ function Exposure({data,open,D,grades,onGrade}){
       grid('Unusual tank balances',['Site','Tank','Grade','Variance','Score','History','Value','Basis'],
         data.anomalies.map((r,i)=>[i,r.term,btn(r.tank,()=>open('desk',r.term,{type:'books',id:r.tank,period:'day'}),'cc-link'),r.code,kl(r.varianceKl),num(r.score,2),num(r.n),rp(r.amountIdr),r.source]),
         'No inventory exceptions currently meet the review criteria.')),
-    box(head('Operating estimate','Day to date · IDR'),
+    box(head('Fuel revenue','Day to date · gross throughput excludes minimums, storage and freight'),
+      grid('Fuel revenue',['Terminal','Billable kL','Gross USD','USD/kL','Throughput','Minimum','Storage','Freight','Total IDR'],
+        data.sites.map(r=>[r.id,r.short,num(r.billableKl,3),dollars(r.throughputFees),dollars(r.grossUsdKl),rp(r.throughputIdr),rp(r.minimumIdr),rp(r.storageIdr),rp(r.freightRevenueIdr),rp(r.revenueIdr)]))),
+    box(head('Operating estimate','Day to date · includes full daily fixed costs · IDR'),
       grid('Operating results',['Terminal','Revenue','Direct cost','Contribution','Operating result','Operating margin'],
         data.sites.map(r=>[r.id,r.short,rp(r.revenueIdr),rp(r.costIdr),rp(r.contributionIdr),rp(r.operatingIdr),finite(r.operatingPct)?num(r.operatingPct,1)+'%':'—']))));
 }
@@ -219,7 +235,7 @@ export function Command({d:D,ctx,go,phone=false}){
   const change=x=>{if(!key&&g)setKey(g.key);set(prev=>({...prev,...x}))};
   const ref=useRef();
   const [revision,retrain]=useState(0),imported=demandInfo(D);
-  const data=useMemo(()=>commandData(D,{...options,termId:scope||undefined}),[D,scope,options,Math.floor(D.NOW),ctx.rev,revision]);
+  const data=useMemo(()=>commandData(D,{...options,termId:scope||undefined}),[D,scope,options,Math.floor(D.NOW),ctx.rev,revision,FX.at]);
   const grades=data.sites.flatMap(t=>t.grades.map(r=>({...r,term:t.id,key:t.id+'/'+r.code})))
     .sort((a,b)=>b.probability-a.probability||b.riskIdr-a.riskIdr||a.key.localeCompare(b.key));
   const g=grades.find(x=>x.key===key)||grades[0],tot=data.totals;
@@ -248,6 +264,7 @@ export function Command({d:D,ctx,go,phone=false}){
       metric('At-risk deliveries',num(tot.deliveryCount),num(tot.customerCount)+' stations'),
       metric('Mean gap value',rp(tot.riskIdr),'72 h · peak shortfall'),
       metric('Future demurrage',rp(tot.demurrageIdr),usd(tot.demurrageUsd)+' expected')),
+    h(Gross,{tot}),
     div('cc-settings',
       ...[['Demand','demandMult',[.8,.9,1,1.1,1.15,1.25,1.5],v=>v===1?'Base':(v>1?'+':'')+Math.round((v-1)*100)+'%'],
         ['Inbound delay','delayHours',[0,2,4,6,12,24],v=>v?'+'+v+' h':'Base'],
@@ -293,6 +310,10 @@ const css=`
 .cc-title{margin-bottom:18px}
 .cc-title select{max-width:min(100%,300px)}
 .cc-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;background:var(--cc-panel);border:1px solid var(--cc-line);border-radius:16px;overflow:hidden}
+.cc-gross{display:grid;grid-template-columns:1.15fr 1fr .95fr 1.4fr;gap:10px 18px;border:1px solid var(--cc-line);border-radius:14px;background:var(--cc-panel);margin-top:10px;padding:12px clamp(12px,1.5cqw,24px);font-variant-numeric:tabular-nums}
+.cc-gross strong{display:block;font-size:clamp(16px,1.43cqw,22px);letter-spacing:-.025em;font-weight:580;margin-top:3px}
+.cc-gross>div:first-child strong{color:var(--cc-plot)}
+@container(max-width:810px){.cc-gross{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cc-gross strong{font-size:clamp(14px,3.75cqw,18px);overflow-wrap:anywhere}}
 .cc-metric{padding:17px clamp(12px,1.5cqw,24px);min-width:0}
 .cc-metric+.cc-metric{border-left:1px solid var(--cc-line)}
 .cc-metric strong{display:block;font-size:clamp(20px,1.94cqw,32px);font-weight:550;letter-spacing:-.045em;margin:4px 0;white-space:nowrap}

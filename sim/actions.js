@@ -4,7 +4,7 @@
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
 import { releaseBlockers } from '../blend-science.js?v=2';
 import { acceptDelivery } from './world.js?v=42';
-import { validateTerms } from './commercial.js?v=42';
+import { validateTerms } from './commercial.js?v=47';
 import { archive, approveAdjustment } from './books.js?v=42';
 import { ANCHOR, NOW } from './clock.js?v=42';
 import { prod, tank, term } from './catalog.js?v=42';
