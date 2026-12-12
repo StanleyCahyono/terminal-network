@@ -42,10 +42,13 @@ test('two fast tank presses on a phone create a single viewer and Back returns t
   await page.goto('/app/#/terminals/terminal~PLM/tank~PLM~T-09');
   await page.getByText('View in 3D',{exact:true}).evaluate(el=>{el.click();el.click();});
   const view=page.getByRole('dialog',{name:'3D view of the tank'});
+  // Wait for the lazy-loaded renderer just as the single-tap test does.
+  await expect(view.locator('canvas')).toBeVisible({timeout:15000});
   await expect(view).toHaveCount(1);
   await expect(view.locator('.t3d-title h2')).toContainText('T-09');
   await page.setViewportSize({width:844,height:390});
-  await expect(view.locator('canvas')).toBeVisible();
+  await expect(view.locator('canvas')).toBeVisible({timeout:15000});
+  await expect(view.locator('.t3d-title h2')).toContainText('T-09');
   await page.goBack();
   await expect(view).toHaveCount(0);
   await expect(page).toHaveURL(/tank~PLM~T-09/);
