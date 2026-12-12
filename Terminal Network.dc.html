@@ -54,8 +54,9 @@ b,strong{font-weight:500}
 @keyframes tnslide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 /* Motion layer: shared timing, press feedback and entrance animations (off with the motion toggle or reduced motion) */
 :root{--ease-out:cubic-bezier(.2,.7,.2,1);--ease-io:cubic-bezier(.4,0,.2,1);--t-fast:.12s;--t-med:.2s;--t-slow:.32s}
-button,select,input,textarea,a,[role="button"],[role="tab"]{transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out),color var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out),transform var(--t-fast) var(--ease-out)}
-button:not(:disabled):active,[role="button"]:active{transform:translateY(1px)}
+/* SVG controls use transform to position map assets. Leave it intact during a press. */
+button,select,input,textarea,a,[role="button"]:not(svg,svg *),[role="tab"]{transition:background-color var(--t-med) var(--ease-out),border-color var(--t-med) var(--ease-out),color var(--t-med) var(--ease-out),box-shadow var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out),transform var(--t-fast) var(--ease-out)}
+button:not(:disabled):active,[role="button"]:not(svg,svg *):active{transform:translateY(1px)}
 @keyframes tnpop{from{opacity:0;transform:translateY(4px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes tnfade{from{opacity:0}to{opacity:1}}
 @keyframes tndrop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

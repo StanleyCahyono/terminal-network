@@ -6,7 +6,7 @@
 import { DY, FADE_IN, H, M1X, M2X, NOW_, OW, OX, PAL, PCX, QUAY, ROADX, RY, SANS, STATE_OK, STATIC, SUCX, TX0, TX1, T_FAST, T_SLOW, UH, UY, W, WATER, clip, hashS, pick, rpath, setNow, textW, tx, wave2, wrapW, ROADW, RACK0, RACK1 } from './sch-base.js?v=42';
 import { route } from './sch-layout.js?v=44';
 import { tank, planTank } from './sch-tanks.js?v=42';
-import { renderAtlas } from './atlas-plan.js?v=1';
+import { renderAtlas } from './atlas-plan.js?v=2';
 export { W, H } from './sch-base.js?v=42';
 export { mapSources } from './site-atlas.js?v=1';
 export { layout, route } from './sch-layout.js?v=44';

@@ -285,3 +285,57 @@ test('a tank opens its safety data sheet, and search finds safety data sheets', 
   await expect(page.getByRole('dialog', { name: /Safety data sheet/ }).getByText('Not classified as hazardous', { exact: true })).toBeVisible();
   expect(errs).toEqual([]);
 });
+
+async function openPlanForTankTest(page,context,id) {
+  await H.vendorReact(context);
+  await H.shell(context,{theme:'light',screen:'terminal',scope:'terminal',terminalId:id});
+  await H.signIn(page);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await H.openConsole(page,'svg.at-plan');
+  const plan=page.locator('svg.at-plan');
+  await plan.scrollIntoViewIfNeeded();
+  return plan;
+}
+
+test('hovering a tank keeps its label in place and clicking the label selects that tank',async({page,context})=>{
+  const errors=H.errors(page);
+  const plan=await openPlanForTankTest(page,context,'VPK');
+  const label=plan.locator('[data-tank-label="T-02"]');
+  const tank=plan.locator('g[aria-label^="T-02 "]');
+  await expect(label).toBeVisible();
+  await tank.hover();
+  const before=await label.boundingBox();
+  const x=before.x+before.width/2, y=before.y+before.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.click(x,y);
+  await expect(tank).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'View T-02 in 3D'})).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('tank remains visible beside the inspector on a narrow console and close restores the map',async({page,context})=>{
+  const errors=H.errors(page);
+  await page.setViewportSize({width:900,height:935});
+  const plan=await openPlanForTankTest(page,context,'PLM');
+  const previous=await plan.getAttribute('viewBox');
+  const tank=plan.locator('g[aria-label^="T-22 "]');
+  // A press must not replace the SVG group's position with the HTML button animation.
+  const center=await tank.evaluate(el=>{const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());return {x,y};});
+  await page.mouse.move(center.x,center.y);
+  await page.mouse.down();
+  const held=await tank.evaluate(el=>{const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());return {x,y};});
+  await page.mouse.up();
+  expect(held.x).toBeCloseTo(center.x,1);
+  expect(held.y).toBeCloseTo(center.y,1);
+  await expect(page.getByRole('button',{name:'View T-22 in 3D'})).toBeVisible();
+  const visible=async()=>tank.evaluate(el=> {
+    const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());
+    return el.contains(document.elementFromPoint(x,y));
+  });
+  await expect.poll(visible).toBe(true);
+  await page.getByTitle('Zoom to selected tank').click();
+  await expect.poll(visible).toBe(true);
+  await page.getByRole('button',{name:'Close tank details'}).click();
+  await expect(plan).toHaveAttribute('viewBox',previous);
+  expect(errors).toEqual([]);
+});

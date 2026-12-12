@@ -389,7 +389,7 @@ function renderShips() {
 }
 
 // ── 4 on · terminals ──
-async function loadSchematic() { if (!S) S = await import('./schematic.js?v=44'); return S; }
+async function loadSchematic() { if (!S) S = await import('./schematic.js?v=45'); return S; }
 // the drawing's own extent: the union of what is drawn, leaving out the ground, water and fence layers that run past the
 // canvas, plus a small margin. The view box is cropped to it, so the plant fills the screen and its labels read larger.
 function contentBox(svg, W, H) {
@@ -445,7 +445,7 @@ function renderAFT(v) {
 }
 // the lubricant superhub: its own site plan (superhub-ui.js), figures in tonnes
 const hubKpi = () => { const s = D.HUB && D.HUB.state; return s && s.ready && s.kpi && s.kpi.out ? s.kpi : null; };
-async function loadHubUI() { if (!HUBUI) HUBUI = await import('./superhub-ui.js?v=44'); return HUBUI; }
+async function loadHubUI() { if (!HUBUI) HUBUI = await import('./superhub-ui.js?v=45'); return HUBUI; }
 function renderHub(v) {
   const hostEl = v.el.querySelector('.w-hub'), K = hubKpi();
   if (!K) { if (!v.roots.length) { hostEl.innerHTML = '<div class="w-msg">The superhub plan is still loading.</div>'; v.el.querySelector('.w-tfigs').innerHTML = ''; } return; }

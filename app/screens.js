@@ -161,13 +161,13 @@ function showBay(app,trId,bay){
 }
 function showSite(app,t,asset){
   const hash=location.hash;
-  return import('../site3d.js?v=44').then(m=>{
+  return import('../site3d.js?v=45').then(m=>{
     if(location.hash!==hash||history.state?.site3d)return;
     const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
     let next=null;
     const onPop=()=>{view?.close();if(location.hash===hash)next?.();};
     const view=m.openSite3D({...options,asset,gfx:document.documentElement.dataset.gfx,
-      onTank:tankId=>{next=()=>import('../tank3d.js?v=42').then(mod=>mod.openTank3D({...options,tankId,history:true})).catch(()=>app.toast('Tank cutaway unavailable.'));},
+      onTank:tankId=>{next=()=>import('../tank3d.js?v=45').then(mod=>mod.openTank3D({...options,tankId,history:true})).catch(()=>app.toast('Tank cutaway unavailable.'));},
       onBay:(trId,bay)=>{next=()=>showBay(app,trId,bay);},
       onClose:()=>{if(history.state?.site3d)history.back();}
     });
@@ -180,7 +180,7 @@ function SitePlan({ app, t }) {
   const [mode,setMode]=useMem('siteMode','level');
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
   const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
-  useEffect(() => { let on = true; import('../schematic.js?v=44').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=45').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   const stop = () => { clearInterval(timer.current); setPlaying(false); };
   const play = () => {
@@ -209,7 +209,13 @@ function SitePlan({ app, t }) {
     h('div', { className: cx('card siteplan', rp != null && 'replaying'), style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
       svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…'),
       rp != null ? h('span', { className: 'rp-badge' }, ic('history', 14, { w: 2.2 }), `Replay · ${hm(at, tz)}`) : null),
-    rp == null ? h('div', { className: 'rp-off' }, h('span', { className: 'row-s' }, 'Tap a tank or equipment to open it. Live movements glow in their product colour.'),
+    rp == null ? h('div', { className: 'rp-off' },
+      // Dense tank groups can be only a few pixels across at phone scale.
+      h('select', { className:'rp-btn', style:{minWidth:0,flex:1,fontSize:16,height:44}, 'aria-label':'Open a tank by ID', value:'',
+        onChange:e=>{ const id=e.target.value; if(id)app.push('tank',[t.id,id]); } },
+        h('option',{value:'',disabled:true},'Open a tank'),
+        ...t.tanks.map(k=>h('option',{key:k.id,value:k.id},k.id+' · '+D.prod(k.code).label))),
+
       h('button', { className: 'rp-btn', onClick: () => { haptic(5); setRp(-360); } }, ic('history', 17, { w: 2.1 }), 'Replay 24 h'))
       : h('div', { className: 'card rp', role: 'group', 'aria-label': 'Replay the last 24 hours' },
         h('div', { className: 'rp-top' }, h('div', { style: { minWidth: 0 } }, h('div', { className: 'rp-time num', 'aria-live': 'polite' }, `${when(at, tz)}${tz === 'WIB' ? ' WIB' : ''}`), h('div', { className: 'rp-ago' }, agoTxt)),
@@ -270,7 +276,7 @@ function SdsRow({ app, code, term }) {
 }
 // opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
 export function Tank3dRow({ app, term, tank }) {
-  const open = () => import('../tank3d.js?v=42').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open = () => import('../tank3d.js?v=45').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
 }
 function Tank({ p, app }) {
