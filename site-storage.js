@@ -74,6 +74,8 @@ function batch(A,geometry,material,rows,shadow=true) {
     if(tint)mesh.setColorAt(i,new T.Color(tint));
     mesh.userData.assets.push(key);
   });
+  // Retain the base finish so a stock layer can be removed without remeshing.
+  if(shadow&&mesh.instanceColor)mesh.userData.tankFinish=mesh.instanceColor.array.slice();
   mesh.castShadow=mesh.receiveShadow=shadow;
   if(!shadow)mesh.raycast=()=>{};
   A.attach(mesh);
@@ -179,7 +181,7 @@ export function storage(A,L,D,t,lite=false) {
     tag(key);
     const entry=A.assets.get(key);
     const rise=external?0:r*(internal?.16:.11);
-    entry.pos.set(x,roof+rise+u*2.4,z);entry.r=r;entry.h=h;
+    entry.pos.set(x,roof+rise+u*2.4,z);entry.r=r;entry.h=h;entry.rimY=roof+rise*.25+u*.22;
     entry.span=Math.max(5.3*r,3*h,46);
     shadows.push([null,x,.09,z,r*1.44+u,1]);
     // A few mapped centres fall outside the available parcel. Extend the
@@ -198,7 +200,7 @@ export function storage(A,L,D,t,lite=false) {
     };
     trim(u*.28,u*.53,steel);
     trim(.83*h,.086*h,product);
-    if(a.est||k.q!=='Released')trim(h*.76,u*.2,a.est?'#a866e2':k.q==='On hold'?'#ce4936':yellow);
+    if(a.est||(!k.replay&&k.q!=='Released'))trim(h*.76,u*.2,a.est?'#a866e2':k.q==='On hold'?'#ce4936':yellow);
     trim(h-.08*u,.2*u,charcoal);
     access(A,r,h,u,foot,angle,point,lite);
     if(external) {

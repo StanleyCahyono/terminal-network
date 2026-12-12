@@ -179,18 +179,17 @@ class BayView {
     this.sel = o.bay != null ? o.bay : null; this.anims = []; this.labels = []; this.trucks = new Map(); this.clock = new THREE.Clock();
     this.buildDom(); this.refresh(true);
     this.timer = setInterval(() => this.refresh(false), 1000);
-    requestAnimationFrame(() => this.root.classList.add('on'));
+    this.openFrame = requestAnimationFrame(() => this.root.classList.add('on'));
     this.root.classList.add('b3d-loading');
-    // build after the overlay has painted, then compile shaders in the background before the first frame
-    setTimeout(() => this.start(), 30);
+    // Compile on first render. Closing a jetty while a deferred shader
+    // check is running can leave that check pointing to disposed programs.
+    this.startTimer = setTimeout(() => this.start(), 30);
   }
-  async start() {
+  start() {
     if (this.closed) return;
     try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.ok = false; this.root.classList.remove('b3d-loading'); this.root.classList.add('b3d-nogl'); return; }
     this.refresh(true);
     if (this.introTo) { this.cam.position.copy(this.introTo.pos); this.ctl.target.copy(this.introTo.look); this.ctl.update(); }
-    try { if (this.rend.compileAsync) await Promise.race([this.rend.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 8000))]); } catch (e) {}
-    if (this.closed) return;
     this.root.classList.remove('b3d-loading'); if (this.introTo) this.intro(this.introTo); this.loop = this.loop.bind(this); this.clock.getDelta(); this.raf = requestAnimationFrame(this.loop);
   }
 
@@ -209,7 +208,7 @@ class BayView {
     this.onKey = e => { if (e.key === 'Escape') { e.preventDefault(); this.close(); } };
     window.addEventListener('keydown', this.onKey);
     this.q('.b3d-bays').addEventListener('click', e => { const b = e.target.closest('button[data-bay]'); if (b) this.select(b.dataset.bay === 'all' ? null : +b.dataset.bay || b.dataset.bay, true); });
-    this.prevFocus = document.activeElement; setTimeout(() => this.q('.b3d-x').focus({ preventScroll: true }), 30);
+    this.prevFocus = document.activeElement; this.focusTimer = setTimeout(() => this.q('.b3d-x').focus({ preventScroll: true }), 30);
   }
 
   // ── scene ──
@@ -223,7 +222,10 @@ class BayView {
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
     stage.appendChild(rend.domElement);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose(); // built once; cheap to sample
+    const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
+    try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
+    finally { room.dispose(); pm.dispose(); }
+    sc.environmentIntensity = P.envI * (lite ? 1.25 : 1);
     sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6))); // a little more sky light makes up for the missing shadows' contrast
     const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key);
@@ -631,7 +633,25 @@ class BayView {
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
-    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.ctl.dispose(); this.scene.environment?.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.normalMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
+    cancelAnimationFrame(this.openFrame); clearTimeout(this.startTimer); clearTimeout(this.focusTimer);
+    const done = () => {
+      try {
+        this.rend?.domElement.removeEventListener('click', this.onClick);
+        this.ctl?.dispose();
+        const resources = new Set([this.env, this.flowTex]);
+        this.scene?.traverse(o => {
+          if (o.isInstancedMesh) resources.add(o);
+          if (o.shadow) resources.add(o.shadow);
+          if (o.geometry) resources.add(o.geometry);
+          if (o.material) for (const m of [].concat(o.material)) {
+            resources.add(m.map); resources.add(m.normalMap); resources.add(m.emissiveMap); resources.add(m);
+          }
+        });
+        for (const item of resources) item?.dispose?.();
+      } finally {
+        this.rend?.dispose(); this.rend?.forceContextLoss(); this.root.remove();
+      }
+    };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (!silent && this.onClose) this.onClose();

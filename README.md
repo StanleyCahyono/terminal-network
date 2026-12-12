@@ -4,6 +4,8 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 
 [Open the illustrated guide to the site atlas, shift desk, blend research and pilot](docs/operations.md)
 
+[Open the command centre](https://stanleycahyono.github.io/terminal-network/Terminal%20Network.dc.html?console&view=command) · [Forecast methods and local CSV import](docs/operations.md#demand-history-and-validation)
+
 ![Alongside view of the simulated jetty](docs/previews/berth.webp)
 
 ## Publish with GitHub Pages

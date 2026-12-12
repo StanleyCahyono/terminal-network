@@ -125,11 +125,11 @@ test('phone site atlas changes layers, opens a tank and returns to the plan', as
   await select.selectOption(tank);
   await site.getByRole('button',{name:'Cutaway'}).click();
   await expect(page.getByRole('button',{name:'Whole tank'})).toBeVisible({timeout:15000});
+  await expect(site).toBeHidden();
   await page.goBack();
-  await expect(site).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Whole tank'})).toHaveCount(0);
-  await entry.click();
-  await expect(site).toBeVisible();
+  await expect(site).toBeVisible({timeout:15000});
+  await expect(select).toHaveValue(tank);
   await page.goBack();
   await expect(site).toHaveCount(0);
   await expect(page.locator('.siteplan svg')).toBeVisible();

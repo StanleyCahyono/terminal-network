@@ -4,6 +4,28 @@
 
 The console runs a fictional scenario on a shared clock. Use these screens to rehearse decisions and compare alternatives. No view is a control interface, surveyed plant plan, operating procedure, product certificate or binding tariff.
 
+## Command centre
+
+Open **Command centre** from the console rail or **More → Command centre** on the phone. The network inventory card includes all custody shares and the lubricant hub's bulk stock. The other metrics cover the fuel sites. Select a fuel site to narrow the scope. The operating estimate deducts a full day's fixed costs, so an early reading can be negative.
+
+![Command centre showing a 72-hour outlook and five decisions](previews/command.webp)
+
+1. Pick a site and grade in **Stock outlook**, or click a cell in **Network risk**. Move the chart cursor to compare the median, the middle 80% of paths and the probability of a stockout by each hour shown. A negative balance means unmet demand. A later arrival can restore the balance after a temporary shortfall.
+2. Change **Demand** or **Inbound delay** to test the forecast. **Stock cover** changes the target used to calculate excess working capital. **Vessel disruption** controls the delay range for demurrage, independently of the inbound stock scenario. **Reset** restores the assumptions.
+3. Select **3D risk map** to carry the demand and inbound delay into the site. All tanks holding a given grade share the site's risk for that grade. **Compare** pins up to three tanks. **Follow** identifies the endpoints and shows transfer progress. An ETA based on the current rate appears only when product is flowing.
+4. Use **Exposure** for grade values, stations with a threatened delivery, tank discrepancies and contributions. A variance review retains its original deadline across refreshes and handovers. The first observation in Shift desk starts the local 30-minute clock. An explicit reassignment sets the next review. If a discrepancy clears and then reappears, a new clock starts. An unassigned timer stays on the current device and requires browser storage to survive reload.
+5. Open **Logistics** to compare confirmed loading appointments over the next four hours. Compare cost and on-time starts before choosing a plan. Each option keeps the booked source, bay, product and quantity. The schedule uses median gate preparation time. Estimates use 32 paired trials. The comparison does not reschedule an order or approve a load.
+
+## Demand history and validation
+
+Under **Methods**, download the CSV template and fill in one daily total per site and grade. Keep the columns `date,terminal,grade,kl` in order. Use YYYY-MM-DD in the terminal's time zone. Delete unused rows. Supply at least 28 distinct completed dates within the last 84 for each included series. Zero is a recorded day with no demand. A missing day has no observation. Each accepted file replaces the previous import. The 5 MiB maximum applies before parsing. Clear the import or reload the page to remove it.
+
+Imported totals remain in page memory. They inform the command forecast and 3D risk layer. They do not change tickets, inventory, transfer instructions or the signed ledger. Without an import the model uses dated grade history when available, then complete signed draws or a share of the generated terminal profile. Grades allocated from one profile share its underlying variation.
+
+- **Demand model.** With 84 observations, train a weekday ridge model and a trailing 28-observation mean on the first 56. Use the next 14 to select ridge only when it reduces mean absolute error by more than 1%. Refit before the last 14 observations, score on those untouched dates, then refit the selected model for the outlook. The validation and test blocks shrink to seven observations each for shorter series of 28–55 days. Errors are in kL per day.
+- **Stockout model.** Each site and grade uses 512 repeatable paths over 72 hours. Each path resamples consecutive demand errors and varies release times. Releases have a 70% on-time, 25% moderate-delay and 5% long-delay assumption. The corresponding delays depend on receipt type. The model counts the share of paths with any hourly deficit, including those recovered later. Booked demand displaces overlapping forecast demand. The calculation deducts only unreserved commitments from free stock.
+- **Model limits.** Validation measures demand error. It cannot establish field stockout frequency or actual savings. The value of each mean peak gap uses a model price. Demurrage uses future charges only. Ranked decision amounts can overlap. Do not add them together.
+
 ## Start at the water
 
 ![Vessel alongside the berth and connected loading arms](previews/berth.webp)

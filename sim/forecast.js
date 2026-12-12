@@ -184,6 +184,14 @@ export function projection(t, code, o = {}) {
       if (low == null && pos && v < dd) low = hour;
     }
   }
+  // The scenario sampler needs exact amounts before events round to whole kL.
+  // Keep the same hourly reservation matching, capacity limits and release times.
+  if (o.captureSchedule) o.captureSchedule(
+    hours.map(h => ({ known: h.known, committed: h.known - h.covered })),
+    rels.filter(e => !e.draw && e.kl > 0 && e.at <= endM).map(e => ({
+      hour: (e.at - NOW) / 60, kl: e.kl, kind: e.kind, id: e.id, delayable: e.delayable
+    }))
+  );
   const events = rels.map(e => ({ ...e, kl: Math.round(e.kl), h: (e.from - NOW) / 60, rel: isFinite(e.at) && e.at <= endM ? (e.at - NOW) / 60 : null, relAt: isFinite(e.at) ? e.at : null })).sort((a, b) => (a.relAt ?? 1e12) - (b.relAt ?? 1e12));
   const cover = dd ? start / dd : H / 24;
   return { code, demand: dd, stats, start, reserved, days: out != null ? Math.min(cover, out / 24) : cover, pts, events, stockoutH: out, lowH: low, safety: dd, heldNow: start <= 0, heldH, unmet: Math.round(unmet) };

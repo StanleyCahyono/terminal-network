@@ -21,7 +21,10 @@ export function openBooks(terms, moves, sources) {
     }
     if (a<end) spans.push([a,end]);
     const mins=sum(spans, ([a,b])=>Math.max(0,b-a));
-    if (mins>0) for (const [x,y] of spans) postMovement(tr,x,y,tr.qty*(y-x)/mins,sources(tr),true);
+    // Pre-run quantities can come from rate × elapsed time before settle()
+    // caps the receipt. Use that same ceiling for the fixture tickets only.
+    const qty=Number.isFinite(tr.planned)?Math.min(tr.qty,tr.planned):tr.qty;
+    if (mins>0) for (const [x,y] of spans) postMovement(tr,x,y,qty*(y-x)/mins,sources(tr),true);
   }
 }
 export function postMovement(tr,a,b,q,sources,fixture=false) {
