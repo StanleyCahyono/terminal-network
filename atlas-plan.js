@@ -215,7 +215,7 @@ function markers(h,D,t,A,C,o,K,labels,live,blocked,z){
     const plainText=(s,dy,size,w)=>h('text',{x:0,y:dy,fontSize:size,fontWeight:w,fill:C.txt,textAnchor:'middle',dominantBaseline:'central',stroke:C.shell,strokeOpacity:.7,strokeWidth:2*z,paintOrder:'stroke'},s);
     const width=Math.max(.75,Math.min(4*z,r*.15)),ring=r+width*.36;
     const children=[
-      (sel||related||hov)&&h('circle',{r:ring+7*z,fill:C.selSoft,stroke:C.sel,strokeWidth:2*z,strokeDasharray:sel?null:'5 3'}),
+      h('circle',{r:ring+7*z,fill:C.selSoft,stroke:C.sel,strokeWidth:2*z,strokeDasharray:sel?null:'5 3',opacity:sel||related||hov?1:0,pointerEvents:'none'}),
       h('circle',{cx:2*z,cy:3*z,r:ring+1.2,fill:'#071825',opacity:.25}),
       h('circle',{r,fill:'url(#at-steel-'+A.id+')',stroke:C.shellBd,strokeWidth:1.2*z}),
       h('circle',{r:r*.925,fill:col,fillOpacity:.11,stroke:C.shellBd,strokeWidth:.82*z}),
@@ -231,12 +231,16 @@ function markers(h,D,t,A,C,o,K,labels,live,blocked,z){
       running&&h('circle',{cx:ring*.72,cy:-ring*.72,r:4.8*z,stroke:C.shell,strokeWidth:1.5*z,fill:running.color}),
       duo&&plainText(id,-8*z,Math.min(14.5*z,r*.47),550),
       centre&&plainText(val,duo?8*z:0,fs,660),
+      // One stable surface catches taps even if the gauge text changes mid-click.
+      h('circle',{r:ring,fill:'transparent',pointerEvents:'all'}),
       h('title',null,info)
     ];
     K.push(h('g',{...a,key:'tank'+id,transform:xy(x,y),'aria-label':info,'aria-pressed':sel,
       onMouseEnter:()=>o.onHover?.(id),onMouseLeave:()=>o.onHover?.(null),style:{cursor:'pointer',opacity:faded?.38:1}},...children));
     blocked.push({x,y,r:r+3*z});
-    if(!duo||sel||hov)labels.push({role:'tank',r:r+2*z,x,y,text:(duo?prod.short:centre?id:id+'  '+val)+(est?' *':''),click,priority:sel||hov?0:running?1:3,accent:sel||hov?C.sel:null,opacity:faded?.37:1});
+    // Keep label order independent of hover. Repacking while the pointer
+    // moves from a shell to its label could activate the adjacent tank.
+    if(!duo)labels.push({role:'tank',id,r:r+2*z,x,y,text:(centre?id:id+'  '+val)+(est?' *':''),click,priority:3,accent:sel||hov?C.sel:null,opacity:faded?.37:1});
   }
 }
 
@@ -271,9 +275,9 @@ function placeLabels(h,A,C,o,items,blocked,K,z){
     if(!found)continue;
     const {cx,cy,angle,gap}=found;
     const ratio=(r+1)/Math.max(1,Math.hypot(cx-x,cy-y));
-    K.push(h('g',{key:'tag'+i,pointerEvents:'none',opacity:p.opacity??1},
+    K.push(h('g',{key:tank?'tank-label-'+p.id:'tag'+i,pointerEvents:'none',opacity:p.opacity??1},
       !context&&(gap>5||ship)&&h('line',{x1:x+(cx-x)*ratio,y1:y+(cy-y)*ratio,x2:cx,y2:cy,stroke:accent||C.faint,strokeWidth:1.2*z}),
-      h('g',{transform:xy(cx,cy,angle),...(p.click?{pointerEvents:'visiblePainted',style:{cursor:'pointer'},onClick:e=>{e.stopPropagation();p.click();}}:{})},
+      h('g',{transform:xy(cx,cy,angle),...(tank?{'data-tank-label':p.id,onMouseEnter:()=>o.onHover?.(p.id),onMouseLeave:()=>o.onHover?.(null)}:{}),...(p.click?{pointerEvents:'visiblePainted',style:{cursor:'pointer'},onClick:e=>{e.stopPropagation();p.click();}}:{})},
       !context&&h('rect',{x:-w/2,y:-ht/2,width:w,height:ht,rx:(tank?4:6)*z,fill:C.shell,fillOpacity:tank?.91:.97,stroke:accent||C.fence,strokeWidth:accent?1.5*z:.65*z}),
       h('text',{y:0,textAnchor:'middle',dominantBaseline:'central',fontWeight:tank?600:550,fontSize:size,fill:context?C.mute:C.txt,stroke:context?C.bg:'none',paintOrder:'stroke',strokeWidth:context?3*z:0},text))));
   }

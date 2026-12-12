@@ -1,6 +1,6 @@
 # How to read the site plans
 
-Choose a terminal and open **Site plan**. Select **3D site** to orbit the same layout. The north arrow shows the orientation. Pulau Sambu and Balongan keep the long axis of their tank groups across the screen. The other fuel sites open with north up. Select **Sources** on the plan to see its evidence and known gaps.
+Choose a terminal and open **Site plan**. Select a tank to inspect its stock and quality status. On a phone, you can also open a tank by ID. The north arrow shows the orientation of the 2D plan. Pulau Sambu and Balongan keep the long axis of their tank groups across the screen. The other fuel sites open with north up. Select **Sources** on the plan to see its evidence and known gaps.
 
 | Plumpang · separate port inset | Pulau Sambu · island storage |
 | --- | --- |
@@ -8,13 +8,27 @@ Choose a terminal and open **Site plan**. Select **3D site** to orbit the same l
 | **Plaju · two rivers** | **Juanda · airside hydrants** |
 | ![Plaju at the river bend](previews/plaju.webp) | ![Juanda depot with the sixth simulated tank in the margin](previews/juanda.webp) |
 
+## Explore the 3D site
+
+Choose **3D site** on the console or **Explore 3D site** on a phone. Each view uses the same tank positions as the plan. The opening angle varies by site and screen size. Select the compass for a north-up view or **Fit site** to reset the camera.
+
 ![3D site at Semampir with west and east berths](previews/site.webp)
+
+Use **Tanks** to move closer. Select the shell, roof, label or tank ID in the list. A gold ring marks the selected tank. Check the ID and fill level, then select **Cutaway** to see the contents. Switch **Labels** off for an unobstructed view.
+
+| Surabaya · selected tank | Surabaya · loading bay |
+| --- | --- |
+| ![Tank T-01 and surrounding storage tanks](previews/tank-farm.webp) | ![Trucks at the loading shed with bay 3 selected](previews/gantry-site.webp) |
+
+At a road terminal, choose **Gantry** and select a bay to see its current truck and loading progress. Choose **Berths** at a port or **Apron** at an airport. The lighting toggle changes the scene without advancing the simulation clock.
+
+![Tanker alongside the west berth at night](previews/harbour.webp)
 
 ## Evidence and scope
 
 The tank layer uses the existing [imagery traces](../site-photo.js) for PLM, SBY, UPG, BIK, BOY, PNJ and VPK. The remaining seven fuel sites use [OpenStreetMap geometry](../sites.js) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. The project does not record a survey date for every trace.
 
-A single rotation, translation and scale preserve each tank group's internal distances and diameters. The scale bar refers to that group. An operator's description can establish a separate marine terminal, for example, without giving a surveyed location for every road or pipe. The drawings use those descriptions to place contextual features. Roads, shorelines, buildings, gantry lanes, moorings, connecting lines and the shapes of vehicles are approximate. The simulation supplies tank IDs, inventory, product assignments and movements.
+A single rotation, translation and scale preserve each tank group's internal distances and diameters. The scale bar refers to that group. An operator's description can establish a separate marine terminal, for example, without giving a surveyed location for every road or pipe. The drawings use those descriptions to place contextual features. Roads, shorelines, buildings, gantry lanes, moorings, connecting lines and the shapes of vehicles are approximate. The 3D scenery beyond each site is illustrative. The simulation supplies tank IDs, inventory, product assignments and movements.
 
 Three tanks lack matching positions. Juanda T-06 and Soekarno-Hatta T-06 and T-07 appear outside the mapped group. Dashed violet rings identify them in 2D. Four other tank centres fall outside the available outline even though they have source coordinates. They are Makassar T-10 and T-11, Boyolali T-11 and Kualanamu T-02. The maps retain those locations and flag each disagreement in **Sources**.
 

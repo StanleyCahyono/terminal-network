@@ -93,7 +93,7 @@
             <button onClick="{{ saveImage }}" title="Save the current view as a PNG for slides" style="height:28px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font-size:12.5px;white-space:nowrap" style-hover="background:var(--surf2)">Save image</button>
             <button onClick="{{ startPresent }}" title="Full screen presentation that tours the site (Esc to leave)" style="height:28px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-size:12.5px;font-weight:500;white-space:nowrap" style-hover="filter:brightness(1.08)">Present</button>
             <span style="font-size:12px;color:var(--ink3)">{{ zoomHint }}</span>
-            <div role="group" aria-label="Zoom" style="display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
+            <div role="group" aria-label="Zoom" style="order:{{ zoomOrder }};display:flex;border:1px solid var(--line);border-radius:var(--r-c);overflow:hidden">
               <button onClick="{{ zoomOut }}" disabled="{{ noZoomOut }}" aria-label="Zoom out" title="Zoom out" style="width:30px;height:28px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center;opacity:{{ zoomOutOp }}" style-enabled:hover="background:var(--surf2)">{{ I.minus }}</button>
               <button onClick="{{ zoomFit }}" title="Fit to view" style="height:28px;min-width:52px;padding:0 10px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font-size:12px;font-family:var(--fnum);white-space:nowrap" style-hover="background:var(--surf2)">{{ zoomPct }}</button>
               <button onClick="{{ zoomIn }}" disabled="{{ noZoomIn }}" aria-label="Zoom in" title="Zoom in" style="width:30px;height:28px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center;opacity:{{ zoomInOp }}" style-enabled:hover="background:var(--surf2)">{{ I.plus }}</button>
@@ -222,7 +222,7 @@
     </div>
 
     <sc-if value="{{ showInspector }}" hint-placeholder-val="{{ true }}">
-      <aside aria-label="Inspector" class="tn-drawer" style="overflow-x:hidden;width:{{ inspW }};flex:none;border-left:1px solid var(--line);background:var(--surf);display:flex;flex-direction:column;min-height:0;position:{{ inspPos }};right:0;top:0;bottom:0;z-index:5;box-shadow:{{ inspSh }}">
+      <aside ref="{{ inspectorRef }}" aria-label="Inspector" class="tn-drawer" style="overflow-x:hidden;width:{{ inspW }};flex:none;border-left:1px solid var(--line);background:var(--surf);display:flex;flex-direction:column;min-height:0;position:{{ inspPos }};right:0;top:0;bottom:0;z-index:5;box-shadow:{{ inspSh }}">
 
         <sc-if value="{{ mode.summary }}" hint-placeholder-val="{{ true }}">
           <div class="tn-fade" style="padding:14px 16px;border-bottom:1px solid var(--line2)">
@@ -420,13 +420,22 @@ class Component extends DCLogic {
     const D = p.d;
     this.state = { ...(D ? D.ui.load('tw', { view: 'split', sort: 'id', dir: 1, sel: {}, lay: 'plan' }) : {}), hl: null, ht: null, scale: 1, zv: null, hov: null, mode: 'level', sumOpen: false, panning: false, replay: null, playing: false };
     this.wrapRef = React.createRef(); this.secRef = React.createRef();
-    this.svgRef = React.createRef();
+    this.svgRef = React.createRef(); this.inspectorRef = React.createRef();
     // window listeners are bound once; they read the current canvas element, so re-showing the schematic never stacks stale handlers
-    this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
+    this.onPM = e => { const d = this.drag, el = this.wrapRef.current; if (!d || !this.S || !el || !el.clientWidth) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; if (!d.moved) { d.moved = true; this.beforeFocus = null; this.dragged = true; this.stopAnim(); this.setState({ panning: true }); } const sc = d.v.w / el.clientWidth; this.paintView({ x: d.v.x - dx * sc, y: d.v.y - dy * sc, w: d.v.w }); };
     this.onPU = () => { const d = this.drag; this.drag = null; if (d && d.moved) { setTimeout(() => { this.dragged = false; }, 0); this.setView(this.view()); } if (this.state.panning) this.setState({ panning: false }); };
   }
-  componentDidMount() { this.mounted = true; import(new URL('./schematic.js?v=44', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=12', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
-  componentDidUpdate(pp) { this.bindCanvas(); if (pp.ctx && this.props.ctx && pp.ctx.terminalId !== this.props.ctx.terminalId && this.siteView) this.siteView.close(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
+  componentDidMount() { this.mounted = true; import(new URL('./schematic.js?v=45', document.baseURI).href).then(m => { this.S = m; this.forceUpdate(); }); import(new URL('./ops-panels.js?v=12', document.baseURI).href).then(m => { this.OP = m; this.forceUpdate(); }).catch(() => {}); this.applyFocus(); window.addEventListener('pointermove', this.onPM); window.addEventListener('pointerup', this.onPU); window.addEventListener('pointercancel', this.onPU); }
+  componentDidUpdate(pp) { this.bindCanvas();
+    const tid = this.props.ctx.terminalId, tank = this.cur().tank;
+    if (pp.ctx?.terminalId !== tid) this.beforeFocus = null;
+    const token = tank && this.L?.tanks[tank] && this.wrapRef.current && !this.state.present ? [tid,tank,this.state.lay].join('/') : null;
+    if (token !== this.focusLayout) {
+      this.focusLayout = token;
+      if (token) this.revealTank(tank); else this.uncovered = 1;
+    }
+    if (!tank && this.beforeFocus) { const v = this.beforeFocus; this.beforeFocus = null; this.animView(v); }
+    if (pp.ctx && this.props.ctx && pp.ctx.terminalId !== this.props.ctx.terminalId && this.siteView) this.siteView.close(); const f = this.props.ctx && this.props.ctx.focus; if (f && f.n !== this.lastFocus) this.applyFocus(); }
   // ── replay: scrub the schematic back through the last 24 hours ──
   setReplay(v) { this.setState({ replay: v == null ? null : Math.max(-1440, Math.min(0, v)) }); }
   togglePlay() {
@@ -459,7 +468,7 @@ class Component extends DCLogic {
   openSite(asset) {
     const { d: D, ctx } = this.props, termId = ctx.terminalId;
     clearInterval(this.play); this.setState({ replay: null, playing: false });
-    import(new URL('./site3d.js?v=44', document.baseURI).href).then(m => {
+    import(new URL('./site3d.js?v=45', document.baseURI).href).then(m => {
       if (!this.mounted || this.props.ctx.terminalId !== termId) return;
       this.siteView = m.openSite3D({ D, termId, asset, theme: ctx.theme, gfx: ctx.gfx,
         reduced: document.querySelector('.tn-root')?.dataset.motion === 'off',
@@ -474,8 +483,8 @@ class Component extends DCLogic {
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
     import(new URL('./bay3d.js?v=42', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   openTank3D(termId, tankId) { const D = this.props.d, root = document.querySelector('.tn-root'), reduced = root && root.dataset.motion === 'off';
-    import(new URL('./tank3d.js?v=42', document.baseURI).href).then(m => m.openTank3D({ D, termId, tankId, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
-  select(patch) { const tid = this.props.ctx.terminalId; if (patch.tank) setTimeout(() => this.revealTank(patch.tank), 0); this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
+    import(new URL('./tank3d.js?v=45', document.baseURI).href).then(m => m.openTank3D({ D, termId, tankId, theme: this.props.ctx.theme, reduced })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+  select(patch) { const tid = this.props.ctx.terminalId; this.upd({ sel: { ...(this.state.sel || {}), [tid]: { ...this.cur(), ...patch } } }); }
   upd(p) { this.setState(p, () => { const { hl, ht, scale, zv, hov, panning, ...rest } = this.state; this.props.d.ui.save('tw', rest); }); }
 
   // view = the visible part of the W × 800 schematic. Zoom/pan frames never go through React: each frame paints the
@@ -483,7 +492,7 @@ class Component extends DCLogic {
   // however heavy the rest of the page is.
   view() { return this.live || this.state.zv || { x: 0, y: 0, w: (this.S && this.S.W) || 1540 }; }
   maxW() { return this.S.W * 2.5; } // zoom out to 40 %
-  clampView(v) { const S = this.S; const w = Math.max(320, Math.min(this.maxW(), v.w)); const h = w * S.H / S.W; const x0 = Math.min(-260, (S.W - w) / 2 - 200), x1 = Math.max(S.W - w + 420, (S.W - w) / 2 + 200), y0 = Math.min(-80, (S.H - h) / 2 - 120), y1 = Math.max(S.H - h + 80, (S.H - h) / 2 + 120); return { x: Math.max(x0, Math.min(x1, v.x)), y: Math.max(y0, Math.min(y1, v.y)), w }; }
+  clampView(v) { const S = this.S; const w = Math.max(320, Math.min(this.maxW(), v.w)); const h = w * S.H / S.W; const x0 = Math.min(-260, (S.W - w) / 2 - 200), x1 = Math.max(S.W - w + Math.max(420, w * (1 - (this.uncovered || 1))), (S.W - w) / 2 + 200), y0 = Math.min(-80, (S.H - h) / 2 - 120), y1 = Math.max(S.H - h + 80, (S.H - h) / 2 + 120); return { x: Math.max(x0, Math.min(x1, v.x)), y: Math.max(y0, Math.min(y1, v.y)), w }; }
   paintView(v) { if (!this.S) return; const c = this.clampView(v); this.live = c; const svg = this.svgRef.current; if (svg) svg.setAttribute('viewBox', `${c.x} ${c.y} ${c.w} ${c.w * this.S.H / this.S.W}`); }
   stopAnim() { cancelAnimationFrame(this.raf); this.raf = 0; }
   setView(v) { const S = this.S; if (!S) return; this.stopAnim(); const c = this.clampView(v); this.live = null; this.setState({ zv: c.w >= S.W - 1 && Math.abs(c.x) < 1 && Math.abs(c.y) < 1 ? null : c }); }
@@ -497,7 +506,7 @@ class Component extends DCLogic {
     const step = n => { const f = Math.min(1, Math.max(0, (n - t0) / dur)), e = dur > 600 ? (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2) : 1 - Math.pow(1 - f, 3); if (f < 1) { this.paintView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e }); this.raf = requestAnimationFrame(step); } else this.setView(to); };
     this.raf = requestAnimationFrame(step);
   }
-  flyArea(a, slow) { this.setState({ area: a.id }); if (!this.S) return; const S = this.S; let to = { x: 0, y: 0, w: S.W }; if (a.box) { const [x0, y0, x1, y1] = a.box, w = Math.max(320, Math.max(x1 - x0, (y1 - y0) * S.W / S.H) * 1.06), hh = w * S.H / S.W; to = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w }; } this.animView(to, slow ? 1600 : 280); }
+  flyArea(a, slow) { this.beforeFocus = null; this.setState({ area: a.id }); if (!this.S) return; const S = this.S; let to = { x: 0, y: 0, w: S.W }; if (a.box) { const [x0, y0, x1, y1] = a.box, w = Math.max(320, Math.max(x1 - x0, (y1 - y0) * S.W / S.H) * 1.06), hh = w * S.H / S.W; to = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w }; } this.animView(to, slow ? 1600 : 280); }
   // presentation: the schematic full screen with large live figures, touring every area on its own
   present(on) {
     clearInterval(this.tour); this.tour = 0;
@@ -539,12 +548,27 @@ class Component extends DCLogic {
   tourNext() { const list = [{ id: 'all', label: 'Whole site', box: null }, ...((this.L && this.L.areas) || [])], i = ((this.state.tourI || 0) + 1) % list.length; this.setState({ tourI: i }); this.flyArea(list[i], true); }
   toggleTour() { if (this.tour) { clearInterval(this.tour); this.tour = 0; this.setState({ tourOn: false }); } else { this.tour = setInterval(() => this.tourNext(), 7000); this.setState({ tourOn: true }); } }
   zoomBy(f, fx = 0.5, fy = 0.5, anim) {
+    this.beforeFocus = null;
     const S = this.S; if (!S) return; this.stopAnim(); const v = this.view(); const vh = v.w * S.H / S.W; let nw = Math.max(320, Math.min(this.maxW(), v.w * f)); if (Math.abs(nw - S.W) < S.W * 0.04) nw = S.W; const nh = nw * S.H / S.W;
     const to = nw === S.W ? { x: 0, y: 0, w: S.W } : nw > S.W ? { x: (S.W - nw) / 2, y: (S.H - nh) / 2, w: nw } : { x: v.x + fx * (v.w - nw), y: v.y + fy * (vh - nh), w: nw }; // passing 100 % snaps to Fit; below it the site stays centred
     if (anim) return this.animView(to);
     this.paintView(to); clearTimeout(this.wheelT); this.wheelT = setTimeout(() => this.setView(this.view()), 140);
   }
-  revealTank(id) { const el = this.wrapRef.current, L = this.L, S = this.S; if (!el || !L || !S || !L.tanks[id]) return; const a = L.tanks[id]; const v = this.view(); const pxW = el.clientWidth; const cover = this.props.ctx.mobile ? 0 : 410; const frac = Math.max(0.3, (pxW - cover) / pxW); const sx = (a.cx - v.x) / v.w; if (sx > frac - 0.06 || sx < 0.04) this.animView({ x: a.cx - v.w * frac * 0.5, y: v.y, w: v.w }); }
+  revealTank(id, zoom) {
+    const el = this.wrapRef.current, panel = this.inspectorRef.current, a = this.L?.tanks[id], S = this.S;
+    if (!el || !a || !S || !el.clientWidth || this.state.present) return;
+    const box = el.getBoundingClientRect();
+    // Use the inspector's final width, even while it slides into view.
+    const right = panel ? (panel.offsetParent?.getBoundingClientRect().right ?? box.right) - panel.offsetWidth : box.right;
+    const frac = this.uncovered = Math.min(1, Math.max(.2, (right - box.left) / box.width));
+    const v = this.view(), w = zoom ? 640 : v.w, h = w * S.H / S.W;
+    const pad = Math.max(a.r || 0, w * .05);
+    const shiftX = zoom || a.cx - pad < v.x || a.cx + pad > v.x + w * frac;
+    const shiftY = zoom || a.cy - pad < v.y || a.cy + pad > v.y + h;
+    if (!shiftX && !shiftY) return;
+    if (!this.beforeFocus) this.beforeFocus = v;
+    this.animView({ x: shiftX ? a.cx - w * frac * .5 : v.x, y: shiftY ? a.cy - h * .5 : v.y, w });
+  }
   bindCanvas() {
     const el = this.wrapRef.current; if (!el || el === this.bound) return; this.bound = el;
     el.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey) || !this.S) return; e.preventDefault(); const r = el.getBoundingClientRect(); this.zoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
@@ -707,7 +731,7 @@ class Component extends DCLogic {
       modes: [['level', 'Level'], ['temp', 'Temperature'], ['status', 'Status'], ['available', 'Available (kL)']].map(([id, label]) => ({ label, on: s.mode === id ? 'true' : 'false', onClick: () => this.upd({ mode: id }), bg: s.mode === id ? 'var(--ink)' : 'transparent', fg: s.mode === id ? 'var(--surf)' : 'var(--ink)', hov: s.mode === id ? 'var(--ink)' : 'var(--surf2)' })),
       zoomIn: () => this.zoomBy(1 / 1.3, 0.5, 0.5, true), zoomOut: () => this.zoomBy(1.3, 0.5, 0.5, true), zoomFit: () => this.animView({ x: 0, y: 0, w: (this.S && this.S.W) || 1540 }),
       noZoomIn: !!(s.zv && s.zv.w <= 321), zoomInOp: s.zv && s.zv.w <= 321 ? 0.35 : 1, noZoomOut: !!(s.zv && this.S && s.zv.w >= this.maxW() - 1), zoomOutOp: s.zv && this.S && s.zv.w >= this.maxW() - 1 ? 0.35 : 1,
-      zoomSel: () => { const a2 = selTank && L.tanks[selTank]; if (a2) this.animView({ x: a2.cx - 300, y: a2.top - 170, w: 640 }); }, noSelZoom: !selTank, selZoomOp: selTank ? 1 : 0.35,
+      zoomSel: () => this.revealTank(selTank, true), noSelZoom: !selTank, selZoomOp: selTank ? 1 : 0.35,
       zoomHint: 'Drag to pan · Ctrl + scroll to zoom', zoomPct: s.zv ? Math.round(((this.S && this.S.W) || 1540) / s.zv.w * 100) + ' %' : 'Fit',
       toggleSummary: () => this.upd({ sumOpen: !s.sumOpen }), sumBg: s.sumOpen ? 'var(--surf2)' : 'transparent', sumPressed: s.sumOpen ? 'true' : 'false',
       ops: this.OP && !t.superhub ? this.OP.opsBand(React.createElement, D, t, { onSite: asset => this.openSite(asset), onOpen: (id, bay) => this.open3D(id, bay) }) : null, hasOps: !!(this.OP && !t.superhub && (t.truck || t.marine || D.TRANSFERS.some(x => x.term === t.id && x.active && x.type === 'Road receipt'))),
@@ -715,7 +739,7 @@ class Component extends DCLogic {
       showMobileList: mobile, mobileEx: exList.map((e, i) => ({ ...e, icon: e.icon })),
       cols: '62px minmax(110px,1.25fr) minmax(120px,1.5fr) minmax(110px,1.15fr) minmax(64px,0.8fr) minmax(72px,0.8fr) minmax(86px,0.75fr) minmax(60px,0.75fr) minmax(90px,0.8fr) minmax(90px,0.85fr) minmax(70px,0.7fr) minmax(72px,0.75fr) minmax(130px,1.5fr)', heads, rows, tableEmpty: !rows.length, tankCount: `${rows.length} of ${t.tanks.length}`,
       tot: { vol: D.fmt(tsumRow.vol), usable: D.fmt(tsumRow.usable), reserved: D.fmt(tsumRow.reserved), held: D.fmt(tsumRow.held), avail: D.fmt(tsumRow.avail), rx: D.fmt(tsumRow.rx) },
-      showInspector: hasSel || s.sumOpen, inspW: mobile ? '100%' : '400px', inspPos: 'absolute', inspSh: 'var(--shadow)',
+      zoomOrder: hasSel || s.sumOpen ? -1 : 0, showInspector: hasSel || s.sumOpen, inspectorRef: this.inspectorRef, inspW: mobile ? '100%' : '400px', inspPos: 'absolute', inspSh: 'var(--shadow)',
       mode, tk, eq, trd, exList, noEx: !exList.length, byProd,
     };
   }

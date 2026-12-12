@@ -135,3 +135,18 @@ test('phone site atlas changes layers, opens a tank and returns to the plan', as
   await expect(page.locator('.siteplan svg')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('the phone tank selector opens a small tank and Back returns to the same terminal',async({page,context})=>{
+  const errors=H.errors(page);
+  await H.vendorReact(context);await H.signIn(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/app/#/terminals/terminal~VPK');
+  const select=page.getByRole('combobox',{name:'Open a tank by ID'});
+  await select.selectOption('T-35');
+  await expect(page).toHaveURL(/tank~VPK~T-35$/);
+  await expect(page.getByText('View in 3D',{exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(select).toHaveValue('');
+  await expect(page.locator('.siteplan svg.at-plan')).toBeVisible();
+  expect(errors).toEqual([]);
+});

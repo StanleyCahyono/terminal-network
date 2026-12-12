@@ -2,8 +2,9 @@
 // navigation remains available if the browser cannot render the canvas.
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { layout } from './schematic.js?v=44';
-import { makeSite, siteSnapshot } from './site-scene.js?v=44';
+import { picker, frameFor } from './site-camera.js?v=1';
+import { layout } from './schematic.js?v=45';
+import { makeSite, siteSnapshot } from './site-scene.js?v=45';
 
 const style = `
 .tn-site3d{--s3-panel:#f8fbfaed;--s3-rule:#203c4929;--s3-sub:#4b6369;--s3-fg:#162d36;--s3-accent:#006f70;--s3-inv:#f5ffff;
@@ -51,6 +52,63 @@ const style = `
 .tn-site3d .info{width:100%;min-width:0;padding:10px;gap:7px}.tn-site3d .info small{font-size:11px}.tn-site3d .info button{font-size:12px;padding:7px 9px}
 .tn-site3d .mark{font-size:10px;padding:2px 5px}}
 @media(max-height:520px){.tn-site3d .title{padding:6px 10px}.tn-site3d .note{display:none}.tn-site3d .info{padding:8px 10px}.tn-site3d .title small{display:none}}
+
+/* Keep navigation in reach in portrait. */
+.tn-site3d{--s3-panel:#102333ee;--s3-rule:#f0fcff29;--s3-sub:#bad1db;--s3-fg:#f7fcff;--s3-accent:#80e3d0;--s3-inv:#13342f}
+.tn-site3d canvas{outline:none}.tn-site3d canvas:focus-visible{outline:none}
+.tn-site3d .panel{border-radius:11px;box-shadow:0 2px 5px #08182519,0 10px 28px #091e2626}
+.tn-site3d .title{padding:13px 16px}
+.tn-site3d h2{font-size:17px}
+.tn-site3d h3{font-size:17px;white-space:normal;letter-spacing:-.02em}
+.tn-site3d .info{gap:13px;max-width:min(43vw,495px)}
+.tn-site3d .info>div{flex:1}
+.tn-site3d .stamp::before{content:'';display:inline-block;vertical-align:1px;width:6px;height:6px;border-radius:50%;margin-right:7px;background:var(--s3-accent)}
+.tn-site3d select{background-color:#ffffff0a;max-width:206px}
+.tn-site3d option,.tn-site3d optgroup{color:white;background:#102333}
+.tn-site3d button{font-size:13px;font-weight:550}
+.tn-site3d .preset{display:flex;align-items:center;gap:7px;padding:10px 12px}
+.tn-site3d .preset svg{flex:none;width:18px;height:18px}
+.tn-site3d .view-controls{display:flex;flex-direction:column;gap:8px;align-items:end;max-width:54%;pointer-events:none}
+.tn-site3d .presets{padding:5px;gap:2px;pointer-events:auto}
+.tn-site3d .source{color:#fff;font-size:11px;text-shadow:0 1px 3px #0a1929,0 0 7px #001e27,0 0 16px #001e27;max-width:100%;text-align:right}
+.tn-site3d .zoom-tools{position:absolute;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);flex-direction:column;gap:2px;padding:4px}
+.tn-site3d .zoom-tools button{font-size:21px;padding:0 6px;width:32px;height:33px;line-height:1}
+.tn-site3d button[aria-pressed=true]{background:#75e8d52b;color:#a3f5e1;border-color:#77edcf48}
+.tn-site3d .mark{padding:3px 7px;font-size:11px;letter-spacing:.01em;line-height:14px;background:#0c2535db;box-shadow:0 1px 3px #0d1c2644,0 3px 13px #0d1c2634;border:1px solid #f9fffe45;border-radius:5px}
+.tn-site3d .mark::after{height:12px;border-color:#f9ffff;filter:drop-shadow(0 0 2px #152a38)}
+.tn-site3d .mark[data-emphasis=true]{background:#143c47ee;color:#fff;border-color:#e4fffa9c}
+.tn-site3d .mark:hover,.tn-site3d .mark[aria-pressed=true]{background:#a5f6e6;color:#0b282d;border-color:white}
+.tn-site3d .measure{border-radius:8px;height:4px;margin-top:8px;background:#ffffff30;overflow:hidden}
+.tn-site3d .measure i{display:block;border-radius:6px;height:100%;background:#92e6d4}
+.tn-site3d .reading{color:#f3f9fa}
+.tn-site3d .details{margin-top:3px}
+.tn-site3d .tools .close{font-size:23px}
+@media(max-width:960px){.tn-site3d .source{display:none}.tn-site3d .preset{padding:9px 8px;gap:4px}.tn-site3d .tools select{max-width:166px}.tn-site3d .info{min-width:0}}
+@media(max-width:740px){
+.tn-site3d .zoom-tools{display:none}
+.tn-site3d header,.tn-site3d footer{left:10px;right:10px}
+.tn-site3d header{top:max(10px,env(safe-area-inset-top));display:grid}
+.tn-site3d .tools{width:calc(100vw - 20px);font-size:12px;padding:4px;gap:2px;flex-wrap:nowrap;backdrop-filter:none}
+.tn-site3d .tools select{flex:1;min-width:62px;max-width:none}
+.tn-site3d .title{max-width:calc(100vw - 20px);padding:9px 13px}
+.tn-site3d .tools .close{top:max(17px,calc(env(safe-area-inset-top) + 6px));right:16px}
+.tn-site3d footer{display:flex;flex-direction:column-reverse;bottom:max(10px,env(safe-area-inset-bottom));gap:5px;align-items:stretch}
+.tn-site3d .info,.tn-site3d .view-controls{width:100%;max-width:none}
+.tn-site3d .info{padding:10px 13px}.tn-site3d .details{margin-top:1px}
+.tn-site3d h2,.tn-site3d h3{font-size:15px}
+.tn-site3d .presets{width:100%;justify-content:space-around;gap:1px}
+.tn-site3d .preset{flex:1;padding:7px 4px;justify-content:center;font-size:12px}
+.tn-site3d .tools button{font-size:12px;padding:7px 8px}
+.tn-site3d .mark{padding:2px 5px;font-size:10.5px}
+}
+@media(max-width:400px){.tn-site3d .preset svg{display:none}}
+@media(max-height:540px) and (orientation:landscape){
+.tn-site3d header{top:6px;display:flex}.tn-site3d .title{padding:7px 10px;max-width:30vw}
+.tn-site3d .tools{max-width:65vw;flex-wrap:nowrap;padding:3px}.tn-site3d .tools .close{position:static}
+.tn-site3d .title h2{margin:5px 0}.tn-site3d .preset svg,.tn-site3d .source,.tn-site3d .zoom-tools{display:none}
+.tn-site3d footer{flex-direction:row;align-items:end;bottom:6px}.tn-site3d .info{width:54%;max-width:54%;padding:7px 10px}.tn-site3d .view-controls{width:auto;max-width:45%}
+.tn-site3d .preset{padding:7px 5px;font-size:11px}.tn-site3d .details{font-size:10px}.tn-site3d h3{font-size:14px}
+}
 `;
 
 let opened;
@@ -64,7 +122,7 @@ export function openSite3D(o) {
   dialog.className='tn-site3d';dialog.dataset.night=String(night);
   dialog.setAttribute('aria-label','3D site plan of '+t.name);
   dialog.innerHTML=`<style>${style}</style>
-    <canvas tabindex="0" aria-label="Site model. Drag to orbit, right-drag to pan, scroll to zoom. Use the list to focus an asset."></canvas>
+    <canvas tabindex="-1" aria-label="Site model. Drag to orbit, right-drag to pan, scroll to zoom. Use the list to focus an asset."></canvas>
     <div class="labels" aria-hidden="true"></div>
     <div class="fallback" hidden>3D display is unavailable on this device.<br>Pick an asset above to inspect its current state, or close to return to the site plan.</div>
     <header><div class="panel title"><h2></h2><small class="stamp"></small></div>
@@ -78,9 +136,17 @@ export function openSite3D(o) {
       <button type="button" class="light" aria-label="Night lighting">Night</button>
       <button type="button" class="close" aria-label="Close 3D site plan" title="Close (Esc)">×</button>
     </div></header>
-    <footer><div class="panel info"><div><h3></h3><small class="reading"></small><small class="details"></small></div>
+    <div class="zoom-tools panel"><button type="button" class="plus" aria-label="Zoom in">+</button><button type="button" class="minus" aria-label="Zoom out">−</button></div>
+    <footer><div class="panel info"><div><h3></h3><small class="reading"></small><small class="details"></small><div class="measure" hidden><i></i></div></div>
       <button type="button" class="action" hidden></button></div>
-      <div class="panel note"><small>Drag to orbit · Right-drag to pan · Scroll to zoom</small><small class="source"></small></div>
+      <div class="view-controls">
+      <small class="source"></small>
+      <div class="panel presets" role="group" aria-label="Camera views">
+        <button class="preset aerial" data-preset="whole" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l9-4 9 4-9 5zM3 11l9 5 9-5M3 16l9 5 9-5"/></svg>Overview</button>
+        <button class="preset tanks" data-preset="tanks" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0m0 0v12a8 3 0 0 0 16 0V6M4 13a8 3 0 0 0 16 0"/></svg>Tanks</button>
+        <button class="preset port" data-preset="port" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14l9-4 9 4-3 5m-12 0-3-5m4-2V6h10v6M12 6V2M2 21q2-2 5 0t5 0 5 0 5 0"/></svg>Berths</button>
+        <button class="preset gantry" data-preset="gantry" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V7h11v10m0-7h4l3 4v3H3m6 1a2 2 0 1 0-4 0 2 2 0 1 0 4 0m10 0a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/></svg>Gantry</button></div>
+      </div>
     </footer>`;
   const $=s=>dialog.querySelector(s), cv=$('canvas'), list=$('select'), labels=$('.labels');
   $('h2').textContent=t.name;
@@ -89,31 +155,40 @@ export function openSite3D(o) {
   $('.source').textContent=atlas
     ? (atlas.source||'Modelled positions')+' · Surroundings and connections estimated'
     : (layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
+  $('.port').hidden=!atlas?.berths.length;
+  $('.gantry').hidden=!atlas?.bays.length;
+  const airside=atlas?.buildings.some(b=>b.kind==='apron');
+  if(airside){
+    $('.port').hidden=false;$('.port').dataset.preset='apron';$('.port').textContent='Apron';
+  }
   $('.north').hidden=!atlas;
   document.body.append(dialog);dialog.showModal();
   const events=new AbortController(), on=(el,evt,fn)=>el.addEventListener(evt,fn,{signal:events.signal});
   const lite=o.gfx==='light'||window.innerWidth<650;
-  let frame,refresh,observer,renderer,controls,model,snap,transition,marking,zoomHome=1,dirty=true,latest=0,marks=[];
-  const scene=new T.Scene(), camera=new T.OrthographicCamera(-900,900,600,-600,1,5900);
+  let frame,refresh,observer,renderer,controls,model,snap,transition,marking,hits,homeDist=1600,mode='whole',lastSize='',dirty=true,latest=0,marks=[];
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(36,1,.55,16200);
   const vec=(x,y,z)=>new T.Vector3(x,y,z), hemi=new T.HemisphereLight(), sun=new T.DirectionalLight(), side=new T.DirectionalLight(0xd5edff);
   const origin=vec(770,12,445), sunCenter=new T.Object3D();
   sunCenter.position.copy(origin);sun.target=sunCenter;
-  sun.position.set(140,1170,-185);side.position.set(600,330,770);
+  sun.position.set(95,820,1050);side.position.set(720,480,-680);
   scene.add(sunCenter,hemi,sun,side);
   function illuminate(){
     dialog.dataset.night=String(night);
     $('.light').setAttribute('aria-pressed',String(night));
-    scene.background=new T.Color(night?'#0c202a':'#d6e4e8');
-    hemi.color.set(night?'#adcdf8':'#f0f9ff');hemi.groundColor.set(night?'#254965':'#8baca9');
-    hemi.intensity=night ? .78:1.95;sun.color.set(night?'#90bbff':'#fff0d9');sun.intensity=night?1.66:2.4;
-    side.intensity=night ? .36:.68;
+    scene.background=new T.Color(night?'#21344a':'#c4d4d6');
+    scene.fog=new T.Fog(scene.background,1700,5400);
+    hemi.color.set(night?'#a0ceff':'#edf6ff');hemi.groundColor.set(night?'#354b69':'#8c998e');
+    hemi.intensity=night?1.02:1.56;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
+    side.intensity=night?.46:.54;
+    $('.light').textContent=night?'Day':'Night';
+    $('.light').setAttribute('aria-label',night?'Switch to daylight':'Switch to night lighting');
     dirty=true;
   }
   function fallback(){
-    $('.north').hidden=true;
+    $('.north').hidden=true;$('.zoom-tools').hidden=true;$('.presets').hidden=true;
     cv.hidden=true;$('.fallback').hidden=false;labels.hidden=true;$('.labels-toggle').hidden=true;$('.reset').hidden=true;
     if(frame)cancelAnimationFrame(frame);
-    controls?.dispose();controls=null;
+    controls?.dispose();controls=null;hits?.dispose();hits=null;
     model?.dispose();model=null;
     renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
@@ -124,7 +199,7 @@ export function openSite3D(o) {
   }
   function close(){
     if(!run)return;run=false;events.abort();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
-    controls?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
+    controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
     renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
@@ -142,13 +217,22 @@ export function openSite3D(o) {
     list.value=model.assets.has(prior)?prior:'whole';
   }
   function makeMarks(){
-    labels.replaceChildren();marks=[];
-    if(!renderer)return;
-    for(const a of model.assets.values()){
-      const el=document.createElement('button');el.type='button';el.tabIndex=-1;el.className='mark';
-      el.onclick=()=>focus(a.key);el.hidden=true;labels.append(el);
-      marks.push({a,el});
+    const prev=new Map(marks.map(m=>[m.a.key,m]));marks=[];
+    if(renderer)for(const a of model.assets.values()){
+      let m=prev.get(a.key);
+      if(m){m.a=a;prev.delete(a.key);}
+      else{
+        const el=document.createElement('button');el.type='button';el.tabIndex=-1;el.className='mark';
+        el.dataset.asset=a.key;el.hidden=true;labels.append(el);m={a,el};
+        el.onclick=()=>{
+          if(a.key===key&&transition)return;
+          if(a.key===key&&!$('.action').hidden)$('.action').click();
+          else focus(a.key);
+        };
+      }
+      marks.push(m);
     }
+    for(const m of prev.values())m.el.remove();
   }
   function read(){
     const fmt=v=>D.fmt(v), p=selected, k=p?.k, tr=p?.tr, b=p?.no?snap.board?.bays[p.no-1]:null;
@@ -177,12 +261,14 @@ export function openSite3D(o) {
       row=p.name||routes.length+' active movements';
       details=fmt(routes.reduce((v,a)=>v+(a.flow||0),0))+' kL/h combined';
     } else {
-      title=atlas?.title||title;
+      title=({'tanks':'Tank farm',port:'Marine berths',apron:'Airside apron'})[mode]||atlas?.title||title;
       const inv=t.tanks.reduce((v,k)=>v+k.vol,0),held=t.tanks.reduce((v,k)=>v+D.stock(k).held,0);
       row=fmt(inv)+' kL on site · '+fmt(held)+' kL held for quality';
       details=snap.active.length+' active movements · Select an asset to inspect';
     }
     if(p?.est&&!k)title+=' · Estimated position';
+    $('.measure').hidden=!k;
+    if(k)$('.measure i').style.width=T.MathUtils.clamp(D.stock(k).fill*100,0,100)+'%';
     $('h3').textContent=title;$('.reading').textContent=row;$('.details').textContent=details;
     const button=$('.action');button.hidden=!open;button.textContent=btn;button.onclick=open?()=>{close();open();}:null;
     for(const m of marks){
@@ -201,61 +287,83 @@ export function openSite3D(o) {
     if(!showLabels||!renderer)return;
     const w=cv.clientWidth,h=cv.clientHeight,pt=vec(0,0,0),taken=[];
     const head=$('header').getBoundingClientRect(),foot=$('footer').getBoundingClientRect();
+    const distance=camera.position.distanceTo(controls.target);
     for(const m of marks){
       const {el,a}=m;
       pt.copy(a.pos).project(camera);
       const x=(pt.x+1)*.5*w, y=(1-pt.y)*.5*h;
-      const far=a.type==='bay'&&camera.zoom<2.8*zoomHome;
-      const crowded=a.type==='tank'&&m.priority===1&&camera.zoom<1.56*zoomHome;
-      if((far||crowded)&&a.key!==key||pt.z>1||pt.z< -1||x<0||x>w||y<head.bottom+27||y>foot.top){el.hidden=true;continue;}
+      const far=a.type==='bay'&&distance>homeDist/3.6;
+      const crowded=a.type==='tank'&&m.priority===1&&distance>homeDist/1.55;
+      if((far||crowded||m.priority<2&&distance>homeDist*.77||selected&&a.key!==key&&distance<homeDist*.31)&&a.key!==key||pt.z>1||pt.z< -1||x<0||x>w-40||y<head.bottom+27||y>foot.top){el.hidden=true;continue;}
       if(!m.w){el.hidden=false;m.w=el.offsetWidth;}
       const x0=Math.round(x-m.w/2),y0=Math.round(y-28),x1=x0+m.w;
       if(x0<4||x1>w-4||taken.some(r=>x0<r.x1+4&&x1+4>r.x0&&Math.abs(y0-r.y0)<31)){el.hidden=true;continue;}
       taken.push({x0,x1,y0});el.hidden=false;el.style.transform='translate('+x0+'px,'+y0+'px)';
     }
   }
-  function applyCamera(target,offset,zoom){
-    controls.target.copy(target);camera.position.copy(target).add(offset);camera.zoom=zoom;
-    camera.updateProjectionMatrix();controls.update();dirty=true;
+  function applyCamera(target,offset){
+    controls.target.copy(target);camera.position.copy(target).add(offset);
+    controls.update();dirty=true;
   }
-  function focus(next,immediate=false,north=false) {
-    key=model.assets.has(next)?next:'whole';selected=model.assets.get(key)||null;
-    list.value=key;read();
-    if(!renderer)return;
-    marking.visible=!!selected;
-    if(selected){
-      const ring=selected.r?selected.r+5:selected.type==='bay'?13:selected.type==='ship'?65:55;
-      marking.position.set(selected.pos.x,selected.type==='tank'?selected.pos.y-1:5,selected.pos.z);
-      marking.scale.set(ring,ring,ring);
+  function selectionRing(){
+    if(!marking)return;
+    const a=selected;
+    marking.visible=!!(a?.k||a?.type==='bay');
+    if(!marking.visible)return;
+    marking.position.set(a.pos.x,a.k?1.4:1.3,a.pos.z);
+    if(a.k){
+      const r=a.r*1.08;
+      marking.scale.set(r,1,r);
+      marking.rotation.y=0;
+    }else{
+      const b=atlas.bays[a.no-1];
+      marking.rotation.y=-b.angle*Math.PI/180;
+      marking.scale.set(b.w*.49,1,b.h*.46);
     }
-    const small=cv.clientWidth<610;
-    const to=selected?selected.pos.clone():origin.clone();
-    if(selected)to.y*=.46;
-    const v=north?vec(-nx*.022,1,-nz*.022):selected?vec(-.37,.88,1):small?vec(-1,.78,.27):vec(-.34,1,.92);
-    const fit=north?Math.min(camera.right*1.9/(1540*Math.abs(nz)+890*Math.abs(nx)),camera.top*1.53/(890*Math.abs(nz)+1540*Math.abs(nx))):zoomHome;
-    const dest={target:to,offset:v.normalize().multiplyScalar(2020),zoom:selected?Math.min(controls.maxZoom,Math.max(zoomHome,Math.min(camera.right*2/selected.span,camera.top*2/(selected.span*.68)))):fit};
-    if(immediate||reduced){transition=null;applyCamera(dest.target,dest.offset,dest.zoom);}
-    else transition={start:performance.now(),from:controls.target.clone(),eye:camera.position.clone().sub(controls.target),zoom:camera.zoom,dest};
+  }
+  function focus(next,immediate=false,north=false){
+    key=model.assets.has(next)?next:'whole';
+    mode=north?'north':['tanks','port','apron'].includes(next)?next:key;
+    selected=model.assets.get(key)||null;
+    list.value=key;read();
+    dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===mode)));
+    $('.north').setAttribute('aria-pressed',String(mode==='north'));
+    if(!renderer)return;
+    selectionRing();
+    const dest=frameFor(camera,atlas,mode,selected,cv.clientWidth<cv.clientHeight*.91);
+    if(mode==='whole')homeDist=dest.offset.length();
+    controls.maxDistance=Math.max(controls.maxDistance,dest.offset.length()*1.05);
+    if(immediate||reduced){transition=null;applyCamera(dest.target,dest.offset);}
+    else transition={start:performance.now(),from:controls.target.clone(),eye:camera.position.clone().sub(controls.target),dest};
   }
   function resize(){
     if(!renderer)return;
-    const w=cv.clientWidth,h=cv.clientHeight,aspect=w/Math.max(1,h);
-    if(!w||!h)return;
+    const w=cv.clientWidth,h=cv.clientHeight;
+    if(!w||!h||lastSize===w+'x'+h)return;
+    lastSize=w+'x'+h;
     renderer.setSize(w,h,false);
-    camera.left=-aspect*500;camera.right=aspect*500;camera.top=500;camera.bottom=-500;
-    zoomHome=w<610?Math.min(1000*aspect/1440,1000/1800):Math.min(1000*aspect/1980,1000/1350);
-    controls.minZoom=zoomHome*.4;controls.maxZoom=15;
-    marks.forEach(m=>m.w=0);focus(key,true);
+    camera.aspect=w/h;camera.updateProjectionMatrix();
+    homeDist=frameFor(camera,atlas,'whole',null,w<h*.91).offset.length();
+    controls.minDistance=19;controls.maxDistance=Math.max(homeDist*1.52,2900);
+    marks.forEach(m=>m.w=0);
+    focus(mode,true,mode==='north');
+  }
+  function zoomBy(factor){
+    if(!controls)return;
+    transition=null;
+    const d=camera.position.clone().sub(controls.target);
+    d.setLength(T.MathUtils.clamp(d.length()*factor,controls.minDistance,controls.maxDistance));
+    applyCamera(controls.target,d);
   }
   function rebuild(){
     const prev=model;
     if(renderer)model=makeSite(D,t,layout2,snap,lite);
     else fallback();
     prev?.dispose();
-    if(renderer){scene.add(model.group);renderer.shadowMap.needsUpdate=true;}
+    if(renderer){hits?.dispose();hits=picker(model,atlas);scene.add(model.group);renderer.shadowMap.needsUpdate=true;}
     choices();makeMarks();
     if(!model.assets.has(key)){key='whole';if(marking)marking.visible=false;}
-    selected=model.assets.get(key)||null;list.value=key;
+    selected=model.assets.get(key)||null;list.value=key;selectionRing();
   }
   function update(){
     if(!run)return;
@@ -270,8 +378,13 @@ export function openSite3D(o) {
     const t0=transition;
     if(t0){
       const x=Math.min(1,Math.max(0,(now-t0.start)/640)),f=x*x*(3-2*x);
-      const {from,eye,zoom,dest}=t0;
-      applyCamera(from.clone().lerp(dest.target,f),eye.clone().lerp(dest.offset,f),zoom+(dest.zoom-zoom)*f);
+      const {from,eye,dest}=t0;
+      const lift=Math.min(260,from.distanceTo(dest.target)*.38)*Math.sin(f*Math.PI);
+      const span=Math.exp(Math.log(eye.length())*(1-f)+Math.log(dest.offset.length())*f);
+      const q=new T.Quaternion().setFromUnitVectors(eye.clone().normalize(),dest.offset.clone().normalize());
+      const dir=eye.clone().applyQuaternion(new T.Quaternion().slerp(q,f)).setLength(span);
+      dir.y+=lift;
+      applyCamera(from.clone().lerp(dest.target,f),dir);
       if(x>=1)transition=null;
     }
     controls.update();
@@ -280,54 +393,77 @@ export function openSite3D(o) {
       const heading=vec(nx,0,nz).transformDirection(camera.matrixWorldInverse);
       $('.north svg').style.transform='rotate('+Math.atan2(heading.x,heading.y)+'rad)';
     }
+    if(dirty&&scene.fog){
+      const dist=camera.position.distanceTo(controls.target);
+      // Keep depth precision on the quay and road markings at overview scale.
+      const near=T.MathUtils.clamp(dist*.008,.55,16);
+      if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
+      scene.fog.near=Math.max(1330,dist*.86);
+      scene.fog.far=scene.fog.near+3700;
+    }
     model.animate(reduced?1:now/1000,night);
     renderer.render(scene,camera);
     if(dirty)placeMarks();
     latest=now;dirty=false;
   }
   function setup(){
-    renderer=new T.WebGLRenderer({canvas:cv,antialias:!lite,alpha:false,powerPreference:'low-power'});
+    renderer=new T.WebGLRenderer({canvas:cv,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
     renderer.setPixelRatio(Math.min(lite?1:1.75,window.devicePixelRatio||1));
     renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-    sun.castShadow=!lite;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.8;
-    Object.assign(sun.shadow.camera,{left:-1030,right:1030,bottom:-920,top:920,near:10,far:2600});
+    sun.castShadow=!lite;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.42;
+    Object.assign(sun.shadow.camera,{left:-1030,right:1030,bottom:-920,top:920,near:2,far:2750});
     sun.shadow.camera.updateProjectionMatrix();
     controls=new OrbitControls(camera,cv);
-    controls.enableDamping=!reduced;controls.dampingFactor=.14;controls.maxPolarAngle=Math.PI*.465;controls.minPolarAngle=.02;
+    controls.enableDamping=false;controls.dampingFactor=.14;controls.maxPolarAngle=Math.PI*.457;controls.minPolarAngle=.02;
     controls.screenSpacePanning=false;controls.zoomToCursor=true;controls.autoRotate=false;
     controls.addEventListener('start',()=>transition=null);
     controls.addEventListener('change',()=>dirty=true);
-    marking=new T.Mesh(new T.RingGeometry(.94,1,64).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#ffc250',side:T.DoubleSide}));
+    marking=new T.Mesh(new T.RingGeometry(.955,1,96).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#ffd164',side:T.DoubleSide,depthWrite:false,transparent:true,opacity:.89}));
     marking.visible=false;scene.add(marking);
-    const ray=new T.Raycaster(),pt=new T.Vector2();
-    let down=null;
-    on(cv,'pointerdown',e=>{down=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null;});
-    on(cv,'pointercancel',()=>down=null);
-    on(cv,'pointerup',e=>{
-      const press=down;down=null;
-      if(!press||Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)return;
-      const rect=cv.getBoundingClientRect();
-      pt.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
-      ray.setFromCamera(pt,camera);
-      const hit=ray.intersectObjects(model.group.children,false).find(h=>h.object.userData.pick||h.object.userData.assets?.[h.instanceId]);
-      const asset=hit&&(hit.object.userData.pick||hit.object.userData.assets[hit.instanceId]);
-      if(asset&&asset===key&&!$('.action').hidden)$('.action').click();
-      else if(asset||key!=='whole')focus(asset);
+    const activate=e=>{
+      const turn=pointer;pointer=null;
+      if(!turn||turn.id!==e.pointerId||turn.moved||Math.hypot(e.clientX-turn.x,e.clientY-turn.y)>turn.limit)return;
+      const asset=hits?.pick(camera,cv,e);
+      if(!asset)return;
+      if(asset===key){
+        if(!transition&&!$('.action').hidden)$('.action').click();
+        return;
+      }
+      focus(asset);
+    };
+    let pointer=null;
+    on(cv,'pointerdown',e=>{
+      pointer=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?10:5}:null;
     });
+    on(cv,'pointermove',e=>{
+      if(pointer&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>pointer.limit)pointer.moved=true;
+      if(!pointer&&e.pointerType==='mouse'&&!transition){
+        cv.style.cursor=hits?.pick(camera,cv,e)?'pointer':'grab';
+      }
+    });
+    on(cv,'pointercancel',()=>pointer=null);
+    on(cv,'pointerup',activate);
     on(cv,'webglcontextlost',()=>{if(!run)return;fallback();choices();focus(key,true);});
     observer=new ResizeObserver(resize);observer.observe(cv);
   }
   opened={close};on(dialog,'cancel',e=>{e.preventDefault();close();});
   on($('.close'),'click',close);on(list,'change',()=>focus(list.value));
+  for(const btn of dialog.querySelectorAll('[data-preset]'))on(btn,'click',()=>focus(btn.dataset.preset));
+  on($('.plus'),'click',()=>zoomBy(.72));on($('.minus'),'click',()=>zoomBy(1/.72));
   on($('.reset'),'click',()=>focus('whole'));on($('.light'),'click',()=>{night=!night;illuminate();});
   on($('.north'),'click',()=>focus('whole',false,true));
   on($('.labels-toggle'),'click',()=>{showLabels=!showLabels;labels.hidden=!showLabels;$('.labels-toggle').setAttribute('aria-pressed',String(showLabels));dirty=true;});
-  on(dialog,'keydown',e=>{if(e.key==='Home'&&e.target!==list){e.preventDefault();focus('whole');}});
+  on(dialog,'keydown',e=>{
+    if(e.target===list)return;
+    if(e.key==='Home'){e.preventDefault();focus('whole');}
+    if(e.key==='+'||e.key==='=')zoomBy(.8);
+    if(e.key==='-')zoomBy(1.25);
+  });
   try{
     illuminate();
     // Avoid creating a renderer when the graphics API is unavailable.
-    if(cv.getContext('webgl2',{antialias:!lite,powerPreference:'low-power'}))setup();
+    if(cv.getContext('webgl2',{antialias:!lite,powerPreference:lite?'low-power':'high-performance'}))setup();
     update();
     if(renderer)resize();
     if(o.asset)focus(o.asset,true);

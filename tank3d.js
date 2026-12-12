@@ -13,7 +13,15 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
 let OPEN = null;
 // opts: { D, termId, tankId, theme, reduced, history, onClose }
-export function openTank3D(o) { if (OPEN) OPEN.close(true); OPEN = new TankView(o); return OPEN; }
+export function openTank3D(o) {
+  // A second tap can resolve the same lazy import twice. Keep one viewer and
+  // one history entry so a queued Back cannot immediately close its successor.
+  if (OPEN && OPEN.D === o.D && OPEN.termId === o.termId && OPEN.tankId === o.tankId) return OPEN;
+  const reuseHistory = !!(o.history && OPEN?.onPop && history.state?.t3d);
+  OPEN?.close(true, reuseHistory);
+  OPEN = new TankView(o, reuseHistory);
+  return OPEN;
+}
 export function closeTank3D() { if (OPEN) OPEN.close(); }
 export const isOpen = () => !!OPEN;
 
@@ -87,23 +95,27 @@ function palette(theme) {
 }
 
 class TankView {
-  constructor(o) {
+  constructor(o, reuseHistory) {
     this.D = o.D; this.termId = o.termId; this.tankId = o.tankId; this.theme = o.theme === 'light' ? 'light' : 'dark'; this.onClose = o.onClose;
     this.reduced = !!o.reduced || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.mode = 'cut'; this.labels = []; this.anims = []; this.clock = new THREE.Clock();
     this.buildDom(); this.refresh();
-    if (o.history) { history.pushState({ ...(history.state || {}), t3d: 1 }, '', location.hash); this.onPop = () => this.close(false, true); window.addEventListener('popstate', this.onPop); }
+    if (o.history) {
+      if (!reuseHistory) history.pushState({ ...(history.state || {}), t3d: 1 }, '', location.hash);
+      this.onPop = () => this.close(false, true);
+      window.addEventListener('popstate', this.onPop);
+    }
     this.timer = setInterval(() => this.refresh(), 1000);
-    requestAnimationFrame(() => this.root.classList.add('on'));
-    setTimeout(() => this.start(), 30);
+    this.openFrame = requestAnimationFrame(() => this.root.classList.add('on'));
+    this.startTimer = setTimeout(() => this.start(), 30);
   }
   tank() { const t = this.D.term(this.termId); return { t, k: t && t.tanks.find(x => x.id === this.tankId) }; }
-  async start() {
+  start() {
     if (this.closed) return;
     try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.root.classList.remove('t3d-loading'); this.root.classList.add('t3d-nogl'); return; }
     this.refresh(); this.levelCur = this.model.lvl; this.applyLevel(this.levelCur);
-    try { if (this.rend.compileAsync) await Promise.race([this.rend.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    if (this.closed) return;
+    // A mode switch replaces the shell materials. Let the first render compile
+    // the active set so no async shader poll can outlive a switch or close.
     this.root.classList.remove('t3d-loading'); this.intro();
     this.loop = this.loop.bind(this); this.clock.getDelta(); this.raf = requestAnimationFrame(this.loop);
   }
@@ -123,7 +135,8 @@ class TankView {
     this.q('.t3d-modes').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) this.setMode(b.dataset.mode); });
     this.onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(); } };
     window.addEventListener('keydown', this.onKey, true);
-    this.prevFocus = document.activeElement; setTimeout(() => this.q('.t3d-x').focus({ preventScroll: true }), 30);
+    this.prevFocus = document.activeElement;
+    this.focusTimer = setTimeout(() => this.q('.t3d-x').focus({ preventScroll: true }), 30);
   }
   setMode(m) {
     if (m === this.mode) return; this.mode = m;
@@ -181,10 +194,13 @@ class TankView {
     const P = this.P = palette(this.theme), stage = this.q('.t3d-stage'), lite = this.lite = document.documentElement.dataset.gfx === 'light';
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
-    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.08; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFSoftShadowMap;
+    rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? .85 : 1.08; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFSoftShadowMap;
     stage.appendChild(rend.domElement);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose();
+    const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
+    try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
+    finally { pm.dispose(); room.dispose?.(); }
+    sc.environmentIntensity = P.envI * (lite ? 1.25 : 1);
     sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.5)));
     const M = this.model, R = M.R, H = M.H, span = Math.max(R * 2, H) + 12;
     const key = this.key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-span * 0.9, span * 1.6, span * 1.1); key.castShadow = !lite; key.shadow.mapSize.set(2048, 2048);
@@ -213,17 +229,39 @@ class TankView {
     this.flowTex = stripeTexture(false); this.flowTex.repeat.set(1, 3); this.flowTexOut = stripeTexture(false); this.flowTexOut.repeat.set(1, 3); this.jetTex = stripeTexture(true); this.jetTex.repeat.set(4, 1);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(span * 30, span * 30), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.95, metalness: 0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     this.buildStatic(); this.buildBody();
-    this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 52 : 36; cam.updateProjectionMatrix(); };
+    const cancelFlight = () => { this.anims = this.anims.filter(a => a !== this.flyAnim); };
+    ctl.addEventListener('start', cancelFlight);
+    // Keep the operator's orbit and relative zoom when the phone turns. Refit
+    // the home camera as well, accounting for the desktop telemetry columns.
+    this.onResize = () => {
+      const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
+      const before = this.home, delta = cam.position.clone().sub(ctl.target);
+      const zoom = before ? delta.length() / before.pos.distanceTo(before.look) : 1;
+      const flying = this.anims.includes(this.flyAnim);
+      cancelFlight();
+      rend.setSize(w, h); cam.aspect = w / h;
+      const tall = cam.aspect < .9;
+      cam.fov = tall ? 52 : 36;
+      const vf = cam.fov * DEG, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
+      const clear = w > 900 ? 1 - 2 * (Math.min(320, w * .20) + 26) / w : 1;
+      const rad = Math.hypot(R + 3, H / 2 + 2);
+      const dist = Math.max(rad / Math.sin(Math.min(vf, hf) / 2) * (tall ? 1.12 : 1.1),
+        (R + 1) * 1.14 / (Math.tan(hf / 2) * clear));
+      const look = new THREE.Vector3(0, this.B + H * (tall ? .05 : .4), 0);
+      const dir = new THREE.Vector3(.58, .35, .78).normalize();
+      look.addScaledVector(new THREE.Vector3(dir.z, 0, -dir.x).normalize(), R * (tall ? .10 : .12));
+      this.home = { pos: look.clone().addScaledVector(dir, dist), look };
+      ctl.minDistance = Math.max(4, R * .7); ctl.maxDistance = dist * 2.6;
+      cam.far = Math.max(span * 20, dist * 4);
+      cam.updateProjectionMatrix();
+      ctl.target.copy(look);
+      if (before && !flying && delta.lengthSq()) cam.position.copy(look).add(delta.setLength(dist * zoom));
+      else cam.position.copy(this.home.pos);
+      ctl.update();
+      this.hudBoxes = null;
+      this.labels.forEach(L => { L.w = null; });
+    };
     this.onResize(); window.addEventListener('resize', this.onResize);
-    // home view: from the open quarter, a little above, the whole tank in frame
-    // fit the tank to the narrower of the two fields of view (a phone held upright is narrow, not short)
-    const vf = cam.fov * DEG, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect), tall = cam.aspect < 0.9;
-    const rad = Math.hypot(R + 3, H / 2 + 2), dist = rad / Math.sin(Math.min(vf, hf) / 2) * (tall ? 1.2 : 1.1), B = this.B;
-    const look = new THREE.Vector3(0, B + H * (tall ? 0.05 : 0.4), 0), dir = new THREE.Vector3(0.55, 0.3, 0.78).normalize(); // into the open quarter, about 17° above the horizon
-    look.addScaledVector(new THREE.Vector3(dir.z, 0, -dir.x).normalize(), R * (tall ? 0.14 : 0.16)); // sit the tank a little left: its scale labels read to the right
-    this.home = { pos: look.clone().addScaledVector(dir, dist), look };
-    ctl.minDistance = Math.max(4, R * 0.7); ctl.maxDistance = dist * 2.6;
-    sc.fog = new THREE.Fog(P.bg, dist * 1.5, dist * 3.6);
     enhanceScene(this, 'tank');
   }
   m(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = !this.lite; o.receiveShadow = !this.lite; (parent || this.scene).add(o); return o; }
@@ -414,7 +452,10 @@ class TankView {
     if (this.flyAnim) this.anims = this.anims.filter(a => a !== this.flyAnim);
     this.anims.push(this.flyAnim = now => { const k = clamp((now - t0) / dur, 0, 1), e = ease(k); this.cam.position.lerpVectors(sp, to.pos, e); this.ctl.target.lerpVectors(sl, to.look, e); return k < 1; });
   }
-  intro() { const from = { pos: this.home.pos.clone().multiplyScalar(1.6).add(new THREE.Vector3(0, this.model.H, 0)), look: this.home.look.clone() }; this.cam.position.copy(from.pos); this.ctl.target.copy(from.look); this.ctl.update(); this.fly(this.home, 2400, from); }
+  intro() {
+    const from = { pos: this.home.pos.clone().multiplyScalar(1.2).add(new THREE.Vector3(0, this.model.H * .4, 0)), look: this.home.look.clone() };
+    this.fly(this.home, 820, from);
+  }
 
   // ── frame ──
   loop() {
@@ -438,12 +479,28 @@ class TankView {
       const bx = left || band ? x : x - L.w / 2; items.push({ L, pri: /t3d-lvl/.test(L.el.className) ? 0 : /t3d-(mark|flow)/.test(L.el.className) ? 1 : band ? 2 : 3, box: [bx - 3, y - L.h / 2 - 2, bx + L.w + 3, y + L.h / 2 + 2] }); });
     items.sort((a, b) => a.pri - b.pri);
     const now = performance.now(); if (!this.hudBoxes || now - this.hudAt > 500) { this.hudAt = now; this.hudBoxes = [...this.root.querySelectorAll('.tn-cam, .t3d-title, .t3d-live, .t3d-x, .t3d-left > *, .t3d-card, .t3d-modes')].map(el => { const q = el.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }).filter(b => b[2] > b[0] && b[3] > b[1]); }
-    const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
+    const placed = [...this.hudBoxes]; items.forEach(it => { const b = it.box, hit = b[0] < 0 || b[2] > r.width || b[1] < 0 || b[3] > r.height || placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]); it.L.el.style.opacity = hit ? '0' : '1'; if (!hit) placed.push(b); });
   }
   close(silent, fromPop) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('resize', this.onResize);
     if (this.onPop) window.removeEventListener('popstate', this.onPop);
-    const done = () => { try { if (this.rend) { this.ctl.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); if (this.scene.environment) this.scene.environment.dispose(); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
+    cancelAnimationFrame(this.openFrame); clearTimeout(this.startTimer); clearTimeout(this.focusTimer);
+    const done = () => {
+      try {
+        this.ctl?.dispose();
+        const resources = new Set([this.env, this.key?.shadow, this.flowTex, this.flowTexOut, this.jetTex, ...Object.values(this.mat || {})]);
+        this.scene?.traverse(o => {
+          if (o.isInstancedMesh) resources.add(o);
+          if (o.geometry) resources.add(o.geometry);
+          if (o.material) for (const m of [].concat(o.material)) { resources.add(m.map); resources.add(m); }
+        });
+        for (const r of resources) r?.dispose?.();
+      } finally {
+        this.rend?.dispose();
+        this.rend?.forceContextLoss();
+        this.root.remove();
+      }
+    };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (this.onPop && !fromPop && history.state && history.state.t3d) history.back();
@@ -505,12 +562,14 @@ const CSS = `
 .t3d-loading .t3d-stage::after{content:'Building the 3D tank…';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--ink3);font-size:14px}
 .t3d-nogl .t3d-stage{display:grid;place-items:center}.t3d-nogl .t3d-stage::after{content:'3D needs WebGL, which this browser has turned off. The live figures are still shown.';color:var(--ink3);font-size:14px;max-width:420px;text-align:center}
 .t3d-nogl .t3d-hint,.t3d-nogl .t3d-modes{display:none}
+@media (min-width:901px){.t3d-left,.t3d-right{max-width:20vw}}
 @media (max-width:900px){.t3d-top{padding:12px 14px;gap:10px}.t3d-k{font-size:11.5px}.t3d-title h2{font-size:22px}.t3d-title h2 small{display:block;margin:2px 0 0;font-size:13px}
   .t3d-live{height:30px;padding:0 10px;font-size:11.5px}.t3d-x{width:34px;height:34px}
   .t3d-left{top:auto;bottom:74px;left:12px;right:12px;width:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:10px 14px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:visible}
   .t3d-left .t3d-big b{font-size:22px}.t3d-left .t3d-big b small{font-size:11.5px;margin-left:3px}.t3d-left .t3d-l{font-size:11px}.t3d-left .t3d-s{display:none}.t3d-left .t3d-prog{display:none}
   .t3d-right,.t3d-scrim,.t3d-hint{display:none}.t3d-modes{bottom:16px}.t3d-modes button{height:32px;padding:0 14px;font-size:12.5px}
   .t3d-lab{font-size:11px;padding:3px 7px}.t3d-lab b{font-size:11.5px}.t3d-tag{display:none}.t3d-long{display:none}.t3d-sign{display:inline}}
+@media (max-width:460px){.t3d-left .t3d-big{min-width:0}.t3d-left .t3d-big b{font-size:clamp(16px,5vw,21px);white-space:nowrap}.t3d-left .t3d-big b small{font-size:10.5px}}
 @media (max-width:900px) and (max-height:500px){.t3d-left{display:none}}
 @media (prefers-reduced-motion:reduce){.t3d,.t3d *{transition:none!important;animation:none!important}}
 `;
