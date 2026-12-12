@@ -3,12 +3,36 @@ import assert from 'node:assert/strict';
 Date.now=()=>Date.UTC(2026,11,11,0,0);
 globalThis.localStorage={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}};
 const D=await import('../data.js');
-const {statement,archiveRows}=await import('../sim/books.js?v=42');
+const {statement,archiveRows,tickets}=await import('../sim/books.js?v=42');
+const {replaySite}=await import('../site-replay.js?v=1');
 const {bill,commercial}=await import('../sim/commercial.js?v=42');
 const {liveDay}=await import('../sim/history.js?v=42');
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
 const t=D.term('SBY'),k=t.tanks.find(k=>k.kind==='product');
 D.tick();
+// The original Kualanamu hydrant fixture inferred 1,680 kL by rate × time.
+// Its 1,527 kL nomination is also the final, reconciled dispatch.
+const hydrant=D.TRANSFERS.find(tr=>tr.id==='TRF-KNO-26-0483');
+near(hydrant.recv,1527);
+const origin=D.tank('KNO',hydrant.src);
+const posted=tickets(origin,hydrant.start,hydrant.end).filter(r=>r.id===hydrant.id);
+near(posted.reduce((q,r)=>q-r.q,0),hydrant.recv);
+const frame=replaySite(D,D.term('KNO'),hydrant.end-5-D.NOW);
+const prior=frame.D.TRANSFERS.find(tr=>tr.id===hydrant.id);
+assert.ok(prior.recv>0&&prior.recv<=hydrant.planned);
+assert.equal(frame.D.NOW,hydrant.end-5);
+assert.equal(hydrant.state,'Completed');
+assert.equal(replaySite(D,t,0).D,D);
+for(const site of D.TERMINALS.filter(s=>!s.superhub)){
+  for(const offset of [-1440,-360,-45]){
+    const snapshot=replaySite(D,site,offset);
+    assert.ok(snapshot.D.TRANSFERS.every(tr=>tr.active&&tr.term===site.id&&tr.start<=snapshot.at));
+    for(const tank of snapshot.t.tanks){
+      near(tank.vol,Math.max(0,D.volAt(D.tank(site.id,tank.id),snapshot.at)));
+      assert.equal(snapshot.D.stock(tank).avail,null);
+    }
+  }
+}
 // Fixed reproduction of the short Juanda pipeline receipt from the operations review.
 const juanda=D.TRANSFERS.find(row=>row.id==='TRF-JUA-26-0790');
 assert.equal(juanda.planned,1452);

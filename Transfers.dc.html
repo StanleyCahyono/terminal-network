@@ -452,7 +452,7 @@ class Component extends DCLogic {
   }
   can3d(tr) { return !!tr && (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.type === 'Ship-to-shore') && ['In progress', 'Paused'].includes(tr.state); }
   open3D(trId, bay) { const D = this.props.d, tr = D.TRANSFERS.find(x => x.id === trId); if (!this.can3d(tr)) return; const root = document.querySelector('.tn-root');
-    import(new URL('./bay3d.js?v=42', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
+    import(new URL('./bay3d.js?v=46', document.baseURI).href).then(m => m.openBay3D({ D, trId, bay, theme: this.props.ctx.theme, reduced: root && root.dataset.motion === 'off' })).catch(e => { console.error(e); this.props.toast && this.props.toast('The 3D view could not open in this browser.'); }); }
   componentDidUpdate() { this.watch(); this.applyFocus(true); }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); this.ro = null; this.roEl = null; clearTimeout(this.xfT); }
   // page width drives the layout (board table / compact table / cards, one or two columns), whatever the nav rail does

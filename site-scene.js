@@ -3,7 +3,7 @@
 import { surroundings, coastalExtent } from './site-surroundings.js?v=1';
 import { ground } from './site-surface.js?v=1';
 import { water, berth } from './site-waterfront.js?v=1';
-import { storage } from './site-storage.js?v=1';
+import { storage } from './site-storage.js?v=2';
 import { gantry, equipment } from './site-equipment.js?v=1';
 import * as T from './vendor/three.module.min.js';
 import { route, siteSheds, siteMargins } from './schematic.js?v=45';
@@ -548,6 +548,7 @@ function atlasScene(D,t,site,snap,lite){
   // simulated transfer, without placing a fictitious main across every farm.
   const motion=new Map();
   for(const tr of active){
+    if(snap.follow&&tr.id!==snap.follow)continue;
     const src=tanks[tr.src]?tr.src:end(tr),dst=tanks[tr.dst]?tr.dst:end(tr);
     for(const key of [src,dst,...(tr.srcs||[]).map(([id])=>id)]){
       if(key&&!motion.get(key)?.moving)motion.set(key,{tr,reverse:key===dst,moving:tr.state==='In progress'&&!!tr.flow});

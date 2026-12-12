@@ -33,7 +33,67 @@ function download(name,records) {
   const blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
-function queue(D,scope,n,log){
+// Capture first observation per terminal and tank. The shift clock advances between
+// renders, so a deadline must never be constructed from the latest refresh.
+// A new occurrence needs its own number even if a correction and its reversal
+// are posted in the same minute. The simulation clock restarts at each run.
+const clocks=new Map(), prefix='tnops:v1:variance:';
+globalThis.addEventListener?.('storage',e=>{
+  if(!e.key)clocks.clear();
+  else if(e.key.startsWith(prefix))clocks.delete(e.key);
+});
+function observed(t,log,writes){
+  const key=prefix+t.id;
+  let previous=clocks.get(key);
+  if(!previous){
+    try{previous=JSON.parse(localStorage.getItem(key));}catch{}
+    if(previous?.run!==ANCHOR||!previous.tanks)previous={run:ANCHOR,tanks:{}};
+    clocks.set(key,previous);
+  }
+  const tanks={...previous.tanks},items=[];
+  let changed=false;
+  for(const k of statement(t).rows){
+    const id='VAR/'+t.id+'/'+k.id, prior=tanks[k.id];
+    if(!(Math.abs(k.variance)>.01)){
+      if(prior?.at!=null){tanks[k.id]={cycle:prior.cycle};changed=true;}
+      continue;
+    }
+    if(prior?.at==null){
+      // An assignment can arrive through the journal before this device ever opens the desk.
+      const initial=!prior&&log.find(a=>a.run===ANCHOR&&a.type==='case.update'&&a.payload.id===id);
+      tanks[k.id]={at:initial ? (initial.payload.firstSeen??initial.at) : NOW,
+        cycle:initial?.payload?.cycle||((prior?.cycle||0)+1)};
+      changed=true;
+    }
+    const {at,cycle}=tanks[k.id];
+    items.push({id,term:t.id,tank:k.id,period:'day',cycle,at,due:at+30,
+      title:k.id+' · '+sgn(k.variance,2)+' kL vs book',asset:k.code,owner:'Inventory lead',
+      sev:'attention',action:'Compare gauge and movement tickets',status:'Variance',screen:'books'});
+  }
+  if(changed)writes.push([key,{run:ANCHOR,tanks}]);
+  return items;
+}
+// The console can paint before sync.js replays the journal. A temporary
+// balance of zero during that interval is not a resolved investigation.
+let pendingCorrections;
+function saveObservations(writes,D){
+  if(!writes.length)return;
+  if(!pendingCorrections){
+    pendingCorrections=new Map();
+    try{
+      for(const a of JSON.parse(localStorage.getItem('tnops:journal:'+ANCHOR)||'[]'))
+        if(a.type==='book.adjust'&&a.run===ANCHOR)pendingCorrections.set(a.id,prefix+a.term);
+    }catch{}
+  }
+  if(pendingCorrections.size)for(const a of D.JOURNAL)pendingCorrections.delete(a.id);
+  const waiting=new Set(pendingCorrections.values());
+  for(const [key,state] of writes){
+    if(waiting.has(key))continue;
+    clocks.set(key,state);
+    try{localStorage.setItem(key,JSON.stringify(state));}catch{} // Session-only if storage is disabled.
+  }
+}
+function queue(D,scope,n,log,writes){
   const inScope=t=>!scope||scope===t;
   const items=D.EXCEPTIONS.filter(e=>e.status!=='Resolved'&&inScope(e.term)).map(e=>{
     const short=e.id.startsWith('BAL-'),tr=short?D.TRANSFERS.find(t=>t.id===e.op):null;
@@ -44,13 +104,14 @@ function queue(D,scope,n,log){
   for(const x of n.priority.filter(s=>s.atRisk&&inScope(s.term)))items.push({id:'DO/'+x.id+'/'+x.code,term:x.term,title:x.name+' · '+x.code+' · '+num(x.next.kl,1)+' kL',asset:x.town,owner:'Dispatcher',due:x.runoutAt,
     sev:x.stock<=0?'critical':'attention',at:NOW,action:x.action||'Review the delivery window',status:'At risk',station:x.id,screen:'dispatch'});
   for(const t of D.TERMINALS.filter(x=>!x.superhub&&inScope(x.id))){
-    const variance=statement(t).rows.filter(x=>Math.abs(x.variance)>.01);
-    for(const k of variance)items.push({id:'VAR/'+t.id+'/'+k.id,term:t.id,title:k.id+' · '+sgn(k.variance,2)+' kL vs book',asset:k.code,owner:'Inventory lead',sev:'attention',at:NOW,due:NOW+30,action:'Compare gauge and movement tickets',status:'Variance',screen:'books'});
+    items.push(...observed(t,log,writes));
   }
   const byId=new Map(items.map(i=>[i.id,i])),seen=new Set();
   for(const e of log)if(e.type==='short.decide'){seen.add('BAL-'+e.payload.id);}else if(e.type==='case.update'&&inScope(e.term)){
     const p=e.payload;if(seen.has(p.id))continue;seen.add(p.id);
     let r=byId.get(p.id);
+    // A previous investigation must not assign the same tank's next discrepancy.
+    if(r?.tank&&(e.run!==ANCHOR||(p.cycle??1)!==r.cycle))continue;
     if(!r&&e.run!==ANCHOR&&p.status!=='Closed'){
       r={id:p.id,title:p.title,term:e.term,sev:'attention',due:NOW,carry:true,screen:'books',asset:'Prior run',action:'Verify outstanding work with the previous shift'}; items.push(r);
     }
@@ -58,27 +119,28 @@ function queue(D,scope,n,log){
   }
   return items.sort((a,b)=>Number(b.sev==='critical')-Number(a.sev==='critical')||a.due-b.due||a.id.localeCompare(b.id));
 }
-function Queue({D,ctx,t,items,post,go,setTab,selectStation,log,chooseSite}){
+function Queue({D,ctx,t,items,post,go,setTab,selectStation,log,openBooks}){
   const [sel,pick]=useState(null),[filter,setFilter]=useState(''),[limit,more]=useState(16);
   const list=items.filter(x=>[x.term,x.title,x.owner,x.asset,x.id].join(' ').toLowerCase().includes(filter.toLowerCase()));
   const x=list.find(r=>r.id===sel)||list[0];
   function open(r) {
     if(r.station){selectStation(r.station);setTab('dispatch');return;}
-    if(r.screen==='books'){chooseSite(r.term);setTab('books');return;}
+    if(r.screen==='books'){openBooks(r);return;}
     go(r.screen,{terminalId:r.term,scope:'terminal',focus:r.tr?{type:'transfer',id:r.tr.id}:null});
   }
   return div('sd-columns',card(div('sd-spread',heading('Needs a decision',list.length+' items'),input('Find',{type:'search',value:filter,placeholder:'Terminal, asset or owner',onChange:e=>setFilter(e.target.value)})),
     ...list.slice(0,limit).map(r=>h('button',{key:r.id,type:'button',className:'sd-event '+(x===r?'sd-chosen':''),onClick:()=>pick(r.id)},
       div('sd-event-site',txt(r.term,''),txt(r.carry?'Handover':r.asset)),div('',tag('b','',r.title),txt(r.owner+' · '+r.status)),div('sd-right',txt(r.due<=NOW?'Review now':hrs(r.due-NOW),r.sev==='critical'?'sd-red':'sd-amber'),txt(stamp(r.due,D.term(r.term).tz))))),
     !list.length&&no('No matching work.'),limit<list.length&&btn('Show more',()=>more(limit+20))),
-    x&&h(CaseDetail,{key:x.id,x,D,ctx,post,open,log}));
+    x&&h(CaseDetail,{key:x.id+'-'+(x.cycle||0),x,D,ctx,post,open,log}));
 }
 function CaseDetail({x,D,ctx,post,open,log}){
   const [owner,own]=useState(x.owner||''),[note,write]=useState(''),[mins,delay]=useState('30'),[outcome,decide]=useState('Short close');
-  const save=()=>post('case.update',{id:x.id,term:x.term,title:x.title,owner:len(owner,100),note:len(note,360),due:NOW+Number(mins),status:x.carry?'Closed':'Acknowledged'});
+  const save=()=>post('case.update',{id:x.id,term:x.term,title:x.title,...(x.tank?{firstSeen:x.at,cycle:x.cycle}:{}),owner:len(owner,100),note:len(note,360),due:NOW+Number(mins),status:x.carry?'Closed':'Acknowledged'});
   return card(heading(D.term(x.term).short||x.term,x.id),tag('h3','',x.title),txt(x.action),
+    x.tank&&div('sd-fields',row('Day to date · first seen',stamp(x.at,D.term(x.term).tz)),row('Review due',stamp(x.due,D.term(x.term).tz))),
     x.tr&&div('sd-fields',row('Nominated',num(x.tr.planned,2)+' kL'),row('Received',num(x.tr.recv,2)+' kL'),row('Outstanding',num(x.tr.shortQty,2)+' kL')),
-    btn('Open '+(x.station?'dispatch':x.tr?'transfer':'workspace')+' →',()=>open(x),'sd-link'),
+    btn(x.tank?'Review '+x.tank+' in Stock & close →':'Open '+(x.station?'dispatch':x.tr?'transfer':'workspace')+' →',()=>open(x),'sd-link'),
     x.note&&div('sd-callout',x.note),
     ctx.perm.ack?div('sd-fields',input('Responsible person',{value:owner,maxLength:100,onChange:e=>own(e.target.value)}),
       choose('Next check',[[15,'15 minutes'],[30,'30 minutes'],[60,'One hour'],[120,'Two hours']],mins,delay),
@@ -87,7 +149,7 @@ function CaseDetail({x,D,ctx,post,open,log}){
       x.tr&&ctx.perm.resolve&&div('sd-fields',choose('Disposition',[['Short close','Approve short close'],['Rebooked','Record rebooking reference']],outcome,decide),
         btn('Record disposition',()=>post('short.decide',{term:x.term,id:x.tr.id,outcome,note:len(note,360)}),'',!len(note,360))),
       txt('Acknowledge to pass work to the next shift. Equipment status is independent.')):no('View only · assignments require an operating role.'),
-    ...log.filter(a=>a.payload?.id===x.id&&a.term===x.term).slice(0,4).map(a=>div('sd-record',txt(a.who+' · '+new Date(a.ts).toISOString().slice(0,16)+' UTC'),a.payload.note)));
+    ...log.filter(a=>a.payload?.id===x.id&&a.term===x.term&&(!x.tank||(a.run===ANCHOR&&(a.payload.cycle??1)===x.cycle))).slice(0,4).map(a=>div('sd-record',txt(a.who+' · '+new Date(a.ts).toISOString().slice(0,16)+' UTC'),a.payload.note)));
 }
 // Bars share one time axis. A red segment is the uncovered interval, not a predicted measurement.
 function Horizon({s,delay}){
@@ -124,7 +186,7 @@ function Dispatch({D,ctx,network,t,scope,selected,selectStation,post}){
   const n=x.next,local=stationState(x.term),all=local.appointments.filter(o=>o.st===x.id||o.dest===x.name);
   const delays=Number(delay)*60;
   const orders=all.length?all:[n];
-  const choice=orders.find(o=>o.order===order)||orders.find(o=>o.confirmed&&o.acceptAt<=NOW&&!o.signedBy)||orders[0];
+  const choice=orders.find(o=>o.order===order)||orders.find(o=>o.code===x.code&&o.confirmed&&o.acceptAt<=NOW&&!o.signedBy)||orders.find(o=>o.code===x.code)||orders[0];
   return div('sd-columns',card(div('sd-spread',heading('Delivery priority','Most urgent grade per station'),input('Find station',{value:filter,placeholder:'Location or grade',onChange:e=>search(e.target.value)})),
     div('sd-spread',choose('Delay stress',[[0,'As planned'],[2,'+2 hours'],[4,'+4 hours'],[8,'+8 hours']],delay,change),
       txt(list.filter(r=>r.slackMin<delays).length+' with a coverage gap')),
@@ -170,12 +232,23 @@ function Watch({D,t,scope,network,setTab,selectStation}){
     list.length>0&&txt('A four-hour delay would leave '+risk+' of these '+list.length+' deliveries with a coverage gap.')),
     card(heading('Shift '+shiftNow(site.tz)+' · '+site.short,stamp(NOW,site.tz)),txt('No exceptions currently need a decision in this scope. Review expected releases and outstanding receipts before handover.'),btn('Review stock and close',()=>setTab('books'))));
 }
-function Books({D,ctx,t,post,log,items}){
-  const [period,setPeriod]=useState('shift'),[note,write]=useState(''),[tank,setTank]=useState('');
+function Books({D,ctx,t,post,log,items,go,bookFocus}){
+  const target=bookFocus?.term===t.id?bookFocus:null;
+  const [period,setPeriod]=useState(target?.period==='day'?'day':'shift'),[note,write]=useState(''),[tank,setTank]=useState(target?.id||'');
+  const grid=React.useRef(null);
+  React.useLayoutEffect(()=>{
+    if(!target?.id)return;
+    const box=grid.current?.querySelector('.sd-table'),selected=box?.querySelector('tr.sd-sel');
+    if(box&&selected)box.scrollTop+=selected.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/2;
+  },[]);
   const shift=shiftNow(t.tz),from=period==='day'?dayStart(0,t.tz):shiftSpan(shift,t.tz)[0],s=statement(t,from);
   const prev=log.filter(e=>e.type==='close.sign'&&e.term===t.id),latest=prev.find(e=>e.payload.snapshot.from===from+(ANCHOR-e.run)/60000&&e.payload.snapshot.period===period);
-  const pick=t.tanks.find(k=>k.id===tank)||t.tanks[0],lines=tickets(pick,from,NOW);
-  const pending=items.filter(x=>x.term===t.id).map(x=>({id:x.id,title:x.title,owner:x.owner,due:x.due,note:x.note}));
+  const pick=tank?t.tanks.find(k=>k.id===tank):t.tanks[0];
+  if(!pick)return card(heading('Tank unavailable'),txt('The selected tank is missing from this terminal.'),btn('Show all tanks',()=>setTank('')));
+  const lines=tickets(pick,from,NOW);
+  const viewOnMap=()=>go('terminal',{terminalId:t.id,scope:'terminal',focus:{type:'tank',id:pick.id,
+    returnBooks:{type:'books',term:t.id,id:pick.id,period}}});
+  const pending=items.filter(x=>x.term===t.id).map(x=>({id:x.id,title:x.title,owner:x.owner,due:x.due,note:x.note,...(x.tank?{tank:x.tank,firstSeen:x.at,cycle:x.cycle,period:x.period}:{})}));
   const snapshot=()=>({...s,period,shift,previous:latest?.id,report:period==='day'?liveDay(t):undefined,
     contracts:period==='day'&&!t.superhub?(( {rows,fees,cost,quantity} )=>({rows,fees,cost,quantity}))(commercial(t)):undefined,pending});
   function sign(handover){
@@ -185,7 +258,9 @@ function Books({D,ctx,t,post,log,items}){
   return div('sd-stack',stats(metric('Opening',num(s.open,1),'Finished product · kL'),metric('Expected',num(s.expected,1),'Opening + in − out ± adjustments'),metric('Gauge',num(s.close,1),'Simulated reading · kL'),metric('Absolute gap',num(s.absolute,2),'All tanks · before netting',s.absolute>.01?'sd-red':'')),
     div('sd-columns',card(div('sd-spread',heading('Tank reconciliation','All quantities in kL'),choose('Local period',[['shift','Shift '+shift],['day','Day to date']],period,setPeriod)),
       txt(stamp(from,t.tz)+' – '+s.label+' · Includes modelled opening balances. Select a tank to inspect its movements.'),
-      table('Tank reconciliation',['Tank','Grade','Open','In','Out','Adj.','Book','Gauge','Gap'],s.rows.map(r=>[r.id,r.id,r.code,...[r.open,r.rec,r.dis,r.adj,r.expected,r.close].map(v=>num(v,1)),txt(sgn(r.variance,2),Math.abs(r.variance)>.01?'sd-red':'')]),setTank,pick.id),
+      !t.superhub&&div('sd-spread',row(pick.id+' · gap',sgn(s.rows.find(r=>r.id===pick.id).variance,2)+' kL'),
+        btn('View '+pick.id+' on site map →',viewOnMap,'sd-link')),
+      h('div',{ref:grid},table('Tank reconciliation',['Tank','Grade','Open','In','Out','Adj.','Book','Gauge','Gap'],s.rows.map(r=>[r.id,r.id,r.code,...[r.open,r.rec,r.dis,r.adj,r.expected,r.close].map(v=>num(v,1)),txt(sgn(r.variance,2),Math.abs(r.variance)>.01?'sd-red':'')]),setTank,pick.id)),
       !t.superhub&&div('sd-fields',heading('Ownership · '+pick.id,'Modelled shares'),table('Custody by owner',['Owner','Share','Gauge kL','Gap kL'],shares(pick).map((frac,i)=>[i,CUSTOMERS[i],num(frac*100,1)+'%',num(frac*pick.vol,2),sgn(frac*s.rows.find(r=>r.id===pick.id).variance,2)]))),
       ...s.rows.find(r=>r.id===pick.id).entries.map(a=>div('sd-callout',a.reference+' · '+sgn(a.kl,3)+' kL · '+a.who+' · '+a.note)),
       ctx.perm.resolve&&h(Correction,{key:pick.id,pick,t,post}),
@@ -232,8 +307,8 @@ function Tariff({r,t,ctx,post}){
 }
 
 
-function Outlook({D,t,go}){
-  const codes=D.coverProducts(t),[selected,select]=useState(''),code=codes.includes(selected)?selected:codes[0];
+function Outlook({D,t,go,ctx}){
+  const codes=D.coverProducts(t),[selected,select]=useState(ctx.focus?.type==='outlook'?ctx.focus.id:''),code=codes.includes(selected)?selected:codes[0];
   if(!code)return no('No eligible grades.');
   const hist=demandStats(t,code),base=D.projection(t,code),stress=D.projection(t,code,{demandMult:hist.mean?hist.p90/hist.mean:1});
   const max=Math.max(1,...base.pts.map(r=>r.v),...stress.pts.map(r=>r.v)),sx=x=>62+x*710/72,sy=y=>205-y*175/max;
@@ -251,8 +326,13 @@ function Outlook({D,t,go}){
       div('sd-spread',btn('Test a disruption →',()=>go('whatif',{terminalId:t.id,scope:'terminal'})),btn('Open blend science →',()=>go('quality',{terminalId:t.id,scope:'terminal',focus:{type:'science',id:code}})))));
 }
 export function Desk({d:D,ctx,go,toast,setCtx}){
-  const [tab,setTab]=useState(ctx.focus?.type==='dispatch'?'dispatch':'queue'),[selected,selectStation]=useState(null),[,redraw]=useState(0);
-  const t=D.term(ctx.terminalId)||D.term('SBY')||D.TERMINALS[0],scope=ctx.scope==='network'?null:t.id,network=stationNetwork(),log=archiveRows(),items=queue(D,scope,network,log);
+  const initial=ctx.focus?.type==='books'&&(!ctx.focus.term||ctx.focus.term===ctx.terminalId)?{...ctx.focus,term:ctx.terminalId}:null;
+  const dispatch=ctx.focus?.type==='dispatch',outlook=ctx.focus?.type==='outlook';
+  const [tab,setTab]=useState(initial?'books':dispatch?'dispatch':outlook?'outlook':'queue'),[selected,selectStation]=useState(dispatch?ctx.focus.id:null),[,redraw]=useState(0);
+  const [bookFocus,setBookFocus]=useState(initial),writes=[];
+  React.useEffect(()=>{if(initial||dispatch||outlook)setCtx({focus:null});},[]);
+  const t=D.term(ctx.terminalId)||D.term('SBY')||D.TERMINALS[0],scope=ctx.scope==='network'?null:t.id,network=stationNetwork(),log=archiveRows(),items=queue(D,scope,network,log,writes);
+  React.useLayoutEffect(()=>saveObservations(writes,D),[writes,D]);
   const specific=!['queue','dispatch'].includes(tab);
   function post(type,payload){
     const need=({'contract.set':'config','order.accept':'act','case.update':'ack'})[type]||'resolve';
@@ -262,12 +342,16 @@ export function Desk({d:D,ctx,go,toast,setCtx}){
     toast(a.localOnly?'Applied for this session. Local archive unavailable.':a.label);
     redraw(r=>r+1);ctx.bump?.();return true;
   }
-  function chooseSite(id){setCtx(id?{terminalId:id,scope:'terminal'}:{scope:'network'});}
-  const props={D,ctx,go,setCtx,t,network,scope,items,post,log,setTab,selected,selectStation,chooseSite};
+  function chooseSite(id){setBookFocus(null);setCtx(id?{terminalId:id,scope:'terminal'}:{scope:'network'});}
+  function openBooks(r){
+    setBookFocus({term:r.term,id:r.tank,period:r.period});
+    setCtx({terminalId:r.term,scope:'terminal'});setTab('books');
+  }
+  const props={D,ctx,go,setCtx,t,network,scope,items,post,log,setTab,selected,selectStation,bookFocus,openBooks};
   const stations=network.priority.filter(r=>(!scope||r.term===scope)&&r.atRisk);
   return div('sd-root',div('sd-spread',div('',txt('OPERATIONS   /   SIMULATION','sd-kicker'),tag('h1','','Shift desk')),
       choose('Scope',[...(!specific?[['','Entire network']]:[]),...D.TERMINALS.map(t=>[t.id,t.name])],specific?t.id:scope||'',chooseSite)),
-    div('sd-tabs',...tabs.map(([id,name])=>btn(name,()=>setTab(id),id===tab?'sd-active':''))),
+    div('sd-tabs',...tabs.map(([id,name])=>btn(name,()=>{setBookFocus(null);setTab(id);},id===tab?'sd-active':''))),
     tab==='dispatch'&&h(Service,{D,network,scope}),
     tab==='queue'&&stats(metric('Work queue',items.length,'Open decisions'),metric('Review now',items.filter(e=>e.due<=NOW).length,'At or past deadline','sd-amber'),
       metric('At-risk stations',stations.length,'First grade at risk'),metric('Cargo outstanding',num(items.reduce((n,e)=>n+(e.tr?.shortQty||0),0),1)+' kL','Undecided shortfalls')),

@@ -24,6 +24,18 @@ At a road terminal, choose **Gantry** and select a bay to see its current truck 
 
 ![Tanker alongside the west berth at night](previews/harbour.webp)
 
+## Inspect movements and history
+
+| Stockout risk by grade | Transfer endpoints |
+| --- | --- |
+| ![Surabaya grade-level risk](previews/site-risk.webp) | ![Semampir berth and receiving tank highlighted](previews/site-follow.webp) |
+
+**Layers** colours tanks by available share of capacity, quality holds, 24-hour turnover or the 72-hour probability of a shortage at that site for the tank's grade. Grey indicates unavailable data where shown in the legend. Select **Standard view** to restore product colours. See the [demand model and validation](operations.md#demand-history-and-validation).
+
+**Compare** pins up to three tanks for a side-by-side check. **Follow** highlights the selected movement's endpoints. Connecting lines remain approximate. Closing a cutaway, bay or berth restores the camera, selection and layer. A second Back on the phone exits the site.
+
+**Replay** moves through the last 24 hours in five-minute increments. It reconstructs levels and movements from the available history. Historical quality decisions and reservations are unavailable. **Now** returns to the current clock. The views never move the operating clock.
+
 ## Evidence and scope
 
 The tank layer uses the existing [imagery traces](../site-photo.js) for PLM, SBY, UPG, BIK, BOY, PNJ and VPK. The remaining seven fuel sites use [OpenStreetMap geometry](../sites.js) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. The project does not record a survey date for every trace.

@@ -189,7 +189,7 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
             <span style="position:absolute;left:-5px;top:50%;margin-top:-9px;height:18px;width:3px;border-radius:3px;background:var(--acc);opacity:{{ n.barS }};transform:scaleY({{ n.barS }});transition:transform var(--t-med) var(--ease-out),opacity var(--t-med) var(--ease-out)"></span>
             <span style="display:block;flex:none">{{ n.icon }}</span>
             <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ false }}"><span class="tn-sh-lbl" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:500;letter-spacing:.01em">{{ n.label }}</span></sc-if>
-            <sc-if value="{{ railClosed }}" hint-placeholder-val="{{ true }}"><span class="tn-fade" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;letter-spacing:.01em">{{ n.short }}</span></sc-if>
+            <sc-if value="{{ railClosed }}" hint-placeholder-val="{{ true }}"><span class="tn-fade" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;letter-spacing:-.018em">{{ n.short }}</span></sc-if>
           </button>
         </sc-for>
         <div style="height:1px;flex:none;background:var(--railLine);margin:12px 10px"></div>
@@ -417,6 +417,7 @@ html:has(.tn-root[data-theme="light"]),html:has(.tn-root[data-theme="light"]) bo
         <div key="{{ pageKey }}" class="tn-sh-page" style="position:absolute;inset:0">
           <sc-if value="{{ show.network }}" hint-placeholder-val="{{ false }}"><dc-import name="Network" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.desk }}" hint-placeholder-val="{{ false }}"><dc-import name="Shift Desk" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
+          <sc-if value="{{ show.command }}" hint-placeholder-val="{{ false }}"><dc-import name="Command Centre" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.insights }}" hint-placeholder-val="{{ false }}"><dc-import name="Insights" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.performance }}" hint-placeholder-val="{{ false }}"><dc-import name="Performance" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
           <sc-if value="{{ show.whatif }}" hint-placeholder-val="{{ false }}"><dc-import name="Scenarios" d="{{ D }}" ctx="{{ ctx }}" go="{{ go }}" set-ctx="{{ setCtx }}" toast="{{ toast }}" style="position:absolute;inset:0" hint-size="100%,100%"></dc-import></sc-if>
@@ -471,7 +472,7 @@ class Component extends DCLogic {
     let s = {};
     try { s = JSON.parse(localStorage.getItem('tnops:shell')) || {}; } catch (e) {}
     this.state = {
-      ready: false, screen: s.screen || 'network', terminalId: s.terminalId || 'PLM', scope: s.scope || 'network',
+      ready: false, screen: new URLSearchParams(location.search).get('view') === 'command' ? 'command' : s.screen || 'network', terminalId: s.terminalId || 'PLM', scope: new URLSearchParams(location.search).get('view') === 'command' ? 'network' : s.scope || 'network',
       products: s.products || [], range: s.range || 'Today', shift: s.shift || null, role: s.role || p.role || 'supervisor',
       theme: (s.v >= 3 && s.theme === 'light') ? 'light' : 'dark', motion: s.motion || 'on', contrast: s.contrast === 'high' ? 'high' : 'normal', gfx: ['full', 'light'].includes(s.gfx) ? s.gfx : 'auto', demo: p.demoState || 'normal', railOpen: s.railOpen ?? false,
       scopeOpen: false, rangeOpen: false, prodOpen: false, userOpen: false, searchOpen: false, searchExpanded: false, q: '', hi: 0,
@@ -547,6 +548,7 @@ class Component extends DCLogic {
     if (screen === 'sds') { this.openSds(patch); return; } // a safety data sheet from search opens over the current screen
     const p = { ...patch };
     if (p.focus) p.focus = { ...p.focus, n: Date.now() };
+    else if (this.state.focus?.type === 'risk') p.focus = null;
     const termChange = !!p.terminalId && p.terminalId !== this.state.terminalId;
     if (['terminal', 'transfers', 'blending', 'schedule'].includes(screen)) p.scope = 'terminal';
     this.set({ screen, ...p, scopeOpen: false, searchOpen: false, searchExpanded: false, q: '' });
@@ -611,7 +613,7 @@ class Component extends DCLogic {
     const railPx = mobile ? 0 : railOpen ? 224 : 72, hw = s.vw - railPx;
     const tier = mobile ? 0 : hw >= 1440 ? 4 : hw >= 1180 ? 3 : hw >= 860 ? 2 : 1;
 
-    const prim = [['network', 'Network', 'Network', I.network], ['desk', 'Shift desk', 'Shift desk', I.bell || I.clock], ['insights', 'Insights', 'Insights', I.insights], ['performance', 'Performance metrics', 'Metrics', I.performance || (this.perfIcon = this.perfIcon || React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block', flex: 'none' }, 'aria-hidden': true }, React.createElement('path', { d: 'M2.2 11.5a6 6 0 1 1 11.6 0M8 9.8l2.6-3.4M4.4 11.5h7.2' }), React.createElement('circle', { cx: 8, cy: 10, r: 0.9, fill: 'currentColor' })))], ['reports', 'Reports', 'Reports', I.reports], ['whatif', 'What if', 'What if', I.whatif], ['terminal', 'Terminals & Tanks', 'Terminals', I.tank], ['transfers', 'Transfers', 'Transfers', I.transfer], ['blending', 'Blending', 'Blending', I.blend], ['quality', 'Quality', 'Quality', I.quality], ['schedule', 'Scheduling', 'Schedule', I.schedule], ['inventory', 'Inventory & Reconciliation', 'Inventory', I.inventory]];
+    const prim = [['network', 'Network', 'Network', I.network], ['command', 'Command centre', 'Command', I.grid], ['desk', 'Shift desk', 'Shift desk', I.bell || I.clock], ['insights', 'Insights', 'Insights', I.insights], ['performance', 'Performance metrics', 'Metrics', I.performance || (this.perfIcon = this.perfIcon || React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block', flex: 'none' }, 'aria-hidden': true }, React.createElement('path', { d: 'M2.2 11.5a6 6 0 1 1 11.6 0M8 9.8l2.6-3.4M4.4 11.5h7.2' }), React.createElement('circle', { cx: 8, cy: 10, r: 0.9, fill: 'currentColor' })))], ['reports', 'Reports', 'Reports', I.reports], ['whatif', 'What if', 'What if', I.whatif], ['terminal', 'Terminals & Tanks', 'Terminals', I.tank], ['transfers', 'Transfers', 'Transfers', I.transfer], ['blending', 'Blending', 'Blending', I.blend], ['quality', 'Quality', 'Quality', I.quality], ['schedule', 'Scheduling', 'Schedule', I.schedule], ['inventory', 'Inventory & Reconciliation', 'Inventory', I.inventory]];
     const navItems = prim.map(([id, label, short, icon]) => {
       const on = s.screen === id;
       return { label, short, icon, onClick: () => this.go(id), aria: on ? 'page' : undefined, bg: on ? 'var(--railOn)' : 'transparent', fg: on ? 'var(--railHi)' : 'var(--railInk)', barS: on ? 1 : 0, gap: railOpen ? '10px' : '4px', pad: railOpen ? '0 10px' : '8px 2px 7px', dir: railOpen ? 'row' : 'column' };
@@ -665,7 +667,7 @@ class Component extends DCLogic {
     const bannerTerm = !bn && stale && s.scope === 'terminal' ? [I.st.attention, `${t.name}: data is stale.`, `Last update ${D.tm(D.NOW - t.upd, t.tz)} (${Math.round(t.upd)} min). Values are the last received and are not current.`, 'var(--warnSoft)', 'var(--warn)', 'var(--warnInk)'] : null;
     const B = bn || bannerTerm;
 
-    const screenIds = ['network', 'desk', 'insights', 'performance', 'reports', 'whatif', 'terminal', 'transfers', 'blending', 'quality', 'schedule', 'inventory', 'config'];
+    const screenIds = ['network', 'command', 'desk', 'insights', 'performance', 'reports', 'whatif', 'terminal', 'transfers', 'blending', 'quality', 'schedule', 'inventory', 'config'];
     const loadingView = s.demo === 'loading' || s.switching;
     const show = {}; screenIds.forEach(id => { show[id] = !loadingView && s.screen === id; });
     const ph = { maint: [I.maint, 'Maintenance', 'Planned maintenance windows that affect operations are shown on the Scheduling board. Work orders open in the maintenance system.'], docs: [I.docs, 'Documents', 'Certificates and documents linked to batches can be traced from the Quality workspace.'], admin: [I.lock, 'Administration — access restricted', 'Your current role does not include user administration. Switch role from the user menu to explore permission-limited states.'] };

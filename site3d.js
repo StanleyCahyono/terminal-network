@@ -4,7 +4,9 @@ import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { picker, frameFor } from './site-camera.js?v=1';
 import { layout } from './schematic.js?v=45';
-import { makeSite, siteSnapshot } from './site-scene.js?v=45';
+import { makeSite, siteSnapshot } from './site-scene.js?v=46';
+import { siteLayers, layerStyle } from './site-layers.js?v=1';
+import { replaySite } from './site-replay.js?v=1';
 
 const style = `
 .tn-site3d{--s3-panel:#f8fbfaed;--s3-rule:#203c4929;--s3-sub:#4b6369;--s3-fg:#162d36;--s3-accent:#006f70;--s3-inv:#f5ffff;
@@ -114,14 +116,16 @@ const style = `
 let opened;
 export function openSite3D(o) {
   opened?.close();
-  const {D,termId,theme,onTank,onBay}=o, t=D.term(termId);
-  if(!t || t.superhub) return;
-  const layout2=layout(D,t,{plan:true}), reduced=!!o.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const {D:liveD,termId,theme,onTank,onBay}=o, liveTerm=liveD.term(termId);
+  if(!liveTerm||liveTerm.superhub)return;
+  let offset=o.replay<0&&o.asset!=='risk'?Math.max(-1440,o.replay):null;
+  let {D,t}=replaySite(liveD,liveTerm,offset);
+  const layout2=layout(liveD,liveTerm,{plan:true}), reduced=!!o.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
   let night=theme==='dark', key='whole', showLabels=true, run=true, selected=null;
   const dialog=document.createElement('dialog');
   dialog.className='tn-site3d';dialog.dataset.night=String(night);
   dialog.setAttribute('aria-label','3D site plan of '+t.name);
-  dialog.innerHTML=`<style>${style}</style>
+  dialog.innerHTML=`<style>${style}${layerStyle}</style>
     <canvas tabindex="-1" aria-label="Site model. Drag to orbit, right-drag to pan, scroll to zoom. Use the list to focus an asset."></canvas>
     <div class="labels" aria-hidden="true"></div>
     <div class="fallback" hidden>3D display is unavailable on this device.<br>Pick an asset above to inspect its current state, or close to return to the site plan.</div>
@@ -172,6 +176,29 @@ export function openSite3D(o) {
   sunCenter.position.copy(origin);sun.target=sunCenter;
   sun.position.set(95,820,1050);side.position.set(720,480,-680);
   scene.add(sunCenter,hemi,sun,side);
+  const layers=siteLayers(dialog,{scene,on,focus,refresh:update,risk:o.asset==='risk',riskOptions:o.riskOptions,offset,
+    scrub(mins){
+      if(!run||mins===offset)return;
+      offset=mins;
+      ({D,t}=replaySite(liveD,liveTerm,offset));
+      o.onReplay?.(offset);
+      update();
+    }
+  });
+  // A detail view can temporarily own the screen and history. Keep the
+  // camera and controls intact while its dialog is closed.
+  function openDetail(open){
+    if(!o.nested){close();open();return;}
+    transition=null;
+    dialog.close();
+    function resume(){
+      if(!run||dialog.open)return;
+      dialog.showModal();resize();update();
+      if(renderer)draw(performance.now());
+    }
+    cancelAnimationFrame(frame);
+    try{open(resume);}catch(e){resume();throw e;}
+  }
   function illuminate(){
     dialog.dataset.night=String(night);
     $('.light').setAttribute('aria-pressed',String(night));
@@ -198,7 +225,7 @@ export function openSite3D(o) {
     model={assets,dispose(){}};
   }
   function close(){
-    if(!run)return;run=false;events.abort();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
+    if(!run)return;run=false;events.abort();layers.dispose();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
     controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
     renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
@@ -225,6 +252,7 @@ export function openSite3D(o) {
         const el=document.createElement('button');el.type='button';el.tabIndex=-1;el.className='mark';
         el.dataset.asset=a.key;el.hidden=true;labels.append(el);m={a,el};
         el.onclick=()=>{
+          if(layers.toggle(a.key))return;
           if(a.key===key&&transition)return;
           if(a.key===key&&!$('.action').hidden)$('.action').click();
           else focus(a.key);
@@ -236,20 +264,21 @@ export function openSite3D(o) {
   }
   function read(){
     const fmt=v=>D.fmt(v), p=selected, k=p?.k, tr=p?.tr, b=p?.no?snap.board?.bays[p.no-1]:null;
-    $('.stamp').textContent='Simulated · '+D.tm(D.NOW,t.tz)+' · '+t.tanks.length+' tanks';
+    const historical=offset<0;
+    $('.stamp').textContent=(historical?'Replay · '+D.tm(D.NOW,t.tz,{date:true}):D.tm(D.NOW,t.tz))+' · '+t.tanks.length+' tanks';
     let title=p?.title||'Whole site', row='', details='', open=null, btn='';
     if(k){
       const st=D.stock(k);
       title=k.id+' · '+D.prod(k.code).label+(p.est?' · Estimated position':'');
       row=fmt(k.vol)+' kL of '+fmt(k.nominal)+' kL · '+Math.round(st.fill*100)+'% full';
-      details=k.status+' · '+k.q+' · '+fmt(st.avail)+' kL available';
-      if(onTank){open=()=>onTank(k.id);btn='Cutaway';}
+      details=historical?k.status+' · Estimated level · Quality not archived':k.status+' · '+k.q+' · '+fmt(st.avail)+' kL available';
+      if(onTank&&!historical){open=resume=>onTank(k.id,resume);btn='Cutaway';}
     } else if(b||p?.type==='ship'||p?.type==='road'){
       row=b?[b.truck?.plate,b.phase||'Idle',b.phase==='Loading'?Math.round(b.frac*100)+'%':null].filter(Boolean).join(' · '):
         tr?[tr.vessel||tr.type,tr.state].join(' · '):'Unoccupied';
       details=tr?[D.prod(tr.code).short,fmt(tr.recv)+' / '+fmt(tr.planned)+' kL',tr.flow==null?'No flow reading':fmt(tr.flow)+' kL/h'].join(' · '):'No active movement';
-      if(tr&&onBay&&(tr.marine||tr.type==='Road receipt'||tr.node==='gantry')){
-        open=()=>onBay(tr.id,p.no);btn=p.type==='ship'?'Open jetty':'Open bay';
+      if(tr&&onBay&&!historical&&(tr.marine||tr.type==='Road receipt'||tr.node==='gantry')){
+        open=resume=>onBay(tr.id,p.no,resume);btn=p.type==='ship'?'Open jetty':'Open bay';
       }
       if(p.modelOnly)details+=' · Simulated slot only';
       if(p.remote)details+=' · Off-site, shown separately';
@@ -263,20 +292,26 @@ export function openSite3D(o) {
     } else {
       title=({'tanks':'Tank farm',port:'Marine berths',apron:'Airside apron'})[mode]||atlas?.title||title;
       const inv=t.tanks.reduce((v,k)=>v+k.vol,0),held=t.tanks.reduce((v,k)=>v+D.stock(k).held,0);
-      row=fmt(inv)+' kL on site · '+fmt(held)+' kL held for quality';
+      row=fmt(inv)+(historical?' kL estimated on site':' kL on site · '+fmt(held)+' kL held for quality');
       details=snap.active.length+' active movements · Select an asset to inspect';
     }
     if(p?.est&&!k)title+=' · Estimated position';
     $('.measure').hidden=!k;
     if(k)$('.measure i').style.width=T.MathUtils.clamp(D.stock(k).fill*100,0,100)+'%';
     $('h3').textContent=title;$('.reading').textContent=row;$('.details').textContent=details;
-    const button=$('.action');button.hidden=!open;button.textContent=btn;button.onclick=open?()=>{close();open();}:null;
+    const button=$('.action');button.hidden=!open;button.textContent=btn;button.onclick=open?()=>openDetail(open):null;
+    layers.render({D,t,model,snap,offset,key});
+    if(renderer)layers.fit(camera,cv.clientWidth,cv.clientHeight,!!selected);
+    if(k&&layers.description(key))$('.details').textContent+=' · '+layers.description(key);
     for(const m of marks){
       const a=m.a, k=a.k, b=a.no&&snap.board?.bays[a.no-1];
-      m.priority=a.key===key?5:a.type==='ship'||a.type==='gantry'?4:k?.q==='On hold'?3:k?.activity||b?.truck?2:1;
+      const metric=layers.metric(a.key),pin=layers.pin(a.key),color=pin||metric?.[0];
+      m.el.toggleAttribute('data-color',!!color);
+      if(color)m.el.style.setProperty('--layer-color',color);
+      m.priority=a.key===key?6:pin?5:metric?2:a.type==='ship'||a.type==='gantry'?4:k?.q==='On hold'?3:k?.activity||b?.truck?2:1;
       m.el.dataset.emphasis=String(m.priority===4||m.priority===3);
       m.el.setAttribute('aria-pressed',String(a.key===key));
-      const text=k?[a.title,k.q==='On hold'?'Hold':Math.round(D.stock(k).fill*100)+'%',a.est?'Estimated':''].filter(Boolean).join(' · '):
+      const text=k?[a.title,metric?.[1]??(k.q==='On hold'?'Hold':Math.round(D.stock(k).fill*100)+'%'),a.est?'Estimated':''].filter(Boolean).join(' · '):
         a.title+(a.remote?' · Off-site':'')+(a.tr?.vessel?' · '+a.tr.vessel:b?.truck?' · '+b.truck.plate:'');
       if(m.el.textContent!==text){m.el.textContent=text;m.w=0;}
     }
@@ -286,18 +321,19 @@ export function openSite3D(o) {
   function placeMarks(){
     if(!showLabels||!renderer)return;
     const w=cv.clientWidth,h=cv.clientHeight,pt=vec(0,0,0),taken=[];
-    const head=$('header').getBoundingClientRect(),foot=$('footer').getBoundingClientRect();
+    const head=$('header').getBoundingClientRect(),foot=$('footer').getBoundingClientRect(),panel=layers.position();
     const distance=camera.position.distanceTo(controls.target);
     for(const m of marks){
       const {el,a}=m;
       pt.copy(a.pos).project(camera);
       const x=(pt.x+1)*.5*w, y=(1-pt.y)*.5*h;
-      const far=a.type==='bay'&&distance>homeDist/3.6;
+      if(layers.follow&&!layers.pin(a.key)){el.hidden=true;continue;}
+      const far=a.type==='bay'&&distance>homeDist/3.6&&!layers.pin(a.key);
       const crowded=a.type==='tank'&&m.priority===1&&distance>homeDist/1.55;
       if((far||crowded||m.priority<2&&distance>homeDist*.77||selected&&a.key!==key&&distance<homeDist*.31)&&a.key!==key||pt.z>1||pt.z< -1||x<0||x>w-40||y<head.bottom+27||y>foot.top){el.hidden=true;continue;}
       if(!m.w){el.hidden=false;m.w=el.offsetWidth;}
       const x0=Math.round(x-m.w/2),y0=Math.round(y-28),x1=x0+m.w;
-      if(x0<4||x1>w-4||taken.some(r=>x0<r.x1+4&&x1+4>r.x0&&Math.abs(y0-r.y0)<31)){el.hidden=true;continue;}
+      if(x0<4||x1>w-4||(x0<panel.right+4&&y0<panel.bottom+4)||taken.some(r=>x0<r.x1+4&&x1+4>r.x0&&Math.abs(y0-r.y0)<31)){el.hidden=true;continue;}
       taken.push({x0,x1,y0});el.hidden=false;el.style.transform='translate('+x0+'px,'+y0+'px)';
     }
   }
@@ -330,8 +366,10 @@ export function openSite3D(o) {
     $('.north').setAttribute('aria-pressed',String(mode==='north'));
     if(!renderer)return;
     selectionRing();
-    const dest=frameFor(camera,atlas,mode,selected,cv.clientWidth<cv.clientHeight*.91);
-    if(mode==='whole')homeDist=dest.offset.length();
+    const endpoints=mode==='whole'&&layers.follow?layers.targets(model):[];
+    const frameSite=endpoints.length?{...atlas,tanks:endpoints,points:[],bays:[],berths:[],buildings:[]}:atlas;
+    const dest=frameFor(camera,frameSite,mode,selected,cv.clientWidth<cv.clientHeight*.91);
+    if(mode==='whole'&&!endpoints.length)homeDist=dest.offset.length();
     controls.maxDistance=Math.max(controls.maxDistance,dest.offset.length()*1.05);
     if(immediate||reduced){transition=null;applyCamera(dest.target,dest.offset);}
     else transition={start:performance.now(),from:controls.target.clone(),eye:camera.position.clone().sub(controls.target),dest};
@@ -366,13 +404,15 @@ export function openSite3D(o) {
     selected=model.assets.get(key)||null;list.value=key;selectionRing();
   }
   function update(){
-    if(!run)return;
+    if(!run||!dialog.open)return;
     const old=snap;snap=siteSnapshot(D,t);
+    snap.follow=snap.active.some(a=>a.id===layers.follow)?layers.follow:null;
+    snap.signature+='|'+(snap.follow||'')+'|'+(offset??'live');
     if(!old||old.signature!==snap.signature)rebuild();
     read();
   }
   function draw(now){
-    if(!renderer||!run)return;
+    if(!renderer||!run||!dialog.open)return;
     frame=requestAnimationFrame(draw);
     if(document.hidden||(!transition&&!dirty&&(reduced||now-latest<(lite?80:40))))return;
     const t0=transition;
@@ -425,7 +465,7 @@ export function openSite3D(o) {
       const turn=pointer;pointer=null;
       if(!turn||turn.id!==e.pointerId||turn.moved||Math.hypot(e.clientX-turn.x,e.clientY-turn.y)>turn.limit)return;
       const asset=hits?.pick(camera,cv,e);
-      if(!asset)return;
+      if(!asset||layers.toggle(asset))return;
       if(asset===key){
         if(!transition&&!$('.action').hidden)$('.action').click();
         return;
@@ -448,14 +488,14 @@ export function openSite3D(o) {
     observer=new ResizeObserver(resize);observer.observe(cv);
   }
   opened={close};on(dialog,'cancel',e=>{e.preventDefault();close();});
-  on($('.close'),'click',close);on(list,'change',()=>focus(list.value));
+  on($('.close'),'click',close);on(list,'change',()=>{if(layers.toggle(list.value))list.value=key;else focus(list.value);});
   for(const btn of dialog.querySelectorAll('[data-preset]'))on(btn,'click',()=>focus(btn.dataset.preset));
   on($('.plus'),'click',()=>zoomBy(.72));on($('.minus'),'click',()=>zoomBy(1/.72));
   on($('.reset'),'click',()=>focus('whole'));on($('.light'),'click',()=>{night=!night;illuminate();});
   on($('.north'),'click',()=>focus('whole',false,true));
   on($('.labels-toggle'),'click',()=>{showLabels=!showLabels;labels.hidden=!showLabels;$('.labels-toggle').setAttribute('aria-pressed',String(showLabels));dirty=true;});
   on(dialog,'keydown',e=>{
-    if(e.target===list)return;
+    if(e.target===list||e.target.tagName==='INPUT')return;
     if(e.key==='Home'){e.preventDefault();focus('whole');}
     if(e.key==='+'||e.key==='=')zoomBy(.8);
     if(e.key==='-')zoomBy(1.25);
@@ -466,9 +506,9 @@ export function openSite3D(o) {
     if(cv.getContext('webgl2',{antialias:!lite,powerPreference:lite?'low-power':'high-performance'}))setup();
     update();
     if(renderer)resize();
-    if(o.asset)focus(o.asset,true);
+    if(o.asset)focus(o.asset==='risk'?'tanks':o.asset,true);
     if(renderer)draw(performance.now());
-    refresh=setInterval(update,3000);
+    refresh=setInterval(()=>{if(offset==null)update();},3000);
   }catch(error){close();throw error;}
   return opened;
 }

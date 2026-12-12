@@ -1,5 +1,6 @@
 // Screens of the mobile app for the fuel network: overview, terminals, tanks, transfers, alarms, quality, blending, search, more.
 import { h, useState, useContext, useMemo, useEffect, useRef, ic, fmt, kL, pct, big, hm, when, today, ago, durS, prod, plabel, swatch, plural, toneOf, Pill, Dot, StateText, Sw, Bar, StackBar, Ring, TankGlyph, Press, Section, Group, Row, KV, Stat, Fig, Seg, Chips, SearchField, Btn, Empty, TrendChart, cx, haptic } from './kit.js';
+import { replaySite } from '../site-replay.js?v=1';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
 import { insightsModel, coverState } from '../insights.js?v=42';
@@ -147,11 +148,8 @@ function Terminals({ app }) {
 
 // ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan.
 // Replay 24 h scrubs the plan back through the last day (tank levels from D.volAt, movements running at that minute). ──
-const pausedAt = (tr, m) => (tr.pauses || []).some(([a, b]) => m >= a && m < (b == null ? Infinity : b));
-// Use a separate mobile history entry for each spatial view. Wait for the
-// site entry to pop before opening a nested cutaway or gantry.
 function showBay(app,trId,bay){
-  return import('../bay3d.js?v=42').then(m=>{
+  return import('../bay3d.js?v=46').then(m=>{
     const onPop=()=>{window.removeEventListener('popstate',onPop);m.closeBay3D();};
     m.openBay3D({D:app.D,trId,bay,theme:app.theme,reduced:document.documentElement.dataset.motion==='off',
       onClose:()=>{window.removeEventListener('popstate',onPop);if(history.state?.b3d)history.back();}});
@@ -159,21 +157,43 @@ function showBay(app,trId,bay){
     window.addEventListener('popstate',onPop);
   }).catch(()=>app.toast('The 3D view could not open on this phone.'));
 }
-function showSite(app,t,asset){
+// The site and its detail each have a history entry. Closing the detail
+// resumes the existing camera. A Back during import cancels the pending open.
+function showSite(app,t,asset,replay=null,onReplay,riskOptions){
   const hash=location.hash;
-  return import('../site3d.js?v=45').then(m=>{
+  return import('../site3d.js?v=46').then(m=>{
     if(location.hash!==hash||history.state?.site3d)return;
     const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
-    let next=null;
-    const onPop=()=>{view?.close();if(location.hash===hash)next?.();};
-    const view=m.openSite3D({...options,asset,gfx:document.documentElement.dataset.gfx,
-      onTank:tankId=>{next=()=>import('../tank3d.js?v=45').then(mod=>mod.openTank3D({...options,tankId,history:true})).catch(()=>app.toast('Tank cutaway unavailable.'));},
-      onBay:(trId,bay)=>{next=()=>showBay(app,trId,bay);},
-      onClose:()=>{if(history.state?.site3d)history.back();}
+    let detail=null,view=null;
+    const onPop=()=>{
+      const child=detail;
+      detail=null;
+      child?.viewer?.close(true);
+      if(history.state?.site3d&&location.hash===hash)child?.resume();
+      else view?.close();
+    };
+    async function inspect(module,open,resume){
+      const child=detail={resume};
+      history.pushState({...history.state,siteDetail:1},'',hash);
+      const onClose=()=>{if(child===detail&&history.state?.siteDetail)history.back();};
+      try {
+        const mod=await module;
+        if(detail===child&&location.hash===hash)child.viewer=open(mod,{...options,onClose});
+      } catch {
+        if(child===detail){app.toast('Could not open the detail. Returning to the site.');onClose();}
+      }
+    }
+    view=m.openSite3D({...options,asset,riskOptions,replay,onReplay,nested:true,gfx:document.documentElement.dataset.gfx,
+      onTank:(tankId,resume)=>inspect(import('../tank3d.js?v=45'),(mod,o)=>mod.openTank3D({...o,tankId}),resume),
+      onBay:(trId,bay,resume)=>inspect(import('../bay3d.js?v=46'),(mod,o)=>mod.openBay3D({...o,trId,bay}),resume),
+      onClose:()=>{
+        window.removeEventListener('popstate',onPop);
+        if(history.state?.site3d&&location.hash===hash)history.back();
+      }
     });
     if(!view)return;
     history.pushState({...history.state,site3d:1},'',hash);
-    window.addEventListener('popstate',onPop,{once:true});
+    window.addEventListener('popstate',onPop);
   }).catch(()=>app.toast('Could not open the 3D site. The plan is still available.'));
 }
 function SitePlan({ app, t }) {
@@ -192,19 +212,18 @@ function SitePlan({ app, t }) {
   const at = rp != null ? D.NOW + rp : null;
   const openEq = id => { const x = D.equipment(t).find(e => e.id === id); if (x) app.sheet({ title: `${x.id} · ${x.name}`, body: () => h(EquipSheet, { x }) }); else app.toast(`${id} has no details yet`, 'info'); };
   const svg = useMemo(() => { if (!S) return null;
-    const tS = at == null ? t : { ...t, tanks: t.tanks.map(k => ({ ...k, vol: Math.max(0, D.volAt(k, at)) })) }, L = S.layout(D, tS, { plan: true });
-    const active = at == null ? D.TRANSFERS.filter(x => x.term === t.id && x.active)
-      : D.TRANSFERS.filter(tr => tr.term === t.id && tr.start <= at && (tr.end == null || tr.end > at) && !(tr.state === 'Scheduled' || tr.state === 'Delayed')).map(tr => { const p = pausedAt(tr, at); return { ...tr, state: p ? 'Paused' : 'In progress', flow: p ? 0 : Math.round(tr.avgRate || tr.flow || tr.lastFlow || 0), active: true }; });
-    return S.render(h, D, tS, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: at==null?mode:'level', replay:at!=null, plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
-      onSite:at==null?asset=>showSite(app,t,asset):null, on3d:at==null?(trId,bay)=>showBay(app,trId,bay):null, onTank: id => app.push('tank', [t.id, id]), onEq: openEq, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id, at, mode]);
+    const {D:mapData,t:tS}=replaySite(D,t,rp), L=S.layout(mapData,tS,{plan:true});
+    const active=mapData.TRANSFERS.filter(x=>x.term===t.id&&x.active);
+    return S.render(h, mapData, tS, L, { theme: app.theme === 'light' ? 'light' : 'dark', contrast: app.prefs.contrast, gfx: document.documentElement.dataset.gfx, focus: new Set(), related: new Set(), has: () => true, mode: at==null?mode:'level', replay:at!=null, plan: true, active, selIds: [], selTank: null, selEq: null, view: { x: 0, y: 0, w: S.W }, svgRef: null,
+      onSite:at==null?asset=>showSite(app,t,asset,null,setRp):null, on3d:at==null?(trId,bay)=>showBay(app,trId,bay):null, onTank: id => app.push('tank', [t.id, id]), onEq: openEq, onHover: () => {}, present: false }); }, [S, app.rev, app.theme, app.prefs.contrast, app.prefs.gfx, t.id, at, mode]);
   // terminal stock through the day, drawn behind the slider
   const spark = useMemo(() => { const pts = Array.from({ length: 49 }, (_, i) => t.tanks.reduce((a, k) => a + Math.max(0, D.volAt(k, D.NOW - 1440 + i * 30)), 0)), lo = Math.min(...pts), hi = Math.max(...pts), sp = Math.max(1, hi - lo);
     return pts.map((v, i) => `${i ? 'L' : 'M'}${(i / 48 * 100).toFixed(2)} ${(22 - (v - lo) / sp * 18).toFixed(2)}`).join(''); }, [t.id, Math.floor(D.NOW / 15)]);
   const back = -(rp || 0), agoTxt = back < 5 ? 'Now' : back < 60 ? `${back} min ago` : `${Math.floor(back / 60)} h ${back % 60 ? (back % 60) + ' min ' : ''}ago`;
   return h(Section, { title: 'Site plan', small: true, action: zoom ? 'Fit' : 'Zoom', onAction: () => setZoom(!zoom) },
-    at==null?h('div',{style:{display:'grid',gap:8,margin:'0 var(--gut) 10px'}},
-      h(Seg,{label:'Plan layer',value:mode,onChange:setMode,items:[['level','Level'],['temp','Temp'],['status','Quality'],['available','Available']]}),
-      h(Btn,{icon:'layers',onPress:()=>showSite(app,t)},'Explore 3D site')):null,
+    h('div',{style:{display:'grid',gap:8,margin:'0 var(--gut) 10px'}},
+      at==null?h(Seg,{label:'Plan layer',value:mode,onChange:setMode,items:[['level','Level'],['temp','Temp'],['status','Quality'],['available','Available']]}):null,
+      h(Btn,{icon:'layers',onPress:()=>{stop();showSite(app,t,null,rp,setRp);}},'Explore 3D site')),
     S?.mapSources?.(h,t),
     h('div', { className: cx('card siteplan', rp != null && 'replaying'), style: { padding: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', maxHeight: zoom ? '70vh' : undefined } },
       svg ? h('div', { style: { width: zoom ? 1500 : '100%' } }, svg) : h('div', { style: { aspectRatio: '1540 / 890', display: 'grid', placeItems: 'center', color: 'var(--ink3)', fontSize: 14 } }, 'Loading the site plan…'),
@@ -481,12 +500,32 @@ function Search({ app }) {
 }
 
 // ── More and settings ──
+function CommandScreen({ app }) {
+  const [Page,update]=useState(null);
+  useEffect(()=>{
+    let alive=true;
+    import('../command.js?v=1').then(m=>{if(alive) update(()=>m.Command);})
+      .catch(()=>{if(alive)update(false);});
+    return ()=>{alive=false;};
+  },[]);
+  const go=(screen,{terminalId:id,focus:f})=>{
+    if(f?.type==='risk')return showSite(app,app.D.term(id),'risk',null,null,f.riskOptions);
+    if(f?.type==='transfer')return app.push('transfer',[f.id]);
+    if(f?.type==='tank'||f?.type==='books')return app.push('tank',[id,f.id]);
+    if(f?.type==='dispatch')return app.push('stations',[id]);
+    if(screen==='transfers'||screen==='schedule')return app.push('transfers',[id]);
+    app.push('terminal',[id]);
+  };
+  return h(Screen,{title:'Command centre',large:true},Page?
+    h(Page,{d:app.D,ctx:{rev:app.rev},phone:true,go}):h(Section,null,Page===false?'Forecast unavailable. Reopen this page to retry.':'Preparing forecasts…'));
+}
 function More({ app }) {
   const D = app.D, wifN = ((D.ui.load('wif-app', { events: [] }).events) || []).length, wait = D.SAMPLES.filter(x => x.decision === 'Pending').length, act = D.BLENDS.filter(b => b.state === 'In progress' || b.state === 'Awaiting test results').length, S = D.HUB.state, initials = app.role.name.split(/[ .]+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase();
   return h(Screen, { title: 'More', large: true },
     h(Section, null, h(Press, { className: 'card press', onPress: () => app.sheet({ title: 'Account', body: () => h(Account, { app }) }), label: 'Account' }, h('div', { style: { display: 'flex', gap: 14, alignItems: 'center' } }, h('span', { className: 'avatar' }, initials),
       h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'row-t strong', style: { fontSize: 19 } }, app.role.name), h('div', { className: 'row-s' }, app.role.label)), h('span', { className: 'chev' }, ic('chevR', 18, { w: 2.2 }))))),
     h(Section, { title: 'Operations', small: true }, h(Group, null,
+      h(Row, { icon: 'chart', iconBg: '#187663', title: 'Command centre', sub: 'Decisions, stock forecasts and logistics', onPress: () => app.push('command') }),
       h(Row, { icon: 'chart', iconBg: '#3c63d8', title: 'Insights', sub: 'Stock cover, demurrage, losses, trucks', onPress: () => app.push('insights') }),
       h(Row, { icon: 'gauge', iconBg: '#5a4fcf', title: 'Performance', sub: 'Money, equipment and safety, energy', onPress: () => app.push('perf') }),
       h(Row, { icon: 'shield', iconBg: '#3d9638', title: 'Quality', sub: 'Samples, results and release', value: wait ? String(wait) : null, valueSub: wait ? 'waiting' : null, onPress: () => app.push('quality') }),
@@ -559,12 +598,12 @@ function Insights({ app }) {
       h(Group, null, ...M.trucks.map(({ t, p }) => h(Row, { key: t.id, icon: 'truck', iconSoft: true, title: short(t), sub: `Wait ${p.wait} · load ${p.load} · gate ${p.gate} min`, sub2: `${fmt(p.today)} loaded · ${p.queue} in the queue`, value: `${p.tat} min`, onPress: () => app.push('terminal', [t.id]) })))) : null);
 }
 
-export const SCREENS = { overview: Overview, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...PERF_SCREENS, ...HUB_SCREENS };
+export const SCREENS = { overview: Overview, command: CommandScreen, insights: Insights, terminals: Terminals, terminal: Terminal, tank: Tank, transfers: Transfers, transfer: Transfer, alarms: Alarms, alarm: Alarm, quality: Quality, sample: Sample, blending: Blending, batch: Batch, search: Search, more: More, settings: Settings, map: MapScreen, whatif: WhatIf, activity: Activity, ...PERF_SCREENS, ...HUB_SCREENS };
 Object.assign(SCREENS, WORLD_SCREENS); // fuel stations (the living map's simulation, sim/world.js)
 export function titleOf(D, e) {
   const p = e.p || [];
   switch (e.s) {
-    case 'overview': return 'Overview'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
+    case 'overview': return 'Overview'; case 'command': return 'Command centre'; case 'insights': return 'Insights'; case 'terminals': return 'Terminals'; case 'alarms': return 'Alarms'; case 'more': return 'More'; case 'settings': return 'Settings'; case 'search': return 'Search'; case 'map': return 'Map'; case 'whatif': return 'What if'; case 'activity': return 'Activity';
     case 'transfers': return p[0] ? `${short(D.term(p[0]))} transfers` : 'Transfers'; case 'quality': return 'Quality'; case 'blending': return 'Blending';
     case 'terminal': return short(D.term(p[0])); case 'tank': return p[1]; case 'transfer': return p[0]; case 'alarm': return p[0]; case 'sample': return 'Sample'; case 'batch': return 'Batch';
     default: return perfTitle(D, e) || hubTitle(D, e) || worldTitle(D, e) || 'Back';

@@ -31,6 +31,10 @@ test('3D site picks the physical tank and opens the same cutaway',async({page,co
   await expect(cut.locator('.t3d-title h2')).toContainText('T-01',{timeout:15000});
   await page.keyboard.press('Escape');
   await expect(cut).toHaveCount(0);
+  await expect(site).toBeVisible({timeout:15000});
+  await expect(select).toHaveValue('tank:T-01');
+  await expect(site.locator('.labels-toggle')).toHaveAttribute('aria-pressed','false');
+  await page.keyboard.press('Escape');
   await expect(site).toHaveCount(0);
   expect(errors).toEqual([]);
 });
