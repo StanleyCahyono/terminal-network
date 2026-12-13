@@ -3,6 +3,7 @@
 // painted like a working tanker; deck, accommodation and fittings follow common product-tanker layouts.
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { Water } from './vendor/post/Water.js';
 
 // seeded choices, so a given vessel always wears the same livery on every device
 export function seededRng(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } let a = h >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -139,6 +140,23 @@ export function makeTanker(o) {
 }
 
 // water with moving ripples: a tiled normal map generated once, scrolled every frame
+// full graphics: a sea that mirrors the sky and the ship, with sun glitter and wind ripples (a tileable normal field)
+let SEA_N = null;
+function seaNormals() {
+  if (SEA_N) return SEA_N; const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N), h = new Float32Array(N * N), r = seededRng('sea');
+  for (let k = 0; k < 28; k++) { const fx = Math.round((r() - 0.5) * (6 + k * 1.6)), fy = Math.round((r() - 0.5) * (6 + k * 1.6)) || 1, ph = r() * 6.283, a = 1 / Math.pow(Math.hypot(fx, fy) + 1, 1.15);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] += a * Math.sin((i * fx + j * fy) / N * 6.283 + ph); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], dy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i], l = Math.hypot(dx * 9, dy * 9, 1), p = (j * N + i) * 4;
+    img.data[p] = 128 + 127 * dx * 9 / l; img.data[p + 1] = 128 + 127 * dy * 9 / l; img.data[p + 2] = 128 + 127 / l; img.data[p + 3] = 255; }
+  x.putImageData(img, 0, 0); SEA_N = new THREE.CanvasTexture(c); SEA_N.wrapS = SEA_N.wrapT = THREE.RepeatWrapping; return SEA_N;
+}
+export function makeSea(stage, o = {}) {
+  const w = new Water(new THREE.PlaneGeometry(o.size || 4000, o.size || 4000), { textureWidth: 512, textureHeight: 512, waterNormals: seaNormals(), sunDirection: new THREE.Vector3(0.5, 0.7, 0.3), sunColor: 0xfff4e0, waterColor: o.color ?? 0x0e3a40, distortionScale: o.distortion ?? 1.2, fog: true });
+  w.rotation.x = -Math.PI / 2; w.material.uniforms.size.value = o.scale ?? 7; w.receiveShadow = true; w.userData.noDetail = true; w.userData.noAO = true; // the mirror would otherwise render again inside the occlusion pass
+  const sd = new THREE.Vector3();
+  return { mesh: w, tick: dt => { const u = w.material.uniforms; u.time.value += dt * 0.6; if (stage && stage.sunLight) { sd.copy(stage.sunLight.position).normalize(); u.sunDirection.value.copy(sd); u.sunColor.value.copy(stage.sunLight.color).multiplyScalar(stage.night ? 0.05 : Math.min(1, 0.3 + stage.sunLight.intensity / 3)); } } };
+}
+
 export function makeWater(light) {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
   const hgt = new Float32Array(N * N); for (let k = 0; k < 7; k++) { const fx = 1 + Math.floor(Math.random() * 6), fy = 1 + Math.floor(Math.random() * 6), ph = Math.random() * 6.28, a = 1 / (k + 1.5); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hgt[j * N + i] += a * Math.sin((i * fx + j * fy) / N * Math.PI * 2 + ph); }

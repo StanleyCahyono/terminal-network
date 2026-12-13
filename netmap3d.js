@@ -8,6 +8,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { createPost } from './real3d.js?v=1';
 import { createWorldLayer } from './netmap-world.js?v=1';
 
 // ── projection: equirectangular around the middle of the archipelago, one unit per degree of latitude ──
@@ -132,6 +133,7 @@ class NetMap {
     Object.assign(key.shadow.camera, { left: -32, right: 32, top: 18, bottom: -18, near: 1, far: 80 }); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.01; sc.add(key);
     const rim = this.rim = new THREE.DirectionalLight(0x9fb6ff, P.dark ? 0.55 : 0.25); rim.position.set(20, 10, -30); sc.add(rim);
     const cam = this.cam = new THREE.PerspectiveCamera(30, 2, 0.5, 400);
+    if (!lite) this.post = createPost(rend, sc, cam, { aoRadius: 0.22, ao: 0.9 }); // full graphics: ambient occlusion, a soft bloom on lights and SMAA edges
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.09; ctl.screenSpacePanning = false; ctl.zoomSpeed = 0.8; ctl.rotateSpeed = 0.55;
     ctl.minDistance = 3.5; ctl.minPolarAngle = 0.05; ctl.maxPolarAngle = 1.12; ctl.minAzimuthAngle = -0.95; ctl.maxAzimuthAngle = 0.95; ctl.autoRotate = false;
     ctl.addEventListener('change', () => { const t = ctl.target; t.x = clamp(t.x, px(FIT.lon0), px(FIT.lon1)); t.z = clamp(t.z, pz(FIT.lat1), pz(FIT.lat0)); t.y = 0; this.dirty = true; });
@@ -444,7 +446,7 @@ class NetMap {
   }
   resize() {
     if (!this.rend) return; const w = this.host.clientWidth || 800, h = this.host.clientHeight || 480; if (w === this.w && h === this.h) return; this.w = w; this.h = h;
-    this.rend.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.rend.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.post) this.post.resize(w, h);
     const f = this.fitView(); this.fitR = f.r; this.ctl.maxDistance = f.r * 1.35;
     if (!this.userMoved && !this.fly && !this.focusId) this.applyView(f);
     this.dirty = true;
@@ -492,7 +494,7 @@ class NetMap {
     if (this.world && this.world.frame(now, this.time, anim, moved || flying)) this.dirty = true;
     if (!(anim || this.dirty || moved || flying)) return;
     this.dirty = false;
-    this.rend.render(this.scene, this.cam);
+    if (this.post) this.post.render(); else this.rend.render(this.scene, this.cam);
     this.placeLabels();
   }
   // Labels. Each terminal's chip sits beside its pad (above, below, right or left) where that is free. Where pads crowd
@@ -572,7 +574,7 @@ class NetMap {
         this.ctl.dispose();
         this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
         this.disposables.forEach(d => d.dispose && d.dispose()); if (this.scene.environment) this.scene.environment.dispose();
-        this.rend.dispose(); this.rend.forceContextLoss();
+        if (this.post) this.post.dispose(); this.rend.dispose(); this.rend.forceContextLoss();
       }
     } catch (e) {}
     this.root.remove();

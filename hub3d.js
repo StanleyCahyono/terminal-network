@@ -6,7 +6,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { makeTanker, makeWater } from './ship3d.js?v=9';
+import { makeTanker, makeWater, makeSea } from './ship3d.js?v=10';
+import { createStage, realize, detail } from './real3d.js?v=1';
 
 let OPEN = null;
 export function openHub3D(opts) { if (OPEN) OPEN.close(true); OPEN = new HubView(opts); return OPEN; }
@@ -28,7 +29,9 @@ function stripeTexture() { // moving pulses for product in a pipe
   const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(255,255,255,.95)'); g.addColorStop(0.55, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 16, 128); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-function palette(theme) {
+function palette(theme, real) {
+  // full graphics: true-to-life plant colours under the real sky (the theme styles the panels only)
+  if (real) return { bg: 0xb9c6d2, floor: 0x8f8d88, slab: 0x9d9a93, steel: 0x8e959d, frame: 0x6f767e, roof: 0xb9bec3, shell: 0xd3d8dd, stain: 0xc7ccd2, grate: 0x7d838a, rail: 0xd29a1c, pipe: 0x9aa0a7, belt: 0x2c2e32, rack: 0x3f6aa8, beam: 0xd9822b, load: 0xb9bec5, pallet: 0x9c8466, box: 0xbfa47f, envI: 1, hemi: 0, key: 0, light: true, real: true };
   const dark = theme !== 'light';
   return dark ? { bg: 0x060708, floor: 0x0f1113, slab: 0x15171a, steel: 0x2b2f35, frame: 0x3a3f46, roof: 0x1c1f23, shell: 0xc2c8cf, stain: 0xb9c0c8, grate: 0x50565e, rail: 0xd9a530, pipe: 0x8f969e, belt: 0x1a1c1f, rack: 0x343b44, beam: 0x4b535d, load: 0x7d838b, pallet: 0x6d5a44, box: 0xa9927a, envI: 0.4, hemi: 0.22, key: 2.3, light: false }
     : { bg: 0xe9eaec, floor: 0xcfd1d4, slab: 0xb7bbc0, steel: 0x9ca1a8, frame: 0x8b9097, roof: 0xdadcdf, shell: 0xd5dae0, stain: 0xc7ccd2, grate: 0x8d939a, rail: 0xd29a1c, pipe: 0x9aa0a7, belt: 0x3a3d42, rack: 0x7d848c, beam: 0x9aa0a7, load: 0xb9bec5, pallet: 0x9c8466, box: 0xcbb293, envI: 0.85, hemi: 0.75, key: 2.5, light: true };
@@ -97,22 +100,27 @@ class HubView {
 
   // ── scene ──
   buildScene() {
-    const P = this.P = palette(this.theme), stage = this.q('.h3d-stage');
-    const lite = this.lite = document.documentElement.dataset.gfx === 'light';
+    const stage = this.q('.h3d-stage'), lite = this.lite = document.documentElement.dataset.gfx === 'light', P = this.P = palette(this.theme, !lite);
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true;
     stage.appendChild(rend.domElement);
-    const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.bg, 90, 260);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose();
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6)));
-    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key); this.key = key;
-    const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
-    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 900);
+    const sc = this.scene = new THREE.Scene();
+    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, lite ? 900 : 2400);
+    if (lite) {
+      sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.bg, 90, 260);
+      const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * 1.25; pm.dispose();
+      sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.9));
+      const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); sc.add(key); this.key = key;
+      const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
+    } else {
+      // full graphics: the sky over the superhub at the run's clock, soft sun shadows and the post-processing chain
+      const t = this.D.term('MLB') || { lat: -6.92, lon: 110.25 };
+      this.stage = createStage(rend, sc, { cam, lat: t.lat, lon: t.lon, size: 90, fog: 0.0018 }); rend.shadowMap.autoUpdate = false;
+    }
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 4; ctl.maxDistance = 260; ctl.screenSpacePanning = false;
     this.flowTex = stripeTexture(); this.flowTex.repeat.set(1, 4);
-    this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
+    this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); if (this.stage) this.stage.resize(w, h); };
     this.onResize(); window.addEventListener('resize', this.onResize);
     this.rebuild(true);
   }
@@ -121,9 +129,9 @@ class HubView {
     if (this.world) { this.disposeTree(this.world); this.scene.remove(this.world); }
     this.labels.forEach(L => L.el.remove()); this.labels = []; this.anims = this.anims.filter(a => a.keep);
     this.world = new THREE.Group(); this.scene.add(this.world); this.live = {}; this.waterTick = null;
-    this.scene.fog.near = 90; this.scene.fog.far = 260;
+    if (!this.stage) { this.scene.fog.near = 90; this.scene.fog.far = 260; }
     const fn = { blend: this.buildBlend, fill: this.buildFill, wh: this.buildWarehouse, marine: this.buildMarine }[this.kind];
-    fn.call(this);
+    fn.call(this); if (this.stage) { realize(this.world); this.stage.update(); }
     if (this.rend) this.rend.shadowMap.needsUpdate = true;
     if (!first && this.home) this.fly(this.home, 1300);
     this.update(true);
@@ -134,7 +142,7 @@ class HubView {
   pipe(points, r, m, parent = this.world) { const curve = points.length === 2 ? new THREE.LineCurve3(points[0], points[1]) : new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.02); const t = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(4, points.length * 12), r, 10), m); t.castShadow = true; parent.add(t); return t; }
   flowPipe(points, r, color, parent = this.world) { const m = new THREE.MeshBasicMaterial({ color, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
   label(cls, html, pos) { const el = document.createElement('div'); el.className = 'h3d-lab ' + (cls || ''); el.innerHTML = html; this.q('.h3d-labels').appendChild(el); const L = { el, pos: pos ? pos.clone() : new THREE.Vector3() }; this.labels.push(L); return L; }
-  floor(w, d, y = 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
+  floor(w, d, y = 0) { if (this.stage) w = d = 3000; const fm = this.mat(this.P.floor, { r: 0.94, m: 0 }); if (this.stage) detail(fm, 'concrete', { slab: 6, grime: 0.35 }); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), fm); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
   disposeTree(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== this.flowTex) m.map.dispose(); m.dispose(); }); }); }
 
   // ── blend hall: vessels through an operators' platform, headers overhead, agitators turning, levels live ──
@@ -350,8 +358,8 @@ class HubView {
   // ── jetty: the ship alongside, loading arms on the head, product flowing to or from the shore ──
   buildMarine() {
     const P = this.P, S = this.S, j = S.jetties.find(x => x.id === this.sel) || S.jetties[0], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
-    this.scene.fog.near = 170; this.scene.fog.far = 560;
-    const water = makeWater(P.light); this.world.add(water.mesh); this.waterTick = water.tick;
+    if (!this.stage) { this.scene.fog.near = 170; this.scene.fog.far = 560; }
+    const water = this.stage ? makeSea(this.stage) : makeWater(P.light); this.world.add(water.mesh); this.waterTick = water.tick;
     const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), white = this.mat(0xe4e6e8, { m: 0.35, r: 0.4 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 }), pipeM = this.mat(0xb9bfc7, { m: 0.85, r: 0.3 });
     const deckY = 3.4, faceZ = 1.4;
     this.box(44, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(44.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
@@ -491,7 +499,8 @@ class HubView {
       if (this.ship) { this.ship.z0 += ((this.shipRise || 0) - this.ship.z0) * ez(0.5); this.ship.sg.position.y = this.ship.z0 + (still ? 0 : Math.sin(now / 2400) * 0.08); }
     }
     if (this.roofMat) { const want = this.cam.position.y > 13 ? 0.06 : 1; this.roofMat.opacity += (want - this.roofMat.opacity) * ez(4); this.roofMat.depthWrite = this.roofMat.opacity > 0.95; const wf = this.cam.position.z > 12 ? 0.12 : 1; this.frontMat.opacity += (wf - this.frontMat.opacity) * ez(4); this.frontMat.depthWrite = this.frontMat.opacity > 0.95; }
-    this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
+    if (this.stage && (this.frame || 0) % 600 === 599) this.stage.update(); // the sun moves with the run's clock
+    this.ctl.update(); if (this.stage) this.stage.render(); else this.rend.render(this.scene, this.cam); this.placeLabels();
   }
   placeLabels() {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
@@ -505,7 +514,7 @@ class HubView {
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); if (this.onResize) window.removeEventListener('resize', this.onResize);
-    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
+    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.stage) this.stage.dispose(); else if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (!silent && this.onClose) this.onClose();

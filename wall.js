@@ -326,7 +326,7 @@ async function enterMap() {
   if (MAP) { MAP.start(); MAP.update({ theme: THEME, present: true, selected: null, prods: [] }); MAP.flyTo(null, reduced() ? 0 : 1400); return; }
   const host = V.map.el.querySelector('.w-map');
   try {
-    const m = await import('./netmap3d.js?v=2');
+    const m = await import('./netmap3d.js?v=3');
     MAP = m.createNetMap(host, { D, theme: THEME, gfx: GFX, selected: null, onSelect: () => {} });
     await MAP.ready; MAP.update({ theme: THEME, present: true, selected: null, prods: [] }); MAP.flyTo(null, 0);
     if (SLIDES[cur] !== V.map) MAP.stop();
@@ -445,7 +445,7 @@ function renderAFT(v) {
 }
 // the lubricant superhub: its own site plan (superhub-ui.js), figures in tonnes
 const hubKpi = () => { const s = D.HUB && D.HUB.state; return s && s.ready && s.kpi && s.kpi.out ? s.kpi : null; };
-async function loadHubUI() { if (!HUBUI) HUBUI = await import('./superhub-ui.js?v=7'); return HUBUI; }
+async function loadHubUI() { if (!HUBUI) HUBUI = await import('./superhub-ui.js?v=8'); return HUBUI; }
 function renderHub(v) {
   const hostEl = v.el.querySelector('.w-hub'), K = hubKpi();
   if (!K) { if (!v.roots.length) { hostEl.innerHTML = '<div class="w-msg">The superhub plan is still loading.</div>'; v.el.querySelector('.w-tfigs').innerHTML = ''; } return; }

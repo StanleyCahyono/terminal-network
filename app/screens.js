@@ -237,7 +237,7 @@ function SdsRow({ app, code, term }) {
 }
 // opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
 export function Tank3dRow({ app, term, tank }) {
-  const open = () => import('../tank3d.js?v=1').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open = () => import('../tank3d.js?v=2').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
 }
 function Tank({ p, app }) {
@@ -290,7 +290,7 @@ function Transfer({ p, app }) {
   const left = tr.etaMin ? tr.etaMin - D.NOW : null;
   const can3d = (tr.node === 'gantry' || tr.type === 'Road receipt' || tr.marine) && ['In progress', 'Paused'].includes(tr.state), bd = !tr.marine && can3d && D.bayDetail ? D.bayDetail(tr) : null;
   // the 3D view takes a history entry, so the phone's back button or gesture closes it instead of leaving the screen underneath
-  const open3d = () => import('../bay3d.js?v=16').then(m => {
+  const open3d = () => import('../bay3d.js?v=17').then(m => {
     const onPop = () => { window.removeEventListener('popstate', onPop); m.closeBay3D(); };
     m.openBay3D({ D, trId: tr.id, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', onClose: () => { window.removeEventListener('popstate', onPop); if (history.state && history.state.b3d) history.back(); } });
     history.pushState({ ...(history.state || {}), b3d: 1 }, '', location.hash); window.addEventListener('popstate', onPop);

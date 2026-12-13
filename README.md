@@ -48,7 +48,8 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `tools/build-icons.py` | Rebuilds `favicon.ico` and every icon in `app/icons/` (tab, iPhone and iPad home screen, installed app, maskable) from `assets/logo.png`: `python3 tools/build-icons.py` (needs Pillow) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
-| `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, served from the site |
+| `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, and in `vendor/post/` its post-processing passes, Sky and Water, served from the site |
+| `real3d.js` | Shared realistic rendering for the 3D views: sky and sun for the terminal's place and time, shader surface detail, night lighting, ambient occlusion, bloom and SMAA |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
 | `tools/password.html` | Makes an `accounts.js` line for a new person or a new password |
 | `schematic.js` | Terminal schematic renderer |
@@ -240,6 +241,22 @@ Each terminal page reads like a monitoring screen: the schematic, then a **live 
 
 The schematic draws the same trucks in the gantry and in the road unloading bays of marine terminals.
 
+**How the 3D views are lit (full graphics).** The gantry, unloading, jetty, tank and superhub views share one renderer (`real3d.js`):
+
+- **Sky and sun:** a physical sky (Preetham scattering) with the sun where it really is over that terminal at the run's clock, from its latitude and longitude. Low sun is warm and long-shadowed, midday is white and short-shadowed. The views are not map-aligned, so north is turned to light the opening camera from the side.
+- **Light from the sky:** the image-based light is baked from the same sky (without the sun disc, which is a light of its own) and rebaked when the sun moves a degree. Haze matches the horizon.
+- **Night:** after sunset, a dark sky with stars, cool moonlight, floodlights on masts and downlights under each canopy. Lamps glow.
+- **Surfaces:** every material gets detail in its shader, in world space, so no texture files are needed:
+  - paint has orange-peel and clearcoat;
+  - steel has brushing and mill scale, galvanised steel its spangle;
+  - concrete has pores and 6 m slab joints;
+  - asphalt has aggregate, rubber has grain;
+  - roughness varies across each surface, grime gathers low on walls, and rain streaks run down vertical faces.
+- **Sea:** at the jetties the sea mirrors the sky and the ship, with sun glitter and wind ripples.
+- **Post-processing:** ground-truth ambient occlusion in corners and under trucks, a restrained bloom on lamps, ACES filmic tone mapping and SMAA edge smoothing.
+
+The network map keeps its own day and night shading and takes the occlusion, bloom and edge smoothing. Light graphics keep the simple studio lighting and none of this runs. The post-processing, sky and water modules come from three.js r170 (`vendor/post/`, MIT).
+
 **3D bay view.** Press a movement chip, a gantry bay, an unloading bay, a berth tile, a road or truck row on All ongoing transfers, or *Open 3D view* on a transfer (also in the phone app). The camera flies into a 3D scene of that transfer:
 
 - **Gantry**: the whole canopy with every bay, trucks with see-through tanks so each compartment can be watched filling, top-loading arms swinging over the compartment being filled, trucks driving in and out as loads finish, and the queue lined up with plates and waiting times.
@@ -335,7 +352,7 @@ The user menu (console) and More → Settings (app) have a **Graphics** setting:
 - **Light** removes the costly effects but keeps every figure on screen:
   - **Panels:** no background blur.
   - **Schematic:** no bloom glow on live flows and tanks, no halo, and flow pulses stand still. The arrowheads still show direction.
-  - **3D views:** no shadows or antialiasing, at most 1× resolution and about 30 frames a second. The network map also drops its environment lighting and the rings around discharging ships.
+  - **3D views:** no sky, sun shadows, surface detail, ambient occlusion, bloom, reflective sea or antialiasing; at most 1× resolution and about 30 frames a second. The network map also drops its environment lighting and the rings around discharging ships.
 - `gfx.js` holds the detection and the shared CSS.
 
 ## Sign-in

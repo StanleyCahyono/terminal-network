@@ -1490,7 +1490,7 @@ let H3D = null;
 function open3D(kind, focus) {
   const go = m => m.openHub3D({ D, kind, focus, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion(), onPick: (k2, id) => A.sel && A.sel(k2, id) });
   if (H3D) return go(H3D);
-  import('./hub3d.js?v=1').then(m => { H3D = m; go(m); }).catch(e => { console.error(e); if (ctx.toast) ctx.toast('The 3D view could not open in this browser.'); });
+  import('./hub3d.js?v=2').then(m => { H3D = m; go(m); }).catch(e => { console.error(e); if (ctx.toast) ctx.toast('The 3D view could not open in this browser.'); });
 }
 export { open3D };
 
@@ -2115,7 +2115,7 @@ function dTank(t) {
       ['Temperature', t.heated ? `${D.fmt(t.temp, 1)} °C · heated to ${t.heated} °C` : `${D.fmt(t.temp, 1)} °C`], ['Batch', t.batch ? t.batch.replace('BLD-MLB-', '') : null], t.duty ? ['Working with', t.duty, { f: 'sans' }] : null,
       ['Service', `${t.material} · ${t.roof}`, { f: 'sans' }], t.zone === 'FPT' ? ['Duty', t.dedicated ? 'Dedicated to one grade' : t.use === 'swing' ? 'Swing tank for low runners' : `Reserved for ${t.use}`, { f: 'sans' }] : null]),
     t.free ? null : sdsBtn(t.code),
-    ctx && ctx.embed ? null : div({ key: 't3d', display: 'flex' }, btn('View in 3D', () => import('./tank3d.js?v=1').then(m => m.openTank3D({ D, termId: t.term, tankId: t.id, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion() })), { key: 't3db', title: `${t.id} in 3D, cut away to show the level` })),
+    ctx && ctx.embed ? null : div({ key: 't3d', display: 'flex' }, btn('View in 3D', () => import('./tank3d.js?v=2').then(m => m.openTank3D({ D, termId: t.term, tankId: t.id, theme: ctx.theme === 'light' ? 'light' : 'dark', reduced: reducedMotion() })), { key: 't3db', title: `${t.id} in 3D, cut away to show the level` })),
     f ? sub('Tank fill in progress', dl([['Target', KL(f.target)], ['Batches', String(f.batches.length)], ['Opened', hh(f.opened)], ['Product flowing', f.flowing ? 'Yes' : 'Not yet', { f: 'sans' }]])) : null,
     sub('Volume, last 24 h', tankChart(t)),
     sub('Today since 00:00', dl([['Opening', KL(m.open)], ['Received', KL(m.rec)], ['Dispatched', KL(m.dis)], ['Now', KL(t.vol)]])),

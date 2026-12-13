@@ -6,7 +6,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { makeTanker, makeWater, seededRng } from './ship3d.js?v=9';
+import { makeTanker, makeWater, makeSea, seededRng } from './ship3d.js?v=10';
+import { createStage, realize, detail, PBR } from './real3d.js?v=1';
 
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }
@@ -37,7 +38,9 @@ function stripeTexture() { // moving pulses for product flowing through a pipe o
 }
 
 // ── palette per theme ─────────────────────────────────────────────────────────
-function palette(theme) {
+function palette(theme, real) {
+  // full graphics: true-to-life colours under a real sky, whichever theme the console uses (the theme styles the panels)
+  if (real) return { bg: 0xb9c6d2, fog: 0xb9c6d2, floor: 0x8d8b86, paint: 0xf1f0ea, island: 0xa9a69f, steel: 0x8e959d, steelDark: 0x5d636a, roofUnder: 0x9ea4aa, cab: 0xf2f2ef, glass: 0x1b2129, shell: 0xd3d8dd, rubber: 0x161718, hub: 0x9aa0a7, water: 0x3d5a66, concrete: 0xa29f98, hull: 0x3a4048, deck: 0x52645a, superW: 0xf4f4f1, envI: 1, hemi: 0, key: 0, light: true, real: true };
   const dark = theme !== 'light';
   return dark ? { bg: 0x060708, fog: 0x060708, floor: 0x0f1113, paint: 0xbfc3c8, island: 0x1a1d21, steel: 0x2b2f35, steelDark: 0x17191c, roofUnder: 0x15171a, cab: 0xe9eaec, glass: 0x05070a, shell: 0xc2c8cf, rubber: 0x111214, hub: 0x8d9299, water: 0x06101a, concrete: 0x1c1f23, hull: 0x23272d, deck: 0x2f3b33, superW: 0xd9dbde, envI: 0.38, hemi: 0.2, key: 2.4, light: false }
     : { bg: 0xe9eaec, fog: 0xe9eaec, floor: 0xcfd1d4, paint: 0xffffff, island: 0xb9bcc1, steel: 0x9ca1a8, steelDark: 0x7d828a, roofUnder: 0xd8dade, cab: 0xf4f5f6, glass: 0x1b1e23, shell: 0xd5dae0, rubber: 0x1a1b1d, hub: 0x9aa0a7, water: 0x8fa4b3, concrete: 0xb3b6bb, hull: 0x3a4048, deck: 0x52645a, superW: 0xffffff, envI: 0.85, hemi: 0.75, key: 2.6, light: true };
@@ -200,30 +203,53 @@ class BayView {
 
   // ── scene ──
   buildScene() {
-    const P = this.P = palette(this.theme), stage = this.q('.b3d-stage');
+    const stage = this.q('.b3d-stage');
     // light graphics (gfx.js sets data-gfx on <html>): no antialiasing or shadows, resolution capped at 1x
     // and frames capped near 30 per second; the scene and every figure stay the same
-    const lite = this.lite = document.documentElement.dataset.gfx === 'light';
+    const lite = this.lite = document.documentElement.dataset.gfx === 'light', P = this.P = palette(this.theme, !lite);
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
     stage.appendChild(rend.domElement);
-    const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose(); // built once; cheap to sample
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6))); // a little more sky light makes up for the missing shadows' contrast
-    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key);
-    const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
-    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 600);
+    const sc = this.scene = new THREE.Scene();
+    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, this.kind === 'jetty' ? 2400 : 1600);
+    if (lite) {
+      sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
+      const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * 1.25; pm.dispose(); // built once; cheap to sample
+      sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.9)); // a little more sky light makes up for the missing shadows' contrast
+      const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); sc.add(key);
+      const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
+    } else {
+      // full graphics: the sky over this terminal at the run's clock, its light, soft sun shadows and the post-processing chain
+      this.stage = createStage(rend, sc, { cam, lat: this.t.lat, lon: this.t.lon, size: this.kind === 'jetty' ? 150 : 80, fog: this.kind === 'jetty' ? 0.0011 : 0.0024, shadowRes: 2048 });
+      rend.shadowMap.autoUpdate = false;
+    }
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.47; ctl.minDistance = 6; ctl.maxDistance = 190; ctl.screenSpacePanning = false;
     this.flowTex = stripeTexture(); this.flowTex.repeat.set(1, 3);
-    const floor = this.floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.94, metalness: 0.0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const floorM = new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.94, metalness: 0.0 }); if (!lite) detail(floorM, 'concrete', { slab: 6, grime: 0.35 });
+    const floor = this.floor = new THREE.Mesh(new THREE.PlaneGeometry(lite ? 600 : 2400, lite ? 600 : 2400), floorM); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
     this.onClick = e => this.pick(e); rend.domElement.addEventListener('click', this.onClick);
-    this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
+    this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); if (this.stage) this.stage.resize(w, h); };
     this.onResize();
     window.addEventListener('resize', this.onResize);
     if (this.kind === 'gantry') this.buildGantry(); else if (this.kind === 'unload') this.buildUnload(); else this.buildJetty();
+    if (this.stage) { realize(sc); this.addFloodlights(); this.stage.update(); }
+  }
+  // night lighting: a few high-mast floodlights over the working area (they only light up after sunset)
+  addFloodlights() {
+    // the working area: the canopies, islands and skids (not the ground, sky, sea, ship or the long approach lanes)
+    const box = new THREE.Box3(), skip = o => o === this.floor || o.isLight || o.isPoints || o.userData.noAO || o === this.ship || o.name === 'truck';
+    this.scene.children.forEach(o => { if (!skip(o) && (o.isMesh || o.isGroup)) { const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.getSize(new THREE.Vector3()).length() < 260) box.union(b); } });
+    if (box.isEmpty()) return; const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), rx = Math.min(sz.x, 120) / 2 + 6, rz = Math.min(sz.z, 120) / 2 + 6;
+    // canopy downlights: the bays are lit from the roof at night
+    if (this.bayG) { const gs = Object.values(this.bayG), step = Math.max(1, Math.ceil(gs.length / 4)); gs.filter((_, i) => i % step === Math.floor(step / 2)).forEach(g => { const p = g.localToWorld(new THREE.Vector3(0, 7.2, 0)); this.stage.addLamp(p, p.clone().setY(0), { intensity: 160, dist: 26, angle: 1.25, color: 0xf4f1ea }); }); }
+    else if (this.kind !== 'jetty' && this.layout) { const n = this.layout.n, W = this.layout.W; for (let i = 0; i < Math.min(4, n); i++) { const x = (i - (Math.min(4, n) - 1) / 2) * (n * W / Math.min(4, n)); this.stage.addLamp(new THREE.Vector3(x, 6.6, 0), new THREE.Vector3(x, 0, 0), { intensity: 160, dist: 26, angle: 1.25, color: 0xf4f1ea }); } }
+    const poleM = PBR.galv(), headM = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xffe6c4, emissiveIntensity: 3, roughness: 0.4 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], i) => { const x = c.x + a * rx, z = c.z + b * rz, H = 22;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, H, 10), poleM); pole.position.set(x, H / 2, z); pole.castShadow = true; this.scene.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.1), headM); head.position.set(x, H, z); head.lookAt(c.x, 0, c.z); this.scene.add(head);
+      this.stage.addLamp(new THREE.Vector3(x, H, z), new THREE.Vector3(c.x - a * rx * 0.2, 0, c.z - b * rz * 0.2), { intensity: 420, dist: 170, angle: 0.8, glow: i ? null : headM, shadow: i === 0 }); });
   }
   mat(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: o.r ?? 0.7, metalness: o.m ?? 0.2, ...(o.e ? { emissive: o.e, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.t ? { transparent: true, opacity: o.t } : {}) }); }
   box(w, h, d, m, x, y, z, parent = this.scene, shadow = true) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = shadow; b.receiveShadow = true; parent.add(b); return b; }
@@ -346,9 +372,9 @@ class BayView {
     const P = this.P, sc = this.scene, d = this.detail, sh = d.ship;
     // each berth has its own arm bank: 3 to 6 arms, which one is assigned, tower side and fenders (seeded, so it is the same everywhere)
     const rb = seededRng('berth:' + this.t.id + ':' + d.berth), armNo = parseInt(String(d.arm || '').replace(/\D/g, ''), 10) || 1, nA = Math.max(armNo + 1, 3 + Math.floor(rb() * 4)), live = armNo - 1, sp = 3.0, armX = i => (i - (nA - 1) / 2) * sp, towerSide = rb() < 0.5 ? -1 : 1, nFend = 3 + Math.floor(rb() * 3);
-    if (this.floor) this.floor.visible = false; sc.fog = new THREE.Fog(P.fog, 170, 560);
-    const water = makeWater(P.light); sc.add(water.mesh); this.waterTick = water.tick;
-    const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), steel = this.mat(0xc9ced4, { m: 0.75, r: 0.35 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 });
+    if (this.floor) this.floor.visible = false; if (!this.stage) sc.fog = new THREE.Fog(P.fog, 170, 560);
+    const water = this.stage ? makeSea(this.stage) : makeWater(P.light); sc.add(water.mesh); this.waterTick = water.tick;
+    const conc = this.mat(P.real ? 0x8f8c85 : P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.real ? 0x6f6c66 : P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), steel = this.mat(0xc9ced4, { m: 0.75, r: 0.35 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 });
     // jetty head on piles, fendered face, edge beam
     const deckY = 3.4, faceZ = 1.4; this.box(56, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(56.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
     const piles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, deckY + 3, 10), concDark, 40), m4 = new THREE.Matrix4(); let pi = 0;
@@ -588,6 +614,7 @@ class BayView {
     // adaptive quality: sustained slow frames drop the resolution, then the shadows
     this.ft = (this.ft || 16) * 0.95 + dt0 * 1000 * 0.05; this.frame = (this.frame || 0) + 1;
     if (this.frame > 90 && this.frame % 60 === 0 && this.ft > (this.lite ? 45 : 30) && this.dpr > 0.6) { this.dpr = this.dpr > 1 ? 1 : this.dpr > 0.8 ? 0.75 : 0.6; this.rend.setPixelRatio(this.dpr); this.onResize(); }
+    if (this.stage && this.frame % 600 === 0) this.stage.update(); // the sun moves with the run's clock
     if (!this.lite && this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true; // shadows refresh a few times a second, not every frame
     this.anims = this.anims.filter(a => a(now));
     if (!this.reduced) this.flowTex.offset.y -= dt * 1.6;
@@ -598,7 +625,7 @@ class BayView {
     if (this.mlaTarget) this.poseMLA(this.mlaTarget.conn, this.mlaTarget.on);
     if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0.06 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * Math.min(1, dt * 4); m.depthWrite = m.opacity > 0.95; }); }
     if (this.tankLiq && this.tankFill != null) { this.tankCur = this.tankCur == null ? this.tankFill : this.tankCur + (this.tankFill - this.tankCur) * Math.min(1, dt * 1.5); this.applyTank(this.tankCur); }
-    this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
+    this.ctl.update(); if (this.stage) this.stage.render(); else this.rend.render(this.scene, this.cam); this.placeLabels();
   }
   placeLabels() {
     // project every label, then keep the important ones (this transfer's bays first, then nearest) and fade any label that would overlap one already placed
@@ -613,7 +640,7 @@ class BayView {
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
-    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
+    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); if (this.stage) this.stage.dispose(); this.rend.dispose(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (!silent && this.onClose) this.onClose();
