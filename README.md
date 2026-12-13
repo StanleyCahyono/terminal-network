@@ -195,7 +195,7 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 
 The 14 fuel and airport plans use 252 tank positions from existing image traces and OpenStreetMap. Each plan uses one scale for tank diameters and distances. Juanda has one additional simulated tank and Soekarno-Hatta has two. These appear separately in the margin, with dashed violet outlines in 2D. The lubricant superhub at Kendal is a fictional facility with its own plan.
 
-Each plan has a **Sources** disclosure. It identifies the setting, gaps in coverage and differences between published facilities and scenario counts. The shoreline, roads, buildings, individual loading lanes, pipe paths and equipment symbols are illustrative. Port insets show separate facilities, including Tanjung Priok for the inland Plumpang depot. Use the plans for simulation only.
+Each plan has a **Sources** disclosure. It identifies the setting, gaps in coverage and differences between published facilities and scenario counts. The shoreline, roads, buildings, individual loading lanes, pipe paths and equipment symbols are illustrative. The site plan places the Tanjung Priok jetties beside Plumpang and the Balongan berth beside the western tank group for ease of viewing. Use the plans for simulation only.
 
 **Tank sizes.** The existing simulation estimates usable storage from diameter, assumed shell height and a capacity factor. Where a published total exists the model can scale the combined estimates. These values are unsuitable for custody transfer.
 

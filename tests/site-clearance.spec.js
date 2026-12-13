@@ -15,7 +15,6 @@ for(let batch=0;batch<3;batch++){
       const {atlasFor}=await import('/site-atlas.js');
       const {siteSnapshot,makeSite}=await import('/site-scene.js');
       const {roadPlan,blockedSpans,onRoad,gap}=await import('/site-roads.js');
-      const {yardAtlas}=await import('/site-atlas.js');
       const {districtPlan}=await import('/site-surroundings.js');
       const {bayRoutes,rackPort,equipmentScale}=await import('/site-feeds.js');
       const {projection}=await import('/site-roads.js');
@@ -38,7 +37,7 @@ for(let batch=0;batch<3;batch++){
         const fail=why=>failures.push(t.id+' '+why);
         const sockets=new Set(),routes=bayRoutes(site);
         const roads=plan.roads.filter(r=>r.kind!=='rail'&&r.kind!=='apron');
-        const yard=yardAtlas(site),district=districtPlan(yard);
+        const district=districtPlan(site);
         if(site.buildings.some(b=>b.kind!=='apron')||district.lots?.length)
           fail('decorative building visible');
         if(roads.filter(r=>r.kind==='street').length!==1||

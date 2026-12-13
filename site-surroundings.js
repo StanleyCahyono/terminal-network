@@ -7,8 +7,7 @@ import { roadPlan, blockedSpans } from './site-roads.js';
 import { inPoly } from './site-fit.js';
 
 export function coastalExtent(site) {
-  // Continue the actual silhouette at the map seam, never extrude a water
-  // inset (remote port). Bracket the Musi and Komering with a far bank.
+  // Continue each shoreline beyond the plan edge. The rivers also need a far bank.
   const a=site.water, F=14200;
   if(!a.length)return a;
   const [p,q]=a;

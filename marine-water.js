@@ -1,4 +1,4 @@
-// One sea surface for the site, the detached harbour and the close-up jetty.
+// One sea surface for the waterfront and the close-up jetty.
 // The static mask tracks the actual quay and berth geometry in world space.
 // R = shallows, G = hull / structure occlusion, B = illuminated fittings.
 import * as T from './vendor/three.module.min.js';
