@@ -46,6 +46,14 @@ test('The site plan and whole-site camera include selectable jetties alongside t
           ReactDOM.flushSync(()=>root.render(renderAtlas(React.createElement,D,t,L,{...opts,view})));
           pier(b).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
         }
+        if(id==='PLM'){
+          // This crop ends west of both piers. Keeping a berth label within
+          // the map must never pull an offscreen ship back over the yard.
+          const view={x:0,y:80,w:400};
+          ReactDOM.flushSync(()=>root.render(renderAtlas(React.createElement,D,t,L,{...opts,view})));
+          if([...node.querySelectorAll('svg text')].some(el=>el.textContent.startsWith('Jetty ')))
+            throw new Error('Offscreen jetty label in the western crop');
+        }
         // Pick targets alone are insufficient. Check the actual deck pieces
         // and water material are visible in the same scene as the tank farm.
         model.animate(1,true);

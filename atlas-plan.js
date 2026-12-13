@@ -299,6 +299,7 @@ function placeLabels(h,A,C,o,items,blocked,K,z){
   for(const [i,p] of labels.entries()){
     if(!p.text)continue;
     const {x,y,text,r,role,accent}=p,context=role==='context',tank=role==='tank',ship=role==='ship';
+    if(ship&&(x<x0||x>x1||y<y0||y>y1))continue;
     const size=(context?16.5:tank?14.2:15)*z,w=(textW(text,size,600)+(tank?12:23)*z),ht=size+(tank?6:11)*z;
     const dirs=[...(context?[[0,0]]:[]),...(p.dir?[p.dir]:[]),[0,-1],[0,1],[1,0],[-1,0],[.71,-.71],[-.71,-.71],[.71,.71],[-.71,.71]];
     let found=null;
