@@ -44,7 +44,7 @@ export const TDEF = [
   { id: 'BLG', name: 'Integrated Terminal Balongan', short: 'IT Balongan', area: 'Indramayu, Jawa Barat', tz: 'WIB', lat: -6.3633, lon: 108.3788, kind: 'Strategic aviation storage', marine: ['Berth 1'], blend: { mode: 'Batch', products: ['J2', 'J53'] }, pipeOut: 'Pipeline to AFT Soekarno-Hatta', truck: 0, upd: 0.5, spec: 'J2:20,J2:20,J2:20|J53:20,J53:20,HEFA:5|JFC:20,JFC:20' },
   { id: 'VPK', name: 'Vopak Terminal Jakarta', short: 'Vopak Jakarta', area: 'Tanjung Priok, Jakarta Utara', tz: 'WIB', lat: -6.1054, lon: 106.9021, kind: 'Third-party storage', marine: ['Berth 1', 'Berth 2', 'Berth 3'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 6, upd: 0.8, spec: 'R92:20,R92:20,R92:20,R92:20|R95:10,R95:10,R98:10,R98:10|B0:20,B0:20,B0:20,B40:20|J2:15,J2:15,FAME:8' },
 ];
-// Published truck-loading figures (README, Gantry bays). The modelled gantry matches each: `truck` above for unmapped
+// Published truck-loading figures (gantry bays). The modelled gantry matches each: `truck` above for unmapped
 // sites, the bays of the mapped sheds in sites.js otherwise (spread by shed length unless a source says otherwise).
 // Aviation terminals load refuellers and hydrant dispensers, not road tankers (sim/airports.js), so theirs are fleets.
 // Terminals not listed keep their modelled or mapped count until a close-up photo settles it.

@@ -1,5 +1,5 @@
 // Sign-in shared by the console and the app. A session is kept in this browser until it expires or the person signs out.
-// The check runs in the browser: it keeps people out of the screens, not out of the files (see README "Sign-in").
+// The check runs in the browser: it keeps people out of the screens, not out of the files.
 import { ACCOUNTS as SHIPPED, ITER } from './accounts.js';
 const KEY = 'tnops:session', FAILS = 'tnops:signin-fails', HOUR = 3600000;
 export const ROLE_LABEL = { supervisor: 'Shift supervisor', operator: 'Terminal operator', quality: 'Quality officer', admin: 'Configuration admin', exec: 'Executive management', viewer: 'Viewer · read only' };

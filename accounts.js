@@ -1,7 +1,7 @@
 // Accounts that can sign in to the console and the app. Passwords are never stored: each entry keeps a random salt and a
 // PBKDF2-SHA-256 hash (600,000 rounds). To add someone or change a password, open tools/password.html, fill in the form and
 // paste the line it makes here (replace the old line for a password change). Removing a line signs that person out everywhere.
-// role: supervisor · operator · quality · admin · exec · viewer (what they may do; see README "Sign-in").
+// role: supervisor · operator · quality · admin · exec · viewer (what they may do).
 export const ITER = 600000;
 export const ACCOUNTS = [
   { user: 'r.hakim', name: 'R. Hakim', role: 'supervisor', salt: '0b9a96b49de819c95e10e75666dafb02', hash: 'fdb587ce24479fb276f616eb0a0e23366f63f4287dd2e0a3879e89eb11ba8ca1' },
