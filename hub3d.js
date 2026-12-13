@@ -71,7 +71,11 @@ class HubView {
     if (this.closed) return;
     try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.ok = false; this.root.classList.remove('h3d-loading'); this.root.classList.add('h3d-nogl'); return; }
     this.update(true);
-    try { if (this.rend.compileAsync) await Promise.race([this.rend.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
+    // Prewarm the shader variants, then yield for the loading scrim. The
+    // bundled compileAsync keeps polling materials after a rack switch or
+    // immediate close, when those programs may already have been released.
+    this.rend.compile(this.scene,this.cam);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     if (this.closed) return;
     this.root.classList.remove('h3d-loading'); this.intro(); this.loop = this.loop.bind(this); this.clock.getDelta(); this.raf = requestAnimationFrame(this.loop);
   }
