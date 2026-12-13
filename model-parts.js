@@ -122,7 +122,11 @@ export function parts(group, lite) {
     if(!forms[name]){
       if(name==='leaves')forms[name]=leafSprays(lite);
       else if(name==='branch')forms[name]=new T.CylinderGeometry(.54,1,1,lite?6:9);
-      else if(finishes[name])forms[name]=coachwork(name);
+      else if(name==='tyre'){
+        // A closed tread and rolled sidewalls about local Y, before the axle rotation.
+        const rim=[[0,-.5],[.77,-.5],[.94,-.44],[1,-.3],[1,.3],[.94,.44],[.77,.5],[0,.5]];
+        forms[name]=new T.LatheGeometry(rim.map(p=>new T.Vector2(...p)),lite?12:28);
+      }else if(finishes[name])forms[name]=coachwork(name);
     }
     const key=name+'|'+(finishes[name]||(lite?'paint':finishFor(color(clr))));
     if (!pieces.has(key)) pieces.set(key,[]);

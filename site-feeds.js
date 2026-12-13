@@ -35,25 +35,31 @@ export function bayRoutes(site){
   const center=[pump.x+5.93*s,pump.y],routes=[];
   const areas=roadPlan(site).pads;
   const height=Math.max(21,site.scale*8.6,...site.bays.map(b=>laneScale(site,b)*8.8));
-  for(const pad of areas){
+  for(const area of areas){
+    // Asymmetric turning aprons never move a surveyed gantry.
+    const pad={...area,...area.center};
     const a=pad.angle*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);
     const local=([x,z])=>[(x-pad.x)*c+(z-pad.y)*sn,(z-pad.y)*c-(x-pad.x)*sn];
     const scale=laneScale(site,pad.group[0]),width=pad.group[0].w;
     const edge=Math.min(pad.group[0].h*.215,4.24*scale)+2*scale;
     const margin=pitch*n/2+3;
     const approach=path.slice(1).find(p=>Math.abs(local(p)[1])>pad.h*.5)||center;
-    const [dx,dz]=local(approach),sign=dz<0?-1:1;
+    const [dx,dz]=local(approach),sign=site.id==='UPG'?1:dz<0?-1:1;
     const pivot=Math.round(dx/width+pad.group.length/2);
     const split=Math.max(-1,Math.min(pad.group.length,pivot));
     const x0=(split-pad.group.length/2)*width-width*.42;
-    const destination=at(pad,x0,sign*(edge+pitch*(n+1)));
+    const destination=at(pad,x0,sign*(edge+pitch*(n+1)+15));
     // Reserve space for all parallel rails, then solve to the actual
     // distribution point, not the geometric centre of the shed.
     const survey={...site,tanks:site.tanks.map(k=>({...k,r:k.r+margin})),berths:[],
       points:[{key:'pumps',x:center[0],y:center[1]},{key:'gantry',x:destination[0],y:destination[1]}]};
     const corridor=makeLinks(survey).find(l=>l.from==='gantry');
     const bends=(corridor?.pts||path).slice(1,-1).reverse().filter(p=>dist(p,center)>10&&dist(p,destination)>10);
-    const spine=[center,...bends,destination];
+    // Turn outside the discharge header and enter the rack at right angles.
+    const signX=(bends[0]||destination)[0]<center[0]?-1:1;
+    const lead=[center[0]+signX*14,center[1]];
+    const tail=at(pad,x0,sign*(edge+pitch*(n+1)));
+    const spine=[center,lead,...bends,destination,tail];
     const normals=spine.slice(1).map(([u,v],i)=>{
       const [x,z]=spine[i],l=Math.hypot(u-x,v-z)||1;
       return [(z-v)/l,(u-x)/l];
@@ -72,6 +78,16 @@ export function bayRoutes(site){
       const inlet=x0+(i-split+.5)*pitch;
       pts.push(at(pad,inlet,sign*(edge+pitch*(n+1))),at(pad,inlet,turn),at(pad,u,turn));
       const stand=at(pad,u,sign*(edge-.55*scale));
+      // Makassar's three sheds share a corridor. Keep pump socket order
+      // through each bend and peel off the nearest shed first.
+      if(site.id==='UPG'){
+        const trunk=path.at(-2)[0]+off;
+        const rail=at(pad,u,edge+pitch*(pad.group.length-i));
+        const z0=Math.max(...site.bays.map(k=>k.y))+50+off;
+        const corner=pad.group[0].no===1?[]:[[rail[0],z0]];
+        pts.splice(1,pts.length-1,[center[0]+25,center[1]+off-10],[trunk,center[1]+off-10],
+          [trunk,z0],...corner,rail);
+      }
       pts.push(stand,[port[0],port[2]]);
       const points=[[pts[0][0],2.11*s,pts[0][1]],...pts.slice(0,-1).map(([x,z])=>[x,height,z]),
         [stand[0],port[1],stand[1]],port];

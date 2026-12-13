@@ -1,17 +1,8 @@
 const {test,expect}=require('@playwright/test');
 const H=require('./helpers');
-const fs=require('node:fs'),path=require('node:path');
-const hasTerrain=id=>fs.existsSync(path.join(__dirname,'..','assets','terrain',id+'.jpg'));
-
 // Lock the simulation to the reported Jakarta Bay 12 view, including its loading roster.
 test.beforeEach(async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-13T03:58:18Z'));
-  // Some checkouts generate aerials separately. Exercise the ordinary network
-  // fallback for absent images. Existing files must still load and decode.
-  await page.route('**/assets/terrain/*.jpg*',route=>{
-    const id=path.basename(new URL(route.request().url()).pathname,'.jpg');
-    return hasTerrain(id)?route.continue():route.abort();
-  });
   await page.goto('/data.js');
 });
 
@@ -24,12 +15,38 @@ for(let batch=0;batch<3;batch++){
       const {atlasFor}=await import('/site-atlas.js');
       const {siteSnapshot,makeSite}=await import('/site-scene.js');
       const {roadPlan,blockedSpans,onRoad,gap}=await import('/site-roads.js');
+      const {bayRoutes,rackPort,equipmentScale}=await import('/site-feeds.js');
+      const {projection}=await import('/site-roads.js');
+      function crossFeeds(a,b){
+        // 2D separation on the common elevated deck, including the pipe radii.
+        const dist=([x,y],p,q)=>Math.hypot(...projection(x,y,p,q).map((v,i)=>v-[x,y][i]));
+        for(let i=1;i<a.pts.length-1;i++)for(let j=1;j<b.pts.length-1;j++){
+          const p=a.pts[i-1],q=a.pts[i],u=b.pts[j-1],v=b.pts[j];
+          const side=([ax,ay],[bx,by],[x,y])=>(bx-ax)*(y-ay)-(by-ay)*(x-ax);
+          if(side(p,q,u)*side(p,q,v)<0&&side(u,v,p)*side(u,v,q)<0)return true;
+          if(Math.min(dist(p,u,v),dist(q,u,v),dist(u,p,q),dist(v,p,q))<a.r+b.r-.001)return true;
+        }
+        return false;
+      }
       D.tick();const sites=D.TERMINALS.filter(t=>!t.superhub),failures=[];
       const subset=sites.filter((_,i)=>i%3===batch);
       for(const t of subset){
         const site=atlasFor(t),snap=siteSnapshot(D,t),plan=roadPlan(site);
         const zones=plan.zones.filter(z=>z.road),feeds=new Map();
         const fail=why=>failures.push(t.id+' '+why);
+        const sockets=new Set(),routes=bayRoutes(site);
+        for(const a of routes)for(const b of routes)if(a.no<b.no&&crossFeeds(a,b))
+          fail('intersecting feeds '+a.no+' and '+b.no);
+        const image=new Image();
+        image.src='/assets/terrain/'+site.id+'.jpg';
+        await image.decode();
+        if(image.naturalWidth!==640||image.naturalHeight!==640)fail('invalid satellite crop');
+        for(const pad of plan.pads)for(const tank of site.tanks){
+          if(gap(pad,tank.x,tank.y)<tank.r)fail('turning area on '+tank.id);
+        }
+        if(plan.parcel&&plan.roads.some(r=>r.mapped&&r.kind==='rail'&&
+          r.pts.slice(1).some((q,i)=>blockedSpans(r.pts[i],q,[plan.parcel]).length)))
+          fail('neighbourhood rail crosses yard');
         const model=makeSite(D,t,{atlas:site},snap,true);
         try{
           model.group.updateMatrixWorld(true);
@@ -50,7 +67,13 @@ for(let batch=0;batch<3;batch++){
                 !row.idle&&row.phase==='Loading'&&tr?.state==='In progress'&&tr.flow>0?'loading':'idle';
               if(flowState!==state)fail('bay '+no+' '+flowState+' instead of '+state);
               if(state==='loading'&&row.src&&sourceTank!==row.src)fail('bay '+no+' source '+sourceTank+' instead of '+row.src);
-              if(![pts[0],pts.at(-1)].some(([x,y,z])=>y>=0&&gap(b,x,z)<.01))fail('bay '+no+' disconnected from its riser');
+              const end=rackPort(site,b),start=pts[0];
+              const pump=site.points.find(p=>p.key==='pumps'),s=equipmentScale(site,pump);
+              if(end.some((v,i)=>Math.abs(pts.at(-1)[i]-v)>.001))fail('bay '+no+' disconnected from riser');
+              if(Math.abs(start[0]-pump.x-5.93*s)>.001||Math.abs(start[1]-2.11*s)>.001||
+                Math.abs(start[2]-pump.y)>4.17*s)fail('bay '+no+' disconnected from pump');
+              if(sockets.has(start.join()))fail('shared discharge socket '+no);
+              sockets.add(start.join());
             }
             for(let i=1;i<pts.length;i++){
               const [x,y,z]=pts[i-1],[u,h,v]=pts[i];
@@ -92,6 +115,7 @@ test('Jakarta Bay 12 has paved access and clears the street at the former crossi
       const ground=model.group.getObjectByName('Terminal ground');
       await ground.material.yardReady;
       return {
+        tyre:model.group.getObjectByName('tyre rubber')?.geometry.type,
         plate:snap.board.bays[11].truck.plate,
         paved:gap(pad,...approach)===0,
         crosses:plan.roads.some(r=>r.kind==='street'&&onRoad([520,698],r)),
@@ -100,7 +124,7 @@ test('Jakarta Bay 12 has paved access and clears the street at the former crossi
       };
     }finally{model.dispose()}
   });
-  expect(result).toMatchObject({plate:'B 9156 JS',paved:true,crosses:true,conflicts:[]});
+  expect(result).toMatchObject({tyre:'LatheGeometry',plate:'B 9156 JS',paved:true,crosses:true,conflicts:[]});
   expect(result.bases).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
@@ -123,6 +147,14 @@ test('terminal ground compiles with its mask and local imagery',async({page})=>{
       camera.up.set(0,0,-1);camera.position.set(770,1000,445);camera.lookAt(770,0,445);
       await material.yardReady;
       const mask=material.yardMask.image||material.yardMask;
+      // Check what actually reached the linked shader. The browser can
+      // clear or cap its resource timing buffer before the first frame.
+      const compile=material.onBeforeCompile;
+      let uniforms;
+      material.onBeforeCompile=function(shader,...args){
+        compile.call(this,shader,...args);
+        uniforms=shader.uniforms;
+      };
       renderer.render(scene,camera);
       const gl=renderer.getContext(),pixels=new Uint8Array(256*144*4);
       gl.readPixels(0,0,256,144,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
@@ -130,7 +162,10 @@ test('terminal ground compiles with its mask and local imagery',async({page})=>{
         mask:mask.width,
         maskHeight:mask.height,
         texture:material.map.image.width,
-        terrainRequested:performance.getEntriesByType('resource').some(r=>r.name.includes('/assets/terrain/UJB.jpg')),
+        aerial:uniforms?.aerialReady.value,
+        terrainPath:uniforms?.yardAerial.value.image?.src,
+        grain:uniforms?.grainReady.value,
+        detailWidth:uniforms?.yardGrain.value.image?.width,
         calls:renderer.info.render.calls,
         error:gl.getError(),
         variation:new Set(pixels.filter((_,i)=>i%4===0)).size
@@ -142,14 +177,16 @@ test('terminal ground compiles with its mask and local imagery',async({page})=>{
   expect(result.mask).toBeGreaterThan(0);
   expect(result.maskHeight).toBeGreaterThan(0);
   expect(result.texture).toBeGreaterThanOrEqual(1540);
-  if(hasTerrain('UJB'))expect(result.terrainRequested).toBe(true);
+  expect(result.aerial).toBe(1);
+  expect(result.terrainPath).toContain('/assets/terrain/UJB.jpg');
+  expect(result.grain).toBe(1);
+  expect(result.detailWidth*.48/2).toBeGreaterThanOrEqual(200);
   expect(result.error).toBe(0);
   expect(errors).toEqual([]);
 });
 
 for(const id of ['PLM','UJB']){
   test(id+' local aerial decodes as a JPEG',async({page})=>{
-    test.skip(!hasTerrain(id),'Aerials have not been generated in this checkout');
     const size=await page.evaluate(async id=>{
       const image=new Image();
       image.src='/assets/terrain/'+id+'.jpg';

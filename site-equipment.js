@@ -1,5 +1,5 @@
 import { rackPort, equipmentScale } from './site-feeds.js';
-import { laneScale } from './site-roads.js';
+import { laneScale, roadPlan } from './site-roads.js';
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
@@ -111,7 +111,7 @@ function truck(A,row,lite,dispenser=false){
 
 // One continuous roof per physical shed, divided at the bay pitch. Each bay
 // remains independently clickable from its lane, steelwork, or canopy.
-function lane(A,b,row,w,d,lite,edge,unloading=false){
+function lane(A,b,row,w,d,lite,edge,unloading=false,ends){
   const {box,pipe,put,run}=A;
   const isolated=row?.phase==='Isolated', occupied=!!row?.truck&&!row.idle&&!isolated;
   const c=isolated||row?.stopped?orange:occupied?row.prod?.color||blue:steel;
@@ -121,6 +121,7 @@ function lane(A,b,row,w,d,lite,edge,unloading=false){
   rack(A,-postX,roof-.4,lite);
   // Concrete, wheel paths, setback and lane markings.
   for(const s of [-1,1]){
+    if(ends&&ends[s>0?1:0]<b.h/2+4.76*b.h/d)continue;
     const end=s*(d/2+2.38);
     box(0,.088,end,w,.29,4.76,'#737c7c');
     box(0,.239,end,w*.63,.018,4.76,asphalt);
@@ -218,7 +219,8 @@ export function gantry(A,site,board,active,lite){
       pos:V(b.x,scale*7.3,b.y),span:Math.max(38,b.h*1.87)});
     A.tag(key);
     A.ports.set(key,rackPort(site,b));
-    A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge,!!b.unloading));
+    const pad=roadPlan(site).pads.find(p=>p.group.includes(b));
+    A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge,!!b.unloading,pad?.ends));
   }
   A.tag(null);
 }
