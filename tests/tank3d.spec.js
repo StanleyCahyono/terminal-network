@@ -4,6 +4,9 @@ const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 
 test('the tank inspector opens the tank in 3D', async ({ page, context }) => {
+  // Keep both whole-tank and cutaway draws within software WebGL budgets.
+  test.setTimeout(120000);
+  await page.setViewportSize({width:1080,height:760});
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'PLM', scope: 'terminal' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-04 "]').click();

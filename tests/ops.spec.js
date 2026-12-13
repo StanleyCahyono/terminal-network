@@ -30,14 +30,19 @@ test.describe('ship schedule model', () => {
   test('a second ship booked onto an occupied berth raises a conflict with the overlap', () => {
     const r = inNode(`D.tick();
       const tr = D.TRANSFERS.find(x => x.marine && x.state === 'In progress' && !x.ext && !D.term(x.term).superhub && x.etaMin > D.NOW + 120);
-      const twin = { ...tr, id: 'TRF-TEST-0001', vessel: 'MT Uji Coba', state: 'Scheduled', start: Math.round(D.NOW + 30), arrive: Math.round(D.NOW), planned: 9000, flow0: 900, recv: 0, qty: 0, pauses: [] };
+      const twin = { ...tr, id: 'TRF-TEST-0001', vessel: 'MT Uji Coba', state: 'Scheduled', start: Math.round(D.NOW + 30), arrive: Math.round(D.NOW), planned: 9000, flow0: 900, clearMinutes: 60, recv: 0, qty: 0, pauses: [] };
       D.TRANSFERS.push(twin);
-      const S = D.shipSchedule({ term: tr.term }), c = S.conflicts.find(x => x.a === twin.id || x.b === twin.id), end = S.groups[0].berths.find(b => b.name === tr.berth).bars.find(b => b.id === tr.id).end;
-      return { has: !!c, other: c && (c.a === twin.id ? c.b : c.a), id: tr.id, from: c && c.from, to: c && c.to, start: twin.start, end, txt: c && c.text };`);
+      const S = D.shipSchedule({ term: tr.term }), c = S.conflicts.find(x => x.a === twin.id || x.b === twin.id);
+      const bars = S.groups[0].berths.find(b => b.name === tr.berth).bars;
+      const end = bars.find(b => b.id === tr.id).end, workEnd = bars.find(b => b.id === twin.id).workEnd;
+      return { has: !!c, other: c && (c.a === twin.id ? c.b : c.a), id: tr.id, from: c && c.from, to: c && c.to, start: twin.start, end, workEnd, txt: c && c.text };`);
     expect(r.has).toBe(true);
     expect(r.other).toBe(r.id);
     expect(r.from).toBe(r.start);
-    expect(Math.abs(r.to - Math.min(r.end, r.start + 600))).toBeLessThan(1);
+    // The scheduled transfer needs ten hours plus any closures. Occupancy
+    // includes a further hour while the ship clears the berth.
+    expect(r.workEnd - r.start).toBeGreaterThanOrEqual(600 - 1e-6);
+    expect(r.to).toBeCloseTo(Math.min(r.end, r.workEnd + 60), 6);
     expect(r.txt).toContain('MT Uji Coba');
   });
 });

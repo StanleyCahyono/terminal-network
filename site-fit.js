@@ -10,7 +10,8 @@ import { PHOTO } from './site-photo.js';
 import { TX0, TX1, RACK0, RACK1, UY } from './sch-base.js';
 // traced farms (site-photo.js) take the place of the mapped tanks; Pulau Sambu keeps its mapped tanks but is drawn
 // unfolded, as the long shore strip it is
-export const SITES = { ...MAPPED };
+import { plots } from './site-expansion.js';
+export const SITES = { ...MAPPED, ...plots };
 Object.entries(PHOTO).forEach(([id, P]) => { SITES[id] = { ...(MAPPED[id] || { pub: null, g: [] }), ...P, q: null, conf: 'traced', src: 'photo', exact: true }; });
 if (SITES.SMB) SITES.SMB = { ...SITES.SMB, exact: true };
 export const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
@@ -23,7 +24,7 @@ export const calibration = S => S && S.pub && S.t.length ? Math.max(0.6, Math.mi
 export const tankCapacity = (d, cal = 1) => Math.max(100, Math.round(rawCapacity(d) * cal / 100) * 100);
 const FIT = new Map();
 export function siteFit(t) {
-  const S = SITES[t.id]; if (!S || !t.bunds || !t.tanks) return null;
+  const S = SITES[t.id]; if (!S || S.src === 'scenario' || !t.bunds || !t.tanks) return null;
   if (t.fit) return t.fit; // the simulation has pinned the fit after modelling the remaining mapped tanks
   const key = t.id + '|' + t.tanks.map(k => k.id + (k.diam0 || k.diam)).join(','); if (FIT.has(key)) return FIT.get(key);
   const nb = t.bunds.length, topN = Math.ceil(nb / 2); let rowsB = [t.bunds.slice(0, topN), t.bunds.slice(topN)];

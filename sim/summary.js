@@ -1,9 +1,9 @@
 // Terminal summaries, search index and operator actions.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { LATE, NOW, at } from './clock.js?v=2';
-import { TERMINALS, prod, term } from './catalog.js?v=2';
-import { TRANSFERS, stock, volAt } from './state.js?v=2';
-import { BLENDS, EXCEPTIONS, MAINT, SAMPLES, SCHEDULE, SEV, scheduleFor } from './records.js?v=2';
+import { LATE, NOW, at } from './clock.js?v=42';
+import { TERMINALS, prod, term } from './catalog.js?v=42';
+import { TRANSFERS, stock, volAt } from './state.js?v=42';
+import { BLENDS, EXCEPTIONS, MAINT, SAMPLES, SCHEDULE, SEV, scheduleFor } from './records.js?v=42';
 // ── Summaries ──────────────────────────────────────────────────────────
 export function tsum(t, prods) {
   const has = c => !prods || !prods.length || prods.includes(c);
@@ -20,11 +20,11 @@ export function tsum(t, prods) {
   const sch = scheduleFor(t.id).items.filter(i => i.a > NOW && i.a < NOW + 2880);
   const rxN = sch.filter(i => i.type === 'Receipt' && !i.lane.startsWith('T-') && !i.lane.includes('line')).length + (SCHEDULE[t.id] ? 0 : 0);
   const dxN = sch.filter(i => i.type === 'Dispatch').length;
-  const ex = EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved').sort((a, b) => SEV[a.sev].rank - SEV[b.sev].rank || a.since - b.since);
+  const ex = EXCEPTIONS.filter(e => e.term === t.id && e.status !== 'Resolved').sort((a, b) => (SEV[a.sev]?.rank ?? 2) - (SEV[b.sev]?.rank ?? 2) || a.since - b.since);
   const products = [...new Set(t.tanks.filter(k => k.kind === 'product').map(k => k.code))];
-  // the product shows no alarms: exceptions still drive the simulation (closures, delays, waiting reasons) but are not surfaced
+  // The shift desk and the terminal selector consume the same unresolved list.
   const live = trs.filter(x => x.state === 'In progress'), ship = live.find(x => x.marine), now = ship ? `${ship.vessel} discharging at ${ship.berth}` : live.length ? `${live.length} movement${live.length > 1 ? 's' : ''} running` : 'Quiet';
-  return { inv, cap, held, rx, rsv, avail, holds, comp, byProd, trs, active: trs.length, rxN, dxN, ex: [], top: null, now, products, tankN: t.tanks.length };
+  return { inv, cap, held, rx, rsv, avail, holds, comp, byProd, trs, active: trs.length, rxN, dxN, ex, top: ex[0] || null, now, products, tankN: t.tanks.length };
 }
 export function invTrend(t, prods, hours = 24, step = 60) {
   const has = c => !prods || !prods.length || prods.includes(c);

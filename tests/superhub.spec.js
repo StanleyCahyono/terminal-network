@@ -97,6 +97,59 @@ test.describe('superhub zone drill-down', () => {
 });
 
 test.describe('superhub 3D views', () => {
+  test('bulk loading and ISO discharge have separate working lines to every rack', async ({page,context})=>{
+    test.setTimeout(120000);
+    await page.setViewportSize({width:1080,height:760});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const errors=H.errors(page);
+    await open(page,context,{shell:{gfx:'light'}});
+    await zone(page,'Bulk & receiving bays').press('Enter');
+    await page.getByRole('button',{name:'View in 3D'}).click();
+    await expect(page.locator('.h3d canvas')).toBeVisible({timeout:20000});
+    for(const [label,prefix] of [['Bulk tanker loading','BT'],['Tanker & ISO discharge','UL']]){
+      await page.locator('.h3d-pills').getByRole('button',{name:label}).click();
+      await expect(page.locator('.h3d-labels .h3d-tag').filter({hasText:new RegExp('^'+prefix+'-')})).toHaveCount(12);
+      await expect(page.locator('.h3d-left')).toContainText('12 individual lines');
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.h3d')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+  test('bulk pipes follow their own lane direction above the truck approaches',async({page})=>{
+    const errors=H.errors(page);
+    await page.goto('/login.html');
+    const check=await page.evaluate(async()=>{
+      const D=await import('/data.js'), {openHub3D}=await import('/hub3d.js?v=43');
+      const {rackPort}=await import('/site-feeds.js');
+      D.tick();
+      const view=openHub3D({D,kind:'bulk',focus:'BLK',theme:'light',reduced:true});
+      try {
+        const deadline=performance.now()+20000;
+        while(view.root.classList.contains('h3d-loading') && performance.now()<deadline)
+          await new Promise(resolve=>setTimeout(resolve,20));
+        if(!view.ok)throw Error('Bulk scene could not open');
+        return ['BLK','UNL'].map(cls=>{
+          view.choose(cls);
+          const pipes=view.world.children.filter(o=>o.userData.routePoints);
+          const rows=view.bulkRows(),site=view.bulk.site;
+          const paths=rows.map(({key},i)=>{
+            const pipe=pipes.find(o=>o.userData.pick===key);
+            const points=pipe.userData.routePoints.slice();
+            if(cls==='UNL')points.reverse();
+            const target=rackPort(site,site.bays[i]);
+            return {source:points[0].join(','),port:points.at(-1).join(','),
+              aligned:points.at(-1).every((c,k)=>Math.abs(c-target[k])<.001),
+              clear:points[0][0]<-site.bays.length*site.bays[0].w/2 && points.slice(1).every(p=>p[1]>4.5)};
+          });
+          return {lines:pipes.length,ports:new Set(paths.map(p=>p.port)).size,sources:new Set(paths.map(p=>p.source)).size,
+            clear:paths.every(p=>p.aligned&&p.clear),flow:view.bulk.clocks.length===rows.filter(b=>b.moving).length};
+        });
+      } finally {view.close(true);}
+    });
+    const row={lines:12,ports:12,sources:12,clear:true,flow:true};
+    expect(check).toEqual([row,row]);
+    expect(errors).toEqual([]);
+  });
   for (const [z, title] of [['Blend halls', /hall$/], ['Filling halls', /^(PL|DL|IBC)-/], ['Warehouse', /High-bay/], ['Marine · 9 jetties', /^J\d/]]) {
     test(`${z} opens a 3D canvas and closes on Esc`, async ({ page, context }) => {
       const errs = H.errors(page); await open(page, context);

@@ -1,10 +1,10 @@
 // UI persistence, icons, charts and the live-flow visual.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { dur, fmt, tm } from './clock.js?v=2';
-import { TERMINALS } from './catalog.js?v=2';
-import { TRANSFERS } from './state.js?v=2';
-import { tsum } from './summary.js?v=2';
-import { R, fill, pick } from './engine.js?v=2';
+import { dur, fmt, tm } from './clock.js?v=42';
+import { TERMINALS } from './catalog.js?v=42';
+import { TRANSFERS } from './state.js?v=42';
+import { tsum } from './summary.js?v=42';
+import { R, fill, pick } from './engine.js?v=42';
 // ── UI persistence ─────────────────────────────────────────────────────
 export const ui = {
   load(key, def) { try { const v = JSON.parse(localStorage.getItem('tnops:' + key)); return v ? { ...def, ...v } : { ...def }; } catch (e) { return { ...def }; } },

@@ -6,7 +6,7 @@
 // Light graphics: no animations or pulses, presets jump instead of gliding. Reduced motion: nothing animates.
 import { h, useState, useEffect, useRef, useMemo, useLayoutEffect, ic, cx, haptic, fmt, pct, big, plabel, swatch, when, Section, Group, Row, Chips, StateText, Sw, KV, Bar } from './kit.js';
 import { Screen } from './shell.js';
-import * as W from '../sim/world.js?v=2';
+import * as W from '../sim/world.js?v=42';
 
 // ── projection: equirectangular around the middle of the archipelago, 10 map units per degree of latitude ──
 const LON0 = 117.5, LAT0 = -2.5, COS0 = Math.cos(LAT0 * Math.PI / 180), K = 10;
@@ -207,12 +207,17 @@ export const openVoyage = (app, id) => { const v = W.voyage(id, app.D.NOW); app.
 function StationSheet({ app, id }) {
   const D = app.D, T = D.term(id.split('-')[0]), S = T && W.stationState(T.id, D.NOW), s = S && S.stations.find(x => x.id === id);
   if (!s) return h('div', { style: { padding: '8px 20px 28px', color: 'var(--ink3)' } }, 'Station not found.');
-  const n = s.next, at = x => D.tm(x, T.tz), name = T.short || T.name;
+  const n = s.next || s.priorityGrade.next, at = x => D.tm(x, T.tz), name = T.short || T.name;
+  const status = n.issue || (!Number.isFinite(n.acceptAt) ? 'Held at terminal' : !n.confirmed ? 'Proposed' : n.unloading ? 'Unloading' : n.onRoad ? 'En route' : 'Booked');
   return h('div', { style: { padding: '0 0 24px' } },
     h('div', { style: { padding: '0 var(--gut) 12px' } }, h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6 } }, h('b', { className: 'num', style: { fontSize: 34, fontWeight: 300, letterSpacing: '-.03em', color: s.status === 'ok' ? 'var(--ink)' : s.status === 'dry' ? 'var(--critInk)' : 'var(--warnInk)' } }, s.days < 10 ? s.days.toFixed(1) : '10+'), h('span', { style: { color: 'var(--ink3)' } }, 'days of stock')),
       h(Bar, { v: s.fill, color: s.status === 'dry' ? 'var(--crit)' : s.status === 'low' ? 'var(--warn)' : 'var(--ink2)' })),
-    h(KV, { rows: [['Stock', `${fmt(s.stock)} of ${fmt(s.cap)} kL`], ['Sales', `About ${fmt(s.sales)} kL a day`], ['Supplied from', `${name} · ${s.km} km`], ['Next delivery', n ? (n.onRoad ? `On the road, arrives ${at(n.arr)}` : `Leaves ${at(n.dep)}, arrives ${at(n.arr)}`) + ` · ${n.kl} kL${n.late ? ' · late' : ''}` : 'Not ordered yet'], ['Last delivery', s.last ? `${s.last.kl} kL at ${at(s.last.arr)}` : 'None in the last day']] }),
-    h('p', { style: { margin: '12px var(--gut) 0', fontSize: 12.5, color: 'var(--ink3)' } }, `${s.town}.`));
+    h(KV, { rows: [['Stock', `${fmt(s.stock)} of ${fmt(s.cap)} kL`], ['Sales', `About ${fmt(s.sales)} kL a day`],
+      ...s.grades.map(g => [g.code + ' · ' + fmt(g.stock, 1) + ' kL', g.stock <= 0 ? 'Empty' : 'Runs out ' + at(g.runoutAt), g.atRisk ? { color: 'var(--warnInk)' } : null]),
+      ['Supplied from', `${name} · ${s.km} km`], ['Next delivery', n.kl + ' kL ' + n.code + ' · ' + status],
+      n.plate && ['Truck', n.plate], Number.isFinite(n.acceptAt) && !n.issue && ['Unload complete', at(n.acceptAt)],
+      ['Last delivery', s.last ? fmt(s.last.acceptedKL, 1) + ' kL ' + s.last.code + ' · ' + at(s.last.acceptAt) + (s.last.signedBy ? ' · signed' : ' · provisional') : 'None this run']] }),
+    h('div', { style: { padding: '14px var(--gut) 0' } }, h('button', { className: 'btn secondary', onClick: () => app.push('stations', [T.id]) }, 'Open dispatch and receipts')));
 }
 export const openStation = (app, id) => { const s = W.stationById(id); app.sheet({ title: s ? s.name : 'Fuel station', body: () => h(StationSheet, { app, id }) }); };
 

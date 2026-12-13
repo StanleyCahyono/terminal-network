@@ -1,6 +1,6 @@
 // Sharing operator actions. Every action (sim/actions.js) is kept for the current 12-hour run and shared:
 // - between tabs and windows of this browser at once (BroadcastChannel, with storage events as a fallback);
-// - across reloads (localStorage, one journal per run; journals of finished runs are cleared);
+// - across reloads (localStorage, one journal per run; signed records and pending deliveries are retained);
 // - between devices when a hosted table is configured in sync-config.js (Supabase REST, see README "Shared actions").
 //   Local actions are sent at once (queued while offline) and other devices' actions are fetched every few seconds.
 // The status (mode, connected, pending) is shown in the console's user menu and the app's settings.
@@ -50,8 +50,8 @@ async function pull() {
 // start once per page, after the data module has loaded
 export async function startSync(Dm) {
   if (started) return status(); started = true; D = Dm; run = D.runId();
-  // clear journals of finished runs, then replay this run's journal
-  try { Object.keys(localStorage).filter(k => k.startsWith('tnops:journal:') && !k.startsWith(key(run))).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  // Keep a bounded replay cache. Signed, versioned records have their own archive.
+  try { Object.keys(localStorage).filter(k=>/^tnops:journal:\d+$/.test(k) && Number(k.split(':')[2])<run-14*86400000 && !read(k+':pending')?.length).forEach(k=>localStorage.removeItem(k)); } catch {}
   (read(key(run)) || []).forEach(a => D.receiveAction(a, 'store'));
   st.pending = read(key(run) + ':pending') || [];
   D.onAction((a, src) => {

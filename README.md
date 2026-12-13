@@ -2,6 +2,12 @@
 
 Operations console for the fuel terminal network and the lubricant superhub: network overview, terminal and tank workspace, ship-to-shore transfers, blending, quality, scheduling, inventory and configuration.
 
+[Open the illustrated guide to the site atlas, shift desk, blend research and pilot](docs/operations.md)
+
+[Open the command centre](https://stanleycahyono.github.io/terminal-network/Terminal%20Network.dc.html?console&view=command) · [Forecast methods and local CSV import](docs/operations.md#demand-history-and-validation)
+
+![Alongside view of the simulated jetty](docs/previews/berth.webp)
+
 ## Publish with GitHub Pages
 
 1. Create a new repository on GitHub (for example `terminal-network`).
@@ -41,15 +47,15 @@ Operations console for the fuel terminal network and the lubricant superhub: net
 | `wall.html`, `wall.js` | Wall mode: a full-screen control-room view that cycles through the map, key figures, ships and every terminal's schematic, busiest first |
 | `netmap3d.js` | 3D network map on the Network page: the archipelago, every terminal, ships, pipelines and coastal lanes |
 | `netmap-world.js` | The living layers of the network map: ships under way with trails, roads, fuel stations and road tankers, night shading and lights, rain and wind |
-| `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=2`), not through `data.js` |
+| `sim/world.js`, `sim/world-geo.js` | Simulated world around the terminals: voyages on sea lanes, fuel stations (SPBU) and their stock, road tanker trips, sunlight, weather and berth closures. Imported directly (`sim/world.js?v=42`), not through `data.js` |
 | `app/stations.js` | Phone screen for fuel stations |
 | `tools/build-world.cjs`, `tools/land.cjs` | Rebuild `sim/world-geo.js` (sea lanes kept off land, road networks to the stations) from the coastlines (run by hand). `tools/world-probe*.mjs` print the voyages, station stock and weather of the current run for debugging |
 | `geo/indonesia.json` | Simplified coastlines of Indonesia and its neighbours for the network map (see `geo/README.md`) |
 | `tools/build-icons.py` | Rebuilds `favicon.ico` and every icon in `app/icons/` (tab, iPhone and iPad home screen, installed app, maskable) from `assets/logo.png`: `python3 tools/build-icons.py` (needs Pillow) |
 | `tools/build-geo.cjs` | Rebuilds `geo/indonesia.json` from world-atlas (run by hand; not a dependency) |
 | `ops-panels.js` | Live operations band of the terminal workspace: gantry bays, truck journey, road receipts, berths, inline blender |
-| `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, and in `vendor/post/` its post-processing passes, Sky and Water, served from the site |
-| `real3d.js` | Shared realistic rendering for the 3D views: sky and sun for the terminal's place and time, shader surface detail, night lighting, ambient occlusion, bloom and SMAA |
+| `vendor/` | Three.js (MIT, `three.LICENSE`) with OrbitControls, RoomEnvironment and RoundedBoxGeometry, and in `vendor/post/` its post-processing passes and Sky, served from the site |
+| `real3d.js` | Shared realistic rendering for the 3D views: sky and sun for the terminal's place and time, shader surface detail and night lighting; the network map's ambient occlusion, bloom and SMAA |
 | `login.html`, `auth.js`, `accounts.js` | Sign-in page for the console, sign-in and session logic, and the accounts (salted password hashes) |
 | `tools/password.html` | Makes an `accounts.js` line for a new person or a new password |
 | `schematic.js` | Terminal schematic renderer |
@@ -169,7 +175,7 @@ Demand rates, charter terms, demurrage rates, loss history and turn-away counts 
 
 **Performance** (after Insights in the navigation; "Metrics" when the rail is collapsed) follows the shell's scope: the whole network, or one terminal. It has three tabs, each with a headline strip, charts and tables that download as CSV (Excel opens them):
 
-- **Money.** Every tank valued at a daily market price in the style of MOPS, in US$ and rupiah at the day's exchange rate. Throughput fees (Rp 16.8 a litre of throughput at every terminal; the superhub charges blending and filling tolls instead), operating and energy cost, demurrage from the laytime model, and losses and gains valued at the day's price give a margin per day and per kL, over 30 or 90 days. Terminals are ranked by margin; select one to see it alone.
+- **Money.** Each fuel agreement starts with a reproducible rate between US$1.50 and US$2.00 per kL. The network rate equals total gross throughput fees divided by total billable kL. By default, each kL earns its fee once at external dispatch. The [fee guide](docs/operations.md#throughput-fees) covers overrides, minimums and storage. Performance separates hub tolls, values inventory in USD and IDR, and shows operating margin after handling, fixed costs, energy and demurrage. Inventory gains and losses appear separately.
 - **Equipment and safety.** Pump vibration (mm/s, against the ISO 10816 zones) with running hours and the next service; meter factors at each proving against a ±0.25 % tolerance; API 653 external (5-year) and internal (10-year) tank inspections; open permits to work by type; near misses per month and days without a lost-time injury. Select any pump, meter, tank, permit or report for its history.
 - **Energy and emissions.** Power by use (pumps, lighting, buildings) and steam for heating, which matters only at the superhub; CO₂e from grid factors per region and from gas-fired steam; CO₂e per kL handled; petrol vapour recovered at the truck gantries.
 
@@ -186,23 +192,15 @@ The schematic has two views, switched above it. **Site plan** (the default) is a
 - **Tanks:** standard volume, temperature, density and room to the high-high switch.
 - **Filters:** pressure drop against the change limit.
 
-**True site layouts.** Every terminal except IT Panjang (not mapped in OpenStreetMap) and the lubricant superhub uses the real site, mapped from OpenStreetMap. That covers Plumpang, Surabaya, Makassar, Biak, Boyolali, Pulau Sambu, Palembang, Balongan, Vopak Jakarta and the four aviation depots at Soekarno-Hatta, Juanda, Ngurah Rai and Kualanamu. Three are less certain, and the note on each plan says so:
-- **Palembang:** a best-guess tank yard inside the Plaju refinery.
-- **Balongan:** only the west-side terminal tanks of the farm; the rest is refinery storage.
-- **Soekarno-Hatta:** the fuel farm placed by where its pipeline ends.
+**Geographic site plans.** Select **Site plan** for the terminal footprint or **3D site** to orbit the same layout. The **Process** tab keeps the standard flow diagram. See the [site atlas and evidence notes](docs/site-atlas.md) for the differences between terminals and the sources behind each plan.
 
-What the plan shows:
-- **Tanks:** every tank on the map is modelled, standing where the real tank stands, at its real diameter, with true north on the arrow. The terminal's original tanks (and their story) take a compact group of the larger real tanks. Each remaining real tank joins the nearest bund on its side of the rack and stores what its nearest neighbour stores. That gives Plumpang 25 tanks, Surabaya 24, Makassar 28, Pulau Sambu 36 and Biak 11.
-- **Cut and fold:** the farm is cut where its tanks are furthest apart and the pipe rack is drawn in that cut. A long strip such as Pulau Sambu is folded in two.
-- **No drawn groupings:** tanks stand as they are on the map, without bund outlines or a ring road boxing the farm (bunds still exist in the data). The area buttons read Upper and Lower tank farm, and the real site boundary is drawn where the cut allows.
-- **Tank piping:** each tank's line runs on the ground between the tanks to the pipe rack, never across another shell. The route is the shortest clear path on a fine grid with right-angle runs; it prefers the middle of a gap, and it joins a neighbouring line where they meet, so lines share runs as they do on site. A live movement follows the same run.
-- **Where the map is incomplete** (Plumpang has 11 mapped tanks, Boyolali only its boundary), the remaining tanks are placed on a fire-spaced grid beside the mapped ones.
-- **Legibility:** tanks too small to read at the site's scale are drawn larger, and their neighbours eased apart.
-- **What the plan states:** a note on the plan says which of these apply.
+The 14 fuel and airport plans use 252 tank positions from existing image traces and OpenStreetMap. Each plan uses one scale for tank diameters and distances. Juanda has one additional simulated tank and Soekarno-Hatta has two. These appear separately in the margin, with dashed violet outlines in 2D. The lubricant superhub at Kendal is a fictional facility with its own plan.
 
-**Tank sizes.** Each modelled tank that stands on a mapped tank takes its capacity from that tank's real diameter: a shell height that grows with diameter (9 m on a small tank, 15 m on the largest), about 85 % of it usable, and the result scaled so the mapped tanks add up to the published site capacity where one exists. The modelled totals are Plumpang 324,400 kL (published 324,535), Surabaya 144,100 (144,000) and Pulau Sambu 320,200 (320,000). Stock keeps its fill, and a story parcel larger than its resized tank is cut to fit. These are rough figures, not tank tables.
+Each plan has a **Sources** disclosure. It identifies the setting, gaps in coverage and differences between published facilities and scenario counts. The shoreline, roads, buildings, individual loading lanes, pipe paths and equipment symbols are illustrative. The site plan places the Tanjung Priok jetties beside Plumpang and the Balongan berth beside the western tank group for ease of viewing. Use the plans for simulation only.
 
-**Gantry bays.** The filling sheds come from the same map: one at Plumpang (177 m, 12 bays), one at Surabaya (62 m, 11 bays, from close-up photos) and three at Makassar (14 bays). Where a bay count is published the gantry matches it (spread over the sheds by length); elsewhere bays are estimated at one per ~140 m² of canopy (a 23 m truck in a 6 m lane). The site plan draws each shed straight on the plan, with no panel around it, in its real shape and at its true angle to north, with every truck in its lane and its compartments filling. A gantry header runs along the shed's pump side with a drop to each bay's loading arm; the pumps feed it through a collector, and a live load flows down the drop into its bay. Each bay is a button: pressing it opens the 3D view on that bay. A terminal with no mapped shed gets one modelled shed with a lane per bay. Trucks drive across a wide canopy and nose to tail down a narrow one. With many bays, the process view shows a compact grid, and the operations band lists the bays in use, then the idle ones on one line. Trucks load at a rate the storage supports (about ten days of cover), so a long shed is rarely full. Boyolali, Biak and Pulau Sambu have no shed on the map and keep their modelled bays. The 3D gantry view is built from the same sheds: each canopy at its real size, angle and place, one lane per bay, with trucks driving across a wide shed or along a narrow one (two lanes where it is 14 m wide). The overview looks in from a corner so a long shed recedes between the side panels.
+**Tank sizes.** The existing simulation estimates usable storage from diameter, assumed shell height and a capacity factor. Where a published total exists the model can scale the combined estimates. These values are unsuitable for custody transfer.
+
+**Gantry bays.** The plans preserve the shed orientation from the map or trace at Plumpang, Semampir and Makassar. Other loading areas use illustrative placements and the scenario's bay count. The 2D and 3D site plans share the same 69 bay positions. Select a bay to inspect its load. The process view keeps the compact bay grid.
 
 **Published gantry figures.** The bay counts follow published figures where there are any (`GANTRY` in `sim/catalog.js`, checked by a test):
 
@@ -241,21 +239,21 @@ Each terminal page reads like a monitoring screen: the schematic, then a **live 
 
 The schematic draws the same trucks in the gantry and in the road unloading bays of marine terminals.
 
-**How the 3D views are lit (full graphics).** The gantry, unloading, jetty, tank and superhub views share one renderer (`real3d.js`):
+**How the 3D views are lit (full graphics).** The gantry, unloading, jetty, tank and superhub views share one sky and light (`real3d.js`); each view's camera pipeline (`optics.js`) then resolves the frame:
 
 - **Sky and sun:** a physical sky (Preetham scattering) with the sun where it really is over that terminal at the run's clock, from its latitude and longitude. Low sun is warm and long-shadowed, midday is white and short-shadowed. The views are not map-aligned, so north is turned to light the opening camera from the side.
 - **Light from the sky:** the image-based light is baked from the same sky (without the sun disc, which is a light of its own) and rebaked when the sun moves a degree. Haze matches the horizon.
-- **Night:** after sunset, a dark sky with stars, cool moonlight, floodlights on masts and downlights under each canopy. Lamps glow.
-- **Surfaces:** every material gets detail in its shader, in world space, so no texture files are needed:
+- **Night:** after sunset, a dark sky with stars, cool moonlight, floodlights on masts and downlights under the canopy. The superhub's indoor halls keep their ceiling lights on. Lamps glow.
+- **Surfaces:** every material without a photo texture gets detail in its shader, in world space:
   - paint has orange-peel and clearcoat;
   - steel has brushing and mill scale, galvanised steel its spangle;
   - concrete has pores and 6 m slab joints;
   - asphalt has aggregate, rubber has grain;
   - roughness varies across each surface, grime gathers low on walls, and rain streaks run down vertical faces.
-- **Sea:** at the jetties the sea mirrors the sky and the ship, with sun glitter and wind ripples.
-- **Post-processing:** ground-truth ambient occlusion in corners and under trucks, a restrained bloom on lamps, ACES filmic tone mapping and SMAA edge smoothing.
+- **Ground and water:** the photo pavement and the harbour water come from the shared scene dressing (`industrial3d.js`, `ship3d.js`) and are lit by the same sky.
+- **Camera:** `optics.js` renders in HDR with contact shadows in corners and under trucks, a restrained bloom on lamps and ACES filmic tone mapping.
 
-The network map keeps its own day and night shading and takes the occlusion, bloom and edge smoothing. Light graphics keep the simple studio lighting and none of this runs. The post-processing, sky and water modules come from three.js r170 (`vendor/post/`, MIT).
+The network map keeps its own day and night shading and adds ground-truth ambient occlusion, bloom and SMAA edge smoothing (`real3d.js` post chain). Light graphics keep the simple studio lighting and none of this runs. The post-processing passes and the sky come from three.js r170 (`vendor/post/`, MIT).
 
 **3D bay view.** Press a movement chip, a gantry bay, an unloading bay, a berth tile, a road or truck row on All ongoing transfers, or *Open 3D view* on a transfer (also in the phone app). The camera flies into a 3D scene of that transfer:
 
@@ -352,7 +350,7 @@ The user menu (console) and More → Settings (app) have a **Graphics** setting:
 - **Light** removes the costly effects but keeps every figure on screen:
   - **Panels:** no background blur.
   - **Schematic:** no bloom glow on live flows and tanks, no halo, and flow pulses stand still. The arrowheads still show direction.
-  - **3D views:** no sky, sun shadows, surface detail, ambient occlusion, bloom, reflective sea or antialiasing; at most 1× resolution and about 30 frames a second. The network map also drops its environment lighting and the rings around discharging ships.
+  - **3D views:** no sky, sun shadows, surface detail, ambient occlusion, bloom or antialiasing; at most 1× resolution and about 30 frames a second. The network map also drops its environment lighting and the rings around discharging ships.
 - `gfx.js` holds the detection and the shared CSS.
 
 ## Sign-in

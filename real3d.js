@@ -118,6 +118,7 @@ function inject(m, kind, o = {}) {
 }
 // pick a kind from a material's own settings when the view did not say
 function guess(m) {
+  if (m.map || m.normalMap || m.roughnessMap || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null; // photographic or custom surfaces keep their own detail
   if (m.transparent && m.opacity < 0.95) return m.transmission ? 'glass' : null;
   if (m.emissiveIntensity > 0.5 && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.3) return null; // lamps stay clean
   if (m.metalness >= 0.7) return m.roughness < 0.2 ? 'galv' : 'metal';
@@ -150,7 +151,7 @@ export function createStage(rend, scene, opts) {
   const lite = !!opts.lite, cam = opts.cam, R = opts.size || 80;
   const S = { lite, scene, cam, rend, night: false, sunEl: 45, sunAz: 140, lamps: [] };
   rend.outputColorSpace = THREE.SRGBColorSpace;
-  if (lite) return Object.assign(S, { render: () => rend.render(scene, cam), resize: () => {}, update: () => {}, dispose: () => {}, addLamp: () => null });
+  if (lite) return Object.assign(S, { render: () => rend.render(scene, cam), resize: () => {}, update: () => {}, dispose: () => {}, addLamp: () => null, removeLamp: () => {} });
   rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = opts.exposure ?? 1.0;
   rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFSoftShadowMap;
   // sky dome (drawn in the scene) and a copy in its own scene for baking the environment light
@@ -197,7 +198,10 @@ export function createStage(rend, scene, opts) {
   // floodlights for the night: a spot light and (optionally) the emissive fitting it hangs from
   S.addLamp = (pos, target, o = {}) => { const l = new THREE.SpotLight(o.color ?? 0xffe2b8, 0, o.dist ?? 60, o.angle ?? 0.9, 0.55, 1.6); l.position.copy(pos); l.target.position.copy(target); l.castShadow = !!o.shadow; if (l.castShadow) { l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.0005; }
     scene.add(l, l.target); const L = { light: l, on: o.intensity ?? 300, glow: o.glow || null, glowOn: o.glow ? o.glow.emissiveIntensity : 0 }; S.lamps.push(L); return L; };
-  Object.assign(S, postChain(rend, scene, cam, opts, () => S.night));
+  S.removeLamp = L => { if (!L) return; scene.remove(L.light, L.light.target); L.light.dispose(); S.lamps.splice(S.lamps.indexOf(L) >>> 0, 1); };
+  // a view with its own camera pipeline (optics.js) renders the scene itself; otherwise the stage brings the post chain
+  if (opts.post === false) Object.assign(S, { render: null, resize: () => {}, dispose: () => {} });
+  else Object.assign(S, postChain(rend, scene, cam, opts, () => S.night));
   // follow the run's clock: call with the place, now and then (cheap; rebakes only on real sun movement)
   S.update = () => { const ov = globalThis.R3D_SUN; if (ov) return S.setSun(ov.el, ov.az); if (opts.lat == null) return S.setSun(48, 135); const p = sunPos(opts.lat, opts.lon); S.setSun(p.el, (p.az - (opts.north ?? 60) + 360) % 360); }; // the views are not map-aligned: turn north so the default camera sees the sun from the side
   const pd = S.dispose; S.dispose = () => { pd(); envRT && envRT.dispose(); pm.dispose(); };

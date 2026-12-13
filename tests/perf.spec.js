@@ -61,8 +61,58 @@ test('quality trends: control limits are ordered, flags point at real batches, a
   expect(r.live).toBe(true);
 });
 
+async function expectFuelRate(page) {
+  await expect(page.getByText('Gross fuel fee', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\$(1\.[5-9]\d|2\.00)\/kL$/)).toBeVisible();
+  await expect(page.getByText('$1.50–$2.00/kL by agreement · weighted by volume')).toBeVisible();
+}
+
+async function expectNetworkFees(page) {
+  await expectFuelRate(page);
+  for (const label of ['Fuel throughput', 'Minimum charges', 'Storage', 'Hub tolls', 'Total service fees']) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+}
+
 test.describe('console', () => {
   test.beforeEach(async ({ context, page }) => { await H.vendorReact(context); await H.signIn(page); });
+
+  test('Performance and CSV separate gross fuel fees from other service charges', async ({ page, context }) => {
+    const errs = H.errors(page);
+    await H.shell(context, { screen: 'performance', scope: 'network' });
+    await H.openConsole(page, '.pf-fee-mix');
+    await expectNetworkFees(page);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).first().click()]);
+    const [header, ...rows] = require('fs').readFileSync(await dl.path(), 'utf8').trim().split(/\r?\n/);
+    const columns = header.split(',').slice(1);
+    const terminals = rows.map(row => {
+      // Only the leading terminal name can contain a quoted comma.
+      const fields = row.split(','), values = fields.splice(-columns.length);
+      const amounts = Object.fromEntries(columns.map((key, i) => [key, values[i] === '' ? '' : Number(values[i])]));
+      return { name: fields.join(','), ...amounts };
+    });
+    const billed = terminals.filter(r => r['Billable fuel kL'] > 0);
+    expect(new Set(billed.map(r => r['Gross fuel rate US$/kL'])).size).toBeGreaterThan(1);
+    let fees = 0, volume = 0;
+    for (const site of billed) {
+      const rate = site['Gross fuel rate US$/kL'];
+      expect(rate).toBeGreaterThanOrEqual(1.50);
+      expect(rate).toBeLessThanOrEqual(2.00);
+      // CSV values have three decimal places. Divide before comparing to avoid amplifying rounding errors.
+      expect(rate).toBeCloseTo(site['Fuel throughput US$'] / site['Billable fuel kL'], 3);
+      expect(site['Service fees US$']).toBeCloseTo(site['Fuel throughput US$'] + site['Minimum charges US$'] + site['Storage US$'], 2);
+      fees += site['Fuel throughput US$'];
+      volume += site['Billable fuel kL'];
+    }
+    await expect(page.getByText('$' + (fees / volume).toFixed(2) + '/kL', { exact: true })).toBeVisible();
+    const hub = terminals.find(r => r.name.includes('Maiza Lubrika'));
+    expect(hub['Gross fuel rate US$/kL']).toBe('');
+    expect(hub['Billable fuel kL']).toBe(0);
+    expect(hub['Fuel throughput US$']).toBe(0);
+    expect(hub['Hub tolls US$']).toBeGreaterThan(0);
+    expect(hub['Service fees US$']).toBe(hub['Hub tolls US$']);
+    expect(errs).toEqual([]);
+  });
 
   test('Performance renders each section without errors', async ({ page, context }) => {
     const errs = H.errors(page);
@@ -108,6 +158,8 @@ test.describe('console', () => {
     await page.getByRole('table', { name: 'Terminals ranked by margin' }).getByRole('row', { name: /IT Jakarta/ }).click();
     await expect(page.getByRole('heading', { name: 'Performance · Integrated Terminal Jakarta' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Stock value by product at Integrated Terminal Jakarta' })).toBeVisible();
+    await expectFuelRate(page);
+    await expect(page.getByText('Hub tolls', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('table', { name: 'Terminals ranked by margin' })).toHaveCount(0);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).first().click()]);
     expect(dl.suggestedFilename()).toMatch(/^Stock value IT Jakarta\.csv$/);
@@ -146,6 +198,8 @@ test('phone: performance and quality trends screens render', async ({ browser })
   await page.goto('/app/#/more');
   await page.getByText('Performance', { exact: true }).click();
   await expect(page.getByText('Margin per day')).toBeVisible();
+  await expectNetworkFees(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('tab', { name: 'Equipment' }).click();
   await expect(page.getByText('Pump health')).toBeVisible();
   await page.getByRole('tab', { name: 'Energy' }).click();

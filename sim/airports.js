@@ -1,13 +1,15 @@
 // Airports served by the aviation fuel terminals.
 // Part of the simulation (see data.js, which re-exports the public API). Fictional demonstration data, not live telemetry.
-import { NOW, hashStr, seeded } from './clock.js?v=2';
-import { prod } from './catalog.js?v=2';
-import { TRANSFERS } from './state.js?v=2';
-import { equipment } from './records.js?v=2';
+import { NOW, hashStr, seeded } from './clock.js?v=42';
+import { prod } from './catalog.js?v=42';
+import { TRANSFERS } from './state.js?v=42';
+import { equipment } from './records.js?v=42';
 // ── Airports served by the aviation fuel terminals ──
 // Terminals, aprons, stand naming and which aprons the hydrant serves follow public sources (operator and Pertamina
 // statements, AIP extracts, press); stand counts marked est. are estimates. Uplifts, registrations and timing are simulated.
+import { airportProfiles } from './facilities.js';
 export const AIRPORTS = {
+  ...airportProfiles,
   CGK: { name: 'Soekarno-Hatta International', icao: 'WIII', hydrant: 'SHAFTHI hydrant installation', wide: 0.13, dispensers: 24, refuellers: 30, note: 'Hydrant to Terminals 1, 2 and 3; remote and cargo stands by refueller',
     aprons: [{ name: 'Terminal 1 apron', hyd: true, stands: [['A', 1, 9], ['B', 1, 9], ['C', 1, 9]], est: true }, { name: 'Terminal 2 apron', hyd: true, stands: [['D', 1, 11], ['E', 1, 11], ['F', 1, 9]], est: true }, { name: 'Terminal 3 apron', hyd: true, stands: [['G', 15, 57]] }, { name: 'Remote apron', hyd: false, stands: [['R', 1, 24]], est: true }, { name: 'Cargo apron', hyd: false, stands: [['K', 1, 12]], est: true }] },
   JUA: { name: 'Juanda International', icao: 'WARR', hydrant: 'Hydrant system (since Aug 2024)', wide: 0.06, dispensers: 7, refuellers: 9, note: 'Hydrant on Apron A (Terminal 2); Apron B and the cargo apron by refueller',

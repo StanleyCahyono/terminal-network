@@ -110,8 +110,8 @@
         </sc-if>
         <sc-if value="{{ tb.notes }}" hint-placeholder-val="{{ true }}">
           <div style="padding:8px 14px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3);display:flex;gap:4px 14px;flex-wrap:wrap">
-            <span>Opening + receipts − dispatches ± adjustments = closing, on one basis per reconciliation.</span>
-            <span>Adjustments: gauge corrections and temperature recalculations.</span>
+            <span>Expected = opening + receipts − dispatches ± adjustments. Closing shows the current gauge or a historical estimate.</span>
+            <span>Pre-run openings use the frozen demonstration history. Review and sign records in Shift desk.</span>
             <span>Quality held is part of closing stock and is not available.</span>
           </div>
         </sc-if>
@@ -174,12 +174,13 @@ class Component extends DCLogic {
     // Only the terminal the user just expanded cascades its tank rows in; a data change fades the whole table instead.
     if (this.lastKey !== dataKey) { this.lastKey = dataKey; this.justOpened = null; }
     const base = { ready: true, boxRef: this.boxRef, I, L, dataKey, scopeX: scope.x, scopeOpts: scope.opts, basisX: basis.x, basisOpts: basis.opts };
-    const per = { 'Current shift': D.shiftSpan(ctx.shift), Today: [D.dayStart(0), D.NOW], 'Last 24 h': [D.NOW - 1440, D.NOW] }[ctx.range];
+    const zone = net ? 'WIB' : t.tz;
+    const per = { 'Current shift': D.shiftSpan(ctx.shift, zone), Today: [D.dayStart(0, zone), D.NOW], 'Last 24 h': [D.NOW - 1440, D.NOW] }[ctx.range];
     if (!per) return { ...base, unavailable: true, available: false, rangeName: ctx.range.toLowerCase(), archivedBefore: D.tm(D.NOW - 1440, 'WIB', { date: true }), periodText: `${ctx.range} · archived` };
     const [a, b] = per;
     const f = k => mass ? k.dens15 / 1000 : 1;
-    const calc = k => { const m = D.movements(k, a, b); const close = Math.round(D.volAt(k, b)); const adj = m.adj; const open = close - m.rec + m.dis - adj; const st = D.stock(k); const held = b >= D.NOW - 1 ? st.held : 0; const avail = b >= D.NOW - 1 ? st.avail : null; const x = f(k); return { open: open * x, rec: m.rec * x, dis: m.dis * x, adj: adj * x, close: close * x, held: held * x, avail: avail == null ? null : avail * x }; };
-    const F = v => v == null ? '—' : D.fmt(v, 0);
+    const calc = k => { const m = D.movements(k, a, b); const { close, adj, open } = m; const st = D.stock(k); const held = b >= D.NOW - 1 ? st.held : 0; const avail = b >= D.NOW - 1 ? st.avail : null; const x = f(k); return { open: open * x, rec: m.rec * x, dis: m.dis * x, adj: adj * x, close: close * x, held: held * x, avail: avail == null ? null : avail * x }; };
+    const F = v => v == null ? '—' : D.fmt(v, 1);
     const HATCH = 'repeating-linear-gradient(135deg, var(--holdA) 0 2px, var(--holdB) 2px 4px)';
     const dim = v => v ? 'var(--ink)' : 'var(--ink4)';
     const nums = x => [
@@ -220,7 +221,8 @@ class Component extends DCLogic {
     const unit = mass ? 't' : 'kL';
     const summary = [['', 'Opening', tot.open], ['+', 'Receipts', tot.rec], ['−', 'Dispatches', tot.dis], ['±', 'Adjustments', tot.adj], ['=', 'Closing', tot.close], ['', 'Quality held', tot.held], ['', 'Available', tot.avail]]
       .map(([op, label, v]) => ({ label: (op ? op + ' ' : '') + label, n: label === 'Adjustments' ? D.sgn(v) : F(v), unit, span: label === 'Closing' && !wide ? 'span 2' : 'auto' }));
-    const bal = tot.open + tot.rec - tot.dis + tot.adj - tot.close;
+    const bal = tot.close - (tot.open + tot.rec - tot.dis + tot.adj);
+    const deltaRows=terms.flatMap(T=>T.tanks.filter(k=>k.kind==='product'&&has(k.code)).map(k=>({id:T.id+' '+k.id,v:D.movements(k,a,b).variance*f(k)}))).filter(r=>Math.abs(r.v)>.001).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
     const tz = net ? 'WIB' : t.tz;
     const idHead = what => wide ? 'Terminal' : net ? 'Terminal · tank' : 'Tank · ' + what;
     const tables = [
@@ -231,7 +233,7 @@ class Component extends DCLogic {
     ];
     return { ...base, unavailable: false, available: true, summary, tables,
       numHeads: ['Opening', '+ Receipts', '− Dispatches', '± Adjust.', '= Closing', 'Quality held', 'Available'],
-      balIcon: Math.abs(bal) < 1 ? I.st.ok : I.st.attention, balText: Math.abs(bal) < 1 ? `Balance closes: opening + receipts − dispatches ± adjustments equals closing (difference ${D.fmt(bal, 0)} ${unit}).` : `Balance difference ${D.fmt(bal, 1)} ${unit}.`,
+      balIcon: deltaRows.length ? I.st.attention : I.st.ok, balText: b < D.NOW - 1e-6 ? 'Historical book estimate · independent closing gauge unavailable.' : deltaRows.length ? `Measured − expected ${D.sgn(bal,2)} ${unit} · ${deltaRows.length} discrepancies · largest ${deltaRows[0].id} ${D.sgn(deltaRows[0].v,2)} ${unit} · review in Shift desk` : 'Balanced against independent simulated readings · no open tank variances.',
       // each phrase stays on one line; the text wraps only after a · separator
       periodText: [net ? `Network · ${D.TERMINALS.length} terminals` : t.name, ctx.range + (ctx.range === 'Current shift' ? ' ' + ctx.shift : ''), `${D.tm(a, tz, { date: true })} → ${D.tm(b, tz, { date: true })}`, `basis ${mass ? 'mass t (in vacuum)' : 'GSV kL @ 15 °C'}`].map(p => p.replace(/ /g, '\u00a0')).join('\u00a0· ') };
   }

@@ -24,10 +24,10 @@ function truckSvg(h, comps, color, active, flowing, key) {
   return h('svg', { viewBox: '0 -3 118 41', className: 'op-truck', 'aria-hidden': true }, ...kids);
 }
 
-function bayTile(h, D, b, onOpen, unload) {
+function bayTile(h, D, b, onOpen, unload, onSite) {
   const s = st(b.idle ? null : b.phase), color = b.prod ? b.prod.color : 'var(--ink4)', k = b.truck;
   const label = unload ? `U${b.bay}` : `Bay ${b.bay}`;
-  if (b.idle) return h('div', { key: b.bay, className: 'op-tile', 'data-st': 'idle' }, h('div', { className: 'op-th' }, h('b', null, label), h('i', { className: 'op-dot' })), h('div', { className: 'op-idle' }, 'Idle'));
+  if (b.idle) return h(onSite ? 'button' : 'div', { key: b.bay, className: 'op-tile', 'data-st': 'idle', ...(onSite ? { type: 'button', title: label + ' · Inspect idle bay in 3D', onClick: () => onSite('bay:' + b.bay) } : {}) }, h('div', { className: 'op-th' }, h('b', null, label), h('i', { className: 'op-dot' })), h('div', { className: 'op-idle' }, 'Idle'));
   const loading = /Loading|Unloading/.test(b.phase) && !b.stopped, frac = b.frac || 0;
   const big = b.phase === 'Isolated' ? null : loading ? `${pct(frac)}%` : /Pulling/.test(b.phase) ? 'Arriving' : /Earth/.test(b.phase) ? 'Connecting' : /Arm up|Hose off/.test(b.phase) ? 'Finishing' : 'Stopped';
   return h('button', { key: b.bay, type: 'button', className: 'op-tile', 'data-st': s, onClick: () => onOpen(b.tr, b.bay), title: `${label} · ${b.phase}${k ? ' · ' + k.plate : ''} · open 3D view`, 'aria-label': `${label}, ${b.phase}${k ? ', truck ' + k.plate : ''}. Open the 3D view.` },
@@ -37,16 +37,18 @@ function bayTile(h, D, b, onOpen, unload) {
     k && b.phase !== 'Isolated' ? h('div', { className: 'op-sub' }, `${k.plate} · ${k.size} kL`) : null);
 }
 
-function gantryPanel(h, D, t, onOpen) {
+function gantryPanel(h, D, t, onOpen, onSite) {
   const g = D.gantryBoard && D.gantryBoard(t); if (!g) return null;
   // an isolated bay has no truck of its own: its tile opens the 3D gantry on that bay through any live loading run
   const anyTr = (g.bays.find(x => x.tr) || {}).tr || (D.TRANSFERS.find(x => x.term === t.id && x.node === 'gantry' && x.active) || {}).id;
+  const inspect = (id, bay) => id ? onOpen(id, bay) : onSite?.('bay:' + bay);
+  const idle = g.bays.filter(b => b.idle);
   return h('section', { key: 'gantry', className: 'op-panel op-wide', 'aria-label': 'Truck loading gantry' },
     h('header', { className: 'op-ph' }, h('h3', null, 'Truck gantry'), h('div', { className: 'op-stats' },
       h('span', null, h('b', null, g.loading), ` of ${t.truck} loading`), h('span', null, h('b', null, D.fmt(g.trucksH, 1)), ' trucks/h'), h('span', null, h('b', null, D.fmt(g.kLh)), ' kL/h'), h('span', null, h('b', null, D.fmt(g.today)), ' today'), h('span', { 'data-warn': g.queue > t.truck * 4 ? 'true' : 'false' }, h('b', null, g.queue), ' waiting at the gantry'))),
     // a long shed lists the bays in use, then the idle ones on one line
-    t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b.tr ? b : { ...b, tr: anyTr }, onOpen, false)), h('div', { key: 'idle', className: 'op-tile', style: { opacity: 1, cursor: 'default', justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${g.bays.filter(b => b.idle).length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(g.bays.filter(b => b.idle).map(b => b.bay)))))
-      : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b.tr || b.idle ? b : { ...b, tr: anyTr }, onOpen, false))));
+    t.truck > 12 ? h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.filter(b => !b.idle).map(b => bayTile(h, D, b.tr ? b : { ...b, tr: anyTr }, inspect, false)), idle.length ? h(onSite ? 'button' : 'div', { key: 'idle', className: 'op-tile', ...(onSite ? {type: 'button', title: 'Inspect idle bays in 3D', onClick: () => onSite('gantry')} : {}), style: { opacity: 1, justifyContent: 'center', color: 'var(--ink3)', fontSize: '12.5px' } }, `${idle.length} bays idle`, h('span', { style: { color: 'var(--ink4)', fontSize: '11.5px' } }, idleRanges(idle.map(b => b.bay)))) : null)
+      : h('div', { className: 'op-bays', style: { '--n': t.truck } }, ...g.bays.map(b => bayTile(h, D, b.tr || b.idle ? b : { ...b, tr: anyTr }, inspect, false, onSite))));
 }
 // truck journey: gate → weighbridge in → queue → bay → weighbridge out → exit, live counts and average minutes per stage,
 // the turnaround split as one bar and trucks out per hour. A stage opens the list of the trucks in it.
@@ -135,7 +137,7 @@ export function bayStrip(h, D, tr, onOpen) {
 
 export function opsBand(h, D, t, o = {}) {
   const onOpen = o.onOpen || (() => {});
-  const gantry = gantryPanel(h, D, t, onOpen), journey = gantry ? journeyPanel(h, D, t) : null, rest = [unloadPanel(h, D, t, onOpen), marinePanel(h, D, t, onOpen), blendPanel(h, D, t)].filter(Boolean);
+  const gantry = gantryPanel(h, D, t, onOpen, o.onSite), journey = gantry ? journeyPanel(h, D, t) : null, rest = [unloadPanel(h, D, t, onOpen), marinePanel(h, D, t, onOpen), blendPanel(h, D, t)].filter(Boolean);
   if (!gantry && !rest.length) return null;
   return h('div', { className: 'op-band', role: 'region', 'aria-label': 'Live operations' }, h('style', null, OPS_CSS), gantry, journey, rest.length ? h('div', { className: 'op-grid' }, ...rest) : null);
 }

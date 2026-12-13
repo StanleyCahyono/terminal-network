@@ -66,7 +66,7 @@ test('activity log lists an action as it happens', async ({ page, context }) => 
   await page.goto('/app/#/more/activity');
   await expect(page.locator('h1', { hasText: 'Activity' })).toBeVisible({ timeout: 15000 });
   // the app's own data module (same URL, same instance): add a note to a live transfer as another person would
-  const id = await page.evaluate(async () => { const D = await import('/data.js?v=17'); const tr = D.TRANSFERS.find(x => x.state === 'In progress'); D.act('transfer.note', { id: tr.id, text: 'Hose pressure checked' }, 'R. Hakim · Shift supervisor', { term: tr.term }); return tr.id; });
+  const id = await page.evaluate(async () => { const D = await import('/data.js?v=42'); const tr = D.TRANSFERS.find(x => x.state === 'In progress'); D.act('transfer.note', { id: tr.id, text: 'Hose pressure checked' }, 'R. Hakim · Shift supervisor', { term: tr.term }); return tr.id; });
   const row = page.getByRole('button', { name: new RegExp(`Note on ${id}`) });
   await expect(row).toBeVisible();
   await expect(row).toContainText('R. Hakim');
@@ -104,4 +104,49 @@ test('the app opens a tank\'s safety data sheet', async ({ page, context }) => {
   const res = await page.request.get(new URL(href, page.url()).href);
   expect(res.status()).toBe(200); expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(errs).toEqual([]);
+});
+
+test('phone site atlas changes layers, opens a tank and returns to the plan', async ({page,context})=>{
+  await H.vendorReact(context);const errors=H.errors(page);await H.signIn(page);
+  await page.setViewportSize({width:390,height:895});
+  await page.goto('/app/#/terminals/terminal~PLM');
+  const layer=page.getByRole('tablist',{name:'Plan layer'}).getByRole('tab',{name:'Available'});
+  await layer.click();
+  await expect(layer).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('[data-map-sources=PLM] summary')).toContainText('26 tank positions');
+  const entry=page.getByRole('button',{name:'Explore 3D site'});
+  await entry.click();
+  const site=page.locator('dialog.tn-site3d');
+  await expect(site).toBeVisible();
+  const select=site.locator('select');
+  await expect(select.locator('option').nth(4)).toBeAttached();
+  const tank=await select.locator('option').evaluateAll(os=>os.find(o=>o.label.includes('T-01'))?.value);
+  expect(tank).toBeTruthy();
+  await select.selectOption(tank);
+  await site.getByRole('button',{name:'Cutaway'}).click();
+  await expect(page.getByRole('button',{name:'Whole tank'})).toBeVisible({timeout:15000});
+  await expect(site).toBeHidden();
+  await page.goBack();
+  await expect(page.getByRole('button',{name:'Whole tank'})).toHaveCount(0);
+  await expect(site).toBeVisible({timeout:15000});
+  await expect(select).toHaveValue(tank);
+  await page.goBack();
+  await expect(site).toHaveCount(0);
+  await expect(page.locator('.siteplan svg')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the phone tank selector opens a small tank and Back returns to the same terminal',async({page,context})=>{
+  const errors=H.errors(page);
+  await H.vendorReact(context);await H.signIn(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/app/#/terminals/terminal~VPK');
+  const select=page.getByRole('combobox',{name:'Open a tank by ID'});
+  await select.selectOption('T-35');
+  await expect(page).toHaveURL(/tank~VPK~T-35$/);
+  await expect(page.getByText('View in 3D',{exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(select).toHaveValue('');
+  await expect(page.locator('.siteplan svg.at-plan')).toBeVisible();
+  expect(errors).toEqual([]);
 });

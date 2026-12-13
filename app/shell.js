@@ -78,7 +78,7 @@ export function App({ D, ses, onSignOut }) {
   // ── shared actions (sync.js): replay this run's journal and share with other tabs and devices ──
   const [syncTxt, setSyncTxt] = useState('This phone only');
   useEffect(() => { let off = () => {}, off2 = () => {};
-    import('../sync.js?v=1').then(S => { off = S.onSync(() => setSyncTxt(S.describeStatus())); off2 = D.onAction((a, src) => { setRev(r => r + 1); if (src === 'remote' || src === 'tab') showToast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(D).then(() => setSyncTxt(S.describeStatus())); }).catch(() => {});
+    import('../sync.js?v=42').then(S => { off = S.onSync(() => setSyncTxt(S.describeStatus())); off2 = D.onAction((a, src) => { setRev(r => r + 1); if (src === 'remote' || src === 'tab') showToast(`${a.who.split(' · ')[0]}: ${a.label}`); }); return S.startSync(D).then(() => setSyncTxt(S.describeStatus())); }).catch(() => {});
     return () => { off(); off2(); }; }, []);
   // ── live data: advance the network every 3 s and when the app returns to the foreground ──
   const seen = useRef(null);

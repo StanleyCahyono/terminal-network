@@ -1,7 +1,7 @@
 // Prints the living map's simulated state for this run (ships, weather, stations, trucks). Debug aid: node tools/world-probe.mjs
 globalThis.localStorage = { getItem: () => null, setItem: () => {} }; globalThis.window = globalThis; globalThis.location = { reload() {} };
 const D = await import('../data.js'); D.tick();
-const W = await import('../sim/world.js?v=2');
+const W = await import('../sim/world.js?v=42');
 const t0 = performance.now();
 const V = W.voyages();
 console.log('voyages', V.length, (performance.now() - t0).toFixed(1) + 'ms', D.SNAPSHOT);
