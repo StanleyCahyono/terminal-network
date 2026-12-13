@@ -48,16 +48,18 @@ export function frameFor(camera,site,mode,asset,portrait){
     let size=asset.span||100;
     if(asset.type==='bay'||asset.type==='gantry'){
       const b=site.bays.find(b=>b.no===asset.no)||site.bays[0];
-      angle=-rads(b?.angle||0)-.38;elev=asset.no ? .4 : .61;
+      angle=-rads(b?.angle||0)-.38;elev=asset.no ? .144 : .57;
+      if(asset.no)size*=.53;
       if(!asset.no)size=Math.max(100,...site.bays.map(b=>Math.hypot(asset.pos.x-b.x,asset.pos.z-b.y)*2.65+b.w*2));
+    }else if(asset.type==='iso'){angle=.86;elev=.26;
     }else if(asset.type==='ship'){
       const b=site.berths.find(b=>b.name===asset.berth);
-      angle=Math.atan2(b.land[0]-b.x,b.land[1]-b.y)+.43;elev=.4;size=b.len*1.23;
+      angle=Math.atan2(b.land[0]-b.x,b.land[1]-b.y)+Math.PI+.61;elev=.35;size=Math.max(b.len*.71,asset.span*.83);
     }else{angle=-.6;elev=asset.k ? .53 : .6;}
     const to=asset.pos.clone();
     to.y=asset.k?asset.h*.53+1:asset.type==='ship'?Math.max(3,asset.pos.y*.19):asset.pos.y*.45;
     const d=size/(2*Math.tan(rads(camera.fov/2))*Math.min(camera.aspect*.93,1.22));
-    return {target:to,offset:v(Math.sin(angle),elev,Math.cos(angle)).setLength(Math.max(42,d))};
+    return {target:to,offset:v(Math.sin(angle),elev,Math.cos(angle)).setLength(Math.max(asset.type==='iso'?9:asset.type==='bay'?16:42,d))};
   }
   const pts=bounds(site,mode),axis=v(Math.sin(angle),elev,Math.cos(angle)).normalize();
   const across=v(axis.z,0,-axis.x).normalize(),up=axis.clone().cross(across);

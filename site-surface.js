@@ -43,13 +43,14 @@ function rng(id) {
 // Build the static set once. The only canvas retained is the last open
 // site's albedo. The live simulation may rebuild the equipment frequently.
 let last;
+import { pavement } from './fluid3d.js';
 export function ground(A,site,lite) {
   if(!last||last.site!==site||last.lite!==lite)last=prepare(site,lite);
   const tex=new T.CanvasTexture(last.albedo);
   tex.colorSpace=T.SRGBColorSpace;
-  tex.anisotropy=lite?2:6;
+  tex.anisotropy=lite?4:16;
   const mesh=new T.Mesh(new T.PlaneGeometry(W,H).rotateX(-Math.PI/2),
-    new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0,alphaTest:.46}));
+    pavement(new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0,alphaTest:.46}),5*site.scale));
   mesh.name='Terminal ground';
   mesh.position.set(W/2,0,H/2);
   mesh.receiveShadow=true;
@@ -82,7 +83,7 @@ function prepare(site,lite) {
   const {boundary,water,buildings,bays,tanks,points}=site;
   const trees=[],lights=[],planes=[],cars=[],fence=[];
   const random=rng(site.id+'ground');
-  const scale=lite?1:2, albedo=document.createElement('canvas');
+  const scale=lite?1:4, albedo=document.createElement('canvas');
   albedo.width=W*scale;albedo.height=H*scale;
   const ctx=albedo.getContext('2d');
   ctx.scale(scale,scale);
@@ -140,7 +141,7 @@ function prepare(site,lite) {
       const [x,z]=pts[i],[p,q]=pts[i?i-1:1];
       const dx=x-p,dz=z-q;
       if(x<10||z<10||x>W-10||z>H-10){
-        const s=(Math.max(12,r.w*.32))/Math.hypot(dx,dz);
+        const s=(Math.max(12,r.w*.32))/Math.max(.001,Math.hypot(dx,dz));
         pts[i]=[x+dx*s,z+dz*s];
       }
     }
@@ -255,14 +256,7 @@ function prepare(site,lite) {
     const w=p.key==='road'?92:p.key==='hydrant'?42:58,d=p.key==='road'?73:47;
     local(p.x,p.y,0,()=>{concrete(w,d,'#b2b4a8',15);shadow(0,0,w*.7,d*.78,.54);});
   }
-  for(const b of bays)local(b.x,b.y,deg*b.angle,()=>{
-    rect(-b.w*.53,-b.h*.96,b.w*1.06,b.h*1.92,'#777e7e');
-    for(const s of [-1,1]){
-      rect(-b.w*.49,s*b.h*.73-b.h*.18,.68,b.h*.36,'#f1d987');
-      rect(-b.w*.43,s*b.h*.71,b.w*.86,.94,'#f8f5da');
-    }
-    shadow(0,0,b.w*.72,b.h*.68,.42);
-  });
+  // Gantry approaches and stripes share the physical lane transform.
   const surfaces=roads.filter(r=>r.kind!=='rail');
   for(const r of surfaces){
     line(r.pts,r.w+7,'#74776097');
@@ -443,8 +437,12 @@ function tree(A,x,z,h,shrub,rnd,lite) {
   if(!shrub)A.cyl(x,h*.36,z,.73,h*.73,'#604d3a');
   A.put('crown',main,v(x,h*.63,z),r,h*.40,r,angle);
   if(lite)return;
-  for(let i=0;i<3;i++){
-    const a=angle+i*TAU/3,rr=r*(.54+rnd()*.21);
+  if(!shrub)for(let j=0;j<8;j++){
+    const az=angle+j*TAU/8;
+    A.pipe([x,h*.32,z],[x+r*.71*Math.cos(az),h*.62,z+r*.71*Math.sin(az)],.31,'#5d5040');
+  }
+  for(let i=0;i<5;i++){
+    const a=angle+i*TAU/5,rr=r*(.54+rnd()*.21);
     A.put('crown',i===1?main:colour(),v(x+r*.56*Math.cos(a),h*(.44+rnd()*.26),z+r*.56*Math.sin(a)),rr,rr*1.18,rr,a);
   }
 }

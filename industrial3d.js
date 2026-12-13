@@ -7,6 +7,10 @@ const zinc = 0x99adba, safety = 0xf8b132, ink = 0x1c303c, ice = 0xd8e2e4, red = 
 const up = new V(0, 1, 0);
 
 // Batch small repeat parts. Local transforms keep markings aligned on rotated shed plans.
+import { district } from './site-context.js';
+import { parts } from './model-parts.js';
+import { rack, isoTank } from './hardware3d.js';
+import { pavement } from './fluid3d.js';
 function workshop(parent) {
   const parts = { box: [], steel: [], lamp: [] }, obj = new THREE.Object3D();
   function place(type, c, x, y, z, w, h, d, angle = 0) {
@@ -218,7 +222,7 @@ function skyline(k, z, width, port, light) {
 function pier(v, k, world, hub) {
   const { box, lamp, bar, cyl } = k;
   const half = hub ? 22 : 28, x0 = hub ? -8 : -10, end = hub ? 175 : 185, outer = hub ? 50 : 62;
-  skyline(k, -177, 310, true, v.P.light);
+  if (!district(k, v.t?.id || v.detail?.term || 'MLB', 180)) skyline(k, -177, 310, true, v.P.light);
   skyline(k, end - 1, 310, true, v.P.light);
   for (let x = -half + 0.5; x < half; x++) {
     box((x + half - 0.5) % 2 === 0 ? ink : safety, x, 3.75, 15.41, 1, 0.58, 0.06);
@@ -273,6 +277,7 @@ function pier(v, k, world, hub) {
 }
 
 function laneMarkings(v, k, world, unload) {
+  const steelwork=parts(world,false);
   const { n, W, depth } = v.layout, { box, cyl, bar, lamp } = k;
   for (let i = 0; i < n; i++) {
     const lane = unload ? i : i + 1, group = v.bayG?.[lane];
@@ -280,6 +285,13 @@ function laneMarkings(v, k, world, unload) {
     const h = unload ? 6.32 : 7.32, offset = group ? 0 : v.bayX(lane);
     if (group) group.updateWorldMatrix(true, false);
     k.frame = group ? group.matrixWorld : new THREE.Matrix4().makeTranslation(offset, 0, 0);
+    const pose=new THREE.Group();
+    pose.applyMatrix4(k.frame);world.add(pose);
+    const fittings=parts(pose,false);
+    rack(fittings,-w/2+.21,h-.41,false);
+    for(let x=-w/2+.16;x<w/2;x+=.315)fittings.box(x,h-.05,0,.062,.073,z*2-.43,'#86949a');
+    fittings.finish();
+    if(unload&&i===0)steelwork.local(offset-w/2-3.36,0,0,1,()=>isoTank(steelwork));
     const dx = Math.min(w / 2 - 0.7, 2.1);
     for (const s of [-1, 1]) {
       box(ice, s * dx, 0.023, 0, 0.11, 0.026, 2 * z - 0.6);
@@ -315,6 +327,7 @@ function laneMarkings(v, k, world, unload) {
     }
   }
   k.frame = null;
+  steelwork.finish();
 }
 
 function bund(v, k) {
@@ -454,6 +467,11 @@ const styles = [
 export function enhanceScene(v, kind, world = v.scene) {
   const port = kind === 'jetty' || kind === 'marine', tank = kind === 'tank';
   const k = workshop(world);
+  world.traverse(obj=>{
+    const p=obj.geometry?.parameters;
+    if(obj.geometry?.type==='PlaneGeometry'&&p.width>80&&p.height>80&&obj.material?.isMeshStandardMaterial&&!obj.material.map&&!port)
+      pavement(obj.material);
+  });
   atmosphere(v, world, port, tank);
   if (port) {
     pier(v, k, world, kind === 'marine');
@@ -472,7 +490,7 @@ export function enhanceScene(v, kind, world = v.scene) {
     else if (kind === 'gantry' || kind === 'unload') laneMarkings(v, k, world, kind === 'unload');
     else hall(v, k, world, kind);
     const z = tank ? v.model.R + 24 : Math.max(65, (v.layout?.depth || 0) / 2 + 38);
-    skyline(k, -z, 128, false, v.P.light);
+    if (!district(k, v.t?.id || v.detail?.term || v.term?.id || 'MLB', z)) skyline(k, -z, 128, false, v.P.light);
   }
   k.finish();
   cameraTools(v);

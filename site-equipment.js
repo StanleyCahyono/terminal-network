@@ -1,6 +1,9 @@
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
+import { rack, isoTank, pumpDetail, mixerDetail, refinery } from './hardware3d.js';
+import { siteTruck } from './bay3d.js?v=46';
+import { color } from './model-parts.js';
 import * as T from './vendor/three.module.min.js';
 
 const V = (x,y,z) => new T.Vector3(x,y,z);
@@ -31,12 +34,12 @@ function number(A,n,x,y,z,size,flat=false){
 // Scale the tank barrel to the active truck size. This chassis is drawn
 // facing -Z, then aligned to the direction of travel by its containing lane.
 function truck(A,row,lite,dispenser=false){
-  const {box,put}=A, col=row.prod?.color||blue;
+  const {box,put}=A,home=row.truck?.livery==='sjip',col=home?'#056ccc':row.prod?.color||blue;
   const len=dispenser?4.7:row.truck.size>=24?9.3:row.truck.size>=16?7.8:6.3;
   const nose=-len*.5-1.5, tail=nose+len+3;
   const cab=nose+1.27, mid=tail-len*.5-.25;
   box(0,1.08,0,2.08,.45,tail-nose,tyre);
-  box(0,1.86,cab,2.43,1.46,2.53,dispenser?yellow:orange);
+  box(0,1.86,cab,2.43,1.46,2.53,dispenser?yellow:home?'#056ccc':orange);
   box(0,2.92,cab,2.4,.92,2.47,glass);
   box(0,3.47,cab,2.55,.23,2.64,white);
   box(0,1.26,nose,2.5,.32,.21,zinc);
@@ -70,7 +73,7 @@ function truck(A,row,lite,dispenser=false){
     }
     return;
   }
-  put(lite?'post':'drum',white,V(0,2.57,mid),1.2,len,1.18,alongZ);
+  put(lite?'post':'drum',home?'#056ccc':white,V(0,2.57,mid),1.2,len,1.18,alongZ);
   for(const s of [-1,1]){
     put('post',col,V(0,2.57,mid+s*(len*.5-.55)),1.24,.48,1.22,alongZ);
     if(!lite){
@@ -97,7 +100,19 @@ function lane(A,b,row,w,d,lite,edge,unloading=false){
   const roof=unloading?5.55:6.64;
   const half=unloading?2.25:Math.min(d*.215,4.24);
   const e=w*.5, postX=e-.44, edgeZ=half-.37;
+  rack(A,-postX,roof-.4,lite);
   // Concrete, wheel paths, setback and lane markings.
+  for(const s of [-1,1]){
+    const end=s*(d/2+2.38);
+    box(0,.088,end,w,.29,4.76,'#737c7c');
+    box(0,.239,end,w*.63,.018,4.76,asphalt);
+    box(0,.255,end+s*.96,w*.62,.017,.215,white);
+    for(const side of [-1,1])box(side*w*.315,.254,end,.145,.023,4.76,line);
+    if(!lite){
+      box(0,.254,end-s*1.47,w,.016,.29,steel);
+      for(let u=-w*.48;u<w*.48;u+=.095)box(u,.267,end-s*1.47,.043,.014,.261,tyre);
+    }
+  }
   box(0,.075,0,w,.34,d,'#899496');
   box(0,.25,0,w*.63,.046,d-.18,asphalt);
   for(const s of [-1,1]){
@@ -152,8 +167,8 @@ function lane(A,b,row,w,d,lite,edge,unloading=false){
     put('box',unloading?'#617880':'#50808c',V(0,roof+half*pitch/2,v*half/2),w,.14,half*1.012,q);
     box(0,roof-.10,v*half,w,.38,.22,white);
     box(0,roof-.32,v*half,w,.1,.21,orange);
-    if(!lite)for(let i=0;i<7;i++){
-      put('box',deck,V((i/7-.44)*w,roof+half*pitch/2+.107,v*half/2),.066,.059,half,q);
+    if(!lite)for(let i=0;i<26;i++){
+      put('box',deck,V(((i+.5)/26-.5)*w,roof+half*pitch/2+.107,v*half/2),.066,.059,half,q);
     }
   }
   box(0,roof+half*pitch+.086,0,w,.12,.29,zinc);
@@ -161,10 +176,21 @@ function lane(A,b,row,w,d,lite,edge,unloading=false){
   number(A,b.no,0,roof-.7,half+.123,.39);
   box(0,roof-1.25,half+.14,1.62,.12,.06,c);
   if(!lite) A.lamp?.(postX-.35,roof-.65,half,.25,occupied?'#bdfbe2':'#ffedc7');
-  if(occupied)A.local(0,0,Math.PI,1,()=>truck(A,row,lite));
+  if(occupied){
+    if(lite)A.local(0,0,Math.PI,1,()=>truck(A,row,lite));
+    else A.attach(siteTruck(row.truck,color(row.prod?.color||blue),row.prod));
+    const n=row.truck.comps?.length||1,active=Math.max(0,row.truck.active||0);
+    const len=row.truck.size>=32?11.2:row.truck.size>=24?9.2:6.6;
+    const port=len*(.5-(active+.5)/n)-(row.truck.size>=24?1.35:1.075);
+    if(!unloading){
+      run([[elbow,4.18,-.47],[0,4.53,port],[0,3.81,port]],.106,zinc);
+      A.cyl(0,3.91,port,.226,.23,steel);
+    } else run([[x,.64,-1],[-1.54,.63,0],[1.15,1.47,-1.35-len*.15]],.074,tyre);
+  }
 }
 
 export function gantry(A,site,board,active,lite){
+  let last;
   for(const [i,b] of site.bays.entries()){
     const row=board?.bays?.[b.no-1],key='bay:'+b.no;
     const scale=Math.min(b.w/6.3,b.h/15.3,site.scale*1.54);
@@ -174,6 +200,14 @@ export function gantry(A,site,board,active,lite){
       width:b.w,depth:b.h,angle:b.angle,
       pos:V(b.x,scale*7.3,b.y),span:Math.max(38,b.h*1.87)});
     A.tag(key);
+    const a=deg*b.angle, dx=-b.w*.5+.44*scale;
+    const port=[b.x+dx*Math.cos(a),.68*scale,b.y+dx*Math.sin(a)];
+    const top=[port[0],5.93*scale,port[2]];
+    A.pipe(port,top,.11*scale,white);
+    if(last && b.angle===site.bays[i-1].angle && Math.hypot(top[0]-last[0],top[2]-last[2])<b.w*1.6)
+      A.pipe(last,top,.147*scale,zinc);
+    else if(!A.ports.has('gantry'))A.ports.set('gantry',port);
+    last=top;
     A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge));
   }
   A.tag(null);
@@ -197,6 +231,7 @@ function skid(A,type,live,lite){
     box(0,.56,0,13,.46,5,steel);
     for(let j=-1;j<=1;j++){
       const x=j*4.3;
+      if(!lite)mixerDetail(A,x);
       cyl(x,4.18,0,1.62,6.74,zinc,'drum');
       cyl(x,7.78,0,1.62,.52,white,'cone');
       cyl(x,8.33,0,.37,.7,color);
@@ -216,6 +251,7 @@ function skid(A,type,live,lite){
   }else if(type==='pumps'){
     for(const s of [-1,1]){
       const z=2.4*s;
+      if(!lite)pumpDetail(A,z);
       box(0,.61,z,10,.59,2.55,'#788b8c');
       box(0,1.01,z,8.25,.32,2.16,steel);
       put('drum',color,V(-2.15,2.12,z),.98,3.42,.98,alongX);
@@ -260,6 +296,15 @@ export function equipment(A,site,snap,p,routes,lite){
   const clear=Math.min(...site.tanks.map(k=>Math.hypot(k.x-x,k.y-z)-k.r),
     ...site.points.filter(k=>k!==p&&k.key!=='gantry').map(k=>Math.hypot(k.x-x,k.y-z)/2));
   const scale=Math.min((clear-1)/radius,kind==='road'?2.8:kind==='hydrant'?2.41:3.24,site.scale*1.43);
+  const socket={
+    road:[-(count-1)*3.725-3.285,.68,0],blend:[0,1.27,-3.45],hydrant:[-3.77,.4,-3.4],
+    inlet:[-6.5,2.18,0],pipeout:[6.5,2.18,0],pumps:[-5.93,1.53,0]
+  }[kind];
+  if(socket){
+    const [dx,h,dz]=socket;
+    A.ports.set(key,[x+dx*scale,h*scale,z+dz*scale]);
+    if(kind==='pumps')A.ports.set('outlet',[x+5.93*scale,2.11*scale,z]);
+  }
   if(asset){
     asset.pos.y=scale*(kind==='blend'?9.38:kind==='road'?6.72:5.08);
     asset.span=Math.max(55,scale*(kind==='road'?Math.max(39,count*11):31));
@@ -269,6 +314,12 @@ export function equipment(A,site,snap,p,routes,lite){
     if(kind==='road'){
       for(let i=0;i<count;i++)A.local((i-(count-1)*.5)*7.45,0,0,1,
         ()=>lane(A,{no:slots[i]?.bay||i+1},slots[i],7.45,21,lite,!i?-1:i===count-1?1:0,true));
+      const pad=count*3.725+1.81;
+      A.box(pad,.085,0,3.56,.19,8.82,asphalt);
+      const pos=V(x+pad*scale,2.2*scale,z);
+      A.assets.set('iso',{key:'iso',title:'T11 ISO tank',type:'iso',pos,span:12*scale});
+      A.tag('iso');
+      A.local(pad,0,0,1,()=>isoTank(A,lite),.18);
     }else if(kind==='hydrant'){
       // The service stand is occupied only when the simulated apron has a dispatch.
       A.box(0,.11,0,12,.27,14.32,'#878f8d');
@@ -279,7 +330,14 @@ export function equipment(A,site,snap,p,routes,lite){
       }
       const dispatch=routes.find(r=>r.type==='Hydrant dispatch');
       if(dispatch)A.local(1.09,0,0,1,()=>truck(A,{truck:{}},lite,true));
-    }else skid(A,kind,live,lite);
+    }else {
+      skid(A,kind,live,lite);
+      if(site.id==='CLP'&&kind==='blend'){
+        A.local(0,-24,0,.86,()=>refinery(A));
+        A.run([[0,1.27,-3.45],[0,1.27,-8],[0,2.15,-8],[0,2.15,-16.26]],.24,zinc);
+        asset.span=scale*96;asset.pos.z-=scale*19;asset.pos.y=scale*12;
+      }
+    }
   });
   A.tag(null);
 }
