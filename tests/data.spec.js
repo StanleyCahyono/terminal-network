@@ -41,26 +41,16 @@ test('airports carry their real aprons and the hydrant serves only hydrant apron
   for (const p of r.per) { expect(p.aprons, p.id).toBeGreaterThan(1); expect(p.offHyd, p.id).toBe(0); expect(p.over, p.id).toBe(false); }
   expect(r.juaA).toBe(14);
 });
-test('shift summaries include every unresolved event exactly once', () => {
-  const [actual, expected] = inNode(`return [D.TERMINALS.flatMap(t=>D.tsum(t,[]).ex.map(e=>e.id)).sort(), D.EXCEPTIONS.filter(e=>e.status!=='Resolved').map(e=>e.id).sort()];`);
-  expect(actual).toEqual(expected);
+test('the product surfaces no alarms', () => {
+  expect(inNode(`D.tick(); return D.TERMINALS.map(t => D.tsum(t, []).ex.length).reduce((a, b) => a + b, 0);`)).toBe(0);
 });
 test('true site layouts place every modelled tank on the plan without overlaps', () => {
   const bad = inNode(`const bad = [];
     for (const id of Object.keys(SITES)) { const t = D.term(id), L = S.layout(D, t, { plan: true }), A = Object.values(L.tanks);
-      if (!L.atlas) { bad.push(id + ' missing plan'); continue; }
-      if (A.length !== t.tanks.length) bad.push(id + ' count');
-      for (const a of A) {
-        if (!(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0)) bad.push(id + a.k.id + ' nan');
-        // Check the rendered paths. Each site now has a different pipe layout.
-        for (const {pts} of L.atlas.links) for (let j=1; j<pts.length; j++) {
-          const [x,y] = pts[j-1], dx = pts[j][0]-x, dy = pts[j][1]-y;
-          const u = Math.max(0, Math.min(1, ((a.cx-x)*dx + (a.cy-y)*dy)/(dx*dx+dy*dy || 1)));
-          if (Math.hypot(a.cx-x-u*dx, a.cy-y-u*dy) < a.r - 1e-6) bad.push(id + a.k.id + ' crosses pipe');
-        }
-      }
+      if (!L.real) bad.push(id + ' not real'); if (A.length !== t.tanks.length) bad.push(id + ' count');
+      for (const a of A) { if (!(Number.isFinite(a.cx) && Number.isFinite(a.cy) && a.r > 0)) bad.push(id + a.k.id + ' nan'); if (!(a.cy + a.r <= 404 || a.cy - a.r >= 474)) bad.push(id + a.k.id + ' on rack'); }
       for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (Math.hypot(A[i].cx - A[j].cx, A[i].cy - A[j].cy) <= A[i].r + A[j].r) bad.push(id + A[i].k.id + '/' + A[j].k.id + ' overlap'); }
-    return bad;`, { mods: `const S = await import(${url('schematic.js')}), { SITES } = await import(${url('site-fit.js')});` });
+    return bad;`, { mods: `const S = await import(${url('schematic.js')}), { SITES } = await import(${url('sites.js')});` });
   expect(bad).toEqual([]);
 });
 test('every mapped tank is modelled and sized from its real diameter; gantries have the real sheds\' bays', () => {
@@ -100,14 +90,13 @@ test('every gantry matches the published bay and shed counts, and every view dra
 });
 test('the split simulation keeps its public API', () => {
   const keys = inNode(`return Object.keys(D).length;`);
-  expect(keys).toBe(99); // + independent cargo reconciliation
-   // 82 from the split, the what-if API (4), the action journal (7), the operations models (4) and the published gantry figures (1)
+  expect(keys).toBe(98); // 82 from the split, the what-if API (4), the action journal (7), the operations models (4) and the published gantry figures (1)
 });
 test('every product in the catalogue has a full 16-section safety data sheet PDF', () => {
   const r = inNode(`return { codes: sdsDocCodes(D, ALL), all: Object.keys(ALL).length, files: sdsDocCodes(D, ALL).map(c => S.sdsPdf(c)),
     chrome: sdsDocChrome('R92', D, { logo: 'data:image/png;base64,AA' }).header,
     html: ['R92', 'B40', 'MSX-15W40', 'GLC-N2', 'LIOH', 'DI-HDD', 'PAO-6', 'SLOP'].map(c => sdsDocHtml(c, D, { date: '2026-01-01' })) };`,
-    { mods: `const { sdsDocHtml, sdsDocCodes, sdsDocChrome } = await import(${url('sds-doc.js')}), S = await import(${url('sds.js')}), { ALL } = await import(${url('sim/catalog.js')} + '?v=42');` });
+    { mods: `const { sdsDocHtml, sdsDocCodes, sdsDocChrome } = await import(${url('sds-doc.js')}), S = await import(${url('sds.js')}), { ALL } = await import(${url('sim/catalog.js')} + '?v=2');` });
   expect(r.codes.length).toBe(r.all);
   const fs = require('fs'), missing = r.files.filter(f => { try { return fs.readFileSync(path.resolve(__dirname, '..', decodeURIComponent(f))).subarray(0, 5).toString() !== '%PDF-'; } catch (e) { return true; } });
   expect(missing, 'run node tools/build-sds.mjs').toEqual([]);

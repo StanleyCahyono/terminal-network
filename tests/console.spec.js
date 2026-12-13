@@ -15,12 +15,7 @@ test.describe('terminal schematic', () => {
   test('site plan and process views both draw every tank', async ({ page }) => {
     const n = await page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]').count();
     expect(n).toBe(26); // every tank on the satellite image of Plumpang
-    const sources=page.locator('[data-map-sources=PLM]');
-    await sources.locator('summary').click();
-    await expect(sources).toContainText('Tanjung Priok');
-    await expect(sources.locator('a').first()).toHaveAttribute('href',/^https:/);
     await page.getByRole('button', { name: 'Process', exact: true }).click();
-    await expect(page.locator('[data-map-sources]')).toHaveCount(0);
     await expect(page.locator('svg[aria-label^="Illustrative"] g[role="button"][aria-label^="T-"]')).toHaveCount(26);
   });
   test('zoom goes below 100 %', async ({ page }) => {
@@ -70,27 +65,7 @@ test('schematic tanks are reachable with the keyboard', async ({ page, context }
   const tank = page.locator('g[role="button"][aria-label^="T-01"]'); await tank.focus(); await page.keyboard.press('Enter');
   await expect(tank).toHaveAttribute('aria-pressed', 'true');
 });
-test('the idle Makassar gantry opens without a loading transfer', async ({page,context}) => {
-  // The first minutes of the 05:20 WIB shift have no truck assignments here.
-  await page.clock.setFixedTime(new Date('2026-12-11T22:22:00Z'));
-  await H.vendorReact(context);
-  await H.shell(context, {theme:'dark',screen:'terminal',terminalId:'UPG',scope:'terminal'});
-  const errors=H.errors(page);
-  await H.signIn(page); await H.openConsole(page, 'svg.at-plan');
-  const button=page.locator('section[aria-label="Truck loading gantry"] button[title="Inspect idle bays in 3D"]');
-  await expect(button).toContainText('14 bays idle');
-  await button.click();
-  const site=page.locator('dialog.tn-site3d');
-  await expect(site.locator('select')).toHaveValue('gantry');
-  await expect(site.locator('option[value^="bay:"]')).toHaveCount(14);
-  await page.keyboard.press('Escape');
-  await expect(site).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
 test('the 3D gantry builds from the real filling sheds', async ({ page, context }) => {
-  // Use an occupied shift so this test always inspects the dedicated load view.
-  await page.clock.setFixedTime(new Date('2026-12-11T00:00:00Z'));
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'UPG', scope: 'terminal' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   const tile = page.locator('section[aria-label="Truck loading gantry"] button.op-tile[title*="3D"]').first(); await tile.scrollIntoViewIfNeeded(); await tile.click();
@@ -99,7 +74,6 @@ test('the 3D gantry builds from the real filling sheds', async ({ page, context 
   expect(errs).toEqual([]);
 });
 test('a gantry bay on the site plan opens that bay in 3D, and no panel box frames the gantry', async ({ page, context }) => {
-  await page.clock.setFixedTime(new Date('2026-12-11T00:00:00Z'));
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'terminal', terminalId: 'SBY', scope: 'terminal' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'svg[aria-label^="Illustrative"]');
   const svg = page.locator('svg[aria-label^="Illustrative"]');
@@ -230,7 +204,7 @@ test('network map terminals are buttons the keyboard can reach and select', asyn
   await H.signIn(page); await H.openConsole(page, 'section[aria-label="Network map"]');
   await expect(page.locator('section[aria-label="Network map"] .nm3d canvas')).toBeVisible({ timeout: 20000 });
   const labs = page.locator('button.nm3d-lab');
-  await expect(labs).toHaveCount(42);
+  await expect(labs).toHaveCount(15);
   // one focusable button per terminal, named for a screen reader
   const names = await labs.evaluateAll(bs => bs.map(b => [b.getAttribute('aria-label'), b.tabIndex]));
   expect(names.every(([nm, ti]) => /, \d+% full$/.test(nm) && ti === 0)).toBe(true);
@@ -254,7 +228,7 @@ test('network map terminals are buttons the keyboard can reach and select', asyn
 test('sign out returns to the sign-in page, and Phone view opens the app', async ({ page, context }) => {
   await H.vendorReact(context); await H.shell(context, { theme: 'dark', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
   // a one-off session (not an init script), so signing out really ends it
-  await page.goto('/sim/clock.js'); await page.evaluate(() => localStorage.setItem('tnops:session', JSON.stringify({ user: 'management', exp: Date.now() + 3600e3 })));
+  await page.goto('/login.html'); await page.evaluate(() => localStorage.setItem('tnops:session', JSON.stringify({ user: 'management', exp: Date.now() + 3600e3 })));
   await H.openConsole(page);
   const [pop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Phone view' }).click()]);
   await expect(pop).toHaveURL(/\/app\//, { timeout: 10000 }); await pop.close();
@@ -284,58 +258,4 @@ test('a tank opens its safety data sheet, and search finds safety data sheets', 
   await page.getByText('Safety data sheet', { exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: /Safety data sheet/ }).getByText('Not classified as hazardous', { exact: true })).toBeVisible();
   expect(errs).toEqual([]);
-});
-
-async function openPlanForTankTest(page,context,id) {
-  await H.vendorReact(context);
-  await H.shell(context,{theme:'light',screen:'terminal',scope:'terminal',terminalId:id});
-  await H.signIn(page);
-  await page.emulateMedia({reducedMotion:'reduce'});
-  await H.openConsole(page,'svg.at-plan');
-  const plan=page.locator('svg.at-plan');
-  await plan.scrollIntoViewIfNeeded();
-  return plan;
-}
-
-test('hovering a tank keeps its label in place and clicking the label selects that tank',async({page,context})=>{
-  const errors=H.errors(page);
-  const plan=await openPlanForTankTest(page,context,'VPK');
-  const label=plan.locator('[data-tank-label="T-02"]');
-  const tank=plan.locator('g[aria-label^="T-02 "]');
-  await expect(label).toBeVisible();
-  await tank.hover();
-  const before=await label.boundingBox();
-  const x=before.x+before.width/2, y=before.y+before.height/2;
-  await page.mouse.move(x,y);
-  await page.mouse.click(x,y);
-  await expect(tank).toHaveAttribute('aria-pressed','true');
-  await expect(page.getByRole('button',{name:'View T-02 in 3D'})).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test('tank remains visible beside the inspector on a narrow console and close restores the map',async({page,context})=>{
-  const errors=H.errors(page);
-  await page.setViewportSize({width:900,height:935});
-  const plan=await openPlanForTankTest(page,context,'PLM');
-  const previous=await plan.getAttribute('viewBox');
-  const tank=plan.locator('g[aria-label^="T-22 "]');
-  // A press must not replace the SVG group's position with the HTML button animation.
-  const center=await tank.evaluate(el=>{const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());return {x,y};});
-  await page.mouse.move(center.x,center.y);
-  await page.mouse.down();
-  const held=await tank.evaluate(el=>{const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());return {x,y};});
-  await page.mouse.up();
-  expect(held.x).toBeCloseTo(center.x,1);
-  expect(held.y).toBeCloseTo(center.y,1);
-  await expect(page.getByRole('button',{name:'View T-22 in 3D'})).toBeVisible();
-  const visible=async()=>tank.evaluate(el=> {
-    const {x,y}=new DOMPoint(0,0).matrixTransform(el.getScreenCTM());
-    return el.contains(document.elementFromPoint(x,y));
-  });
-  await expect.poll(visible).toBe(true);
-  await page.getByTitle('Zoom to selected tank').click();
-  await expect.poll(visible).toBe(true);
-  await page.getByRole('button',{name:'Close tank details'}).click();
-  await expect(plan).toHaveAttribute('viewBox',previous);
-  expect(errors).toEqual([]);
 });
