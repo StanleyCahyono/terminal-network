@@ -442,7 +442,7 @@ function atlasScene(D,t,site,snap,lite,cache){
     add('ship:'+b.name,b.label||b.name,b.x,Math.max(21,b.len*.22),b.y,Math.max(190,b.len*1.64),{type:'ship',tr,berth:b.name,remote:b.remote,modelOnly:b.modelOnly});
     berth(A,b,tr,D,lite);
   }
-  gantry(A,site,board,active,lite);
+  gantry(A,site,board,active,lite,plan.pads);
   tag(null);
   const end=tr=>tr.berth?'ship:'+tr.berth:tr.node||({
     'Road receipt':'road','Hydrant dispatch':'hydrant','Pipeline receipt':'inlet',

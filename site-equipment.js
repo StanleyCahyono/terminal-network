@@ -1,5 +1,5 @@
 import { rackPort, equipmentScale } from './site-feeds.js';
-import { laneScale, roadPlan } from './site-roads.js';
+import { laneScale } from './site-roads.js';
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
@@ -208,7 +208,8 @@ function lane(A,b,row,w,d,lite,edge,unloading=false,ends){
   }
 }
 
-export function gantry(A,site,board,active,lite){
+// Standalone superhub racks have their own aprons and no geographic road plan.
+export function gantry(A,site,board,active,lite,pads=[]){
   for(const [i,b] of site.bays.entries()){
     const row=board?.bays?.[b.no-1],key='bay:'+b.no;
     const scale=laneScale(site,b);
@@ -219,7 +220,7 @@ export function gantry(A,site,board,active,lite){
       pos:V(b.x,scale*7.3,b.y),span:Math.max(38,b.h*1.87)});
     A.tag(key);
     A.ports.set(key,rackPort(site,b));
-    const pad=roadPlan(site).pads.find(p=>p.group.includes(b));
+    const pad=pads.find(p=>p.group.includes(b));
     A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge,!!b.unloading,pad?.ends));
   }
   A.tag(null);
