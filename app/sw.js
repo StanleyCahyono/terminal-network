@@ -1,6 +1,6 @@
 // Offline cache: the app shell and the live data module are kept so the app opens without a connection.
 // Code is fetched from the network first (fresh when online) and falls back to the cache; fonts and icons are cache-first.
-const CACHE = 'tn-app-v48-photo1';
+const CACHE = 'tn-app-v49';
 const SHELL = [
   '../photo-materials.js','../vendor/RGBELoader.js',
   '../assets/pbr/concrete_floor_worn_001_albedo.jpg','../assets/pbr/concrete_floor_worn_001_normal.jpg','../assets/pbr/concrete_floor_worn_001_roughness.jpg',
