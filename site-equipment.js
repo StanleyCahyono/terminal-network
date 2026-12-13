@@ -1,3 +1,5 @@
+import { rackPort, equipmentScale } from './site-feeds.js';
+import { laneScale } from './site-roads.js';
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
@@ -206,25 +208,17 @@ function lane(A,b,row,w,d,lite,edge,unloading=false){
 }
 
 export function gantry(A,site,board,active,lite){
-  let last;
   for(const [i,b] of site.bays.entries()){
     const row=board?.bays?.[b.no-1],key='bay:'+b.no;
-    const scale=Math.min(b.w/6.3,b.h/15.3,site.scale*1.54);
+    const scale=laneScale(site,b);
     const edge=site.bays[i-1]?.angle!==b.angle?-1:site.bays[i+1]?.angle!==b.angle?1:0;
     const tr=active.find(v=>v.id===row?.tr);
     A.assets.set(key,{key,title:'Bay '+b.no,type:'bay',no:b.no,est:b.est,tr,
       width:b.w,depth:b.h,angle:b.angle,
       pos:V(b.x,scale*7.3,b.y),span:Math.max(38,b.h*1.87)});
     A.tag(key);
-    const a=deg*b.angle, dx=-b.w*.5+.44*scale;
-    const port=[b.x+dx*Math.cos(a),.68*scale,b.y+dx*Math.sin(a)];
-    const top=[port[0],5.93*scale,port[2]];
-    A.pipe(port,top,.11*scale,white);
-    if(last && b.angle===site.bays[i-1].angle && Math.hypot(top[0]-last[0],top[2]-last[2])<b.w*1.6)
-      A.pipe(last,top,.147*scale,zinc);
-    else if(!A.ports.has('gantry'))A.ports.set('gantry',port);
-    last=top;
-    A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge));
+    A.ports.set(key,rackPort(site,b));
+    A.local(b.x,b.y,-deg*b.angle,scale,()=>lane(A,b,row,b.w/scale,b.h/scale,lite,edge,!!b.unloading));
   }
   A.tag(null);
 }
@@ -308,10 +302,7 @@ export function equipment(A,site,snap,p,routes,lite){
   const live=routes.some(t=>t.flow>0&&t.state==='In progress');
   const asset=A.assets.get(key);
   const slots=snap.roadBoard?.bays||[],count=Math.max(2,slots.length);
-  const radius=kind==='road'?Math.hypot(count*3.73,10.55):kind==='hydrant'?7.7:9.35;
-  const clear=Math.min(...site.tanks.map(k=>Math.hypot(k.x-x,k.y-z)-k.r),
-    ...site.points.filter(k=>k!==p&&k.key!=='gantry').map(k=>Math.hypot(k.x-x,k.y-z)/2));
-  const scale=Math.min((clear-1)/radius,kind==='road'?2.8:kind==='hydrant'?2.41:3.24,site.scale*1.43);
+  const scale=equipmentScale(site,p,count);
   const socket={
     road:[-(count-1)*3.725-3.285,.68,0],blend:[0,1.27,-3.45],hydrant:[-3.77,.4,-3.4],
     inlet:[-6.5,2.18,0],pipeout:[6.5,2.18,0],pumps:[-5.93,1.53,0]

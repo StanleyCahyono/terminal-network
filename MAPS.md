@@ -75,6 +75,14 @@ Local roads use map excerpts alongside illustrative yard connectors. Buildings u
 
 Java truck paint uses an 18% deterministic plate hash. Individual shifts can differ. Other islands retain the contract fleet. Vessel dimensions use simulated cargo mass grouped by voyage. The illuminated product inside a transparent pipe shows transfer direction. The shader does not calculate pressure or turbulence.
 
+## Yard layout and image resolution
+
+The atlas and WebGL viewer share a pavement plan. The internal drives for reconstructed sites meet the mapped neighborhood at the operating perimeter. Lane markings break for intersections. Each loading lane has a dedicated line between the discharge header and its own rack. A loading transfer can share its upstream storage line with other bays. Individual branch flow follows that bay's phase and isolation status. Road crossings use elevated gantry racks or covered sections for low lines. The routes and support dimensions are illustrative.
+
+At the superhub the bulk viewer separates the 12 bulk loading positions from the 12 discharge positions. Each shows its own final approach pipe. The model does not locate buried distribution lines.
+
+The district layer combines [EOxCloudless](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2016 & 2017) with mapped buildings and street-aligned infill. See [terrain sources and transforms](assets/terrain/SOURCES.md). Ground detail is projected in world space. The satellite mosaic provides 10 m per pixel context. A generated material atlas supplies about 301 texels per metre of repeating grain at close range. This is material sampling density, not survey accuracy or screen resolution. Texture filtering reduces distant detail.
+
 ## Map credits
 
 - [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted database in `site-neighborhoods.js` and circular footprint coordinates are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
