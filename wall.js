@@ -27,7 +27,7 @@ const shortName = t => t.short || t.name;
 const hhmm = (min, tz) => (D.tm(min, tz, { tz: false }) || '').split(' ').pop();
 
 // ── data for the views ──
-const isAFT = t => /^Aviation fuel/.test(t.kind || ''); // Kualanamu, Soekarno-Hatta, Juanda, Ngurah Rai (Balongan's aviation storage is not one)
+const isAFT = t => /^Aviation fuel/.test(t.kind || '');
 function busiest() { // terminals ranked by product moving in and out right now (the superhub's tonnes are not comparable)
   return D.TERMINALS.filter(t => !t.superhub).map(t => { const f = D.networkFlow({ terms: [t.id] }); return { t, rate: f.inRate + f.outRate, f }; }).sort((a, b) => b.rate - a.rate);
 }
@@ -200,8 +200,11 @@ function build() {
   view('figures', 'figures', 'Key figures', '<div class="w-figs"></div>', { keep: true, dwell: 15, label: 'Key figures', render: renderFigures });
   view('ships', 'ships', 'Ships', '<div class="w-ships"></div>', { keep: true, dwell: 16, label: 'Ships', render: renderShips });
   D.TERMINALS.filter(t => !t.superhub && !isAFT(t)).forEach(t => view('t:' + t.id, 'term', `${t.name} schematic`, '<div class="w-sch"></div><div class="w-tfigs"></div>', { id: t.id, dwell: 15, label: shortName(t), render: renderTerm }));
-  const afts = D.TERMINALS.filter(isAFT).sort((a, b) => (a.lon || 0) - (b.lon || 0)); // west to east: Kualanamu, Soekarno-Hatta, Juanda, Ngurah Rai
-  if (afts.length) view('aft', 'aft', 'Aviation fuel terminals', `<div class="w-aft">${afts.map(t => `<div class="w-q" data-id="${esc(t.id)}"><div class="w-qh"><h2>${qname(t)}</h2><ul></ul></div><div class="w-qs"></div></div>`).join('')}</div>`, { ids: afts.map(t => t.id), dwell: 20, label: 'Aviation fuel terminals', render: renderAFT });
+  const airports = D.TERMINALS.filter(isAFT).sort((a,b)=>a.lon-b.lon);
+  for(let i=0;i<airports.length;i+=4){
+    const afts=airports.slice(i,i+4), label='Aviation fuel terminals · '+(1+i/4)+' / '+Math.ceil(airports.length/4);
+    view('aft:'+i, 'aft', label, `<div class="w-aft">${afts.map(t => `<div class="w-q" data-id="${esc(t.id)}"><div class="w-qh"><h2>${qname(t)}</h2><ul></ul></div><div class="w-qs"></div></div>`).join('')}</div>`, {ids:afts.map(t=>t.id),dwell:20,label,render:renderAFT});
+  }
   const hub = D.TERMINALS.find(t => t.superhub);
   if (hub) view('hub', 'hub', `${hub.name} site plan`, '<div class="w-hub"></div><div class="w-tfigs"></div>', { id: hub.id, dwell: 15, label: shortName(hub), render: renderHub });
   ['map', 'figures', 'ships'].forEach(k => mount(V[k]));
@@ -243,7 +246,7 @@ function renderState() { const s = el.querySelector('.w-state'); s.dataset.pause
 function order() {
   RANK = busiest();
   const seen = new Set(), terms = [];
-  RANK.forEach(r => { const k = isAFT(r.t) ? 'aft' : 't:' + r.t.id; if (V[k] && !seen.has(k)) { seen.add(k); terms.push(V[k]); } });
+  RANK.forEach(r => { const k = isAFT(r.t) ? Object.values(V).find(v=>v.ids?.includes(r.t.id))?.key : 't:' + r.t.id; if (V[k] && !seen.has(k)) { seen.add(k); terms.push(V[k]); } });
   SLIDES = [V.map, V.figures, V.ships, ...terms, ...(V.hub ? [V.hub] : [])];
 }
 function mount(v) {
@@ -301,8 +304,8 @@ function renderTitle() {
   const T = { map: ['Network', `${D.TERMINALS.filter(t => !t.superhub).length} terminals and the lubricant superhub · live`], figures: ['Key figures', 'Across the network, now'], ships: ['Ships', 'Every berth, from 6 hours ago to 30 hours ahead'] }[s.k];
   if (T) { h1.textContent = T[0]; p.textContent = T[1]; return; }
   if (s.k === 'aft') {
-    const rs = RANK.filter(r => isAFT(r.t)), rate = rs.reduce((a, r) => a + r.rate, 0), names = s.ids.map(id => shortName(D.term(id)).replace(/^AFT /, ''));
-    h1.textContent = 'Aviation fuel terminals'; p.textContent = `AFT ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} · ${nf(rate)} kL/h moving`; return;
+    const rs = RANK.filter(r => s.ids.includes(r.t.id)), rate = rs.reduce((a, r) => a + r.rate, 0), names = s.ids.map(id => shortName(D.term(id)).replace(/^AFT /, ''));
+    h1.textContent = s.label; p.textContent = `AFT ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} · ${nf(rate)} kL/h moving`; return;
   }
   const t = D.term(s.id); if (!t) return;
   if (s.k === 'hub') { const K = hubKpi(); h1.textContent = t.name; p.textContent = `Site plan · ${K ? `${nf(K.out.today)} t made today · ` : ''}${D.tm(D.NOW, t.tz || 'WIB')}`; return; }

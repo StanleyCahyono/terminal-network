@@ -166,6 +166,16 @@ function routeOrders(g) {
     const due = o.slot + o.cycle + 5 + expected + UNLOAD + 30;
     return { ...o, drive, arr, acceptAt, back: acceptAt + drive, due, late: acceptAt > due };
   }).filter(Boolean);
+  // Earlier deliveries clear the unloading slot before a second receipt starts.
+  const free = new Map();
+  for(const o of trips.filter(x=>x.st&&Number.isFinite(x.arr)).sort((a,b)=>a.arr-b.arr||a.order.localeCompare(b.order))){
+    o.reachedAt=o.arr;
+    o.arr=Math.max(o.arr,free.get(o.st)??-Infinity);
+    o.acceptAt=o.arr+UNLOAD;
+    o.back=o.acceptAt+o.drive;
+    o.late=o.acceptAt>o.due;
+    free.set(o.st,o.acceptAt);
+  }
   routes.set(orders, trips);
   return trips;
 }
@@ -293,8 +303,8 @@ export function stationState(id, t = NOW) {
   const g = geoOf(id); if (!g) return null;
   const d0 = t - clockMin(t, g.T.tz), d1 = d0 + 1440;
   const trips = routeOrders(g).filter(o => o.st).map(o => ({
-    ...o, onRoad: o.dep <= t && t < o.arr, unloading: o.arr <= t && t < o.acceptAt,
-    stage: o.arr <= t ? 'Unloading' : !Number.isFinite(o.dep) ? 'Held' : stageLabels[orderStage(o, t)],
+    ...o, onRoad: o.dep <= t && t < o.reachedAt, unloading: o.arr <= t && t < o.acceptAt,
+    stage: o.arr <= t ? 'Unloading' : o.reachedAt <= t ? 'Awaiting unloading' : !Number.isFinite(o.dep) ? 'Held' : stageLabels[orderStage(o, t)],
     acceptedKL: 0, shortKL: 0, proof: null
   })).sort((a, b) => a.acceptAt - b.acceptAt);
   const rows = stationGrades(g.T).map(grade => {

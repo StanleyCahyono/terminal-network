@@ -230,7 +230,7 @@ test('network map terminals are buttons the keyboard can reach and select', asyn
   await H.signIn(page); await H.openConsole(page, 'section[aria-label="Network map"]');
   await expect(page.locator('section[aria-label="Network map"] .nm3d canvas')).toBeVisible({ timeout: 20000 });
   const labs = page.locator('button.nm3d-lab');
-  await expect(labs).toHaveCount(15);
+  await expect(labs).toHaveCount(42);
   // one focusable button per terminal, named for a screen reader
   const names = await labs.evaluateAll(bs => bs.map(b => [b.getAttribute('aria-label'), b.tabIndex]));
   expect(names.every(([nm, ti]) => /, \d+% full$/.test(nm) && ti === 0)).toBe(true);

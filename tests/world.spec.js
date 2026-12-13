@@ -142,8 +142,8 @@ test('Fuel stations panel: per terminal, lowest stock, and a station focused on 
   await H.vendorReact(context); await H.shell(context, { theme: 'light', screen: 'network', terminalId: 'PLM', scope: 'network' }); const errs = H.errors(page);
   await H.signIn(page); await H.openConsole(page, 'section[aria-label="Fuel stations"]');
   const panel = page.locator('section[aria-label="Fuel stations"]');
-  await expect(panel.locator('button[role="row"]')).toHaveCount(8, { timeout: 15000 });
-  await expect(panel).toContainText(/\d+ stations supplied by road from 8 fuel terminals/);
+  await expect(panel.locator('button[role="row"]')).toHaveCount(19, { timeout: 15000 });
+  await expect(panel).toContainText(/\d+ stations supplied by road from 19 fuel terminals/);
   await expect(panel.locator('.nm-st-row')).toHaveCount(6);
   const first = await panel.locator('.nm-st-row').first().locator('span').first().innerText();
   await expect(page.locator('section[aria-label="Network map"] .nm3d canvas')).toBeVisible({ timeout: 20000 });
