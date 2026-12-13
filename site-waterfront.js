@@ -2,7 +2,6 @@ import { harbourField, harbourWater } from './marine-water.js';
 // Site waterfront. The shore and berth axes come from the shared plan.
 // Deck fittings, hull forms and water effects are illustrative.
 import * as T from './vendor/three.module.min.js';
-import { photoPavement } from './photo-materials.js';
 const V = (x,y,z)=>new T.Vector3(x,y,z);
 const pi=Math.PI, dark='#1e3442', white='#f1f4ee', gold='#f6a92f', iron='#627887',
       zinc='#bcced1', paint='#9f4631', edge='#293942', rubber='#16242b';
@@ -42,48 +41,6 @@ function quay(A,site,polys,mask,lite){
       }
     });
   }
-}
-
-// The detached berths share one quay. Their old inset bounds carry no
-// geographical meaning, so continue the water out to the horizon instead.
-export function portWater(A,berths,lite){
-  const b=berths[0],[x,z]=b.land,a=b.angle*pi/180;
-  const u=Math.cos(a),v=Math.sin(a);
-  const side=Math.sign((b.y-z)*u-(b.x-x)*v)||1;
-  const at=(along,across=0)=>[x+u*along-v*across*side,z+v*along+u*across*side];
-  const far=14000;
-  const sea=water(A,{berths,shore:[[at(-1400),at(1400)]],
-    water:[[at(-far),at(far),at(far,far),at(-far,far)]]},lite);
-  const concrete=photoPavement(new T.MeshStandardMaterial(),10,false,true);
-  // A lazily opened port may render before any image has decoded. Sampling
-  // Three's empty texture returns black. Keep a lit concrete fallback until
-  // each map is usable, and signal the reduced-motion viewer to draw again.
-  const {map,normalMap,roughnessMap}=concrete;
-  concrete.map=concrete.normalMap=concrete.roughnessMap=null;
-  concrete.color.set('#abaea7');
-  concrete.yardReady=Promise.all([map,normalMap,roughnessMap].map(m=>m.photoReady)).then(([color,normal,rough])=>{
-    if(color){concrete.map=map;concrete.color.set(0xffffff);}
-    if(normal)concrete.normalMap=normalMap;
-    if(rough)concrete.roughnessMap=roughnessMap;
-    concrete.needsUpdate=true;
-  });
-  const bank=new T.Mesh(new T.PlaneGeometry(far*2,far).rotateX(-pi/2),concrete);
-  const [cx,cz]=at(0,-far/2);
-  bank.name='Off-site quay';bank.position.set(cx,0,cz);bank.rotation.y=-a;
-  bank.receiveShadow=true;A.group.add(bank);
-  for(const {land:[lx,lz],len} of berths){
-    A.local(lx,lz,-a-side*pi/2,len/240,()=>{
-      // Bring the elevated access deck down to the apron at the quay wall.
-      const tilt=new T.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(7.87,56));
-      A.put('box','#95a8a9',V(-28,3.08,0),57,1.8,14.6,tilt);
-      for(const s of [-1,1]){
-        A.pipe([-56,2.7,s*6.8],[0,10.57,s*6.8],.25,gold);
-        for(let i=0;i<=7;i++)A.cyl(-56+i*8,1.35+i*7.87/7,s*6.8,.18,2.7,gold);
-      }
-      for(const j of [-1,0,1])A.run([[0,9.32,j*2.7],[-56,1.45,j*2.7],[-62,1.45,j*2.7],[-62,-1,j*2.7]],1,j?zinc:iron);
-    });
-  }
-  return sea;
 }
 
 export function water(A,site,lite=false){
@@ -256,11 +213,18 @@ function ship(A,key,tr,accent,side,lite){
 }
 
 import { vesselDimensions } from './sim/bays.js?v=42';
-export function berth(A,b,tr,D,lite=false){
-  const {box,cyl,pipe,run,put,tag}=A;
+// Rendering and picking share the pier centreline, including vacant berths.
+export function berthFrame(b){
   const [lx,lz]=b.land, a=yaw(b), size=b.len/240;
   const dx=Math.cos(a), dz=-Math.sin(a);
   const side=Math.sign((lx-b.x)*dx+(lz-b.y)*dz)||1;
+  const deck=38*side, start=deck*size;
+  return {lx,lz,a,size,dx,dz,side,deck,start,x:b.x+start*dx,z:b.y+start*dz};
+}
+
+export function berth(A,b,tr,D,lite=false){
+  const {box,cyl,pipe,run,put,tag}=A;
+  const {lx,lz,a,size,side,deck,x,z}=berthFrame(b);
   const key='ship:'+b.name;
   const accent=tr?D.prod(tr.code).color:gold;
   tag(key);
@@ -268,7 +232,6 @@ export function berth(A,b,tr,D,lite=false){
   // the 2D bearing and the pier terminates exactly at the mapped connection.
   const ratio=tr?Math.min(1.1,Math.max(.39,vesselDimensions(tr).loa/190)):1;
   const dxHull=side*18*(1-ratio);
-  const deck=38*side, start=deck*size;
   const mask=surfaces.get(A);
   if(mask){
     const {ctx,line}=mask;
@@ -288,7 +251,7 @@ export function berth(A,b,tr,D,lite=false){
     line(deck,-33,deck,33,21,'#004100');
     for(const i of [-1,1])line(deck,i*32,deck,i*32+1,14,'#00009d');
     ctx.restore();
-    line(b.x+start*dx,b.y+start*dz,lx,lz,18*size,'#003c00');
+    line(x,z,lx,lz,18*size,'#003c00');
     mask.texture.needsUpdate=true;
   }
   A.local(b.x,b.y,a,size,()=>{
@@ -356,7 +319,6 @@ export function berth(A,b,tr,D,lite=false){
       }
     });
   });
-  const x=b.x+start*dx,z=b.y+start*dz;
   A.ports.set(key,[lx,9.32*size,lz]);
   const len=Math.hypot(lx-x,lz-z);
   if(len>2)A.local((x+lx)/2,(z+lz)/2,-Math.atan2(lz-z,lx-x),size,()=>{
@@ -370,6 +332,19 @@ export function berth(A,b,tr,D,lite=false){
       pipe([-span/2,9.32,j*2.7],[span/2,9.32,j*2.7],1,j?zinc:iron);
       for(let s=-span/2+8;s<span/2;s+=24)pipe([s,9.32,j*2.7],[s+1.28,9.32,j*2.7],1.3,white);
     }
+    // Terminate all three deck pipes in the shore header. Its centre
+    // coincides with the riser used by the yard pipe in both flow directions.
+    const end=span/2;
+    pipe([end,9.32,-3.7],[end,9.32,3.7],1.19,iron);
+    for(const side of [-1,1]){
+      const dz=side*5.65;
+      box(end,2.04,dz,3.3,4.1,2.2,'#a5aca7');
+      box(end,4.16,dz,3.5,.49,2.46,iron);
+      pipe([end,9.32,side*3.4],[end,9.32,side*3.83],1.48,zinc);
+      cyl(end,9.17,side*6.8,.23,2.9,gold);
+    }
+    for(const j of [-1,0,1])
+      pipe([end-2.3,9.32,j*2.7],[end-1.82,9.32,j*2.7],1.27,zinc);
     for(let k=15;k<span;k+=25){
       box(k-span*.5,3.52,0,3,1.78,15,dark);
       for(const dz of [-5,5])cyl(k-span*.5,.5,dz,1.21,7.8,iron);

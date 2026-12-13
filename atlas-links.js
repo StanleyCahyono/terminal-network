@@ -161,6 +161,26 @@ function squareEnds(pts, x, y, r, tanks) {
   return pts;
 }
 
+// The two illustrative waterfronts have a clear strip for a shore header.
+// Take each branch straight inland, then turn parallel to the quay. Keep
+// the grid route as a fallback if a later layout puts a tank in the way.
+function quayHeaders(site, pump, routes) {
+  if (site.id !== 'PLM' && site.id !== 'BLG') return;
+  for (const b of site.berths) {
+    const [x, y] = b.land;
+    const dx = x - b.x, dy = y - b.y, span = Math.hypot(dx, dy);
+    const u = dx / span, v = dy / span;
+    const depth = (pump.x - x) * u + (pump.y - y) * v;
+    if (!(depth > 30)) continue;
+    const leg = site.id === 'BLG' ? depth : 30;
+    const pts = [[x,y], [x+leg*u,y+leg*v]];
+    if (leg < depth) pts.push([pump.x-(depth-leg)*u,pump.y-(depth-leg)*v]);
+    pts.push([pump.x,pump.y]);
+    if (pts.slice(1).every((p,i) => clear(...pts[i], ...p, site.tanks)))
+      routes.set('ship:' + b.name, pts);
+  }
+}
+
 export function makeLinks(a) {
   const pump = a.points.find(p => p.key === 'pumps');
   if (!pump) return [];
@@ -178,6 +198,7 @@ export function makeLinks(a) {
   }
   const { prev, dist } = buildTree(cost, root);
   const headers = rowHeaders(a, pump);
+  quayHeaders(a, pump, headers);
   const used = new Uint8Array(N), links = [];
   const starts = [
     ...a.tanks.map(k => [k.id, k.x, k.y, k.r]),

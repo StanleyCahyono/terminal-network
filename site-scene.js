@@ -8,8 +8,7 @@ import { ownedTexture } from './photo-materials.js';
 import { pipeline } from './fluid3d.js';
 import { surroundings, coastalExtent } from './site-surroundings.js?v=1';
 import { ground } from './site-surface.js?v=1';
-import { water, berth, portWater } from './site-waterfront.js?v=1';
-import { yardAtlas } from './site-atlas.js?v=1';
+import { water, berth } from './site-waterfront.js?v=1';
 import { storage } from './site-storage.js?v=2';
 import { gantry, equipment } from './site-equipment.js?v=1';
 import * as T from './vendor/three.module.min.js';
@@ -395,8 +394,7 @@ export function makeSite(D,t,L,snap,lite=false,cache) {
 // Surface vertices share the plan axes exactly. Texture UVs are geographic,
 // independent of the polygon's orientation or concavity.
 // The shared atlas keeps physical positions separate from the process diagram.
-function atlasScene(D,t,atlas,snap,lite,cache){
-  const site=yardAtlas(atlas);
+function atlasScene(D,t,site,snap,lite,cache){
   const group=new T.Group(),assets=new Map(),traces=[];
   const A={...parts(group,lite),group,assets};
   const {tag,box,cyl,pipe}=A;
@@ -417,10 +415,10 @@ function atlasScene(D,t,atlas,snap,lite,cache){
     add('tank:'+k.id,k.id,a.x,24,a.y,Math.max(160,a.r*5),{type:'tank',k,est:a.est});
   }
   storage(A,{atlas:site,tanks,scale:site.scale,planBunds:[]},D,t,lite);
-  for(const b of atlas.berths){
+  for(const b of site.berths){
     const tr=active.find(tr=>tr.berth===b.name&&tr.vessel);
-    add('ship:'+b.name,b.label||b.name,b.x,Math.max(21,b.len*.22),b.y,Math.max(190,b.len*1.64),{type:'ship',tr,berth:b.name,remote:b.remote,modelOnly:b.modelOnly});
-    if(!b.remote)berth(A,b,tr,D,lite);
+    add('ship:'+b.name,b.label||b.name,b.x,Math.max(21,b.len*.22),b.y,Math.max(190,b.len*1.64),{type:'ship',tr,berth:b.name,modelOnly:b.modelOnly});
+    berth(A,b,tr,D,lite);
   }
   gantry(A,site,board,active,lite,plan.pads);
   tag(null);
@@ -446,8 +444,8 @@ function atlasScene(D,t,atlas,snap,lite,cache){
       if(key&&!motion.get(key)?.moving)motion.set(key,{tr,reverse:key===dst,moving:tr.state==='In progress'&&!!tr.flow});
     }
   }
-  const remote=new Set(site.berths.filter(b=>b.remote||b.modelOnly).map(b=>'ship:'+b.name));
-  for(const k of site.tanks)if(k.est)remote.add(k.id);
+  const unplaced=new Set(site.berths.filter(b=>b.modelOnly).map(b=>'ship:'+b.name));
+  for(const k of site.tanks)if(k.est)unplaced.add(k.id);
   const occupied=(x,z,pad)=>plan.exclusion.some(r=>insideZone(r,x,z,pad))||
     lights.some(([u,v])=>Math.hypot(u-x,v-z)<pad+1)||
     site.tanks.some(k=>Math.hypot(k.x-x,k.y-z)<k.r+pad+2);
@@ -524,7 +522,7 @@ function atlasScene(D,t,atlas,snap,lite,cache){
   }
   const spans=new Set(),headers=[],lineScale=Math.min(1,site.scale*.44);
   for(const l of site.links) {
-    if(remote.has(l.from)||remote.has(l.to)||l.from==='gantry')continue;
+    if(unplaced.has(l.from)||unplaced.has(l.to)||l.from==='gantry')continue;
     const {tr,moving,reverse}=motion.get(l.from)||{};
     let pts=l.pts.map(([x,z])=>[x,(tr?4.25:3.35)*lineScale,z]);
     const tint=tr?(moving?D.prod(tr.code).color:gold):'#80939a';
@@ -583,33 +581,7 @@ function atlasScene(D,t,atlas,snap,lite,cache){
     }
 
   }
-  const yard=completeSite(A,traces,sea,lite,lineScale);
-  if(site===atlas)return yard;
-  // Keep the asset list, replay and camera selections live across both views.
-  // Build the detached port only on first use. Attach just one scene at a time
-  // so zooming or panning can never reveal the other scene in the background.
-  let port;
-  return {
-    ...yard,offsite:false,
-    showPort(show){
-      if(this.offsite===show)return;
-      if(show&&!port){
-        const group=new T.Group(),berths=atlas.berths.filter(b=>b.remote);
-        group.name='Off-site port';
-        const B={...parts(group,lite),group,assets,ports:new Map()};
-        const sea=portWater(B,berths,lite);
-        for(const b of berths)berth(B,b,assets.get('ship:'+b.name).tr,D,lite);
-        port=completeSite(B,[],sea,lite);
-      }
-      const parent=this.group.parent;
-      this.group.removeFromParent();
-      this.offsite=show;
-      this.group=show?port.group:yard.group;
-      parent?.add(this.group);
-    },
-    animate(s,night){(this.offsite?port:yard).animate(s,night);},
-    dispose(){port?.dispose();yard.dispose();}
-  };
+  return completeSite(A,traces,sea,lite,lineScale);
 }
 
 function completeSite(A,traces,sea,lite,lineScale=1){

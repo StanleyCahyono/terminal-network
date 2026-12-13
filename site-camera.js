@@ -1,6 +1,7 @@
-// Framing and picking for the geographic terminal scene. Hit tests use
-// one solid per selectable object, independent of the visual detail level.
+// Framing and picking for the terminal scene. Hit tests use simple solids
+// independent of the visual detail level.
 import * as T from './vendor/three.module.min.js';
+import { berthFrame } from './site-waterfront.js?v=1';
 
 const v=(...p)=>new T.Vector3(...p);
 const turns={PLM:-.04,SBY:-.45,UPG:-.77,BIK:.42,SMB:.19,PLJ:-.38,BOY:-.76,BLG:.3,VPK:-.36,PNJ:-.67,JUA:.5,DPS:-.38,KNO:.37,CGK:-.43};
@@ -23,10 +24,14 @@ function bounds(site,mode){
     for(const p of site.points)push(p.x,p.y,12,20);
   }
   if(mode!=='tanks')for(const b of site.berths){
-    if(b.remote&&mode!=='port')continue;
-    const angle=rads(b.angle);
-    for(const s of [-.5,.5])push(b.x+Math.cos(angle)*s*b.len,b.y+Math.sin(angle)*s*b.len,b.len*.105,b.len*.13);
-    push(...b.land,20);
+    const {x,z,lx,lz,size}=berthFrame(b),angle=rads(b.angle);
+    for(const s of [-1,1]){
+      const dx=Math.cos(angle)*s*size,dz=Math.sin(angle)*s*size;
+      // Include the tallest mast, the mooring dolphins and the shore end.
+      push(b.x+dx*121,b.y+dz*121,23*size,63*size);
+      push(x+dx*122,z+dz*122,12*size,12*size);
+    }
+    push(lx,lz,20);
   }
   return pts;
 }
@@ -39,7 +44,8 @@ export function frameFor(camera,site,mode,asset,portrait){
   if(mode==='north'){angle=Math.atan2(-nx,-nz);elev=110;}
   else if(mode==='port'){
     const b=site.berths[0],dx=b.land[0]-b.x,dz=b.land[1]-b.y;
-    angle=Math.atan2(dx,dz)+.27;elev=.42;
+    // Look inland from the water so the terminal stays in the background.
+    angle=Math.atan2(dx,dz)+Math.PI+(portrait?.72:.27);elev=.5;
   }else if(mode==='apron'){
     const apron=site.buildings.find(b=>b.kind==='apron');
     angle=-rads(apron.angle)-.4;elev=.53;
@@ -90,6 +96,9 @@ export function frameFor(camera,site,mode,asset,portrait){
 
 export function picker(model,site){
   const meshes=[],cyl=new T.CylinderGeometry(1,1,1,28),box=new T.BoxGeometry(),mat=new T.MeshBasicMaterial();
+  function add(mesh,key){
+    mesh.userData.key=key;mesh.updateMatrixWorld();meshes.push(mesh);
+  }
   for(const a of model.assets.values()){
     const mesh=new T.Mesh(a.k?cyl:box,mat);
     mesh.position.copy(a.pos);
@@ -101,11 +110,19 @@ export function picker(model,site){
       mesh.scale.set(b.w*.99,Math.max(6,a.pos.y),b.h);mesh.rotation.y=-rads(b.angle);
     }else if(a.type==='ship'){
       const b=site.berths.find(b=>b.name===a.berth);
+      const {x,z,lx,lz,size}=berthFrame(b);
       mesh.scale.set(b.len*.99,b.len*.115,b.len*.21);mesh.rotation.y=-rads(b.angle);
+      // A vacant berth is still selectable on the pier and access bridge.
+      const deck=new T.Mesh(box,mat),bridge=new T.Mesh(box,mat);
+      deck.position.set(x,8*size,z);deck.scale.set(81*size,16*size,28*size);
+      deck.rotation.y=mesh.rotation.y;add(deck,a.key);
+      bridge.position.set((x+lx)/2,6*size,(z+lz)/2);
+      bridge.scale.set(Math.hypot(lx-x,lz-z),10*size,15*size);
+      bridge.rotation.y=-Math.atan2(lz-z,lx-x);add(bridge,a.key);
     }else if(a.type==='gantry')continue;
     else mesh.scale.set(Math.min(46,a.span*.52),Math.min(36,a.pos.y),Math.min(38,a.span*.42));
     if(!a.k)mesh.position.y=mesh.scale.y*.5;
-    mesh.userData.key=a.key;mesh.userData.offsite=!!a.remote;mesh.updateMatrixWorld();meshes.push(mesh);
+    add(mesh,a.key);
   }
   const ray=new T.Raycaster(),uv=new T.Vector2(),p=v();
   return {
@@ -114,12 +131,11 @@ export function picker(model,site){
       uv.set(x/r.width*2-1,1-y/r.height*2);
       camera.updateMatrixWorld();
       ray.setFromCamera(uv,camera);
-      const visible=model.showPort?meshes.filter(m=>m.userData.offsite===model.offsite):meshes;
-      const hit=ray.intersectObjects(visible,false)[0];
+      const hit=ray.intersectObjects(meshes,false)[0];
       if(hit)return hit.object.userData.key;
       // On a miss only, use the nearest visible small target for a finger tap.
       let k=null,best=e.pointerType==='touch'?16:4;
-      for(const m of visible){
+      for(const m of meshes){
         p.copy(m.position).project(camera);if(p.z< -1||p.z>1)continue;
         const d=Math.hypot((p.x+1)*r.width/2-x,(1-p.y)*r.height/2-y);
         if(d<best){best=d;k=m.userData.key;}

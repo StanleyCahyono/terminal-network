@@ -43,7 +43,7 @@ const style = `
 .tn-site3d .mark{display:block;width:fit-content;position:absolute;left:0;top:0;pointer-events:auto;padding:3px 7px;box-shadow:0 2px 6px #192e4329;
   font-size:11px;font-weight:600;line-height:15px;color:#effffe;background:#13313de6;border:1px solid #b2d4db80;border-radius:5px;white-space:nowrap}
 .tn-site3d .mark:hover,.tn-site3d .mark[aria-pressed=true]{background:#005f63;color:white;border-color:white}
-.tn-site3d .mark::after{content:'';position:absolute;left:50%;top:100%;height:9px;border-left:1px solid #436872}
+.tn-site3d .mark::after{content:'';position:absolute;left:var(--stem,50%);top:100%;height:9px;border-left:1px solid #436872}
 .tn-site3d .mark[data-emphasis=true]{background:#fffdf5;color:#183743;border-color:#44636a}
 .tn-site3d .note{display:block;padding:8px 12px;max-width:360px}
 .tn-site3d .note small+small{margin-top:3px}
@@ -177,8 +177,6 @@ export function openSite3D(o) {
       credit('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
   }else source.textContent=(layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
   $('.port').hidden=!atlas?.berths.length;
-  const remotePort=atlas?.berths.some(b=>b.remote);
-  if(remotePort)$('.port').lastChild.textContent='Off-site port';
   $('.gantry').hidden=!atlas?.bays.length;
   const airside=atlas?.buildings.some(b=>b.kind==='apron');
   if(airside){
@@ -283,7 +281,7 @@ export function openSite3D(o) {
     effects?.dispose();effects=null;renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
     t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
-    (atlas?.berths||layout2.berths).forEach(b=>add('ship:'+b.name,b.label||b.name,'ship',{berth:b.name,remote:b.remote,tr:snap.active.find(a=>a.berth===b.name)}));
+    (atlas?.berths||layout2.berths).forEach(b=>add('ship:'+b.name,b.label||b.name,'ship',{berth:b.name,modelOnly:b.modelOnly,tr:snap.active.find(a=>a.berth===b.name)}));
     snap.board?.bays.forEach(b=>add('bay:'+b.bay,'Bay '+b.bay,'bay',{no:b.bay,tr:snap.active.find(a=>a.id===b.tr)}));
     model={assets,dispose(){}};
   }
@@ -294,19 +292,17 @@ export function openSite3D(o) {
     photographicLight?.dispose();sky?.dispose();nightSky?.dispose();effects?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
-    const prior=list.value;
     const entries=[...model.assets.values()];
     const items=[new Option('Whole site','whole')];
-    if(remotePort&&renderer)items.push(new Option('Off-site port','port'));
+    if(atlas?.berths.length&&renderer)items.push(new Option('Berths','port'));
     for(const [name,itemsHere] of [['Operating areas',entries.filter(a=>!['tank','bay'].includes(a.type))],
       ['Tanks',entries.filter(a=>a.type==='tank')],['Gantry bays',entries.filter(a=>a.type==='bay')]]){
       if(!itemsHere.length)continue;
       const opt=document.createElement('optgroup');opt.label=name;
-      for(const a of itemsHere)opt.append(new Option(a.title+(a.k?' · '+D.prod(a.k.code).short:'')+(a.remote?' · Off-site':a.est?' · Estimated':''),a.key));
+      for(const a of itemsHere)opt.append(new Option(a.title+(a.k?' · '+D.prod(a.k.code).short:'')+(a.est?' · Estimated':''),a.key));
       items.push(opt);
     }
     list.replaceChildren(...items);
-    list.value=model.assets.has(prior)?prior:'whole';
   }
   function makeMarks(){
     const prev=new Map(marks.map(m=>[m.a.key,m]));marks=[];
@@ -350,7 +346,6 @@ export function openSite3D(o) {
       }
       if(b?.truck?.haulier)details=b.truck.haulier+' · '+details;
       if(p.modelOnly)details+=' · Simulated slot only';
-      if(p.remote)details+=' · Off-site, shown separately';
     } else if(p?.type==='gantry' && snap.board){
       const g=snap.board;row=g.loading+' loading · '+g.queue+' queued · '+g.bays.length+' bays';
       details=fmt(g.kLh)+' kL/h · Select a bay for its load';
@@ -358,13 +353,13 @@ export function openSite3D(o) {
       const routes=p.routes||snap.active.filter(a=>p.type==='pumps'?a.pump:p.type==='apron'?a.type==='Hydrant dispatch':a.type==='Pipeline receipt');
       row=p.name||routes.length+' active movements';
       details=fmt(routes.reduce((v,a)=>v+(a.flow||0),0))+' kL/h combined';
-    } else if(model.offsite){
+    } else if(mode==='port'){
       const occupied=atlas.berths.filter(b=>model.assets.get('ship:'+b.name)?.tr).length;
-      title='Off-site port';
-      row=occupied+' of '+atlas.berths.length+' berths occupied';
-      details='Select a berth to inspect it or choose Overview to return to the terminal.';
+      title='Marine berths';
+      row=occupied+' of '+atlas.berths.length+(atlas.berths.length===1?' berth':' berths')+' occupied';
+      details='Select a jetty to inspect it';
     } else {
-      title=({'tanks':'Tank farm',port:'Marine berths',apron:'Airside apron'})[mode]||atlas?.title||title;
+      title=({'tanks':'Tank farm',apron:'Airside apron'})[mode]||atlas?.title||title;
       const inv=t.tanks.reduce((v,k)=>v+k.vol,0),held=t.tanks.reduce((v,k)=>v+D.stock(k).held,0);
       row=fmt(inv)+(historical?' kL estimated on site':' kL on site · '+fmt(held)+' kL held for quality');
       details=snap.active.length+' active movements · Select an asset to inspect';
@@ -386,7 +381,7 @@ export function openSite3D(o) {
       m.el.dataset.emphasis=String(m.priority===4||m.priority===3);
       m.el.setAttribute('aria-pressed',String(a.key===key));
       const text=k?[a.title,metric?.[1]??(k.q==='On hold'?'Hold':Math.round(D.stock(k).fill*100)+'%'),a.est?'Estimated':''].filter(Boolean).join(' · '):
-        a.title+(a.remote?' · Off-site':'')+(a.tr?.vessel?' · '+a.tr.vessel:b?.truck?' · '+b.truck.plate:'');
+        a.title+(a.tr?.vessel?' · '+a.tr.vessel:b?.truck?' · '+b.truck.plate:'');
       if(m.el.textContent!==text){m.el.textContent=text;m.w=0;}
     }
     marks.sort((a,b)=>b.priority-a.priority);
@@ -396,10 +391,10 @@ export function openSite3D(o) {
     if(!showLabels||!renderer)return;
     const w=cv.clientWidth,h=cv.clientHeight,pt=vec(0,0,0),taken=[];
     const head=$('header').getBoundingClientRect(),foot=$('footer').getBoundingClientRect(),panel=layers.position();
+    const zoom=$('.zoom-tools').getBoundingClientRect();
     const distance=camera.position.distanceTo(controls.target);
     for(const m of marks){
       const {el,a}=m;
-      if(!!a.remote!==!!model.offsite){el.hidden=true;continue;}
       pt.copy(a.pos).project(camera);
       const x=(pt.x+1)*.5*w, y=(1-pt.y)*.5*h;
       if(layers.follow&&!layers.pin(a.key)){el.hidden=true;continue;}
@@ -407,7 +402,12 @@ export function openSite3D(o) {
       const crowded=a.type==='tank'&&m.priority===1&&distance>homeDist/1.55;
       if((far||crowded||m.priority<2&&distance>homeDist*.77||selected&&a.key!==key&&distance<homeDist*.31)&&a.key!==key||pt.z>1||pt.z< -1||x<0||x>w-40||y<head.bottom+27||y>foot.top){el.hidden=true;continue;}
       if(!m.w){el.hidden=false;m.w=el.offsetWidth;}
-      const x0=Math.round(x-m.w/2),y0=Math.round(y-28),x1=x0+m.w;
+      const y0=Math.round(y-28);
+      // A long vessel name near the right shore must clear the zoom panel.
+      const right=zoom.width&&y0<zoom.bottom+4&&y0+28>zoom.top ? zoom.left-6 : w-4;
+      const x0=Math.round(Math.max(4,Math.min(x-m.w/2,right-m.w))),x1=x0+m.w;
+      if(x<x0+3||x>x1-3){el.hidden=true;continue;}
+      el.style.setProperty('--stem',Math.round(x-x0)+'px');
       if(x0<4||x1>w-4||(x0<panel.right+4&&y0<panel.bottom+4)||taken.some(r=>x0<r.x1+4&&x1+4>r.x0&&Math.abs(y0-r.y0)<31)){el.hidden=true;continue;}
       taken.push({x0,x1,y0});el.hidden=false;el.style.transform='translate('+x0+'px,'+y0+'px)';
     }
@@ -432,23 +432,13 @@ export function openSite3D(o) {
       marking.scale.set(b.w*.49,1,b.h*.46);
     }
   }
-  function displayPort(show){
-    if(!model.showPort||model.offsite===show)return false;
-    model.showPort(show);
-    if(show)model.group.getObjectByName('Off-site quay')?.material.yardReady.then(()=>{
-      if(run&&renderer&&model.offsite)dirty=true;
-    });
-    return true;
-  }
   function focus(next,immediate=false,north=false){
+    if(next==='port'&&(!atlas?.berths.length||!renderer))next='whole';
     key=model.assets.has(next)?next:'whole';
     mode=north?'north':['tanks','port','apron'].includes(next)?next:key;
     selected=model.assets.get(key)||null;
-    const offsite=mode==='port'||!!selected?.remote;
-    // Switching between unrelated coordinate systems is a cut, never a flyover.
-    if(displayPort(offsite))immediate=true;
-    list.value=model.offsite&&!selected?'port':key;read();
-    dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===(model.offsite?'port':mode))));
+    list.value=mode==='port'?'port':key;read();
+    dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===mode)));
     $('.north').setAttribute('aria-pressed',String(mode==='north'));
     if(!renderer)return;
     if(!lite){
@@ -503,12 +493,11 @@ export function openSite3D(o) {
     }else fallback();
     prev?.dispose();
     if(renderer){
-      displayPort(mode==='port'||!!model.assets.get(key)?.remote);
       hits?.dispose();hits=picker(model,atlas);scene.add(model.group);renderer.shadowMap.needsUpdate=true;
     }
     choices();makeMarks();
     if(!model.assets.has(key)){key='whole';if(marking)marking.visible=false;}
-    selected=model.assets.get(key)||null;list.value=model.offsite&&!selected?'port':key;selectionRing();
+    selected=model.assets.get(key)||null;list.value=mode==='port'?'port':key;selectionRing();
   }
   function update(){
     if(!run||!dialog.open)return;

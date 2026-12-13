@@ -2,9 +2,9 @@
 
 Choose a terminal and open **Site plan**. Select a tank to inspect its stock and quality status. On a phone, you can also open a tank by ID. The north arrow shows the orientation of the 2D plan. Pulau Sambu and Balongan keep the long axis of their tank groups across the screen. The other fuel sites open with north up. Select **Sources** on the plan to see its evidence and known gaps.
 
-| Plumpang · separate port inset | Pulau Sambu · island storage |
+| Plumpang · two jetties | Pulau Sambu · island storage |
 | --- | --- |
-| ![Inland Plumpang farm with Tanjung Priok inset](previews/plan.webp) | ![Pulau Sambu shoreline and tank groups](previews/sambu.webp) |
+| ![Plumpang tank farm with two illustrative Tanjung Priok jetties](previews/plan.webp) | ![Pulau Sambu shoreline and tank groups](previews/sambu.webp) |
 | **Plaju · two rivers** | **Juanda · airside hydrants** |
 | ![Plaju at the river bend](previews/plaju.webp) | ![Juanda depot with the sixth simulated tank in the margin](previews/juanda.webp) |
 
@@ -20,7 +20,7 @@ Use **Tanks** to move closer. Select the shell, roof, label or tank ID in the li
 | --- | --- |
 | ![Tank T-01 and surrounding storage tanks](previews/tank-farm.webp) | ![Trucks at the loading shed with bay 3 selected](previews/gantry-site.webp) |
 
-At a road terminal, choose **Gantry** and select a bay to see its current truck and loading progress. Choose **Berths** at a port or **Apron** at an airport. The lighting toggle changes the scene without advancing the simulation clock.
+At a road terminal, choose **Gantry** and select a bay to see its current truck and loading progress. At a marine terminal, select **Berths** for a view from the water toward the tanks. Select the jetty platform or bridge to inspect a berth, even when vacant. At an airport, choose **Apron**. The lighting toggle changes the scene without advancing the simulation clock.
 
 ![Tanker alongside the west berth at night](previews/harbour.webp)
 
@@ -50,7 +50,7 @@ The counts below describe source positions in the simulation. Published totals c
 
 | Site | Tank positions | What the references establish and where the model differs |
 | --- | ---: | --- |
-| Plumpang (PLM) | 26 | Plumpang is the inland storage site. Integrated Terminal Jakarta also uses a separate marine facility at Tanjung Priok. Port calls refer to that waterfront. [Pertamina · Jakarta locations](https://onesolution.pertamina.com/Network/Market?office_type=TBBM&type=IFM) · [SUCOFINDO · Integrated Terminal Jakarta](https://www.sucofindo.co.id/wp-content/uploads/2023/08/Fueling-the-Future.pdf#page=16) · [PTK · Tanjung Priok](https://ptkoneport.com/web/detil/46) |
+| Plumpang (PLM) | 26 | Plumpang is the inland storage site. Integrated Terminal Jakarta also uses a separate marine facility at Tanjung Priok. The model places both Tanjung Priok jetties beside the tanks for a single view. [Pertamina · Jakarta locations](https://onesolution.pertamina.com/Network/Market?office_type=TBBM&type=IFM) · [SUCOFINDO · Integrated Terminal Jakarta](https://www.sucofindo.co.id/wp-content/uploads/2023/08/Fueling-the-Future.pdf#page=16) · [PTK · Tanjung Priok](https://ptkoneport.com/web/detil/46) |
 | Semampir (SBY) | 28 | Tanjung Perak is a working harbour in Surabaya. The Semampir fuel terminal has separate east and west berths. The model uses the traced tank cluster and an angled loading shed. [PTK · Semampir berths](https://www.ptkoneport.com/web/detil/71) · [Indonesia Travel · Port of Surabaya](https://www.indonesia.travel/id/id/cruise/ports/port-of-surabaya) |
 | Makassar (UPG) | 24 | Makassar’s fuel terminal is part of the Soekarno–Hatta port complex on the Makassar Strait. The operator lists three jetties across its oil and LPG facilities. [PTK · Makassar terminal](https://ptkoneport.com/web/detil/93) · [BNSP · Makassar site](https://bnsp.go.id/lsp/lsp-pt-pertamina) |
 | Biak (BIK) | 12 | Biak’s port sits on the island’s south coast. Pertamina has a dedicated wharf with one jetty. The compact tank group follows the existing imagery trace. [PTK · Biak wharf](https://www.ptkoneport.com/web/detil/106) · [JICA · Biak port setting](https://openjicareport.jica.go.jp/pdf/11204591_06.pdf#page=7) |
@@ -62,7 +62,7 @@ The counts below describe source positions in the simulation. Published totals c
 | Soekarno-Hatta (CGK) | 5 + 2 model only | The airport fuel terminal serves Soekarno-Hatta in Tangerang. The pipeline endpoint gives an approximate location. The source map shows five tank positions and the simulation adds two. [ANTARA · airport fuel terminal](https://www.antaranews.com/berita/4056705/bph-migas-pastikan-stok-avtur-di-bandara-soetta-aman-saat-arus-balik) · [InJourney · airport overview](https://soekarnohatta.injourneyairports.id/information/about) |
 | Ngurah Rai (DPS) | 8 | Tankers unload at Benoa, a separate port connected to the airport depot by pipeline. The source map shows eight circular footprints. SUCOFINDO reports seven storage tanks. The eighth footprint needs verification. [SUCOFINDO · Ngurah Rai profile](https://www.sucofindo.co.id/wp-content/uploads/2024/09/Draft_-Fix-Efisiensi-Menuju-Keberlanjutan-.pdf#page=8) |
 | Kualanamu (KNO) | 6 | An offshore mooring supplies this airport depot by pipeline. The map shows six positions on an elongated plot. The terminal manager reported eight tanks in September 2026. Two positions remain unverified. [ANTARA · supply by sea](https://sumut.antaranews.com/amp/berita/671221/pertamina-aft-kualanamu-miliki-30000-kl-kebutuhan-penerbangan) · [Jawa Pos · storage and apron service](https://www.jawapos.com/amp/energi/2609250001/pastikan-stok-avtur-aman-di-wilayah-sumbagut-aft-kualanamu-mampu-tampung-30-ribu-kilo-liter) |
-| Balongan (BLG) | 12 | This plan covers the west-side tank group. The larger Balongan terminal reports 30 storage tanks and uses the refinery’s coastal receiving facilities. The simulated berth represents an off-site connection. [IT Balongan · terminal profile](https://itbalongan.emansinam.com/about-us) · [Pertamina Port & Logistics · refinery port](https://www.ptkoneport.com/web/detil/43) |
+| Balongan (BLG) | 12 | This plan covers the west-side tank group. The larger Balongan terminal reports 30 storage tanks and uses the refinery’s coastal receiving facilities. The model places the berth beside the western tank group for a single view. [IT Balongan · terminal profile](https://itbalongan.emansinam.com/about-us) · [Pertamina Port & Logistics · refinery port](https://www.ptkoneport.com/web/detil/43) |
 | Vopak Jakarta (VPK) | 39 | This Port of Jakarta terminal handles trucks, pipelines, barges and ships. Vopak lists one vessel berth and one barge berth. The simulation uses three scheduling slots. [Royal Vopak · terminal facts](https://www.vopak.com/terminals/vopak-terminal-jakarta) |
 | Kendal (MLB) | Fictional | The lubricant superhub is a fictional plant set in Kendal, Central Java. The regional source describes the industrial area. All plant buildings, docks and stock positions are scenario designs. [Central Java · Kendal industrial area](https://cjip.jatengprov.go.id/detail-kawasan-industri/kek-kendal) |
 

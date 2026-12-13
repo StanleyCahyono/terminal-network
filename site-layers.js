@@ -67,7 +67,7 @@ function overlays(scene) {
       rim.count=0;
       for(const a of model.assets.values()){
         const color=pins.get(a.key)||metrics.get(a.key)?.[0];
-        if(!a.pos||!color||!!a.remote!==!!model.offsite)continue;
+        if(!a.pos||!color)continue;
         const {x,y,z}=a.pos;
         const r=a.k?a.r*(pins.has(a.key)?1.13:1.025):a.no?10:a.type==='ship'?a.span*.105:26;
         rim.setMatrixAt(rim.count,matrix.makeScale(r,1,r).setPosition(x,a.rimY??y,z));
@@ -80,8 +80,7 @@ function overlays(scene) {
   };
 }
 
-// Use the transfer's own recorded endpoints. An off-site berth gets a label
-// and a ring only. There is no inferred pipeline or guessed route to a tank.
+// Use the transfer's own recorded endpoints, including both jetty and tank.
 function endpoints(tr,model,snap){
   const keys=new Map();
   const external=tr.berth?'ship:'+tr.berth:tr.node||({
@@ -257,7 +256,6 @@ export function siteLayers(dialog,{scene,on,focus,refresh,scrub,risk,riskOptions
       D.tm(D.NOW+Math.ceil(60*remaining/tr.flow),t.tz,{date:true}):'pending';
     const legend=node('div','op-key'),flags=[...pins.keys()].map(k=>model.assets.get(k));
     legend.append(chip(amber,'Source'),chip(mint,'Destination'));
-    if(flags.some(a=>a.remote))legend.append(node('small',null,'Off-site berth'));
     if(flags.some(a=>a.est||a.modelOnly))legend.append(node('small',null,'Estimated position'));
     follow.append(node('small',null,[tr.vessel||tr.type,D.prod(tr.code).short,tr.state,rate].join(' · ')),progress,
       node('small',null,(Number.isFinite(qty)?D.fmt(qty):'—')+' / '+D.fmt(tr.planned)+' kL'+(offset<0?'':' · ETA '+finish)),legend);
@@ -275,9 +273,8 @@ export function siteLayers(dialog,{scene,on,focus,refresh,scrub,risk,riskOptions
   return {
     get follow(){return trId;},
     // Fit the chosen endpoints without inventing a surveyed path between them.
-    // Only frame the endpoints that belong to the current scene.
     targets(model) {
-      return [...pins.keys()].map(k=>model.assets.get(k)).filter(a=>a?.pos&&!!a.remote===!!model.offsite).map(a=>({
+      return [...pins.keys()].map(k=>model.assets.get(k)).filter(a=>a?.pos).map(a=>({
         x:a.pos.x,y:a.pos.z,r:a.r?a.r+60:a.type==='ship'?a.span*.42:a.type==='gantry'?a.span*.37:65
       }));
     },

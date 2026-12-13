@@ -42,7 +42,7 @@ export const otherSources = {
     ]
   },
   BLG: {
-    summary: 'This plan covers the west-side tank group. The larger Balongan terminal reports 30 storage tanks and uses the refinery’s coastal receiving facilities. The simulated berth represents an off-site connection.',
+    summary: 'This plan covers the west-side tank group. The larger Balongan terminal reports 30 storage tanks and uses the refinery’s coastal receiving facilities. The model places the berth beside the western tank group for a single view.',
     links: [
       ['IT Balongan · terminal profile', 'https://itbalongan.emansinam.com/about-us'],
       ['Pertamina Port & Logistics · refinery port', 'https://www.ptkoneport.com/web/detil/43']

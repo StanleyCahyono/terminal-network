@@ -3,7 +3,7 @@
 // outside the simulated berth list and must not change dispatch assignments.
 export const coastSources = {
   PLM: {
-    summary: 'Plumpang is the inland storage site. Integrated Terminal Jakarta also uses a separate marine facility at Tanjung Priok. Port calls refer to that waterfront.',
+    summary: 'Plumpang is the inland storage site. Integrated Terminal Jakarta also uses a separate marine facility at Tanjung Priok. The model places both Tanjung Priok jetties beside the tanks for a single view.',
     links: [
       ['Pertamina · Jakarta locations', 'https://onesolution.pertamina.com/Network/Market?office_type=TBBM&type=IFM'],
       ['SUCOFINDO · Integrated Terminal Jakarta', 'https://www.sucofindo.co.id/wp-content/uploads/2023/08/Fueling-the-Future.pdf#page=16'],

@@ -63,10 +63,10 @@ export function atlasFor(t){
   // Only aprons describe functional surfaces. Omit decorative sheds and offices.
   const buildings=C.blocks.filter(b=>b[5]==='apron').map(([x,y,w,h,angle,kind])=>({x,y,w,h,angle,kind}));
   const berths=(t.marine||[]).map((name,i)=>{
-    const [x,y,len,angle,lx,ly,remote=false]=C.docks[i];
+    const [x,y,len,angle,lx,ly]=C.docks[i];
     const modelOnly=id==='VPK'&&i===2;
     const label=modelOnly?name+' · Model only':id==='SBY'?name+(i?' · Timur':' · Barat'):name;
-    return {name,label,x,y,len,angle,land:[lx,ly],remote,modelOnly,est:true};
+    return {name,label,x,y,len,angle,land:[lx,ly],modelOnly,est:true};
   });
   const bays=[];
   function shed(x,y,w,h,angle,count,est){
@@ -141,29 +141,9 @@ export function mapSources(h,t) {
       ' · '+count+' tank positions from '+a.source+(unmapped.length?' · '+unmapped.length+' model only':'')+
       ' · Features approximate · Sources'),
     h('p',{style:{margin:'7px 0 4px'}},a.evidence.summary),
-    h('div',null,'Tank IDs, products and transfers belong to the simulation. Roads, loading lanes and pipes are schematic. Remote berths have a separate port view. The scale applies to the tank group.'),
+    h('div',null,'Tank IDs, products and transfers belong to the simulation. Roads, loading lanes and pipes are schematic. The scale applies to the tank group.'),
     unmapped.length?h('div',null,'Dashed violet rings mark tanks without a mapped position ('+unmapped.join(', ')+').'):null,
     outside.length?h('div',null,'The source outline excludes '+outside.join(', ')+'. Their source positions are preserved.'):null,
     h('div',{style:{display:'flex',gap:'4px 16px',flexWrap:'wrap',marginTop:6}},
       ...a.evidence.links.map(link),link(['OpenFreeMap','https://openfreemap.org/']),link(['OpenMapTiles','https://openmaptiles.org/']),link(['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'])));
-}
-
-// A remote berth belongs to the operating roster, but its drawing occupies
-// a separate coordinate space. Both yard views must agree on dry land, pipe
-// corridors and scenery. Keep the original atlas intact for the port view.
-const yards=new WeakMap();
-export function yardAtlas(site){
-  if(yards.has(site))return yards.get(site);
-  const remote=site.berths.filter(b=>b.remote);
-  if(!remote.length)return site;
-  const ports=new Set(remote.map(b=>'ship:'+b.name));
-  const inset=site.water.filter(p=>remote.some(b=>inPoly(b.x,b.y,p)));
-  const yard={...site,
-    berths:site.berths.filter(b=>!b.remote),
-    water:site.water.filter(p=>!inset.includes(p)),
-    labels:site.labels.filter(l=>!inset.some(p=>inPoly(l.x,l.y,p))),
-    links:site.links.filter(l=>!ports.has(l.from)&&!ports.has(l.to))
-  };
-  yards.set(site,yard);
-  return yard;
 }

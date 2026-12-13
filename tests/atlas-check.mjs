@@ -66,10 +66,16 @@ function checkTanks(t,a) {
 function checkYard(t,a) {
   assert.deepEqual(a.berths.map(b=>b.name),t.marine||[],t.id+' berth list');
   for (const b of a.berths) {
-    assert.ok(a.water.some(poly=>inPoly(b.x,b.y,poly)),t.id+' '+b.name+' must be afloat');
+    const sea=a.water.find(poly=>inPoly(b.x,b.y,poly));
+    assert.ok(sea,t.id+' '+b.name+' must be afloat');
+    // The water containing the berth must open onto the edge of the plan.
+    // An isolated rectangle in the yard would also pass the afloat check.
+    assert.ok(sea.some(([x,y],i)=>{
+      const [u,v]=sea[(i+1)%sea.length];
+      return (x===u&&y!==v&&(x===0||x===W)) || (y===v&&x!==u&&(y===0||y===H));
+    }),t.id+' '+b.name+' has an isolated basin');
     assert.ok(b.len>0 && Number.isFinite(b.angle),t.id+' berth dimensions');
     inFrame(b.land,t.id+' pier');
-    if (['PLM','BLG'].includes(t.id)) assert.ok(b.remote,t.id+' detached waterfront');
   }
   assert.deepEqual(a.bays.map(b=>b.no),Array.from({length:t.truck},(_,i)=>i+1),t.id+' bays');
   assert.equal(a.points.some(p=>p.key==='gantry'),!!t.truck,t.id+' gantry');

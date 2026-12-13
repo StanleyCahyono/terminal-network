@@ -4,11 +4,13 @@
 // slot, length along the bearing. All process connections are diagrammatic.
 export const contexts = {
   PLM:{
-    title:'Plumpang · inland tank farm',setting:'Inland depot and separate port',
+    title:'Plumpang · Jakarta',setting:'Tank farm with illustrative waterfront',shore:'N',
     frame:[110,136,1430,781], photoEdge:true,
-    sea:[[[1010,699],[1490,699],[1490,872],[1010,872]]],
-    docks:[[1134,801,163,0,1134,699,true],[1360,801,170,0,1360,699,true]],
-    labels:[[1240,727,'Tanjung Priok  /  separate port',0],[432,93,'Plumpang  ·  North Jakarta',13.8]],
+    // One continuous north quay. Align both jetty bridges with the
+    // normal to the 1:4 shoreline and keep the apron clear of the bunds.
+    sea:[[[0,0],[1540,0],[1540,420],[1370,420],[1260,388],[1244,421],[212,163],[148,134],[0,134]]],
+    docks:[[585,150,282,14.036,560,250],[985,250,305,14.036,960,350]],
+    labels:[[1325,215,'Tanjung Priok',0],[257,215,'Plumpang',14]],
     streets:[[28,'street',0,588,260,640,798,768,949,803],[18,'street',40,33,590,162,1030,272,1540,392],[15,'yard',87,495,764,640,921,614]],
     blocks:[[205,566,131,35,14],[708,694,120,37,13],[910,713,72,34,15],[1290,126,124,50,14],[1451,166,86,38,14]],
     pump:[755,394],blend:[841,569],road:[92,547]
@@ -115,11 +117,12 @@ export const contexts = {
     pump:[679,535],blend:[834,671],inlet:[349,235],hydrant:[916,416],road:[1034,685]
   },
   BLG:{
-    title:'Balongan · western storage group',setting:'Partial refinery footprint',
+    title:'Balongan · western storage group',setting:'Storage group with illustrative waterfront',shore:'E',
     frame:[124,121,1163,759],native:true,
-    sea:[[[1274,75],[1509,75],[1509,481],[1274,481]]],
-    docks:[[1422,281,263,90,1274,276,true]],
-    labels:[[1313,269,'Remote marine link',-90],[293,834,'Refinery complex',0]],
+    // Keep the quay outside the through road and its two access junctions.
+    sea:[[[1385,0],[1540,0],[1540,890],[1400,890],[1400,760],[1360,676],[1360,112],[1385,64]]],
+    docks:[[1460,325,285,90,1360,325]],
+    labels:[[1451,642,'Balongan',-90],[293,834,'Refinery complex',0]],
     streets:[[24,'street',0,784,911,846,1540,805],[17,'yard',72,0,66,162,51,331,132,519,182,795],[14,'yard',590,49,983,62,1216,94,1231,307,1214,575,1242,826]],
     blocks:[[1108,623,143,38,-5],[1372,710,170,41,-6],[1370,586,128,47,0],[183,98,116,43,0]],
     shed:[995,501,19,49,-12],pump:[686,419],blend:[444,141],road:[1170,509],pipeout:[487,770]
