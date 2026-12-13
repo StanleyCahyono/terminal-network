@@ -1,9 +1,9 @@
-import { harbourField, harbourWater } from './marine-water.js';
 // Product tanker and jetty for the 3D view, built at real scale from the vessel's particulars.
 // The hull is lofted from cross-sections (full midbody, fine flared bow with raked stem, transom stern, sheer),
 // painted like a working tanker; deck, accommodation and fittings follow common product-tanker layouts.
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { Water } from './vendor/post/Water.js';
 
 // seeded choices, so a given vessel always wears the same livery on every device
 export function seededRng(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } let a = h >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -52,8 +52,6 @@ function waterlineFoam(L, f) { // thin foam band hugging the hull where it meets
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 
-import { parts } from './model-parts.js';
-import { coupling } from './fluid3d.js';
 export function makeTanker(o) {
   const rr = seededRng('ship:' + o.name), top3 = pickR(rr, TOPSIDES), deckC = pickR(rr, DECKS), [funC, bandC] = pickR(rr, FUNNELS), tiers = 4 + Math.floor(rr() * 3), strake = rr() < 0.7, crane = rr() < 0.85, redTop = 0.6 + rr() * 1.2;
   const L = o.loa, B = o.beam, T = o.draft, D = Math.max(T + 4.5, B * 0.5), f = form(L, B, D, T), g = new THREE.Group(), add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
@@ -69,16 +67,6 @@ export function makeTanker(o) {
       float top = ${deckTopAt.toFixed(2)} + sheer;
       vec3 c = vHY < ${redTop.toFixed(2)} ? vec3(0.20, 0.018, 0.012) : (vHY < ${(redTop + 0.6).toFixed(2)} ? vec3(0.006, 0.007, 0.008) : vec3(${top3.map(v => v.toFixed(3)).join(', ')}));
       ${strake ? 'if (vHY > top - 0.38) c = vec3(0.70, 0.71, 0.72);' : ''}
-      // Welded plate rhythm, variable paint below the scuppers and waterline.
-      vec2 seam = abs(fract(vec2(vHX * 0.14, vHY * 0.42)) - 0.5);
-      float panel = smoothstep(0.004, 0.014, min(seam.x, seam.y));
-      float streak = pow(max(0.0, sin(vHX * 3.0) * sin(vHX * 0.71)), 10.0);
-      c *= (0.87 + 0.13 * panel) * (0.84 + 0.16 * smoothstep(0.0, 2.0, vHY));
-      c += vec3(0.022, 0.008, 0.002) * streak * smoothstep(top - 2.3, top, vHY);
-      // Metric graduation strokes printed on the hull, referenced to keel depth.
-      float offset = min(abs(vHX + ${(L * 0.37).toFixed(2)}), abs(vHX - ${(L * 0.31).toFixed(2)}));
-      float height = vHY + ${T.toFixed(2)};
-      if (vHY < top - 1.3 && mod(height, 0.2) < 0.065 && offset < (mod(height, 1.0) < 0.1 ? 0.31 : 0.15)) c = vec3(0.82);
       diffuseColor.rgb = c;`);
   };
   const hull = new THREE.Mesh(hullGeometry(L, B, D, T, f), hm); hull.castShadow = hull.receiveShadow = true; g.add(hull);
@@ -93,24 +81,6 @@ export function makeTanker(o) {
   // cargo pipe rack along the centreline, catwalk above it, supports
   const x0 = X(0.2), x1 = X(0.86), len = x1 - x0, xm = (x0 + x1) / 2, dY = deckAt(xm);
   [-0.85, 0, 0.85].forEach((z, i) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(i === 1 ? 0.32 : 0.26, i === 1 ? 0.32 : 0.26, len, 14), i === 1 ? redPipe : grey); p.rotation.z = Math.PI / 2; add(p, xm, dY + 1.0, z); });
-  const deckKit=parts(g,false), longitudinal=new THREE.Vector3(1,0,0);
-  const bays=Math.max(4,Math.round(len/13));
-  for(let j=0;j<bays;j++){
-    const x=x0+(j+.5)*len/bays;
-    for(const z of [-.85,0,.85])coupling(deckKit,new THREE.Vector3(x,dY+1,z),longitudinal,z===0?.32:.26);
-    for(const s of [-1,1]){
-      const zz=s*B*.29, y=deckAt(x);
-      deckKit.run([[x,dY+1,s*.85],[x,dY+1.56,s*1.06],[x,dY+1.56,zz],[x,y+.35,zz]],.117,'#c6c7bb');
-      deckKit.cyl(x,y+.33,zz,.53,.54,'#647078','drum');
-      deckKit.cyl(x,y+.64,zz,.63,.11,'#d3dbd5','drum');
-      for(let a=0;a<8;a++)deckKit.cyl(x+.49*Math.sin(a*Math.PI/4),y+.73,zz+.49*Math.cos(a*Math.PI/4),.049,.13,'#495864');
-      deckKit.cyl(x,y+1.1,zz+s*.85,.061,2.14,'#dccb7d');
-      deckKit.put('hoop','#e34223',new THREE.Vector3(x,y+2.17,zz+s*.85),.41,2.25,.41);
-    }
-    for(const z of [1.32,2.48])deckKit.box(x,dY+3.01,z,.055,1.16,.055,'#c8d5d9');
-  }
-  for(let x=x0;x<x1;x+=.37)deckKit.box(x,dY+2.513,1.9,.087,.026,1.15,'#596670');
-  deckKit.finish();
   const nSup = Math.floor(len / 6) + 1, posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), grey, nSup * 3), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.12, 3.6), grey, nSup * 2);
   for (let i = 0; i < nSup; i++) { const x = x0 + i * 6; [-1.25, 1.25, 2.5].forEach((z, j) => { m4.makeTranslation(x, dY + 1.2, z); posts.setMatrixAt(i * 3 + j, m4); }); [0.7, 2.38].forEach((y, j) => { m4.makeTranslation(x, dY + y, 0.6); bars.setMatrixAt(i * 2 + j, m4); }); }
   g.add(posts); g.add(bars);
@@ -136,7 +106,7 @@ export function makeTanker(o) {
   // accommodation: five tiers stepping back, window bands, wraparound bridge with wings, compass deck, radar mast, funnel, lifeboat
   const ax0 = X(0.035), aDepth = L * 0.115, aY = deckAt(ax0 + aDepth / 2), tierH = 2.85, cols = 22, win = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#e6e8ea'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) { const x0 = 10 + i * (w / cols), ww = w / cols - 20; x.fillStyle = '#b9bec4'; x.fillRect(x0 - 2, 8, ww + 4, h - 16); const gr = x.createLinearGradient(0, 10, 0, h - 10); gr.addColorStop(0, '#3b4a5c'); gr.addColorStop(1, '#1c2530'); x.fillStyle = gr; x.fillRect(x0, 10, ww, h - 20); } }),
     lit = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let i = 0; i < cols; i++) if ((i * 7) % 6 === 0) { x.fillStyle = '#ffd99a'; x.fillRect(10 + i * (w / cols), 10, w / cols - 20, h - 20); } });
-  const winMat = new THREE.MeshStandardMaterial({ map: win, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: o.light ? 0 : 1.15, roughness: 0.3, metalness: 0.15 });
+  const winMat = new THREE.MeshStandardMaterial({ map: win, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: o.light ? 0 : 0.55, roughness: 0.3, metalness: 0.15 });
   for (let i = 0; i < tiers; i++) { const w = B * 0.86 - i * 0.7, dp = aDepth - i * 1.1, xc = ax0 + dp / 2, y = aY + tierH * (i + 0.5);
     add(new THREE.Mesh(new RoundedBoxGeometry(dp, tierH - 0.05, w, 2, 0.2), white), xc, y, 0);
     const fw = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.88, 1.0), winMat); fw.rotation.y = Math.PI / 2; add(fw, ax0 + dp + 0.02, y + 0.15, 0);
@@ -159,17 +129,6 @@ export function makeTanker(o) {
   // forecastle: windlasses, foremast, anchor pockets
   const fx = X(0.95), fY = f.deck(0.95); [-1, 1].forEach(sd => { add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), grey), fx - 3, fY + 0.55, sd * 2.2); const ap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.2), dark); add(ap, X(0.93), fY - 2.0, sd * (f.hb(0.93) + 0.02)); });
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 9, 8), white), X(0.9), fY + 4.5, 0);
-  // Floodlights, aerials and satellite domes above the bridge.
-  const beacon = new THREE.MeshBasicMaterial({ color: 0xffe2a7, toneMapped: false });
-  for (const s of [-1, 1]) {
-    const az = s * B * 0.24;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1, 12), grey), bx + 1.2, bY + 3.72, az);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.73, 16, 10), white), bx + 1.2, bY + 4.68, az);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 5.25, 6), grey), bx + 1.9, bY + 5.8, az * 1.22);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.26, 0.42), beacon), mastX, bY + 6.97, 2.35 * s);
-  }
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 3.8), white), X(0.9), fY + 7.18, 0);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), beacon), X(0.9), fY + 9.15, 0);
   // names: bow on both sides, stern with port of registry
   const nameTex = canvasTex(1024, 140, (x, w, h) => { x.fillStyle = '#ffffff'; x.font = "600 92px 'Hanken Grotesk', Arial, sans-serif"; const tw = x.measureText(o.name.toUpperCase()).width, k = Math.min(1, (w - 40) / tw); x.font = `600 ${Math.floor(92 * k)}px 'Hanken Grotesk', Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.name.toUpperCase(), w / 2, h / 2 + 4); });
   const tN = 0.76, nx = X(tN), slope = Math.atan2(f.hb(tN - 0.02) - f.hb(tN + 0.02), 0.04 * L), nW = Math.min(11, B * 0.42);
@@ -180,38 +139,29 @@ export function makeTanker(o) {
     fairleads: { bow: new THREE.Vector3(X(0.95), f.deck(0.95) + 0.9, f.hb(0.95) + 0.1), fwd: new THREE.Vector3(X(0.72), f.deck(0.72) + 0.9, f.hb(0.72) + 0.1), aft: new THREE.Vector3(X(0.24), f.deck(0.24) + 0.9, f.hb(0.24) + 0.1), stern: new THREE.Vector3(X(0.05), f.deck(0.05) + 0.9, f.hb(0.05) + 0.1) } };
 }
 
-// The jetty viewers work in metres. Project the individual vessel outline
-// and the lit fittings into the same contact map as the whole-site views.
-export function makeWater(light,lite=false,hub=false,ship=null) {
-  const mask=harbourField(lite,384,384,-192,-164,2);
-  const {ctx,line}=mask;
-  const half=hub?22:28, outer=hub?50:62, bridge=hub?-8:-10, shore=hub?175.4:185.4;
-  line(-192,shore,192,shore,40,'#270000');
-  line(-192,shore,192,shore,7,'#352500');
-  line(bridge,12,bridge,shore,hub?8:9,'#003900');
-  ctx.fillStyle='#005d00';ctx.fillRect(-half,1.4,half*2,14);
-  for(const side of [-1,1]){
-    line(side*outer,8,side*outer,9,9,'#0088a0');
-    line(side*half,8,side*outer,8,2,'#002800');
-    for(const z of [-112,-45,64])line(side*135,z,side*135,z+.1,2.5,'#006068');
-  }
-  if(!hub)for(const x of [-24,24,-8,10])line(x,14,x,14.5,3,'#0000c0');
-  if(ship){
-    const {x,z}=ship.group.position;
-    ctx.beginPath();
-    for(const side of [-1,1])for(let j=0;j<=48;j++){
-      const u=side*(.5-j/48)*ship.L;
-      ctx.lineTo(x+u,z+side*ship.hbAt(u));
-    }
-    ctx.closePath();
-    ctx.fillStyle='#006600';ctx.fill();
-    ctx.lineWidth=6;ctx.strokeStyle='#002500';ctx.stroke();
-    ctx.lineWidth=2;ctx.strokeStyle='#003300';ctx.stroke();
-    const bridgeX=x-.36*ship.L;
-    line(bridgeX,z-.33*ship.B,bridgeX,z+.33*ship.B,4,'#00006e');
-  }
-  const {material,time}=harbourWater(mask,{lite,light});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),material);
-  mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;
-  return {mesh,tick(dt){time.value+=dt;}};
+// water with moving ripples: a tiled normal map generated once, scrolled every frame
+// full graphics: a sea that mirrors the sky and the ship, with sun glitter and wind ripples (a tileable normal field)
+let SEA_N = null;
+function seaNormals() {
+  if (SEA_N) return SEA_N; const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N), h = new Float32Array(N * N), r = seededRng('sea');
+  for (let k = 0; k < 28; k++) { const fx = Math.round((r() - 0.5) * (6 + k * 1.6)), fy = Math.round((r() - 0.5) * (6 + k * 1.6)) || 1, ph = r() * 6.283, a = 1 / Math.pow(Math.hypot(fx, fy) + 1, 1.15);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] += a * Math.sin((i * fx + j * fy) / N * 6.283 + ph); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], dy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i], l = Math.hypot(dx * 9, dy * 9, 1), p = (j * N + i) * 4;
+    img.data[p] = 128 + 127 * dx * 9 / l; img.data[p + 1] = 128 + 127 * dy * 9 / l; img.data[p + 2] = 128 + 127 / l; img.data[p + 3] = 255; }
+  x.putImageData(img, 0, 0); SEA_N = new THREE.CanvasTexture(c); SEA_N.wrapS = SEA_N.wrapT = THREE.RepeatWrapping; return SEA_N;
+}
+export function makeSea(stage, o = {}) {
+  const w = new Water(new THREE.PlaneGeometry(o.size || 4000, o.size || 4000), { textureWidth: 512, textureHeight: 512, waterNormals: seaNormals(), sunDirection: new THREE.Vector3(0.5, 0.7, 0.3), sunColor: 0xfff4e0, waterColor: o.color ?? 0x0e3a40, distortionScale: o.distortion ?? 1.2, fog: true });
+  w.rotation.x = -Math.PI / 2; w.material.uniforms.size.value = o.scale ?? 7; w.receiveShadow = true; w.userData.noDetail = true; w.userData.noAO = true; // the mirror would otherwise render again inside the occlusion pass
+  const sd = new THREE.Vector3();
+  return { mesh: w, tick: dt => { const u = w.material.uniforms; u.time.value += dt * 0.6; if (stage && stage.sunLight) { sd.copy(stage.sunLight.position).normalize(); u.sunDirection.value.copy(sd); u.sunColor.value.copy(stage.sunLight.color).multiplyScalar(stage.night ? 0.05 : Math.min(1, 0.3 + stage.sunLight.intensity / 3)); } } };
+}
+
+export function makeWater(light) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
+  const hgt = new Float32Array(N * N); for (let k = 0; k < 7; k++) { const fx = 1 + Math.floor(Math.random() * 6), fy = 1 + Math.floor(Math.random() * 6), ph = Math.random() * 6.28, a = 1 / (k + 1.5); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hgt[j * N + i] += a * Math.sin((i * fx + j * fy) / N * Math.PI * 2 + ph); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = hgt[j * N + (i + 1) % N] - hgt[j * N + (i + N - 1) % N], dy = hgt[((j + 1) % N) * N + i] - hgt[((j + N - 1) % N) * N + i], p = (j * N + i) * 4; img.data[p] = 128 + dx * 60; img.data[p + 1] = 128 + dy * 60; img.data[p + 2] = 255; img.data[p + 3] = 255; }
+  x.putImageData(img, 0, 0); const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(60, 60);
+  const m = new THREE.MeshStandardMaterial({ color: light ? 0x6f8794 : 0x0a1a23, roughness: 0.16, metalness: 0.35, normalMap: nt, normalScale: new THREE.Vector2(0.45, 0.45) });
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), m); w.rotation.x = -Math.PI / 2; w.receiveShadow = true; return { mesh: w, tick: dt => { nt.offset.x += dt * 0.004; nt.offset.y += dt * 0.0025; } };
 }
