@@ -131,7 +131,7 @@ function Terminals({ app }) {
   const live = D.TRANSFERS.filter(x => LIVE.includes(x.state)), open = openAlarms(D);
   const all = D.TERMINALS, counts = { all: all.length }; all.forEach(t => { const g = kindGroup(t.kind); counts[g] = (counts[g] || 0) + 1; });
   const ql = q.trim().toLowerCase();
-  const list = all.filter(t => (f === 'all' || kindGroup(t.kind) === f) && (!ql || `${t.name} ${t.area} ${t.id} ${t.kind}`.toLowerCase().includes(ql)));
+  const list = all.filter(t => (f === 'all' || kindGroup(t.kind) === f) && (!ql || `${t.name} ${t.area} ${t.id} ${t.kind} ${t.short} ${t.iata || ''} ${t.icao || ''} ${t.id === 'HLP' ? 'HPK' : ''}`.toLowerCase().includes(ql)));
   const op = all.filter(t => t.status === 'Operating').length;
   return h(Screen, { title: 'Terminals', large: true, sub: `${all.length} sites · ${op} operating`, right: searchBtn(app) },
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: 12 } }, h(SearchField, { value: q, onChange: setQ, placeholder: 'Search terminals' }),

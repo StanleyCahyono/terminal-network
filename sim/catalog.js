@@ -28,6 +28,7 @@ SH.CATALOG.forEach(p => { ALL[p.code] = { ...p, sw: p.kind === 'component' ? `re
 export const prod = c => ALL[c] || { code: c, label: c, short: c, color: '#888', sw: '#888', kind: 'product' };
 
 // ── Terminals ──────────────────────────────────────────────────────────
+import { facilities } from './facilities.js';
 export const TDEF = [
   { id: 'PLM', name: 'Integrated Terminal Jakarta', short: 'IT Jakarta', area: 'Plumpang, Jakarta Utara', tz: 'WIB', lat: -6.1352, lon: 106.8997, kind: 'Fuel terminal', marine: ['Jetty 1', 'Jetty 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 12, pipeOut: null, hydrant: false, upd: 0.3, spec: 'R92:30,R92:30,R92:30,R92:30|R90:30,R90:30,R90:30,R98:10|B0:30,B0:30,B40:30,B40:30|B40:30,R95:15,R95:15,FAME:10' },
   { id: 'SBY', name: 'Integrated Terminal Surabaya', short: 'IT Surabaya', area: 'Tanjung Perak, Surabaya, Jawa Timur', tz: 'WIB', lat: -7.2116, lon: 112.7304, kind: 'Fuel terminal', marine: ['Berth 1', 'Berth 2'], blend: { mode: 'Inline', products: ['B40', 'R95'] }, alt: ['R95'], truck: 6, upd: 0.5, spec: 'R92:25,R92:25,R92:25|R90:25,R90:25,R90:25,R98:5|B40:25,B40:25,B40:25|B0:20,FAME:8,R95:10,R95:10' },
@@ -78,6 +79,7 @@ export const PLM_OVR = {
   'T-16': { vol: 6407, batch: 'PLM-FAME-2609-012' },
 };
 
+TDEF.push(...facilities);
 if (SH.TERMINAL) TDEF.push(SH.TERMINAL);
 export const STOCK_F = 0.40; // stock held above the heel, in step with the network's throughput
 export function mkTank(t, id, bundId, code, nominal, r) {

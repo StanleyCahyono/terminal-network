@@ -12,8 +12,8 @@ const inFrame = ([x,y],why) => assert.ok(x>=0 && x<=W && y>=0 && y<=H, why+' at 
 const ids = rows => rows.map(r=>r.id).sort();
 const sites = D.TERMINALS.filter(t=>!t.superhub);
 const footprints = new Set(), estimated = [];
-let measured = 0, bayCount = 0, linkCount = 0;
-assert.deepEqual(ids(sites), ['BIK','BLG','BOY','CGK','DPS','JUA','KNO','PLJ','PLM','PNJ','SBY','SMB','UPG','VPK']);
+let modeled = 0, measured = 0, bayCount = 0, linkCount = 0;
+assert.deepEqual(ids(sites), ["BIK","BJM","BLG","BOY","BPN","BTJ","CGK","CLP","DPS","DUM","HLP","HND","JUA","KNO","LBJ","LHW","LOP","MDC","MDN","MEU","MLG","NBX","PDG","PLJ","PLM","PLW","PNJ","PNK","SBY","SMB","SMG","SMH","SOQ","TGR","TJW","TRK","UJB","UPG","VPK","WGP","YIA"]);
 assert.equal(atlasFor(D.term('MLB')), null, 'The superhub has its own model');
 
 // Resolve source indices independently of the renderer. Assigned IDs can have
@@ -38,7 +38,8 @@ function checkTanks(t,a) {
     assert.ok(raw,tag+' missing source coordinates');
     near(2*tank.r/a.scale,raw[2],tag+' diameter in metres');
     traced.push({tank,raw});
-    measured++;
+    if(t.match){assert.equal(a.source,'scenario layout');modeled++;}
+    else measured++;
   }
   // Every pair must keep its distance, east/west order and north/south order.
   // The signed components catch rotations and reflections missed by distances.
@@ -155,7 +156,8 @@ for (const t of sites) {
   checkLinks(a);
   checkViews(t,a);
 }
-assert.equal(footprints.size,14,'Every site should have its own parcel');
+assert.equal(footprints.size,41,'Every site should have its own parcel');
 assert.deepEqual(estimated.sort(),['CGK/T-06','CGK/T-07','JUA/T-06']);
 assert.equal(measured,252);
-console.log('Atlas passed for',sites.length,'sites,',measured,'mapped tanks,',estimated.length,'estimates,',bayCount,'bays and',linkCount,'routes.');
+assert.equal(modeled,176);
+console.log('Atlas passed for',sites.length,'sites,',measured,'mapped tanks,',modeled,'scenario tanks,',estimated.length,'unmatched,',bayCount,'bays and',linkCount,'routes.');

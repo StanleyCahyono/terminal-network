@@ -301,6 +301,7 @@ function ship(A,key,tr,accent,side,lite){
   pipe([x,21,5],[x,28,22],.47,zinc);
 }
 
+import { vesselDimensions } from './sim/bays.js?v=42';
 export function berth(A,b,tr,D,lite=false){
   const {box,cyl,pipe,run,put,tag}=A;
   const [lx,lz]=b.land, a=yaw(b), size=b.len/240;
@@ -311,12 +312,15 @@ export function berth(A,b,tr,D,lite=false){
   tag(key);
   // Port and starboard vary by the side facing land. The bow always follows
   // the 2D bearing and the pier terminates exactly at the mapped connection.
+  const ratio=tr?Math.min(1.1,Math.max(.39,vesselDimensions(tr).loa/190)):1;
+  const dxHull=side*18*(1-ratio);
   const deck=38*side, start=deck*size;
   const mask=surfaces.get(A);
   if(mask){
     const {ctx,line}=mask;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(-a);ctx.scale(size,size);
     if(tr){
+      ctx.save();ctx.translate(dxHull,0);ctx.scale(ratio,ratio);
       line(0,-95,0,88,55,'#002200');
       line(0,-98,0,87,46,'#004900');
       line(0,-100,0,80,42,'#004900');
@@ -324,6 +328,7 @@ export function berth(A,b,tr,D,lite=false){
       line(-15,-85,15,-85,19,'#000087');
       line(-13,99,13,99,8,'#00006e');
       for(const j of [-1,1])line(16*j,-65,17*j,68,8,'#00002f');
+      ctx.restore();
     }
     line(deck,-41,deck,41,29,'#003600');
     line(deck,-33,deck,33,21,'#004100');
@@ -333,7 +338,11 @@ export function berth(A,b,tr,D,lite=false){
     mask.texture.needsUpdate=true;
   }
   A.local(b.x,b.y,a,size,()=>{
-    if(tr)ship(A,key,tr,accent,side,lite);
+    if(tr)A.local(dxHull,0,0,ratio,()=>{
+      ship(A,key,tr,accent,side,lite);
+      const asset=A.assets.get(key);
+      if(asset){asset.loa=vesselDimensions(tr).loa;asset.span=b.len*ratio*1.48;}
+    });
     // Pile-supported loading platform, bridge to the mooring dolphins.
     box(deck,5.8,0,26,4,78,'#87999a');
     box(deck,8.12,0,26.7,1.43,79.3,'#c2c8c0');
@@ -370,27 +379,31 @@ export function berth(A,b,tr,D,lite=false){
     }
     for(let i=-1;i<=1;i++){
       const z=i*17, linked=!!tr&&i===0;
-      const elbow=[side*(linked?27:34),linked?43:48,z];
-      const base=[43*side,31,z],tip=[side*(linked?17:30),linked?17:24,linked?0:z];
+      const elbow=[side*(linked?27:34),linked?30:34,z];
+      const base=[43*side,22,z],tip=[linked?dxHull+side*17*ratio:side*30,linked?17*ratio:24,linked?0:z];
       box(side*43,11,z,8.8,5.2,7.5,iron);
-      cyl(43*side,21,z,2.18,19,'#cc8a24');
-      run([base,elbow,tip],1.38,gold);
+      cyl(43*side,16.6,z,1.43,11.6,'#cc8a24');
+      run([base,elbow,tip],.84,gold);
       run([base,elbow,tip].map(([x,y,v])=>[x,y,v-1.84]),.73,linked?accent:zinc);
-      pipe([43*side,24,z],[elbow[0],elbow[1]-2,z],.47,white);
+      pipe([43*side,18,z],[elbow[0],elbow[1]-2,z],.47,white);
       for(const p of [base,elbow,tip])put('dome',iron,V(...p),2,2,2);
-      box(48*side,30,z,8,5.7,4.9,'#df9320');
+      box(46*side,21.3,z,5,3.1,3.7,'#df9320');
+      for(let j=0;j<4;j++)box(46*side,20.32+j*.59,z+1.89,4.28,.22,.12,iron);
+      for(const y of [12,18,21])cyl(43*side,y,z,1.72,.4,white);
+      for(const d of [-1,1])pipe([43*side,22,z+1.17*d],[elbow[0],elbow[1],z+1.17*d],.16,iron);
       cyl(38*side,13,z,1.54,8,white);
     }
     for(const j of [-1,0,1])box(side*(35+j*2.9),10.45,0,1.74,1.74,72,j?zinc:iron);
-    if(tr){
+    if(tr)A.local(dxHull,0,0,ratio,()=>{
       A.lamp(0,56.8,-85,1.3,'#ffe2b0');A.lamp(0,28.9,101,1.2,'#ffe2b0');
       for(const s of [-1,1]){
         A.lamp(s*13,36,-78,1.1);A.lamp(s*15,36,-88,.86);
         for(const z of [-61,-31,0,31,61])A.lamp(18*s,14,z,.49);
       }
-    }
+    });
   });
   const x=b.x+start*dx,z=b.y+start*dz;
+  A.ports.set(key,[lx,9.32*size,lz]);
   const len=Math.hypot(lx-x,lz-z);
   if(len>2)A.local((x+lx)/2,(z+lz)/2,-Math.atan2(lz-z,lx-x),size,()=>{
     const span=len/size;
@@ -399,7 +412,10 @@ export function berth(A,b,tr,D,lite=false){
       box(0,10.6,dz,span,.56,.48,gold);
       for(let i=0;i<=span;i+=8)cyl(i-span*.5,9,dz,.18,3.2,gold);
     }
-    for(const j of [-1,0,1])box(0,9.32,j*2.7,span,2,2,j?zinc:iron);
+    for(const j of [-1,0,1]){
+      pipe([-span/2,9.32,j*2.7],[span/2,9.32,j*2.7],1,j?zinc:iron);
+      for(let s=-span/2+8;s<span/2;s+=24)pipe([s,9.32,j*2.7],[s+1.28,9.32,j*2.7],1.3,white);
+    }
     for(let k=15;k<span;k+=25){
       box(k-span*.5,3.52,0,3,1.78,15,dark);
       for(const dz of [-5,5])cyl(k-span*.5,.5,dz,1.21,7.8,iron);

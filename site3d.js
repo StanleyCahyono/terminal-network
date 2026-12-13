@@ -157,7 +157,7 @@ export function openSite3D(o) {
   const atlas=layout2.atlas;
   const [nx,nz]=atlas?.north||[0,-1];
   $('.source').textContent=atlas
-    ? (atlas.source||'Modelled positions')+' · Surroundings and connections estimated'
+    ? (atlas.source||'Modelled positions')+' · Surroundings and connections estimated · © OpenStreetMap contributors'
     : (layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
   $('.port').hidden=!atlas?.berths.length;
   $('.gantry').hidden=!atlas?.bays.length;
@@ -176,6 +176,23 @@ export function openSite3D(o) {
   sunCenter.position.copy(origin);sun.target=sunCenter;
   sun.position.set(95,820,1050);side.position.set(720,480,-680);
   scene.add(sunCenter,hemi,sun,side);
+  // Equirectangular sky for reflections on paint, glass and machined steel.
+  let sky;
+  function skyLight(){
+    if(lite||sky)return;
+    const w=512,h=256,rgba=new Float32Array(w*h*4);
+    for(let i=0;i<w*h;i++){
+      const u=(i%w+.5)/w,v=(Math.floor(i/w)+.5)/h;
+      const y=Math.sin((v-.5)*Math.PI),z=Math.cos((v-.5)*Math.PI);
+      const a=2*Math.PI*(u-.5),light=Math.max(0,y*.69+z*(-.54*Math.cos(a)+.48*Math.sin(a)));
+      const sunDisk=24*Math.pow(light,750)+3*Math.pow(light,32),haze=Math.exp(-Math.abs(y)*6);
+      rgba.set(y>0?[.29+.6*haze+sunDisk,.5+.41*haze+.88*sunDisk,.81+.14*haze+.68*sunDisk,1]:
+        [.18+.48*haze,.21+.5*haze,.17+.56*haze,1],i*4);
+    }
+    sky=new T.DataTexture(rgba,w,h,T.RGBAFormat,T.FloatType);
+    sky.mapping=T.EquirectangularReflectionMapping;sky.needsUpdate=true;
+    scene.environment=sky;
+  }
   const layers=siteLayers(dialog,{scene,on,focus,refresh:update,risk:o.asset==='risk',riskOptions:o.riskOptions,offset,
     scrub(mins){
       if(!run||mins===offset)return;
@@ -207,6 +224,7 @@ export function openSite3D(o) {
     hemi.color.set(night?'#a0ceff':'#edf6ff');hemi.groundColor.set(night?'#354b69':'#8c998e');
     hemi.intensity=night?1.02:1.56;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
     side.intensity=night?.46:.54;
+    scene.environmentIntensity=night?.12:.54;
     $('.light').textContent=night?'Day':'Night';
     $('.light').setAttribute('aria-label',night?'Switch to daylight':'Switch to night lighting');
     dirty=true;
@@ -217,6 +235,7 @@ export function openSite3D(o) {
     if(frame)cancelAnimationFrame(frame);
     controls?.dispose();controls=null;hits?.dispose();hits=null;
     model?.dispose();model=null;
+    sky?.dispose();sky=null;scene.environment=null;
     renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
     t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
@@ -227,7 +246,7 @@ export function openSite3D(o) {
   function close(){
     if(!run)return;run=false;events.abort();layers.dispose();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
     controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
-    renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
+    sky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
     const prior=list.value;
@@ -273,6 +292,9 @@ export function openSite3D(o) {
       row=fmt(k.vol)+' kL of '+fmt(k.nominal)+' kL · '+Math.round(st.fill*100)+'% full';
       details=historical?k.status+' · Estimated level · Quality not archived':k.status+' · '+k.q+' · '+fmt(st.avail)+' kL available';
       if(onTank&&!historical){open=resume=>onTank(k.id,resume);btn='Cutaway';}
+    } else if(p?.type==='iso'){
+      row='22K2 · 20 ft portable tank';
+      details='6.06 × 2.44 × 2.59 m frame · Illustrative equipment';
     } else if(b||p?.type==='ship'||p?.type==='road'){
       row=b?[b.truck?.plate,b.phase||'Idle',b.phase==='Loading'?Math.round(b.frac*100)+'%':null].filter(Boolean).join(' · '):
         tr?[tr.vessel||tr.type,tr.state].join(' · '):'Unoccupied';
@@ -280,6 +302,7 @@ export function openSite3D(o) {
       if(tr&&onBay&&!historical&&(tr.marine||tr.type==='Road receipt'||tr.node==='gantry')){
         open=resume=>onBay(tr.id,p.no,resume);btn=p.type==='ship'?'Open jetty':'Open bay';
       }
+      if(b?.truck?.haulier)details=b.truck.haulier+' · '+details;
       if(p.modelOnly)details+=' · Simulated slot only';
       if(p.remote)details+=' · Off-site, shown separately';
     } else if(p?.type==='gantry' && snap.board){
@@ -365,6 +388,14 @@ export function openSite3D(o) {
     dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===mode)));
     $('.north').setAttribute('aria-pressed',String(mode==='north'));
     if(!renderer)return;
+    if(!lite){
+      const extent=selected?Math.max(55,Math.min(1030,selected.span*1.65)):1030;
+      sunCenter.position.copy(selected?.pos||origin);
+      sun.position.copy(sunCenter.position).add(vec(-675,808,605));
+      Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent});
+      sun.shadow.normalBias=extent*.00042;sun.shadow.camera.updateProjectionMatrix();
+      renderer.shadowMap.needsUpdate=true;
+    }
     selectionRing();
     const endpoints=mode==='whole'&&layers.follow?layers.targets(model):[];
     const frameSite=endpoints.length?{...atlas,tanks:endpoints,points:[],bays:[],berths:[],buildings:[]}:atlas;
@@ -382,7 +413,7 @@ export function openSite3D(o) {
     renderer.setSize(w,h,false);
     camera.aspect=w/h;camera.updateProjectionMatrix();
     homeDist=frameFor(camera,atlas,'whole',null,w<h*.91).offset.length();
-    controls.minDistance=19;controls.maxDistance=Math.max(homeDist*1.52,2900);
+    controls.minDistance=5;controls.maxDistance=Math.max(homeDist*1.52,2900);
     marks.forEach(m=>m.w=0);
     focus(mode,true,mode==='north');
   }
@@ -449,6 +480,8 @@ export function openSite3D(o) {
   function setup(){
     renderer=new T.WebGLRenderer({canvas:cv,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
     renderer.setPixelRatio(Math.min(lite?1:1.75,window.devicePixelRatio||1));
+    skyLight();
+    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
     sun.castShadow=!lite;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.42;

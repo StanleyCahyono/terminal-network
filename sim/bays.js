@@ -4,7 +4,7 @@ import { NOW, hashStr, pad, seeded } from './clock.js?v=42';
 import { prod, term } from './catalog.js?v=42';
 import { TRANSFERS, vcf } from './state.js?v=42';
 import { EXCEPTIONS } from './records.js?v=42';
-import { dispatchOrders, hourlyLoads, metered, capacity, orderStage, gantryBays, plate, compSizes } from './dispatch.js?v=42';
+import { vehicleStyle, SJIP, dispatchOrders, hourlyLoads, metered, capacity, orderStage, gantryBays, plate, compSizes } from './dispatch.js?v=42';
 export { PLATE, HAULIERS, LETTERS, plate } from './dispatch.js?v=42';
 // ── Bay detail: the trucks at each gantry or unloading bay, and the ships at the berths ─────────────────
 // Derived from the live transfer and seeded by its id, so every device shows the same truck at the same bay
@@ -60,6 +60,8 @@ export function baySlot(tr, t, bay, idx, nb) {
     seals: order?.seals || (unload ? comps.map(() => 'S' + (4000000 + Math.floor(r() * 999999))) : []),
     coa: unload ? 'CoA ' + sup[1].slice(0, 3).toUpperCase() + '-' + (2611 + Math.floor(r() * 2)) + '-' + (100 + Math.floor(r() * 899)) : null,
     sample: unload ? { dens, visual: 'Clear and bright', ok: true } : null };
+  truck.livery=vehicleStyle(t.id,truck.plate);
+  if(truck.livery==='sjip')truck.haulier=SJIP;
   return { bay, label: unload ? 'U' + bay : 'Bay ' + bay, arm: (unload ? 'UH-' : 'LA-') + pad(bay), meter: unload ? 'FM-U' + bay : 'FM-G' + pad(bay),
     bcu: unload ? null : 'BCU-' + pad(bay), phase, idle: idle && !fault, frac, fault: fault ? fault.what : null,
     stopped, seq: seq + 1, inBay: idle ? 0 : Math.max(0, Math.round(ph)), cycle, truck,
@@ -75,7 +77,7 @@ export function bayDetail(trOrId) {
   if (!unload) {
     const orders = dispatchOrders(t).filter(o => o.transfer === tr.id);
     const queue = orders.filter(o => orderStage(o) === 'queue').sort((a, b) => a.bayAt - b.bayAt).map(o => ({
-      plate: o.plate, size: o.kl, order: o.order, bay: o.bay, wait: Number.isFinite(o.bayAt) ? Math.ceil(o.bayAt - NOW) : null
+      plate: o.plate, livery:o.livery, size: o.kl, order: o.order, bay: o.bay, wait: Number.isFinite(o.bayAt) ? Math.ceil(o.bayAt - NOW) : null
     }));
     return { id: tr.id, kind: 'gantry', term: t.id, tName: t.name, tz: t.tz, code: tr.code, prod: prod(tr.code), state: tr.state, src: tr.src, dst: tr.dst, pump: tr.pump,
       flow: tr.state === 'In progress' ? tr.flow || 0 : 0, planned: tr.planned, done: tr.qty ?? tr.recv, size,
@@ -88,7 +90,7 @@ export function bayDetail(trOrId) {
   const drift = (unload ? 1.2 : 1.8) + (unload ? 1.1 : 1.6) * (Math.sin(NOW / 47 + sn) + 0.6 * Math.sin(NOW / 113 + sn * 1.7));
   const queue = Math.min(left, Math.max(0, Math.round(drift)));
   const pm = Math.max(0, tr.pumpMin || 0), ord = Math.floor(pm / per), into = pm - ord * per;
-  const qTrucks = Array.from({ length: queue }, (_, i) => { const rq = seeded(`${tr.id}:q:${ord + i}`); return { plate: plate(t, rq), size, wait: Math.max(1, Math.round((i + 1) * per - into)) }; });
+  const qTrucks = Array.from({ length: queue }, (_, i) => { const rq = seeded(`${tr.id}:q:${ord + i}`); const reg=plate(t,rq);return { plate: reg, livery:vehicleStyle(t.id,reg), size, wait: Math.max(1, Math.round((i + 1) * per - into)) }; });
   return { id: tr.id, kind: unload ? 'unload' : 'gantry', term: t.id, tName: t.name, tz: t.tz, code: tr.code, prod: prod(tr.code), state: tr.state, src: tr.src, dst: tr.dst, pump: tr.pump,
     flow: tr.state === 'In progress' ? (tr.flow || 0) : 0, planned: tr.planned, done: tr.qty != null ? tr.qty : tr.recv, size, trucksTotal: Math.ceil(tr.planned / size), trucksDone: Math.floor((tr.qty != null ? tr.qty : tr.recv) / size),
     trucksH: (tr.flow || 0) / size, eta: tr.etaMin, slots, queue: qTrucks, avgWait: qTrucks.length ? Math.round(qTrucks.reduce((a, q) => a + q.wait, 0) / qTrucks.length) : 0 };
@@ -114,11 +116,18 @@ export function unloadBoard(t) {
   return { bays, kLh: trs.reduce((a, tr) => a + (tr.state === 'In progress' ? tr.flow || 0 : 0), 0), queue: trs.reduce((a, tr) => a + bayDetail(tr).queue.length, 0) };
 }
 // ship particulars and loading-arm state for a marine transfer
+// Use the whole manifest when a voyage is split across multiple tanks.
+export function vesselDimensions(tr) {
+  const parcels = tr.voyage ? TRANSFERS.filter(x=>x.term===tr.term && x.voyage===tr.voyage && x.vessel===tr.vessel) : [];
+  const mass = (parcels.length ? parcels : [tr]).reduce((a,p)=>a+(p.planned||0)*(prod(p.code)?.dens||850)/1000,0);
+  const dwt=Math.max(1000,Math.ceil(mass/90)*100);
+  const loa=Math.round(24+4.45*Math.cbrt(dwt)), beam=Math.round(loa*.166*10)/10;
+  return {dwt,loa,beam,draft:Math.round((1.2+.282*Math.cbrt(dwt))*10)/10};
+}
 export function berthDetail(trOrId) {
   const tr = typeof trOrId === 'string' ? TRANSFERS.find(x => x.id === trOrId) : trOrId; if (!tr || !tr.marine) return null;
   const r = seeded(tr.id + ':ship'), t = term(tr.term);
-  const dwt = Math.round((tr.planned > 25000 ? 30000 : tr.planned > 15000 ? 17500 : 6500) * (0.9 + r() * 0.25) / 100) * 100;
-  const loa = Math.round(70 + Math.sqrt(dwt) * 0.75), beam = Math.round(loa * 0.165 * 10) / 10, draft = Math.round((4 + dwt / 4500) * 10) / 10;
+  const { dwt, loa, beam, draft } = vesselDimensions(tr);
   const live = tr.state === 'In progress', pct = tr.planned ? (tr.recv || 0) / tr.planned : 0;
   return { id: tr.id, term: t.id, tName: t.name, vessel: tr.vessel, voyage: tr.voyage, berth: tr.berth, arm: tr.arm, meter: tr.meter, comp: tr.comp, code: tr.code, prod: prod(tr.code), state: tr.state,
     flow: live ? (tr.flow ?? tr.lastFlow ?? 0) : 0, planned: tr.planned, done: tr.recv || 0, pct, eta: tr.etaMin, press: tr.press, vesselPress: tr.vesselPress, temp: tr.temp, dens: tr.dens, dst: tr.dst,

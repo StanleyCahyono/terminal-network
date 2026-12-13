@@ -3,6 +3,9 @@
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
 // blender levels and agitators, line speed and stops, stacker-crane jobs, the ship's cargo and pump rate.
 import { enhanceScene } from './industrial3d.js?v=1';
+import { parts } from './model-parts.js';
+import { coupling } from './fluid3d.js';
+import { isoTank } from './hardware3d.js';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -24,11 +27,7 @@ let CVS;
 function cssColor(c, fallback = '#888888') { // any CSS colour (oklch included) → THREE.Color
   try { if (!CVS) { CVS = document.createElement('canvas'); CVS.width = CVS.height = 1; } const x = CVS.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); } catch (e) { return new THREE.Color(fallback); }
 }
-function stripeTexture() { // moving pulses for product in a pipe
-  const c = document.createElement('canvas'); c.width = 16; c.height = 128; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(255,255,255,.95)'); g.addColorStop(0.55, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 16, 128); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
+import { flowClock, liquid } from './fluid3d.js';
 function palette(theme) {
   const dark = theme !== 'light';
   return dark ? { bg: 0x060708, floor: 0x0f1113, slab: 0x15171a, steel: 0x2b2f35, frame: 0x3a3f46, roof: 0x1c1f23, shell: 0xc2c8cf, stain: 0xb9c0c8, grate: 0x50565e, rail: 0xd9a530, pipe: 0x8f969e, belt: 0x1a1c1f, rack: 0x343b44, beam: 0x4b535d, load: 0x7d838b, pallet: 0x6d5a44, box: 0xa9927a, envI: 0.4, hemi: 0.22, key: 2.3, light: false }
@@ -112,7 +111,7 @@ class HubView {
     const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
     const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 900);
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 4; ctl.maxDistance = 260; ctl.screenSpacePanning = false;
-    this.flowTex = stripeTexture(); this.flowTex.repeat.set(1, 4);
+    this.flowTex = flowClock(); this.flowTex.repeat.set(1, 4);
     this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
     this.onResize(); window.addEventListener('resize', this.onResize);
     this.rebuild(true);
@@ -134,7 +133,7 @@ class HubView {
   box(w, h, d, m, x, y, z, parent = this.world, shadow = true) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = shadow; b.receiveShadow = true; parent.add(b); return b; }
   cyl(r1, r2, h, m, x, y, z, parent = this.world, seg = 24) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), m); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; parent.add(c); return c; }
   pipe(points, r, m, parent = this.world) { const curve = points.length === 2 ? new THREE.LineCurve3(points[0], points[1]) : new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.02); const t = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(4, points.length * 12), r, 10), m); t.castShadow = true; parent.add(t); return t; }
-  flowPipe(points, r, color, parent = this.world) { const m = new THREE.MeshBasicMaterial({ color, map: this.flowTex, transparent: true, opacity: 0, depthWrite: false }); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
+  flowPipe(points, r, color, parent = this.world) { const m = liquid(color, this.flowTex); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
   label(cls, html, pos) { const el = document.createElement('div'); el.className = 'h3d-lab ' + (cls || ''); el.innerHTML = html; this.q('.h3d-labels').appendChild(el); const L = { el, pos: pos ? pos.clone() : new THREE.Vector3() }; this.labels.push(L); return L; }
   floor(w, d, y = 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
   disposeTree(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== this.flowTex) m.map.dispose(); m.normalMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }); }
@@ -168,6 +167,9 @@ class HubView {
       const x = X0 + i * pitch, ilb = b.type === 'ILB', g = new THREE.Group(); g.position.set(x, 0, 0); g.userData.pick = id; this.world.add(g);
       const V = { id, g, x };
       if (ilb) {
+        const fittings=parts(g,false);
+        for(const x of [-2,2])coupling(fittings,new THREE.Vector3(x,1.6,0),new THREE.Vector3(1,0,0),.38);
+        fittings.finish();
         // in-line blender skid: static mixer, ratio-control cabinet, meters
         this.box(5.4, 0.3, 3.2, dark, 0, 0.45, 0, g); const mx = this.cyl(0.42, 0.42, 4.6, solid, 0, 1.6, 0, g); mx.rotation.z = Math.PI / 2;
         for (let k = 0; k < 6; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 20), steel); ring.rotation.y = Math.PI / 2; ring.position.set(-2 + k * 0.8, 1.6, 0); g.add(ring); }
@@ -176,6 +178,13 @@ class HubView {
         V.Lpos = new THREE.Vector3(x, 4.2, 0);
       } else {
         const cap = b.size, r = clamp(Math.cbrt(cap) * 0.62, 1.15, 2.35), hgt = clamp(r * 2.3, 2.6, 5.4), base = 1.6;
+        const fittings=parts(g,false);
+        for(const y of [base+.18,base+hgt-.17]){
+          fittings.put('hoop','#b4bec3',new THREE.Vector3(0,y,0),r+.052,2.1,r+.052);
+          for(let i=0;i<30;i++)fittings.cyl((r+.058)*Math.cos(i*Math.PI/15),y,(r+.058)*Math.sin(i*Math.PI/15),.031,.19,'#52616a');
+        }
+        for(let i=0;i<18;i++)fittings.cyl(.415*Math.cos(i*Math.PI/9),base+hgt+r*.28+.58,.415*Math.sin(i*Math.PI/9),.035,.62,'#798994');
+        fittings.finish();
         // legs, shell (see-through stainless), dished bottom and head, liquid inside
         [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, c]) => this.box(0.16, base + 0.4, 0.16, steel, a * r * 0.7, (base + 0.4) / 2, c * r * 0.7, g));
         const shell = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hgt, 36, 1, true), stain); shell.position.y = base + hgt / 2; shell.renderOrder = 3; g.add(shell);
@@ -285,6 +294,9 @@ class HubView {
     const P = this.P, S = this.S, W = S.warehouse, fill = c01(S.kpi.wh.hbw), NA = W.cranes.length, BAYS = 26, LV = 9, BW = 1.4, LH = 1.25, AP = 4.2, L = BAYS * BW;
     this.floor(600, 600, -0.01);
     const slab = this.mat(P.slab, { r: 0.9, m: 0 }), up = this.mat(P.rack, { m: 0.5, r: 0.45 }), beam = this.mat(P.beam, { m: 0.5, r: 0.45 }), steel = this.mat(P.steel, { m: 0.75, r: 0.35 }), yellow = this.mat(P.rail, { m: 0.3, r: 0.5 });
+    const yard=parts(this.world,false);
+    for(let i=0;i<Math.min(6,S.iso?.occ||0);i++)yard.local(-L/2+3+3.1*i,NA*AP/2+9,0,1,()=>isoTank(yard));
+    yard.finish();
     const Z0 = -(NA - 1) * AP / 2;
     this.box(L + 18, 0.2, NA * AP + 10, slab, 2, 0.1, 0);
     // racks both sides of every aisle: uprights, beams per level, pallets where the store is full

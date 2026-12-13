@@ -36,12 +36,7 @@ let CVS;
 function cssColor(c, fallback = '#888888') { // any CSS colour (oklch included) → THREE.Color
   try { if (!CVS) { CVS = document.createElement('canvas'); CVS.width = CVS.height = 1; } const x = CVS.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); } catch (e) { return new THREE.Color(fallback); }
 }
-function stripeTexture(horizontal) { // moving pulses along a pipe (v) or along a jet tube (u)
-  const c = document.createElement('canvas'); c.width = horizontal ? 128 : 16; c.height = horizontal ? 16 : 128; const x = c.getContext('2d');
-  const g = horizontal ? x.createLinearGradient(0, 0, 128, 0) : x.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(0.42, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,.18)');
-  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
+import { flowClock, liquid } from './fluid3d.js';
 // the product's temperature layers as a vertical gradient: warmer layers a little lighter, a hairline between bands
 function layerTexture(color, temps) {
   const c = document.createElement('canvas'); c.width = 8; c.height = 256; const x = c.getContext('2d');
@@ -226,7 +221,7 @@ class TankView {
       hla: new THREE.MeshBasicMaterial({ color: P.hla }),
     };
     this.prodColor = cssColor(this.D.prod(this.k.code).color || '#888');
-    this.flowTex = stripeTexture(false); this.flowTex.repeat.set(1, 3); this.flowTexOut = stripeTexture(false); this.flowTexOut.repeat.set(1, 3); this.jetTex = stripeTexture(true); this.jetTex.repeat.set(4, 1);
+    this.flowTex = flowClock(); this.flowTex.repeat.set(1, 3); this.flowTexOut = flowClock(); this.flowTexOut.repeat.set(1, 3); this.jetTex = flowClock(); this.jetTex.repeat.set(4, 1);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(span * 30, span * 30), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.95, metalness: 0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     this.buildStatic(); this.buildBody();
     const cancelFlight = () => { this.anims = this.anims.filter(a => a !== this.flyAnim); };
@@ -296,7 +291,7 @@ class TankView {
       const stem = this.m(new THREE.CylinderGeometry(pr * 0.25, pr * 0.25, pr * 3, 8), mt.dark, g, 0, pr * 1.6, R + len * 0.45);
       const wheel = this.ring(pr * 1.4, pr * 0.16, pr * 3.1, 0, Math.PI * 2, mt.dark, g); wheel.position.z = R + len * 0.45; stem.castShadow = false;
       const elbowG = new THREE.CylinderGeometry(pr, pr, yN, 20); this.m(elbowG, mt.steel, g, 0, -yN / 2, R + len);
-      const fm = new THREE.MeshBasicMaterial({ color: this.prodColor, map: dir === 'in' ? this.flowTex : this.flowTexOut, transparent: true, opacity: 0, depthWrite: false });
+      const fm = liquid(this.prodColor, dir === 'in' ? this.flowTex : this.flowTexOut, false);
       const flowG = new THREE.CylinderGeometry(pr * 1.12, pr * 1.12, len, 20, 1, true); flowG.rotateX(Math.PI / 2); const flow = this.m(flowG, fm, g, 0, 0, R + len / 2); flow.castShadow = false; flow.renderOrder = 4;
       const L = this.label('t3d-flow', '', polar(R + len * 0.7, th, yN + pr * 4 + 0.6));
       return { dir, th, g, vm, fm, flow, L, len };
@@ -392,7 +387,7 @@ class TankView {
     } else { this.ladder = null; if (this.deckL) { this.deckL.el.remove(); this.labels = this.labels.filter(L => L !== this.deckL); this.deckL = null; } }
     // jets on the cut faces while product flows: in through the inlet and rising, down into the outlet
     this.jets = {};
-    if (cut) ['in', 'out'].forEach(dir => { const jm = new THREE.MeshBasicMaterial({ color: this.prodColor.clone().lerp(new THREE.Color(1, 1, 1), 0.5), map: this.jetTex, transparent: true, opacity: 0, depthWrite: false }); this.jets[dir] = { jm, mesh: null, lvl: -1 }; });
+    if (cut) ['in', 'out'].forEach(dir => { const jm = liquid(this.prodColor, this.jetTex); this.jets[dir] = { jm, mesh: null, lvl: -1 }; });
     // temperature band labels on the right cut face
     this.labels.filter(L => L.cls === 't3d-band').forEach(L => L.el.remove()); this.labels = this.labels.filter(L => L.cls !== 't3d-band');
     this.bandL = (cut || xray ? M.layers : []).map(() => this.label('t3d-band', '', new THREE.Vector3()));

@@ -1,7 +1,8 @@
 // Offline cache: the app shell and the live data module are kept so the app opens without a connection.
 // Code is fetched from the network first (fresh when online) and falls back to the cache; fonts and icons are cache-first.
-const CACHE = 'tn-app-v47';
+const CACHE = 'tn-app-v48';
 const SHELL = [
+  '../sim/facilities.js','../site-expansion.js','../site-neighborhoods.js','../site-context.js','../network-models.js','../model-parts.js','../hardware3d.js','../fluid3d.js',
   '../command.js?v=2','../command-data.js?v=2','../stock-risk.js?v=1','../demand-input.js?v=1','../flow-planner.js?v=1','../site-replay.js?v=1','../site-layers.js?v=1',
   '../site-equipment.js?v=1','../site-camera.js?v=1','../site-storage.js?v=2','../site-surface.js?v=1','../site-surroundings.js?v=1','../site-waterfront.js?v=1',
   '../site-atlas.js?v=1','../site-footprints.js?v=1','../atlas-plan.js?v=2','../atlas-links.js?v=1','../site-sources-coast.js?v=1','../site-sources-other.js?v=1',

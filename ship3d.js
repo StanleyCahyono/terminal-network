@@ -51,6 +51,8 @@ function waterlineFoam(L, f) { // thin foam band hugging the hull where it meets
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 
+import { parts } from './model-parts.js';
+import { coupling } from './fluid3d.js';
 export function makeTanker(o) {
   const rr = seededRng('ship:' + o.name), top3 = pickR(rr, TOPSIDES), deckC = pickR(rr, DECKS), [funC, bandC] = pickR(rr, FUNNELS), tiers = 4 + Math.floor(rr() * 3), strake = rr() < 0.7, crane = rr() < 0.85, redTop = 0.6 + rr() * 1.2;
   const L = o.loa, B = o.beam, T = o.draft, D = Math.max(T + 4.5, B * 0.5), f = form(L, B, D, T), g = new THREE.Group(), add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
@@ -90,6 +92,24 @@ export function makeTanker(o) {
   // cargo pipe rack along the centreline, catwalk above it, supports
   const x0 = X(0.2), x1 = X(0.86), len = x1 - x0, xm = (x0 + x1) / 2, dY = deckAt(xm);
   [-0.85, 0, 0.85].forEach((z, i) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(i === 1 ? 0.32 : 0.26, i === 1 ? 0.32 : 0.26, len, 14), i === 1 ? redPipe : grey); p.rotation.z = Math.PI / 2; add(p, xm, dY + 1.0, z); });
+  const deckKit=parts(g,false), longitudinal=new THREE.Vector3(1,0,0);
+  const bays=Math.max(4,Math.round(len/13));
+  for(let j=0;j<bays;j++){
+    const x=x0+(j+.5)*len/bays;
+    for(const z of [-.85,0,.85])coupling(deckKit,new THREE.Vector3(x,dY+1,z),longitudinal,z===0?.32:.26);
+    for(const s of [-1,1]){
+      const zz=s*B*.29, y=deckAt(x);
+      deckKit.run([[x,dY+1,s*.85],[x,dY+1.56,s*1.06],[x,dY+1.56,zz],[x,y+.35,zz]],.117,'#c6c7bb');
+      deckKit.cyl(x,y+.33,zz,.53,.54,'#647078','drum');
+      deckKit.cyl(x,y+.64,zz,.63,.11,'#d3dbd5','drum');
+      for(let a=0;a<8;a++)deckKit.cyl(x+.49*Math.sin(a*Math.PI/4),y+.73,zz+.49*Math.cos(a*Math.PI/4),.049,.13,'#495864');
+      deckKit.cyl(x,y+1.1,zz+s*.85,.061,2.14,'#dccb7d');
+      deckKit.put('hoop','#e34223',new THREE.Vector3(x,y+2.17,zz+s*.85),.41,2.25,.41);
+    }
+    for(const z of [1.32,2.48])deckKit.box(x,dY+3.01,z,.055,1.16,.055,'#c8d5d9');
+  }
+  for(let x=x0;x<x1;x+=.37)deckKit.box(x,dY+2.513,1.9,.087,.026,1.15,'#596670');
+  deckKit.finish();
   const nSup = Math.floor(len / 6) + 1, posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), grey, nSup * 3), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.12, 3.6), grey, nSup * 2);
   for (let i = 0; i < nSup; i++) { const x = x0 + i * 6; [-1.25, 1.25, 2.5].forEach((z, j) => { m4.makeTranslation(x, dY + 1.2, z); posts.setMatrixAt(i * 3 + j, m4); }); [0.7, 2.38].forEach((y, j) => { m4.makeTranslation(x, dY + y, 0.6); bars.setMatrixAt(i * 2 + j, m4); }); }
   g.add(posts); g.add(bars);

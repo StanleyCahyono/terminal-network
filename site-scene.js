@@ -1,5 +1,6 @@
 // Shared site-plan coordinates.  The farm, routes and shed axes are the same as
 // the 2D plan.  Structures around the farm are illustrative, not a survey.
+import { pipeline } from './fluid3d.js';
 import { surroundings, coastalExtent } from './site-surroundings.js?v=1';
 import { ground } from './site-surface.js?v=1';
 import { water, berth } from './site-waterfront.js?v=1';
@@ -11,95 +12,7 @@ import { W, H, PCX, RY, DY, UY, WATER, OX, hashS } from './sch-base.js?v=42';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const tau = Math.PI * 2, clay='#ad4a37', gold='#ebaa37', steel='#497489', white='#eaf1ef', dark='#1f3846', chrome='#acc3ca';
-const tint = new Map();
-function color(css) {
-  if (tint.has(css)) return tint.get(css);
-  // Product swatches use oklch. Resolve through the browser's colour space.
-  const ctx = document.createElement('canvas').getContext('2d');
-  ctx.fillStyle = steel; ctx.fillStyle = css;
-  ctx.fillRect(0, 0, 1, 1);
-  const [r,g,b] = ctx.getImageData(0,0,1,1).data;
-  const c = new T.Color().setRGB(r/255,g/255,b/255,T.SRGBColorSpace);
-  tint.set(css,c); return c;
-}
-
-// Instance the pipe bundles, vessels and buildings by shape. Preserve per-part
-// selection without thousands of scene objects and separate draw calls.
-function parts(group, lite) {
-  const forms = {
-    box: new T.BoxGeometry(),
-    drum: new T.CylinderGeometry(1,1,1,lite ? 24 : 52),
-    post: new T.CylinderGeometry(1,1,1,8),
-    cone: new T.CylinderGeometry(.14,1,1,lite ? 24 : 44),
-    dome: new T.SphereGeometry(1,20,10),
-    hoop: new T.TorusGeometry(1,.022,5,lite ? 26 : 48).rotateX(Math.PI/2),
-    crown: new T.IcosahedronGeometry(1,0)
-  };
-  const mat = new T.MeshStandardMaterial({ roughness:.7, metalness:.12 });
-  const pieces = new Map(), yAxis=V(0,1,0), q=new T.Quaternion(), scale=new T.Vector3();
-  let owner, frame;
-  // Reuse ship, vehicle and pier geometry at each berth's own scale and angle.
-  function local(x,z,yaw,size,draw) {
-    const saved=frame;
-    frame=new T.Matrix4().makeRotationY(yaw).scale(V(size,size,size)).setPosition(x,0,z);
-    if(saved)frame.premultiply(saved);
-    try{draw();}finally{frame=saved;}
-  }
-  function put(name, clr, p, x,y,z,rot=0) {
-    if (!pieces.has(name)) pieces.set(name,[]);
-    const a = rot.isQuaternion ? rot : q.setFromAxisAngle(yAxis,rot);
-    const m=new T.Matrix4().compose(p,a,scale.set(x,y,z));
-    pieces.get(name).push([frame?m.premultiply(frame):m,clr,owner]);
-  }
-  const box = (x,y,z,w,h,d,c,r=0) => put('box',c,V(x,y,z),w,h,d,r);
-  const cyl = (x,y,z,r,h,c,form='post') => put(form,c,V(x,y,z),r,h,r);
-  function pipe(a,b,r,c) {
-    const u=V(...a),v=V(...b),delta=v.clone().sub(u),len=delta.length();
-    if(len<.01) return;
-    put('post',c,u.lerp(v,.5),r,len,r,q.setFromUnitVectors(yAxis,delta.normalize()));
-  }
-  function run(points,r,c) {
-    for(let i=1;i<points.length;i++) pipe(points[i-1],points[i],r,c);
-  }
-  const bulbs=[];
-  function lamp(x,y,z,r=1,c='#ffbc6e'){
-    const p=V(x,y,z);if(frame)p.applyMatrix4(frame);
-    bulbs.push({p,r,c});
-  }
-  function finishLights(){
-    if(!bulbs.length)return;
-    const geo=new T.BufferGeometry().setFromPoints(bulbs.map(v=>v.p));
-    geo.setAttribute('tint',new T.Float32BufferAttribute(bulbs.flatMap(v=>color(v.c).toArray()),3));
-    geo.setAttribute('radius',new T.Float32BufferAttribute(bulbs.map(v=>v.r),1));
-    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      vertexShader:`attribute vec3 tint; attribute float radius; varying vec3 col;
-        void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;
-          gl_PointSize=clamp(7.0+radius*16000.0/max(-mv.z,1.0),4.0,56.0);
-          col=tint*(1.0-smoothstep(1900.0,4800.0,-mv.z));}`,
-      fragmentShader:`varying vec3 col;void main(){float d=length(gl_PointCoord-.5)*2.;
-        gl_FragColor=vec4(sqrt(col),.65*exp(-d*4.)+1.0-smoothstep(.05,.20,d));}`});
-    const lights=new T.Points(geo,m);lights.visible=false;
-    lights.raycast=()=>{};group.add(lights);
-    group.userData.lights=lights;
-  }
-  function finish() {
-    finishLights();
-    for(const [name,geo] of Object.entries(forms)){
-      const all=pieces.get(name);
-      if(!all){ geo.dispose(); continue; }
-      const mesh=new T.InstancedMesh(geo,mat,all.length);
-      const owners=[];
-      all.forEach(([m,c,who],i)=>{mesh.setMatrixAt(i,m); mesh.setColorAt(i,color(c)); owners.push(who);});
-      mesh.castShadow=true; mesh.receiveShadow=true;
-      if (owners.some(Boolean)) mesh.userData.assets=owners;
-      group.add(mesh);
-    }
-    pieces.clear();
-  }
-  return { put, box, cyl, pipe, run, lamp, finish, local, attach:mesh=>{
-    if(frame)mesh.applyMatrix4(frame);group.add(mesh);
-  }, tag:key=>{owner=key;} };
-}
+import { parts, color } from './model-parts.js';
 
 function yardTexture(L, gx, lite) {
   const cv=document.createElement('canvas'), scale=lite ? 1 : 2;
@@ -295,8 +208,8 @@ export function siteSnapshot(D,t) {
   const signature=JSON.stringify([
     t.tanks.map(k=>[k.code,k.status==='Out of service',k.roof,k.height,k.q,/External/.test(k.roof)?Math.round(D.stock(k).fill*100):null]),
     active.map(tr=>[tr.id,tr.state,tr.code,tr.src,tr.srcs,tr.dst,tr.berth,tr.node,!!tr.flow]),
-    board && [Math.min(10,board.queue),board.bays.map(b=>[b.tr,b.phase==='Isolated',!!b.stopped,!!b.truck])],
-    roadBoard?.bays.map(b=>[b.tr,b.bay,b.idle,!!b.stopped,!!b.truck])
+    board && [Math.min(10,board.queue),board.bays.map(b=>[b.tr,b.phase==='Isolated',!!b.stopped,b.truck?.plate,b.truck?.livery])],
+    roadBoard?.bays.map(b=>[b.tr,b.bay,b.idle,!!b.stopped,b.truck?.plate,b.truck?.livery])
   ]);
   return {board,roadBoard,active,signature};
 }
@@ -489,15 +402,7 @@ export function makeSite(D,t,L,snap,lite=false) {
     for(const path of route(L,tr)){
       if(path.length<2)continue;
       const pts=path.map(([x,z])=>[x,13.9,z]);
-      run(pts,2.4,col);
-      if(!paused)traces.push(new T.CurvePath());
-      if(!paused) {
-        const curve=traces.at(-1);
-        for(let i=1;i<pts.length;i++){
-          const a=V(...pts[i-1]),b=V(...pts[i]);if(a.distanceToSquared(b)>.01)curve.add(new T.LineCurve3(a,b));
-        }
-        if(!curve.curves.length)traces.pop();
-      }
+      pipeline(A,pts,2.4,color(col),!paused,lite,traces);
     }
   }
   return completeSite(A,traces,sea,lite);
@@ -513,6 +418,7 @@ function atlasScene(D,t,site,snap,lite){
   const {tag,box,cyl,pipe}=A;
   const add=(key,title,x,h,z,span,extra)=>assets.set(key,{key,title,pos:V(x,h,z),span,...extra});
   const {board,active}=snap;
+  A.ports=new Map();
   const expanded=coastalExtent(site);
   const sea=site.water.length?water(A,{...site,shore:site.water,water:expanded},lite):null;
   surroundings(A,site,expanded,lite);
@@ -556,17 +462,55 @@ function atlasScene(D,t,site,snap,lite){
   }
   const remote=new Set(site.berths.filter(b=>b.remote||b.modelOnly).map(b=>'ship:'+b.name));
   for(const k of site.tanks)if(k.est)remote.add(k.id);
+  // Split routes at the pavement edge to carry lines beneath crossing traffic.
+  function trench(points){
+    const near=([x,,z])=>site.bays.some(b=>Math.hypot(x-b.x,z-b.y)<b.h*.91)||
+      site.points.some(p=>p.key==='road'&&Math.hypot(x-p.x,z-p.y)<39);
+    const out=[];
+    let down=false;
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[i+1]||a,dist=Math.hypot(a[0]-b[0],a[2]-b[2]),n=Math.max(1,Math.ceil(dist/5));
+      for(let j=0;j<n;j++){
+        const p=a.map((c,k)=>c+(b[k]-c)*j/n),buried=near(p);
+        if(buried!==down){
+          if(i||j)out.push([p[0],down?-2.6:p[1],p[2]]);
+          out.push([p[0],buried?-2.6:p[1],p[2]]);
+        }else if(!j)out.push([p[0],down?-2.6:p[1],p[2]]);
+        down=buried;
+      }
+    }
+    return out;
+  }
   const spans=new Set(),lineScale=Math.min(1,site.scale*.44);
   for(const l of site.links) {
     if(remote.has(l.from)||remote.has(l.to))continue;
     const {tr,moving,reverse}=motion.get(l.from)||{};
-    const pts=l.pts.map(([x,z])=>[x,(tr?4.25:3.35)*lineScale,z]);
+    const pts=trench(l.pts.map(([x,z])=>[x,(tr?4.25:3.35)*lineScale,z]));
     const tint=tr?(moving?D.prod(tr.code).color:gold):'#80939a';
     if(pts.length<2)continue;
-    A.run(pts,(tr?1.25:.81)*lineScale,tint);
+    const tank=tanks[l.from],r=(tr ? .86 : .59)*lineScale;
+    if(tank){
+      const [u,,v]=pts.find(p=>Math.hypot(p[0]-tank.x,p[2]-tank.y)>tank.r+.01)||pts[1];
+      const d=Math.hypot(u-tank.x,v-tank.y)||1;
+      const dx=(u-tank.x)/d,dz=(v-tank.y)/d;
+      const nozzle=tank.r*.96;
+      const start=[tank.x+dx*nozzle,pts[0][1],tank.y+dz*nozzle];
+      A.pipe(start,[start[0]+dx*r*2,start[1],start[2]+dz*r*2],r*1.85,chrome);
+      pts[0]=start;
+    }
+    const src=A.ports.get(l.from),dst=A.ports.get(reverse?'outlet':'pumps');
+    const connect=(port,first)=>{
+      if(!port)return;
+      const i=first?0:pts.length-1,level=pts[i][1];
+      const at=[port[0],level,port[2]];
+      if(first)pts.splice(0,1,port,at);
+      else pts.splice(i,1,at,port);
+    };
+    connect(src,true);connect(dst,false);
+    pipeline(A,reverse?pts.slice().reverse():pts,r,color(tint),!!moving,lite,traces);
     if(!lite)for(let i=1;i<pts.length;i++){
       const [x,y,z]=pts[i-1],[u,,v]=pts[i],d=Math.hypot(u-x,v-z);
-      if(d<20)continue;
+      if(d<20||y<0)continue;
       const a=-Math.atan2(v-z,u-x);
       for(let s=11;s<d-4;s+=26){
         const px=x+(u-x)*s/d,pz=z+(v-z)*s/d,key=Math.round(px/10)+','+Math.round(pz/10);
@@ -574,18 +518,11 @@ function atlasScene(D,t,site,snap,lite){
         spans.add(key);
         box(px,1.05*lineScale,pz,1.5*lineScale,2.1*lineScale,3.5*lineScale,'#718089',a);
         box(px,2.3*lineScale,pz,1.5*lineScale,.45*lineScale,4.5*lineScale,'#66747a',a);
-        if(tr)box(px,2.88*lineScale,pz,1.25*lineScale,1.4*lineScale,1.45*lineScale,steel,a);
+        const rise=y-r-2.525*lineScale;
+        box(px,2.525*lineScale+rise/2,pz,1.25*lineScale,rise+.1,1.45*lineScale,steel,a);
       }
     }
-    if(moving) {
-      if(reverse)pts.reverse();
-      const path=new T.CurvePath();
-      for(let j=1;j<pts.length;j++){
-        const u=V(...pts[j-1]),v=V(...pts[j]);
-        if(u.distanceToSquared(v)>.01)path.add(new T.LineCurve3(u,v));
-      }
-      if(path.curves.length)traces.push(path);
-    }
+
   }
   return completeSite(A,traces,sea,lite,lineScale);
 }
@@ -593,28 +530,13 @@ function atlasScene(D,t,site,snap,lite){
 function completeSite(A,traces,sea,lite,lineScale=1){
   const {group,assets}=A;
   A.finish();
-  let dots;
-  if(traces.length){
-    const per=lite?2:4;
-    dots=new T.InstancedMesh(new T.SphereGeometry(1.58*lineScale,7,5),new T.MeshBasicMaterial({color:'#fbfff7'}),traces.length*per);
-    dots.frustumCulled=false;group.add(dots);
-  }
-  const matrix=new T.Matrix4(),pos=V(0,0,0);
   function animate(s,night) {
     if(group.userData.lights)group.userData.lights.visible=night;
     if(sea){sea.time.value=s;sea.night.value=night?1:0;}
-    if(!dots)return;
-    const n=dots.count/traces.length;
-    traces.forEach((path,i)=>{
-      for(let j=0;j<n;j++){
-        path.getPoint((s*104/path.getLength()+j/n)%1,pos);
-        dots.setMatrixAt(i*n+j,matrix.makeTranslation(pos.x,pos.y+.68*lineScale,pos.z));
-      }
-    });
-    dots.instanceMatrix.needsUpdate=true;
+    for(const clock of traces)clock.offset.x=-s*1.45;
   }
   function dispose(){
-    const resources=new Set();
+    const resources=new Set(traces);
     group.traverse(obj=>{
       if(obj.geometry)resources.add(obj.geometry);
       if(obj.material){

@@ -55,7 +55,7 @@ test('wall mode opens from its address, cycles, pauses on Space, steps with the 
   expect(errs).toEqual([]);
 });
 
-test('wall mode shows every terminal: one view each, the four aviation fuel terminals together, two views mounted at a time', async ({ page, context }) => {
+test('wall mode shows every terminal: one view each, up to four aviation fuel terminals per grid, two views mounted at a time', async ({ page, context }) => {
   test.setTimeout(120000);
   await H.vendorReact(context); await H.shell(context, { theme: 'dark' }); const errs = H.errors(page);
   await H.signIn(page);
@@ -63,10 +63,11 @@ test('wall mode shows every terminal: one view each, the four aviation fuel term
   await expect(current(page)).toHaveText('Network', { timeout: 20000 });
   const T = await page.evaluate(async () => { const D = await import('./data.js?v=42'); return D.TERMINALS.map(t => ({ id: t.id, name: t.name, short: t.short, kind: t.kind })); });
   const aft = T.filter(t => /^Aviation fuel/.test(t.kind)), others = T.filter(t => !/^Aviation fuel/.test(t.kind));
-  expect(aft.map(t => t.short).sort()).toEqual(['AFT Juanda', 'AFT Kualanamu', 'AFT Ngurah Rai', 'AFT Soekarno-Hatta']);
+  expect(aft).toHaveLength(19);
+  const shownAirports = [];
   expect(others.map(t => t.id)).toContain('BLG'); // strategic aviation storage is a terminal of its own
-  // map, key figures, ships, one view per other terminal (the superhub included), one aviation grid
-  const n = 3 + others.length + 1;
+  // map, key figures, ships, one view per other terminal (the superhub included), one aviation grid per four airports
+  const n = 3 + others.length + Math.ceil(aft.length / 4);
   await expect(page.locator('.w-prog li:not(.w-grp)')).toHaveCount(n);
   const seen = [await page.locator('.w-ttl h1').innerText()];
   for (let i = 1; i < n; i++) {
@@ -76,9 +77,13 @@ test('wall mode shows every terminal: one view each, the four aviation fuel term
     const on = page.locator('.w-slide.on');
     const k = await on.getAttribute('data-k');
     if (k === 'aft') {
-      await expect(on.locator('svg[aria-label^="Illustrative operational schematic"]')).toHaveCount(4, { timeout: 15000 });
-      for (const t of aft) await expect(on.locator('.w-q h2', { hasText: t.short.replace(/^AFT /, '') })).toBeVisible();
-      await expect(on.locator('.w-q li')).toHaveCount(16);
+      const ids=await on.locator('.w-q').evaluateAll(rows=>rows.map(q=>q.dataset.id));
+      expect(ids.length).toBeGreaterThan(0);
+      expect(ids.length).toBeLessThanOrEqual(4);
+      shownAirports.push(...ids);
+      await expect(on.locator('svg[aria-label^="Illustrative operational schematic"]')).toHaveCount(ids.length, { timeout: 15000 });
+      for(const id of ids)await expect(on.locator('.w-q[data-id="'+id+'"] h2')).toBeVisible();
+      await expect(on.locator('.w-q li')).toHaveCount(ids.length*4);
     } else if (k === 'term') {
       await expect(on.locator('svg[aria-label^="Illustrative operational schematic"]')).toHaveCount(1, { timeout: 15000 });
       await expect(on.locator('.w-tfigs')).toContainText('Tank farm');
@@ -92,7 +97,7 @@ test('wall mode shows every terminal: one view each, the four aviation fuel term
   expect(new Set(seen).size).toBe(n);
   expect(seen.slice(0, 3)).toEqual(['Network', 'Key figures', 'Ships']);
   for (const t of others) expect(seen).toContain(t.name);
-  expect(seen).toContain('Aviation fuel terminals');
+  expect(shownAirports.sort()).toEqual(aft.map(t=>t.id).sort());
   for (const t of aft) expect(seen).not.toContain(t.name);
   // only the view on screen and the next one are kept, beside the map, key figures and ships
   await page.waitForTimeout(1500);

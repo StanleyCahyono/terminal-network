@@ -5,7 +5,9 @@ import { contexts } from './site-footprints.js?v=1';
 import { makeLinks } from './atlas-links.js?v=1';
 import { coastSources } from './site-sources-coast.js?v=1';
 import { otherSources } from './site-sources-other.js?v=1';
-export const evidence={...coastSources,...otherSources};
+import { neighborhood } from './site-context.js';
+import { settings, references } from './site-expansion.js';
+export const evidence={...references,...coastSources,...otherSources};
 // Approximate registration of map into trace coordinates. Translation is the
 // best trimmed nearest-centre match after undoing each source north rotation.
 // These align contextual outlines and sheds only. No tank centre is adjusted.
@@ -27,7 +29,7 @@ function ring(tanks,margin){
   }q.push(z);}q.pop();return q;};return [...half(p),...half(p.reverse())];
 }
 export function atlasFor(t){
-  const id=t.id,C=contexts[id],S=SITES[id],B=mapped[id];
+  const id=t.id,C=contexts[id]||settings[id],S=SITES[id],B=mapped[id];
   if(!C||!S||!t.tanks.length)return null;
   const key=id+'|'+t.tanks.map(k=>k.id).join(',')+'|'+t.truck;
   if(cache.has(key))return cache.get(key);
@@ -97,10 +99,14 @@ export function atlasFor(t){
   if(bays.length)add('gantry','Loading gantry',[bays.reduce((s,b)=>s+b.x,0)/bays.length,bays.reduce((s,b)=>s+b.y,0)/bays.length]);
   add('pumps','Pumps',C.pump);add('inlet','Pipeline receipt',C.inlet);
   add('hydrant','Hydrant',C.hydrant);add('pipeout','Pipeline out',C.pipeout);
-  if(t.blend)add('blend','Blending',C.blend);
+  if(t.blend)add('blend',t.refinery?'Refinery & blending':'Blending',C.blend);
   add('road',id==='SMB'?'Road receipt (model)':'Road receipt',C.road);
-  const source=S.src==='photo'?'imagery traces':S.conf==='estimate'?'OpenStreetMap (approximate site)':'OpenStreetMap';
-  const A={id,title:C.title,setting:C.setting,source,scale,north,boundary,water,roads,buildings,tanks,berths,bays,points,labels,evidence:evidence[id]};
+  const source=S.src==='scenario'?'scenario layout':S.src==='photo'?'imagery traces':S.conf==='estimate'?'OpenStreetMap (approximate site)':'OpenStreetMap';
+  const A={id,shore:C.shore,title:C.title,setting:C.setting,source,scale,north,boundary,water,roads,buildings,tanks,berths,bays,points,labels,evidence:evidence[id]};
+  A.origin=S.src==='scenario'?xy([0,0]):xy([(l+r)/2,(u+v)/2]);
+  const district=neighborhood(A,inPoly);
+  A.roads.unshift(...district.roads);
+  A.outside={blocks:district.blocks,roads:district.outer};
   A.links=makeLinks(A);cache.set(key,A);return A;
 }
 export function attachAtlas(t,L){
@@ -141,5 +147,5 @@ export function mapSources(h,t) {
     unmapped.length?h('div',null,'Dashed violet rings mark tanks without a mapped position ('+unmapped.join(', ')+').'):null,
     outside.length?h('div',null,'The source outline excludes '+outside.join(', ')+'. Their source positions are preserved.'):null,
     h('div',{style:{display:'flex',gap:'4px 16px',flexWrap:'wrap',marginTop:6}},
-      ...a.evidence.links.map(link),link(['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'])));
+      ...a.evidence.links.map(link),link(['OpenFreeMap','https://openfreemap.org/']),link(['OpenMapTiles','https://openmaptiles.org/']),link(['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'])));
 }

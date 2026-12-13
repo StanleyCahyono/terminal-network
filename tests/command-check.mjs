@@ -13,7 +13,7 @@ const sum = (xs,f) => xs.reduce((a,x)=>a+f(x),0);
 D.tick();
 const stocks = () => D.TERMINALS.flatMap(t=>t.tanks.map(k=>k.vol));
 const before = stocks(), network = commandData(D), {totals,sites,hub,decisions,deliveries} = network;
-assert.equal(sites.length,14);
+assert.equal(sites.length,41);
 assert.equal(hub.id,'MLB');
 near(totals.networkInventoryIdr,sum(D.TERMINALS,t=>stockValue(t).idr));
 near(totals.inventoryIdr+hub.inventoryIdr,totals.networkInventoryIdr);

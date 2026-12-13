@@ -166,6 +166,16 @@ function routeOrders(g) {
     const due = o.slot + o.cycle + 5 + expected + UNLOAD + 30;
     return { ...o, drive, arr, acceptAt, back: acceptAt + drive, due, late: acceptAt > due };
   }).filter(Boolean);
+  // Earlier deliveries clear the unloading slot before a second receipt starts.
+  const free = new Map();
+  for(const o of trips.filter(x=>x.st&&Number.isFinite(x.arr)).sort((a,b)=>a.arr-b.arr||a.order.localeCompare(b.order))){
+    o.reachedAt=o.arr;
+    o.arr=Math.max(o.arr,free.get(o.st)??-Infinity);
+    o.acceptAt=o.arr+UNLOAD;
+    o.back=o.acceptAt+o.drive;
+    o.late=o.acceptAt>o.due;
+    free.set(o.st,o.acceptAt);
+  }
   routes.set(orders, trips);
   return trips;
 }
@@ -293,8 +303,8 @@ export function stationState(id, t = NOW) {
   const g = geoOf(id); if (!g) return null;
   const d0 = t - clockMin(t, g.T.tz), d1 = d0 + 1440;
   const trips = routeOrders(g).filter(o => o.st).map(o => ({
-    ...o, onRoad: o.dep <= t && t < o.arr, unloading: o.arr <= t && t < o.acceptAt,
-    stage: o.arr <= t ? 'Unloading' : !Number.isFinite(o.dep) ? 'Held' : stageLabels[orderStage(o, t)],
+    ...o, onRoad: o.dep <= t && t < o.reachedAt, unloading: o.arr <= t && t < o.acceptAt,
+    stage: o.arr <= t ? 'Unloading' : o.reachedAt <= t ? 'Awaiting unloading' : !Number.isFinite(o.dep) ? 'Held' : stageLabels[orderStage(o, t)],
     acceptedKL: 0, shortKL: 0, proof: null
   })).sort((a, b) => a.acceptAt - b.acceptAt);
   const rows = stationGrades(g.T).map(grade => {
@@ -375,7 +385,7 @@ export function trucks(id, t = NOW, cap = 180) {
     const a = along(path, path.len * (returning ? (o.back - t) / o.drive : Math.min(1, (t - o.dep) / o.drive)));
     const kl = returning ? returns?.get(o.ticket) || 0 : o.kl;
     out.push({ lon: a.p[0], lat: a.p[1], hdg: returning ? (a.hdg + 180) % 360 : a.hdg, loaded: kl > 1e-6, kl,
-      code: o.code, to: o.dest, station: o.st, plate: o.plate, order: o.order, transfer: o.transfer, ticket: o.ticket,
+      code: o.code, to: o.dest, station: o.st, plate: o.plate, livery:o.livery, capacityKL:o.kl, order: o.order, transfer: o.transfer, ticket: o.ticket,
       stage: returning ? 'Returning' : t >= o.arr ? 'Unloading' : 'On road' });
     if (out.length >= cap) break;
   }

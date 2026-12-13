@@ -5,6 +5,7 @@
 // The living layers (ships under way, road tankers and fuel stations, day and night, weather) are netmap-world.js.
 // Light graphics (data-gfx="light"): no antialiasing or shadows, 1x resolution, ~30 fps, no animated wakes.
 // Reduced motion (data-motion="off" or the OS setting): nothing animates; frames are drawn only when something changes.
+import { deckGeometry, cargoScale } from './network-models.js';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -275,16 +276,16 @@ class NetMap {
     for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let score = 0, near = null; [0.12, 0.22, 0.35, 0.5, 0.75, 1.0, 1.3].forEach((r, i) => { const sea = !onLand(this.G, t.lon + Math.cos(a) * r / COS0, t.lat + Math.sin(a) * r); if (sea) { score += 7 - i * 0.5; if (near == null) near = r; } }); if (score > best.score) best = { a, score, near: near ?? 0.3 }; }
     return (this._seaDir[id] = best);
   }
-  shipMesh(P, sc = 1) {
+  shipMesh(P, sc = 1, vessel) {
     if (!this.hullGeo) {
       const s = new THREE.Shape(); s.moveTo(-0.2, -0.045); s.lineTo(0.12, -0.045); s.quadraticCurveTo(0.2, -0.04, 0.24, 0); s.quadraticCurveTo(0.2, 0.04, 0.12, 0.045); s.lineTo(-0.2, 0.045); s.lineTo(-0.2, -0.045);
       this.hullGeo = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false, curveSegments: 6 }); this.hullGeo.rotateX(-Math.PI / 2);
-      this.bridgeGeo = new THREE.BoxGeometry(0.07, 0.06, 0.07); this.ringGeo = new THREE.RingGeometry(0.9, 1, 48);
+      this.bridgeGeo = deckGeometry(); this.ringGeo = new THREE.RingGeometry(0.9, 1, 48);
       this.mat.hull = new THREE.MeshStandardMaterial({ color: P.hull, roughness: 0.6, metalness: 0.3 }); this.mat.deck = new THREE.MeshStandardMaterial({ color: P.deck, roughness: 0.5, metalness: 0.1 });
       this.disposables.push(this.hullGeo, this.bridgeGeo, this.ringGeo);
     }
     const g = new THREE.Group(), hull = new THREE.Mesh(this.hullGeo, this.mat.hull), br = new THREE.Mesh(this.bridgeGeo, this.mat.deck);
-    br.position.set(-0.15, 0.08, 0); hull.castShadow = br.castShadow = true; g.add(hull, br); g.scale.setScalar(1.4 * (0.45 + 0.55 * sc)); return g;
+    hull.castShadow = br.castShadow = true; g.add(hull, br); g.scale.setScalar(1.4 * (0.45 + 0.55 * sc) * cargoScale(vessel.qty || vessel.planned || this.D.TRANSFERS.find(x=>x.vessel===vessel.vessel&&x.term===vessel.term&&x.state!=='Completed')?.planned)); return g;
   }
   buildShips(list) {
     const P = this.P;
@@ -298,7 +299,7 @@ class NetMap {
       along.forEach((s, i) => {
         const r = (m.R * 1.3 + 0.22) * m.sc, side = (i - (along.length - 1) / 2) * 0.24 * (0.4 + 0.6 * m.sc);
         const x = m.x + ux * r - uz * side, z = m.z + uz * r + ux * side;
-        const g = this.shipMesh(P, m.sc); g.position.set(x, 0, z); g.rotation.y = Math.atan2(uz, ux) + Math.PI / 2; g.userData.ship = s.term + '|' + s.vessel; this.shipGroup.add(g);
+        const g = this.shipMesh(P, m.sc, s); g.position.set(x, 0, z); g.rotation.y = Math.atan2(uz, ux) + Math.PI / 2; g.userData.ship = s.term + '|' + s.vessel; this.shipGroup.add(g);
         if (s.flowing) {
           if (!this.lite) for (let k = 0; k < 2; k++) { const w = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: P.dark ? 0xc9d6ff : 0x3e6ae1, transparent: true, opacity: 0, depthWrite: false })); w.material.userData.own = true; w.rotation.x = -Math.PI / 2; w.position.set(x, 0.004, z); this.shipGroup.add(w); this.wakes.push({ w, ph: k / 2 }); }
           const a = new THREE.Vector3(x, 0.06, z), b = m.pos.clone().setY(LAND_H + 0.05), mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 0.12 + a.distanceTo(b) * 0.12);
@@ -310,7 +311,7 @@ class NetMap {
       });
       wait.forEach((s, i) => {
         const r = (m.R * 1.3 + 0.75 + i * 0.22 + (s.due ? 0.35 : 0)) * (0.35 + 0.65 * m.sc), a = sd.a + (i % 2 ? 1 : -1) * (0.3 + 0.14 * Math.floor(i / 2)) + (hash(s.vessel) - 0.5) * 0.15;
-        const g = this.shipMesh(P, m.sc); g.position.set(m.x + Math.cos(a) * r, 0, m.z - Math.sin(a) * r); g.rotation.y = hash(s.vessel + 'h') * Math.PI * 2; g.userData.ship = s.term + '|' + s.vessel;
+        const g = this.shipMesh(P, m.sc, s); g.position.set(m.x + Math.cos(a) * r, 0, m.z - Math.sin(a) * r); g.rotation.y = hash(s.vessel + 'h') * Math.PI * 2; g.userData.ship = s.term + '|' + s.vessel;
         if (s.due) g.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.55; c.material.userData.own = true; } });
         this.shipGroup.add(g);
       });

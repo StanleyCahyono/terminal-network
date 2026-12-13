@@ -1,0 +1,220 @@
+import * as T from './vendor/three.module.min.js';
+import { coupling } from './fluid3d.js';
+import { parts } from './model-parts.js';
+const V=(...p)=>new T.Vector3(...p);
+const steel='#536270', chrome='#c2cbd1',white='#f1f3ea',red='#c02f27',yellow='#ffbd16',blue='#095ba9',ink='#15212b',frame='#0a3472';
+const X=V(1,0,0),Y=V(0,1,0),Z=V(0,0,1),tau=Math.PI*2;
+const axial=d=>new T.Quaternion().setFromUnitVectors(Y,d);
+
+function sign(A,text,x,y,z,w,h,rot=0,bg=white,fg=ink){
+  const c=document.createElement('canvas');c.width=1024;c.height=192;
+  const g=c.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.font='900 122px Arial';
+  g.textBaseline='middle';g.textAlign='center';g.fillText(text,512,104,952);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.38}));
+  m.position.set(x,y,z);m.rotation.y=rot;A.attach(m);
+}
+
+export function vehicleTrim(group,front,mid,len,truck,axles){
+  const A=parts(group,false),{pipe,box,cyl,put}=A;
+  const home=truck.livery==='sjip',paint=home?'#046bcc':'#ebebe5',cab=front-1.2,tail=mid-len/2;
+  const dark='#12181f';
+  for(const side of [-1,1]){
+    for(const [z,dual] of axles){
+      const x=side*(dual?1.348:1.27);
+      const hub=(r,w,c,dx=0)=>put('drum',c,V(x+dx*side,.53,z),r,w,r,axial(X));
+      hub(.414,.031,dark,-.023);hub(.328,.032,chrome);hub(.266,.044,steel);hub(.125,.068,chrome);
+      for(let i=0;i<10;i++){
+        const a=tau*i/10;
+        for(const [r,c,b] of [[.173,white,.024],[.239,dark,.033]])
+          put('post',c,V(x+.033*side,.53+r*Math.sin(a),z+r*Math.cos(a)),b,.028,b,axial(X));
+      }
+      for(const f of [.04,.098,.156])hub(.535,.019,'#0b1014',-f);
+      box(side*1.04,1.1,z,.61,.065,1.19,steel);
+      box(side*1.04,.67,z-.61,.55,.8,.044,dark);
+    }
+    for(const y of [2.34,3.13])pipe([side*1.14,y,front-.07],[side*1.47,y,front+.09],.033,dark);
+    box(side*1.47,2.73,front+.09,.234,.76,.15,dark);
+    box(side*1.47,2.74,front+.177,.201,.67,.04,steel);
+    box(side*1.252,2.76,cab+.17,.02,.88,1.48,'#183241');
+    box(side*1.267,2.76,cab+.59,.032,.91,.045,ink);
+    box(side*1.273,2.18,cab-.26,.04,.08,.29,ink);
+    pipe([side*.31,2.19,front+.124],[side*.72,2.35,front+.128],.021,dark);
+    box(side*.62,2.35,front+.129,.81,.037,.049,dark);
+    box(side*.99,1.48,front+.045,.32,.54,.081,chrome);
+    for(const y of [1.33,1.53,1.7])box(side*.99,y,front+.092,.29,.12,.04,y>1.6?yellow:white);
+    for(const y of [.49,.69])box(side*1.17,y,cab-.55,.33,.04,.74,chrome);
+    box(side*1.02,3.49,cab+.78,.24,.07,.23,steel);
+    cyl(side*1.02,3.59,cab+.78,.085,.16,'#f39117','drum');
+    for(const y of [.72,.97,1.24])box(side*1.17,y,mid+.32,.092,.076,len*.38,chrome);
+    for(const z of [-1,0,1])box(side*1.17,.96,mid+.32+len*.18*z,.086,.58,.086,chrome);
+    pipe([side*1.18,1.54,tail+.63],[side*1.18,1.54,tail+len-.6],.065,chrome);
+    for(let i=0;i<4;i++){
+      const z=mid+(i-1.5)*.48;
+      pipe([side*1.17,1.49,z],[side*1.17,1.92,z],.071,steel);
+      pipe([side*1.18,1.67,z],[side*1.348,1.67,z],.106,chrome);
+      put('post',i%2?blue:red,V(side*1.36,1.67,z),.085,.043,.085,axial(X));
+      box(side*1.23,1.84,z,.06,.085,.31,yellow);
+    }
+    for(let i=0;i<10;i++)put('drum',i%2?ink:steel,V(side*(1.01+i*.029),1.19,mid-1.05),.355,.03,.355,axial(X));
+    for(const z of [tail+.33,tail+len-.38])box(side*1.235,2.2,z,.045,.18,.17,yellow);
+    if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',side*1.239,2.57,mid,len*.72,.59,side*Math.PI/2);
+  }
+  if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',0,3.14,front+.109,1.8,.175,0,ink,white);
+  if(truck.plate)sign(A,truck.plate,0,.799,front+.225,.61,.19,0,'#f8be38',ink);
+  box(0,.71,front+.09,2.44,.23,.26,paint);
+  box(0,2,front+.104,1.72,.14,.087,chrome);
+  for(let y=1.21;y<1.94;y+=.165)box(0,y,front+.095,1.55,.057,.1,chrome);
+  A.finish();
+}
+
+// Open-frame 20-foot portable tank in metres.
+export function isoTank(A,lite=false){
+  const {box,put,pipe,cyl}=A;
+  const end=2.965, wall=1.157, cy=1.30;
+  put('drum',white,V(0,cy,0),1.066,5.08,1.066,axial(Z));
+  for(const s of [-1,1]){
+    put('dome',white,V(0,cy,s*2.54),1.064,1.064,.309);
+    for(const y of [.085,2.505]){
+      box(0,y,s*end,2.42,.15,.125,frame);
+      box(s*wall,y,0,.12,.14,5.96,frame);
+    }
+    for(const v of [-1,1]){
+      box(s*wall,1.295,v*end,.124,2.59,.127,frame);
+      for(const y of [.083,2.507]){
+        box(s*1.135,y,v*2.941,.168,.166,.176,frame);
+        box(s*1.135,y,v*3.033,.079,.061,.009,ink);
+        box(s*1.22,y,v*2.94,.009,.055,.086,ink);
+      }
+      for(const y of [.13,2.46]){
+        pipe([s*1.13,y,v*2.35],[s*1.13,y<1?.68:1.93,v*end],.047,frame);
+        pipe([s*.52,y,v*end],[s*1.15,y<1?.62:1.94,v*end],.051,frame);
+      }
+      box(s*.63,.313,v*2.29,.192,.46,.22,steel);
+    }
+    for(const z of [.82,2.29])put('drum',chrome,V(0,cy,z*s),1.077,.048,1.077,axial(Z));
+    box(s*.86,2.46,0,.43,.07,5.83,chrome);
+    for(const x of [.56,.99])box(s*x,1.29,s*3.035,.049,2.4,.05,chrome);
+    for(let i=0;i<9;i++)box(s*.775,.22+.27*i,s*3.04,.46,.032,.04,chrome);
+    if(!lite){
+      for(let i=0;i<54;i++)box(s*.86,2.502,-2.82+.105*i,.414,.009,.039,steel);
+      sign(A,'22K2   T11',s*1.083,1.49,-1.65,1.06,.3,s*Math.PI/2);
+      sign(A,'UN PORTABLE TANK',s*1.081,1.214,-1.65,1.19,.155,s*Math.PI/2);
+    }
+  }
+  box(-.47,1.38,2.991,.99,1.76,.088,white);
+  sign(A,'22K2  T11',-.47,1.93,3.046,.89,.23);
+  sign(A,'UN PORTABLE TANK',-.47,1.67,3.046,.88,.14);
+  for(let i=0;i<7;i++)box(-.5,1.44-.096*i,3.043,.55+.14*(i%2),.036,.01,steel);
+  cyl(0,2.391,0,.395,.148,chrome,'drum');cyl(0,2.49,0,.41,.06,frame,'drum');
+  pipe([0,.64,2.49],[0,.41,2.94],.11,steel);
+  coupling(A,V(0,.4,2.97),Z,.094,!lite);
+  box(.22,.47,2.96,.39,.044,.048,red);
+}
+
+function handwheel(A,x,y,z,r){
+  A.cyl(x,y-.18,z,.04,.39,steel);
+  for(let i=0;i<12;i++){
+    const point=j=>[x+Math.cos(tau*j/12)*r,y,z+Math.sin(tau*j/12)*r];
+    A.pipe(point(i),point(i+1),r*.102,red);
+    if(i%3===0)A.pipe([x,y,z],point(i),r*.072,red);
+  }
+}
+function gauge(A,x,y,z,r){
+  A.cyl(x,y-r*1.57,z,r*.2,1.62*r,chrome);
+  for(const [d,c,b] of [[0,ink,1],[.26,white,.88]])
+    A.put('drum',c,V(x,y,z+r*d),r*b,r*.39,r*b,axial(Z));
+  A.pipe([x,y,z+r*.481],[x+r*.32,y+r*.56,z+r*.481],r*.06,red);
+  for(let i=0;i<=8;i++){
+    const a=i*Math.PI/6-.5;
+    A.box(x+Math.cos(a)*.71*r,y+Math.sin(a)*.71*r,z+.47*r,r*.084,r*.085,.017,ink);
+  }
+}
+
+export function rack(A,x,h,lite){
+  const {box,cyl,pipe}=A;
+  for(let i=0;i<4;i++){
+    const z=(i-1.5)*.69,y=h-.41-i*.24,mark=[yellow,red,blue,'#278467'][i];
+    cyl(x,(y+.03)/2,z,.098,y-.55,white);
+    cyl(x,1.19,z,.132,1.43,ink);
+    cyl(x,2.62,z,.109,1.23,mark);
+    pipe([x+.26,y,z],[x+1.43,y,z],.101,white);
+    for(let j=0;j<7;j++){
+      const point=n=>[x+.26-.26*Math.cos(n*Math.PI/14),y-.26+.26*Math.sin(n*Math.PI/14),z];
+      pipe(point(j),point(j+1),.104,white);
+    }
+    pipe([x+1.43,y,z],[x+1.43,y,-2.38],.094,white);
+    pipe([x+1.43,y,-2.38],[x,y,-2.38],.094,white);
+    cyl(x,y-.64,-2.38,.104,1.28,chrome);
+    for(const v of [.51,1.44,2.01,y-.36])coupling(A,V(x,v,z),Y,.103,!lite&&v<1.9);
+    pipe([x,1.17,z],[x+.39,1.17,z],.104,chrome);
+    coupling(A,V(x+.33,1.17,z),X,.111,!lite);
+    cyl(x+.49,1.15,z,.149,.29,steel);
+    if(!lite){
+      gauge(A,x+.17,1.91,z+.127,.122);
+      handwheel(A,x+.49,1.61,z,.156);
+      box(x-.11,.41,z,.51,.22,.33,chrome);
+      for(const f of [0,.16])box(x+.135,2.49+f,z,.039,.055,.19,ink);
+      for(const v of [-1,1])cyl(x+.1,.435,z+v*.11,.026,.156,ink);
+    }
+  }
+  for(const [dx,y,r,c] of [[-.19,h-.23,.079,red],[.19,.68,.09,chrome],[.21,h-1.23,.072,ink]]){
+    pipe([x+dx,y,-2.62],[x+dx,y,2.62],r,c);
+    for(const z of [-1.64,1.64])coupling(A,V(x+dx,y,z),Z,r,false);
+  }
+  box(x,2.32,1.76,.55,.76,.43,chrome);
+  box(x+.286,2.41,1.76,.034,.28,.35,ink);
+  for(let j=-1;j<2;j++)box(x+.303,2.12,1.76+.1*j,.037,.053,.055,j?red:yellow);
+}
+
+export function pumpDetail(A,z){
+  for(const x of [1.04,2.86,3.64,4.72])coupling(A,V(x,2.11,z),X,.34);
+  for(let i=0;i<22;i++){
+    const a=tau*i/22;
+    A.pipe([-3.57,2.12+.98*Math.sin(a),z+.98*Math.cos(a)],[-.97,2.12+.98*Math.sin(a),z+.98*Math.cos(a)],.067,steel);
+  }
+  for(const x of [-.5,.54])coupling(A,V(x,2.12,z),X,.46);
+  for(let i=0;i<12;i++){
+    const a=tau*i/12,y=2.12+Math.cos(a)*.99,b=z+Math.sin(a)*.99;
+    A.pipe([2.89,y,b],[3.016,y,b],.065,chrome);
+  }
+  handwheel(A,4.15,3.6,z,.5);gauge(A,3.35,3.19,z,.31);
+  for(const x of [-3.87,-.91,1,2.75])for(const s of [-1,1])A.cyl(x,1.33,z+s*.85,.089,.224,steel);
+}
+
+export function mixerDetail(A,x){
+  for(const y of [2.48,4.88,6.56])A.cyl(x,y,0,1.637,.048,steel,'drum');
+  for(const y of [1.67,3.7,6.03,8.27])coupling(A,V(x,y,-2.25),Y,.145);
+  A.cyl(x,8.72,0,.51,1.13,blue,'drum');
+  for(let i=0;i<18;i++)A.cyl(x+.525*Math.cos(i*tau/18),8.78,.525*Math.sin(i*tau/18),.039,.88,steel);
+  A.cyl(x,9.395,0,.563,.23,chrome,'drum');
+  for(let i=0;i<12;i++)A.cyl(x+.46*Math.cos(i*tau/12),8.14,.46*Math.sin(i*tau/12),.048,.21,ink);
+  A.pipe([x,2.1,0],[x,2.1,1.98],.129,chrome);gauge(A,x,2.69,1.98,.24);
+  handwheel(A,x,2.9,-2.25,.32);
+}
+
+export function refinery(A){
+  const {box,pipe,cyl,put}=A;
+  box(0,.16,0,62,.32,39,'#8d9691');
+  for(const [x,h,r] of [[-22,29,2.1],[-10,44,2.9],[3,36,2.36],[16,21,1.92]]){
+    cyl(x,h/2,-5,r,h,chrome,'drum');put('dome',white,V(x,h,-5),r,1.15,r);
+    cyl(x,1.9,-5,r+.46,3.8,steel,'drum');
+    for(let y=5;y<h;y+=5.2){
+      cyl(x,y,-5,r+.81,.19,steel,'drum');
+      for(const v of [.57,1.07])put('hoop',yellow,V(x,y+v,-5),r+.76,1,r+.76);
+      for(let i=0;i<10;i++)cyl(x+(r+.76)*Math.cos(i*tau/10),y+.6,-5+(r+.76)*Math.sin(i*tau/10),.048,1.13,yellow);
+    }
+    for(const v of [-.31,.31])cyl(x+v,h/2,-5+r+.91,.044,h,steel);
+    for(let y=.5;y<h;y+=.49)box(x,y,-5+r+.91,.66,.049,.079,steel);
+    A.run([[x,h,-5],[x,h+2,-5],[x+4.6,h+2,-5],[x+4.6,2.5,-5],[x+4.6,2.5,9]],.34,white);
+    coupling(A,V(x+4.6,4,-5),Y,.34);
+    A.lamp(x,h+2.1,-5,.32,red);
+    for(const y of [2,4.37]){
+      put('drum',chrome,V(x,y,4),1.12,7,1.12,axial(X));
+      for(const s of [-1,1])coupling(A,V(x+s*3.42,y,4),X,.72);
+    }
+  }
+  for(let i=0;i<6;i++)pipe([-31,2.5,9+i],[31,2.5,9+i],.29,i%3?chrome:yellow);
+  for(let x=-29;x<31;x+=6)box(x,1.07,11.5,.41,2.22,7,steel);
+}

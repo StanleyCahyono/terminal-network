@@ -5,11 +5,13 @@
 // (a ship whose berths are closed for weather, a station running low); weather and night stay quiet underlays.
 // Light graphics: no wind streaks, still rain cells, fewer refreshes. Reduced motion: nothing drifts; positions move
 // only when the data does.
+import { deckGeometry, cargoScale, tankerTruckGeometry } from './network-models.js';
 import * as THREE from './vendor/three.module.min.js';
 import * as W from './sim/world.js?v=42';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fleetBlue=new THREE.Color(0x0669e5);
 const SHIPS = 120, TRUCKS = 420, LIGHTS = 640, CELLS = 40, WIND = 650;
 const Y_TOP = 0.058; // trails, rings and routes sit just above the land and the night shading
 
@@ -78,7 +80,7 @@ class WorldLayer {
   buildShips() {
     const s = new THREE.Shape(); s.moveTo(-0.2, -0.045); s.lineTo(0.12, -0.045); s.quadraticCurveTo(0.2, -0.04, 0.24, 0); s.quadraticCurveTo(0.2, 0.04, 0.12, 0.045); s.lineTo(-0.2, 0.045); s.lineTo(-0.2, -0.045);
     const hullG = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false, curveSegments: 5 }); hullG.rotateX(-Math.PI / 2);
-    const brG = new THREE.BoxGeometry(0.07, 0.06, 0.07); brG.translate(-0.15, 0.08, 0);
+    const brG = deckGeometry();
     const hitG = new THREE.BoxGeometry(0.62, 0.3, 0.3); hitG.translate(0.02, 0.1, 0);
     this.hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 });
     this.deckMat = new THREE.MeshStandardMaterial({ color: this.C.deck, roughness: 0.5, metalness: 0.1 });
@@ -113,7 +115,7 @@ class WorldLayer {
     this.stIndex = new Map(list.map((s, i) => [s.id, i]));
   }
   buildTrucks() {
-    const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
+    const g = tankerTruckGeometry();
     this.trMesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.2 }), TRUCKS); this.trMesh.count = 0; this.trMesh.frustumCulled = false; this.trMesh.setColorAt(0, this.C.truck); this.g.add(this.trMesh);
   }
   // ── night lights: soft points on the tank farms, the jetties, ships' mastheads and station canopies ──
@@ -201,6 +203,7 @@ class WorldLayer {
     const tp = this.trails.geometry.attributes.position.array, tc = this.trails.geometry.attributes.color.array; let n = 0;
     const C = this.C, col = new THREE.Color();
     list.forEach((v, i) => {
+      S.setScalar(sc*cargoScale(v.qty));
       P.set(h.px(v.pos[0]), 0.004, h.pz(v.pos[1])); q.setFromAxisAngle(up, (90 - v.hdg) * Math.PI / 180); M.compose(P, q, S);
       this.hulls.setMatrixAt(i, M); this.bridges.setMatrixAt(i, M); this.shipHit.setMatrixAt(i, M); this.hulls.setColorAt(i, v.closure ? C.warn : C.hull);
       const tr = v.trail || [], L = tr.length;
@@ -231,7 +234,8 @@ class WorldLayer {
     for (const id of ids) for (const k of W.trucks(id, t, 160)) {
       if (n >= TRUCKS) break; const a = (90 - k.hdg) * Math.PI / 180, off = 0.012; // keep to the left, as in Indonesia
       P.set(h.px(k.lon) - Math.sin(a) * off, h.LAND_H + 0.004, h.pz(k.lat) - Math.cos(a) * off); q.setFromAxisAngle(up, a);
-      this.trMesh.setMatrixAt(n, M.compose(P, q, S)); this.trMesh.setColorAt(n, k.loaded ? this.C.truck : this.C.truckE); n++;
+      S.x=.075*Math.max(.72, Math.min(1.25, Math.cbrt((k.capacityKL||24)/24)));
+      this.trMesh.setMatrixAt(n, M.compose(P, q, S)); this.trMesh.setColorAt(n, k.livery==='sjip' ? fleetBlue : k.loaded ? this.C.truck : this.C.truckE); n++;
     }
     this.trMesh.count = n; this.trMesh.instanceMatrix.needsUpdate = true; if (this.trMesh.instanceColor) this.trMesh.instanceColor.needsUpdate = true;
     return true;
