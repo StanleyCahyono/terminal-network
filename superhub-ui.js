@@ -591,7 +591,7 @@ export const DRILL_GROUPS = {
   lab: { title: 'Quality lab', zones: ['lab'] },
   util: { title: 'Utilities', zones: ['util'] },
   gate: { title: 'Gate & truck park', zones: ['gate'] },
-  bulk: { title: 'Bulk & receiving bays', zones: ['bulk'] },
+  bulk: { title: 'Bulk & receiving bays', zones: ['bulk'], three: 'bulk' },
   stuff: { title: 'Container stuffing', zones: ['stuff'] },
 };
 const FULL = [0, 0, 1200, 800], ZRECT = {};

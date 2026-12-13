@@ -1,3 +1,6 @@
+import { addSiteLights } from './site-lighting.js';
+import { trench, insideZone, onRoad } from './site-roads.js';
+import { bayRoutes, feedState } from './site-feeds.js';
 // Shared site-plan coordinates.  The farm, routes and shed axes are the same as
 // the 2D plan.  Structures around the farm are illustrative, not a survey.
 import { ownedTexture } from './photo-materials.js';
@@ -209,14 +212,14 @@ export function siteSnapshot(D,t) {
   const signature=JSON.stringify([
     t.tanks.map(k=>[k.code,k.status==='Out of service',k.roof,k.height,k.q,/External/.test(k.roof)?Math.round(D.stock(k).fill*100):null]),
     active.map(tr=>[tr.id,tr.state,tr.code,tr.src,tr.srcs,tr.dst,tr.berth,tr.node,!!tr.flow]),
-    board && [Math.min(10,board.queue),board.bays.map(b=>[b.tr,b.phase==='Isolated',!!b.stopped,b.truck?.plate,b.truck?.livery])],
-    roadBoard?.bays.map(b=>[b.tr,b.bay,b.idle,!!b.stopped,b.truck?.plate,b.truck?.livery])
+    board && [Math.min(10,board.queue),board.bays.map(b=>[b.tr,b.phase,b.truck?.active,!!b.stopped,b.truck?.plate,b.truck?.livery])],
+    roadBoard?.bays.map(b=>[b.tr,b.bay,b.idle,b.phase,b.truck?.active,!!b.stopped,b.truck?.plate,b.truck?.livery])
   ]);
   return {board,roadBoard,active,signature};
 }
 
-export function makeSite(D,t,L,snap,lite=false) {
-  if(L.atlas)return atlasScene(D,t,L.atlas,snap,lite);
+export function makeSite(D,t,L,snap,lite=false,cache) {
+  if(L.atlas)return atlasScene(D,t,L.atlas,snap,lite,cache);
   const group=new T.Group(),assets=new Map(),traces=[], {active,board}=snap;
   const A={...parts(group,lite),group,assets}, {tag,box,pipe,cyl,put,run}=A;
   const gx=siteSheds(L,t),start=L.marine?WATER:0;
@@ -413,17 +416,19 @@ export function makeSite(D,t,L,snap,lite=false) {
 // Surface vertices share the plan axes exactly. Texture UVs are geographic,
 // independent of the polygon's orientation or concavity.
 // The shared atlas keeps physical positions separate from the process diagram.
-function atlasScene(D,t,site,snap,lite){
+function atlasScene(D,t,site,snap,lite,cache){
   const group=new T.Group(),assets=new Map(),traces=[];
   const A={...parts(group,lite),group,assets};
   const {tag,box,cyl,pipe}=A;
   const add=(key,title,x,h,z,span,extra)=>assets.set(key,{key,title,pos:V(x,h,z),span,...extra});
   const {board,active}=snap;
+  A.cache=cache;
   A.ports=new Map();
   const expanded=coastalExtent(site);
   const sea=site.water.length?water(A,{...site,shore:site.water,water:expanded},lite):null;
   surroundings(A,site,expanded,lite);
-  ground(A,site,lite);
+  const {plan,lights}=ground(A,site,lite);
+  group.userData.yardLights=addSiteLights(group,site,lights);
   const tanks={};
   for(const a of site.tanks){
     const k=t.tanks.find(k=>k.id===a.id);
@@ -437,7 +442,7 @@ function atlasScene(D,t,site,snap,lite){
     add('ship:'+b.name,b.label||b.name,b.x,Math.max(21,b.len*.22),b.y,Math.max(190,b.len*1.64),{type:'ship',tr,berth:b.name,remote:b.remote,modelOnly:b.modelOnly});
     berth(A,b,tr,D,lite);
   }
-  gantry(A,site,board,active,lite);
+  gantry(A,site,board,active,lite,plan.pads);
   tag(null);
   const end=tr=>tr.berth?'ship:'+tr.berth:tr.node||({
     'Road receipt':'road','Hydrant dispatch':'hydrant','Pipeline receipt':'inlet',
@@ -463,30 +468,85 @@ function atlasScene(D,t,site,snap,lite){
   }
   const remote=new Set(site.berths.filter(b=>b.remote||b.modelOnly).map(b=>'ship:'+b.name));
   for(const k of site.tanks)if(k.est)remote.add(k.id);
-  // Split routes at the pavement edge to carry lines beneath crossing traffic.
-  function trench(points){
-    const near=([x,,z])=>site.bays.some(b=>Math.hypot(x-b.x,z-b.y)<b.h*.91)||
-      site.points.some(p=>p.key==='road'&&Math.hypot(x-p.x,z-p.y)<39);
-    const out=[];
-    let down=false;
-    for(let i=0;i<points.length;i++){
-      const a=points[i],b=points[i+1]||a,dist=Math.hypot(a[0]-b[0],a[2]-b[2]),n=Math.max(1,Math.ceil(dist/5));
-      for(let j=0;j<n;j++){
-        const p=a.map((c,k)=>c+(b[k]-c)*j/n),buried=near(p);
-        if(buried!==down){
-          if(i||j)out.push([p[0],down?-2.6:p[1],p[2]]);
-          out.push([p[0],buried?-2.6:p[1],p[2]]);
-        }else if(!j)out.push([p[0],down?-2.6:p[1],p[2]]);
-        down=buried;
+  const occupied=(x,z,pad)=>plan.exclusion.some(r=>insideZone(r,x,z,pad))||
+    lights.some(([u,v])=>Math.hypot(u-x,v-z)<pad+1)||
+    site.tanks.some(k=>Math.hypot(k.x-x,k.y-z)<k.r+pad+2);
+  // The high-level rack carries one individually metered line per bay.
+  // Other low process lines use recessed sections under paved crossings.
+  const feeds=bayRoutes(site);
+  const bases=group.userData.pipeBases=[];
+  for(const route of feeds){
+    const {no,points,r}=route;
+    const row=board?.bays?.[no-1],{tr,moving,state}=feedState(row,active,snap.follow);
+    const paint=state==='isolated'?'#bc4833':state==='paused'?gold:moving?D.prod(tr.code).color:'#a3b1b6';
+    tag('bay:'+no);
+    const mesh=pipeline(A,points,r,color(paint),moving,lite,traces);
+    mesh.name='Pump discharge to bay '+no;
+    Object.assign(mesh.userData,{bayFeed:no,sourceTank:row?.src,flowState:state});
+    const [x,y,z]=points.at(-2);
+    cyl(x,y+1.2,z,r*1.21,1.36,paint);
+    cyl(x,y+2.22,z,r*1.53,.49,steel);
+    pipe([x,y+2.22,z],[x+r*2.6,y+2.22,z],r*.34,chrome);
+  }
+  tag(null);
+  for(const pad of plan.pads){
+    const bundle=feeds.filter(f=>pad.group.some(b=>b.no===f.no));
+    if(!bundle.length)continue;
+    const {height,pitch,r}=bundle[0];
+    const half=pitch*(bundle.length-1)/2+r+.45,top=height-r-.25;
+    const mid=bundle[0].pts.slice(0,-3).map((p,i)=>p.map((v,k)=>(v+bundle.at(-1).pts[i][k])/2));
+    // Steel stringers and cross-ties continue over the road. Locate the
+    // frames independently so both footings remain outside the pavement.
+    for(let j=1;j<mid.length;j++){
+      const [x,z]=mid[j-1],[u,v]=mid[j],d=Math.hypot(u-x,v-z);
+      if(d<.1)continue;
+      const a=Math.atan2(v-z,u-x),dx=Math.cos(a),dz=Math.sin(a);
+      const pos=(along,across)=>[x+dx*along-dz*across,z+dz*along+dx*across];
+      const panels=Math.ceil(d/9);
+      for(let k=0;k<=panels;k++){
+        const h=d*k/panels,[cx,cz]=pos(h,0);
+        box(cx,top,cz,.56,.5,half*2+.7,chrome,-a);
+        if(k===panels)break;
+        for(const side of [-half,half]){
+          const [ax,az]=pos(h,side),[bx,bz]=pos(h+d/panels,side);
+          for(const y of [top-.35,top-2.3])pipe([ax,y,az],[bx,y,bz],.22,steel);
+          pipe([ax,top-.35,az],[ax,top-2.3,az],.16,steel);
+          pipe([ax,top-(k%2?2.3:.35),az],[bx,top-(k%2?.35:2.3),bz],.15,chrome);
+        }
+      }
+      let last=-25;
+      for(let k=5;k<d-2;k+=2){
+        if(k-last<33)continue;
+        const feet=[pos(k,half),pos(k,-half)];
+        if(feet.some(([px,pz])=>occupied(px,pz,3.2)||site.links.some(l=>l.from!=='gantry'&&onRoad([px,pz],{pts:l.pts,w:3},1))))continue;
+        const [cx,cz]=pos(k,0);
+        box(cx,top-2.25,cz,1,.6,half*2+1,steel,-a);
+        for(const [px,pz] of feet){
+          bases.push([px,pz]);
+          box(px,.67,pz,2.8,1.34,2.8,'#a5a6a1',-a);
+          box(px,(top-2.3)/2,pz,.84,top-2.3,.84,steel,-a);
+          for(let y=1.6;y<4.7;y+=1.1)box(px,y,pz,.9,.58,.9,gold,-a);
+          pipe([px,top-5.2,pz],[(px+cx)/2,top-2.1,(pz+cz)/2],.26,steel);
+        }
+        last=k;
       }
     }
-    return out;
+    // Tie the distribution rack back to the existing canopy columns.
+    const anchors=bundle.map(f=>f.points.at(-3));
+    for(const [i,p] of anchors.entries()){
+      const [x,,z]=p,[u,y,v]=bundle[i].port;
+      if(i)pipe([anchors[i-1][0],top-.15,anchors[i-1][2]],[x,top-.15,z],.41,steel);
+      pipe([u,y,v],[x,top-.15,z],.32,steel);
+      const bend=bundle[i].points.at(-4);
+      pipe([x,top-.15,z],[bend[0],top-.15,bend[2]],.26,steel);
+      pipe([x,top-2.6,z],[bend[0],top-.2,bend[2]],.19,chrome);
+    }
   }
   const spans=new Set(),lineScale=Math.min(1,site.scale*.44);
   for(const l of site.links) {
-    if(remote.has(l.from)||remote.has(l.to))continue;
+    if(remote.has(l.from)||remote.has(l.to)||l.from==='gantry')continue;
     const {tr,moving,reverse}=motion.get(l.from)||{};
-    const pts=trench(l.pts.map(([x,z])=>[x,(tr?4.25:3.35)*lineScale,z]));
+    let pts=l.pts.map(([x,z])=>[x,(tr?4.25:3.35)*lineScale,z]);
     const tint=tr?(moving?D.prod(tr.code).color:gold):'#80939a';
     if(pts.length<2)continue;
     const tank=tanks[l.from],r=(tr ? .86 : .59)*lineScale;
@@ -508,6 +568,7 @@ function atlasScene(D,t,site,snap,lite){
       else pts.splice(i,1,at,port);
     };
     connect(src,true);connect(dst,false);
+    pts=trench(pts,plan.exclusion,r);
     pipeline(A,reverse?pts.slice().reverse():pts,r,color(tint),!!moving,lite,traces);
     if(!lite)for(let i=1;i<pts.length;i++){
       const [x,y,z]=pts[i-1],[u,,v]=pts[i],d=Math.hypot(u-x,v-z);
@@ -515,7 +576,8 @@ function atlasScene(D,t,site,snap,lite){
       const a=-Math.atan2(v-z,u-x);
       for(let s=11;s<d-4;s+=26){
         const px=x+(u-x)*s/d,pz=z+(v-z)*s/d,key=Math.round(px/10)+','+Math.round(pz/10);
-        if(spans.has(key))continue;
+        if(spans.has(key)||occupied(px,pz,3))continue;
+        bases.push([px,pz]);
         spans.add(key);
         box(px,1.05*lineScale,pz,1.5*lineScale,2.1*lineScale,3.5*lineScale,'#718089',a);
         box(px,2.3*lineScale,pz,1.5*lineScale,.45*lineScale,4.5*lineScale,'#66747a',a);
@@ -532,6 +594,7 @@ function completeSite(A,traces,sea,lite,lineScale=1){
   const {group,assets}=A;
   A.finish();
   function animate(s,night) {
+    if(group.userData.yardLights)group.userData.yardLights.visible=night;
     if(group.userData.lights)group.userData.lights.visible=night;
     if(sea){sea.time.value=s;sea.night.value=night?1:0;}
     for(const clock of traces)clock.offset.x=-s*1.45;

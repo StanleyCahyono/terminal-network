@@ -1,6 +1,8 @@
 // Shared plan geometry comes from the site atlas. Every symbol uses plan coordinates.
 // Flow bands describe simulated connections, never a surveyed pipeline alignment.
 import { PAL, W, H, SANS, textW } from './sch-base.js?v=42';
+import { at, laneScale, roadPlan } from './site-roads.js';
+import { bayRoutes, feedState } from './site-feeds.js';
 
 const rad = Math.PI / 180;
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
@@ -56,20 +58,32 @@ function mapGround(h,A,C,dark,lite){
     if(!lite)K.push(polygon('foam'+i,pts,'url(#at-wave-'+A.id+')'));
     if(!remote)K.push(polygon('bank'+i,pts,'none',{stroke:dark?'#6095a0':'#d7f1f2',strokeWidth:1.7}));
   });
-  // Roads are traced polylines. Aprons and rails have separate surface rules.
-  for(const kind of ['apron','yard','street','rail']){
-    for(const pass of [0,1,2])A.roads.forEach((r,i)=>{
+  if(A.boundary.length>2)K.push(polygon('edge',A.boundary,'none',{stroke:C.fence,strokeWidth:1.7,strokeDasharray:'10 4'}));
+  // Use the same entrances and turning space as the 3D shed. Outline every
+  // road first so the fence and shoulders leave the junctions open.
+  const {roads,pads}=roadPlan(A);
+  for(const pass of [0,1,2]){
+    if(pass<2)pads.forEach(({x,y,angle,w,h:depth},i)=>{
+      K.push(h('rect',{key:'apron'+i+':'+pass,transform:xy(x,y,angle),x:-w/2,y:-depth/2,
+        width:w,height:depth,rx:3,fill:pass?C.road:'none',stroke:pass?'none':edge,strokeWidth:2}));
+    });
+    for(const kind of ['drive','apron','yard','street','rail'])roads.forEach((r,i)=>{
       if(r.kind!==kind||!r.pts?.length)return;
       const d=path(r.pts),k='road'+i+':'+pass,w=r.w||16;
       if(kind==='rail'){
         if(!pass)K.push(stroke(k,d,C.pipe,w+2,{strokeDasharray:'2 6'}));
         else K.push(stroke(k,d,pass===1?C.faint:bg,w*(pass===1?.62:.34)));
       }else if(!pass)K.push(stroke(k,d,edge,w+3));
-      else if(pass===1)K.push(stroke(k,d,kind==='yard'?C.road:asphalt,w));
-      else if(kind==='apron'||w>13)K.push(stroke(k,d,kind==='apron'?'#f3c65d':dark?'#d5dfe3':'#ffffff',kind==='apron'?2.4:1.5,{strokeDasharray:kind==='apron'?null:'12 10',opacity:kind==='street'?.85:.59}));
+      else if(pass===1)K.push(stroke(k,d,kind==='yard'||kind==='drive'?C.road:asphalt,w));
+      else if(kind==='apron'||(kind!=='drive'&&w>13))K.push(stroke(k,d,kind==='apron'?'#f3c65d':dark?'#d5dfe3':'#ffffff',kind==='apron'?2.4:1.5,{strokeDasharray:kind==='apron'?null:'12 10',opacity:kind==='street'?.85:.59}));
     });
   }
-  if(A.boundary.length>2)K.push(polygon('edge',A.boundary,'none',{stroke:C.fence,strokeWidth:1.7,strokeDasharray:'10 4'}));
+  for(const {group,half} of pads)for(const {no,x,y,w,h:depth,angle} of group){
+    const lane=w*.315;
+    K.push(h('g',{key:'lane'+no,transform:xy(x,y,angle)},
+      h('rect',{x:-w/2,y:-depth/2,width:w,height:depth,fill:C.road,stroke:C.fence,strokeWidth:.8}),
+      stroke('tracks','M'+(-lane)+' '+(-half)+'V'+half+'M'+lane+' '+(-half)+'V'+half,'#ddad61',.8,{opacity:.63})));
+  }
   for(const [i,b] of A.buildings.entries()) {
     const {x,y,w,h:ht,angle,kind}=b,apron=kind==='apron';
     const body=apron?asphalt:kind==='office'?dark?'#627e8b':'#dbe4e6':kind==='shed'?dark?'#526d79':'#a8bbc0':C.building;
@@ -90,8 +104,8 @@ function mapGround(h,A,C,dark,lite){
       for(let j=0;j<5;j++){
         const x=u+(rnd()-.5)*70,y=v+(rnd()-.5)*30,r=rnd()*5+4;
         if(x<r||x>W-r||y<r||y>H-r||inside(x,y,A.boundary)||A.water.some(p=>inside(x,y,p))||
-          A.tanks.some(a=>Math.hypot(a.x-x,a.y-y)<a.r+14)||A.buildings.some(a=>hits(x,y,r+10,a))||A.bays.some(a=>hits(x,y,r+12,a))||
-          A.roads.some(a=>a.pts.some((p,k)=>k&&lengthTo(x,y,p,a.pts[k-1])<r+5+a.w/2)))continue;
+          A.tanks.some(a=>Math.hypot(a.x-x,a.y-y)<a.r+14)||A.buildings.some(a=>hits(x,y,r+10,a))||pads.some(a=>hits(x,y,r+3,a))||
+          roads.some(a=>a.pts.some((p,k)=>k&&lengthTo(x,y,p,a.pts[k-1])<r+5+a.w/2)))continue;
         K.push(h('circle',{key:'t'+i+'-'+j,cx:x,cy:y,r,fill:dark?'#285552':'#94ba9e',opacity:.42,stroke:dark?'#173c3e':'#85aa93',strokeWidth:1}));
       }
     }
@@ -116,6 +130,7 @@ function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked){
   }
   for(const [i,l] of A.links.entries()){
     const name=l.from==='pumps'?l.to:l.from;
+    if(name==='gantry'&&A.bays.length)continue; // Individual feeds use the board below.
     const item=lanes.get(name),d=path(l.pts);
     if(l.pts.length<2)continue;
     const remote=A.berths.some(b=>(b.remote||b.modelOnly)&&name==='ship:'+b.name)||A.tanks.some(k=>k.est&&name===k.id);
@@ -161,19 +176,58 @@ function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked){
   }
 }
 
-function loading(h,D,t,A,C,o,K,blocked) {
+function loading(h,D,t,A,C,o,K,blocked,z) {
   if(!A.bays.length)return;
-  const board=o.replay?null:D.gantryBoard?.(t);
+  // replaySite supplies an archived board. Never consult a live board for
+  // replay if the caller has no historical snapshot.
+  const board=!o.replay||t.tanks.some(k=>k.replay)?D.gantryBoard?.(t):null;
+  const slots=new Map(board?.bays.map(b=>[b.bay,b]));
+  const feeds=bayRoutes(A).map(({no,pts,pitch})=>{
+    const status=feedState(slots.get(no),o.active,o.follow);
+    const selected=status.tr&&o.selIds.includes(status.tr.id);
+    const order=status.moving?(selected?3:2):status.state==='paused'?1:0;
+    return {no,pts,pitch,...status,selected,order};
+  });
+  // The discharge header is offset from the centre of the pump symbol.
+  // Draw its neck and the crossbar even when the icon shrinks on zoom.
+  if(feeds.length){
+    const pump=A.points.find(p=>p.key==='pumps');
+    const ports=feeds.map(f=>f.pts[0]).sort((a,b)=>a[1]-b[1]);
+    const neck=path([[pump.x,pump.y],[ports[0][0],pump.y]]);
+    K.push(h('path',{key:'outlet',d:neck+path(ports),stroke:C.head,strokeWidth:Math.max(1,2.8*z),
+      strokeLinecap:'round',strokeLinejoin:'round',fill:'none',pointerEvents:'none'}));
+  }
+  // Paint operating branches last. At close range narrow the strokes in
+  // plan units so adjacent outlets remain distinguishable around the pump.
+  const lines=feeds.sort((a,b)=>a.order-b.order).map(({no,pts,pitch,tr,state,moving,selected})=>{
+    const accent=moving?D.prod(tr.code).color:state==='paused'?C.pause:state==='isolated'?C.crit:C.head;
+    const width=moving ? Math.min(z*(selected?3.6:3),pitch*(selected ? .96 : .84)) : Math.min(1.7*z,.66*pitch);
+    const opacity=moving ? (o.selIds.length&&!selected ? .62 : 1) : (state==='paused' ? .74 : .56);
+    const [x,y]=pts.at(-1);
+    const line={d:path(pts),fill:'none',strokeLinejoin:'round',strokeLinecap:'round'};
+    return h('g',{key:'feed'+no,'data-bay-feed':no,'data-flow':state,pointerEvents:'none'},
+      h('path',{...line,stroke:state==='isolated'?C.head:accent,strokeWidth:width,opacity}),
+      moving&&!o.replay&&h('path',{...line,className:'at-flow',stroke:'white',opacity:.78,
+        strokeWidth:width*.46,strokeDasharray:'4 9'}),
+      h('circle',{cx:x,cy:y,r:Math.min(2.4,3*z),stroke:accent,strokeWidth:1.3*z,fill:moving?accent:C.shell}));
+  });
+  K.push(h('g',{key:'feeds',pointerEvents:'none'},...lines));
   const active=o.active.find(tr=>tr.node==='gantry'&&tr.state!=='Completed')?.id;
   const rows=A.bays.map(a=>{
-    const {no,x,y,angle,w,h:len}=a,b=board?.bays?.[no-1],car=b?.truck;
-    const label='Bay '+no+' · '+(o.replay?'Replay':!b||b.idle?'Idle':b.phase)+(car?' · '+car.plate:'');
+    const {no,x,y,angle,w,h:len}=a,b=slots.get(no),car=!b?.idle&&!b?.fault&&b?.truck;
+    const phase=!b||b.idle?'Idle':b.phase;
+    const label='Bay '+no+' · '+(o.replay?'Replay · ':'')+phase+(car?' · '+car.plate:'');
     const click=()=>{if(!o.replay&&(b?.tr||active)&&o.on3d)o.on3d(b?.tr||active,no);else if(!o.replay&&o.onSite)o.onSite('bay:'+no);else o.onEq?.('GTY');};
     const color=b?.fault?C.crit:b?.stopped?C.pause:b?.prod?.color||C.mute;
     const tw=Math.min(w*.7,len*.34),tl=Math.min(len*.9,tw*3.4);
     blocked.push({x,y,r:Math.max(w*.55,len*.44)});
+    const numbered=z<.8&&w>=22*z;
+    const mark=len/2+Math.max(7*z,2.38*laneScale(A,a));
+    if(numbered){
+      const [u,v]=at(a,0,mark);
+      blocked.push({x:u,y:v,r:8*z});
+    }
     return h('g',{key:no,transform:xy(x,y,angle)},
-      h('rect',{x:-w/2,y:-len/2,width:w,height:len,fill:C.road,stroke:C.fence,strokeWidth:.8}),
       h('rect',{x:-w*.41,y:-len*.26,width:w*.82,height:len*.53,fill:b?.fault?C.crit:C.shell,opacity:.43}),
       h('path',{d:'M'+(-w*.34)+' '+(-len*.44)+' h'+w*.68+' M'+(-w*.34)+' '+(len*.44)+' h'+w*.68,stroke:'#ddad61',strokeWidth:1.3}),
       car&&h('g',null,
@@ -181,7 +235,10 @@ function loading(h,D,t,A,C,o,K,blocked) {
         h('rect',{x:-tw*.41,y:-tl*.45,width:tw*.82,height:tl*.66,rx:tw*.3,fill:color,stroke:'#fcffff',strokeWidth:.7}),
         h('rect',{x:-tw*.39,y:tl*.24,width:tw*.78,height:tl*.2,rx:tw*.1,fill:'#f2f6f5'})),
       h('rect',{x:-w*.4,y:-len*.5,width:w*.8,height:2.7,fill:color}),
-      h('rect',{...keyAction(click),x:-w/2,y:-len/2,width:w,height:len,fill:'transparent','aria-label':label+' · open bay '+no+' in 3D'},h('title',null,label)));
+      numbered&&h('text',{transform:xy(0,mark,-angle),fontWeight:650,fontSize:12*z,textAnchor:'middle',dominantBaseline:'central',
+        stroke:C.road,strokeWidth:2*z,paintOrder:'stroke',fill:C.txt,pointerEvents:'none'},String(no)),
+      h('rect',{...keyAction(click),x:-w/2,y:-len/2,width:w,height:len,fill:'transparent',
+        'aria-label':o.replay?label:label+' · open bay '+no+' in 3D'},h('title',null,label)));
   });
   K.push(h('g',{key:'loading','aria-label':'Truck loading gantry'},...rows));
 }
@@ -312,7 +369,7 @@ export function renderAtlas(h,D,t,L,o){
   K.push(h('style',{key:'css'},'@keyframes atMove{to{stroke-dashoffset:-26}}.at-flow{animation:atMove 1.45s linear infinite}.at-reverse{animation-direction:reverse}[data-motion="off"] .at-flow{animation:none}@media(prefers-reduced-motion:reduce){.at-flow{animation:none}}.at-plan [role=button]:focus-visible{outline:2px solid '+C.sel+';outline-offset:3px}'));
   flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked);
   K.push(...port);
-  loading(h,D,t,A,C,o,K,blocked);
+  loading(h,D,t,A,C,o,K,blocked,z);
   markers(h,D,t,A,C,o,K,labels,live,blocked,z);
   placeLabels(h,A,C,o,labels,blocked,K,z);
   K.push(compass(h,A,C,view,z));

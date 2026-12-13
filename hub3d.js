@@ -1,11 +1,13 @@
 import { ownedTexture } from './photo-materials.js';
-// 3D views of the superhub: a blend hall, a filling line, the automated high-bay warehouse and a jetty with its ship.
+// 3D views of the superhub: blend hall, filling line, warehouse, fluid bays and jetty.
 // Loaded lazily from superhub-ui.js. The house style follows bay3d.js: a full-screen overlay on a dark studio (light
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
 // blender levels and agitators, line speed and stops, stacker-crane jobs, the ship's cargo and pump rate.
 import { enhanceScene } from './industrial3d.js?v=1';
 import { parts } from './model-parts.js';
-import { coupling } from './fluid3d.js';
+import { coupling, swept, pipeline, flowClock, liquid } from './fluid3d.js';
+import { gantry } from './site-equipment.js?v=1';
+import { vehicleStyle } from './sim/dispatch.js?v=42';
 import { isoTank } from './hardware3d.js';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -28,7 +30,6 @@ let CVS;
 function cssColor(c, fallback = '#888888') { // any CSS colour (oklch included) → THREE.Color
   try { if (!CVS) { CVS = document.createElement('canvas'); CVS.width = CVS.height = 1; } const x = CVS.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); } catch (e) { return new THREE.Color(fallback); }
 }
-import { flowClock, liquid } from './fluid3d.js';
 function palette(theme) {
   const dark = theme !== 'light';
   return dark ? { bg: 0x060708, floor: 0x0f1113, slab: 0x15171a, steel: 0x2b2f35, frame: 0x3a3f46, roof: 0x1c1f23, shell: 0xc2c8cf, stain: 0xb9c0c8, grate: 0x50565e, rail: 0xd9a530, pipe: 0x8f969e, belt: 0x1a1c1f, rack: 0x343b44, beam: 0x4b535d, load: 0x7d838b, pallet: 0x6d5a44, box: 0xa9927a, envI: 0.4, hemi: 0.22, key: 2.3, light: false }
@@ -42,7 +43,7 @@ const blenderState = b => b.fault ? 'Fault' : b.pm ? 'Planned maintenance' : b.s
 const lineTone = l => l.state === 'Running' ? 'run' : l.state === 'Fault' || l.state === 'Stopped – power' ? 'crit' : /^Starved|^Blocked|^Jam/.test(l.state) ? 'warn' : 'idle';
 const HALLS = [['North hall', ['ILB-1', 'ILB-2', 'ABB-01', 'ABB-02', 'ABB-03', 'ABB-04']], ['South hall', ['ILB-3', 'ABB-05', 'ABB-06', 'ABB-07', 'ABB-08', 'ABB-09', 'ABB-10']], ['Kettle hall', ['SBB-01', 'SBB-02', 'SBB-03', 'SBB-04', 'SBB-05', 'SBB-06', 'SBB-07', 'SBB-08', 'SBB-09', 'SBB-10']]];
 const SHIP = { IMP: [176, 30, 11], CST: [112, 18, 7.2], BXP: [150, 24, 9], ADD: [104, 17, 6.8], FBC: [92, 15, 6], SPOB: [62, 11, 3.8], BXB: [58, 12, 3.4] };
-const TITLES = { blend: 'Blend hall', fill: 'Filling line', wh: 'High-bay warehouse', marine: 'Jetty' };
+const TITLES = { blend: 'Blend hall', fill: 'Filling line', wh: 'High-bay warehouse', marine: 'Jetty', bulk: 'Bulk & receiving bays' };
 
 class HubView {
   constructor(o) {
@@ -60,6 +61,7 @@ class HubView {
   colorOf(code, fb = '#8c929a') { const p = this.D.prod(code) || this.D.HUB.info.COMP[code]; return cssColor((p && p.color) || fb); }
   defaultSel() {
     const S = this.S;
+    if (this.kind === 'bulk') return S.bays.find(b => b.truck && (b.cls==='BLK' || b.cls==='UNL'))?.cls || 'BLK';
     if (this.kind === 'blend') return 'North hall';
     if (this.kind === 'fill') { const l = S.lines.find(x => x.state === 'Running' && x.hall === 'P' && /S1|S4/.test(x.fmt)) || S.lines.find(x => x.state === 'Running') || S.lines[0]; return l.id; }
     if (this.kind === 'marine') { const j = S.jetties.find(x => x.vessel && SHIP[(S.vessels.find(v => v.id === x.vessel) || {}).cls]); return j ? j.id : 'J1'; }
@@ -69,7 +71,11 @@ class HubView {
     if (this.closed) return;
     try { this.buildScene(); this.ok = true; } catch (e) { console.warn('3D view unavailable', e); this.ok = false; this.root.classList.remove('h3d-loading'); this.root.classList.add('h3d-nogl'); return; }
     this.update(true);
-    try { if (this.rend.compileAsync) await Promise.race([this.rend.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
+    // Prewarm the shader variants, then yield for the loading scrim. The
+    // bundled compileAsync keeps polling materials after a rack switch or
+    // immediate close, when those programs may already have been released.
+    this.rend.compile(this.scene,this.cam);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     if (this.closed) return;
     this.root.classList.remove('h3d-loading'); this.intro(); this.loop = this.loop.bind(this); this.clock.getDelta(); this.raf = requestAnimationFrame(this.loop);
   }
@@ -92,6 +98,7 @@ class HubView {
   }
   choose(k) {
     if (k === this.sel) return; this.sel = k;
+    if (this.kind === 'bulk') { this.pick=null; this.rebuild(); }
     if (this.kind === 'blend' || this.kind === 'fill' || this.kind === 'marine') { this.rebuild(); }
     this.renderHud();
   }
@@ -119,11 +126,12 @@ class HubView {
   }
   // the world group holds everything for the current selection, so a new hall, line or jetty rebuilds cleanly
   rebuild(first) {
+    this.disposers.splice(0).forEach(dispose=>dispose());
     if (this.world) { this.disposeTree(this.world); this.scene.remove(this.world); }
     this.labels.forEach(L => L.el.remove()); this.labels = []; this.anims = this.anims.filter(a => a.keep);
     this.world = new THREE.Group(); this.scene.add(this.world); this.live = {}; this.waterTick = null;
     this.scene.fog.near = 90; this.scene.fog.far = 260;
-    const fn = { blend: this.buildBlend, fill: this.buildFill, wh: this.buildWarehouse, marine: this.buildMarine }[this.kind];
+    const fn = { blend: this.buildBlend, fill: this.buildFill, wh: this.buildWarehouse, marine: this.buildMarine, bulk: this.buildBulk }[this.kind];
     fn.call(this);
     enhanceScene(this, this.kind, this.world);
     if (this.rend) this.rend.shadowMap.needsUpdate = true;
@@ -362,7 +370,99 @@ class HubView {
     if (this.conv) { this.convOff = (this.convOff + dt * 0.9) % 2.4; const m4 = new THREE.Matrix4(), span = this.convZ[1] - this.convZ[0]; let i = 0; for (let k = 0; k < 12; k++) for (let s = 0; s < 2; s++) { const z = this.convZ[0] + ((k * 2.4 + (s ? -this.convOff : this.convOff)) % span + span) % span; m4.makeTranslation(this.convX[s], 1.4, z); if (hash('cv' + k + s) < 0.7) this.conv.setMatrixAt(i++, m4); } this.conv.count = i; this.conv.instanceMatrix.needsUpdate = true; }
   }
 
-  // ── jetty: the ship alongside, loading arms on the head, product flowing to or from the shore ──
+  // Only the two fluid bay classes have pipework. Materials, package dispatch
+  // and container stuffing are handled separately on the superhub plan.
+  bulkRows() {
+    const S=this.S, tanks=this.D.term('MLB').tanks;
+    return S.bays.filter(b=>b.cls===this.sel).map((b,index)=>{
+      const unload=b.cls==='UNL', tr=b.truck && S.trucks.find(t=>t.id===b.truck);
+      const prod=tr && this.D.prod(tr.code);
+      let tank=tr && tanks.find(k=>unload ? k.id===tr.dst :
+        k.id===tr.job?.slop || (k.code===tr.code && k.duty===b.id && k.pOut>0));
+      const moving=!!(tr && !b.fault && tr.state==='At bay' && (unload ? tank?.pIn>0 :
+        (tr.lastFlow!=null && tr.lastFlow===S.slot) || (tr.job?.slop && tank?.pOut>0)));
+      // A second bay or receipt can take over the tank's duty label in the
+      // same slot. Resolve a shared source only when it is unambiguous.
+      if (moving && !unload && !tank) {
+        const sources=tanks.filter(k=>k.code===tr.code && k.pOut>0);
+        if (sources.length===1) tank=sources[0];
+      }
+      const size=tr ? Math.round(tr.payload*1000/(prod?.dens||880)) : 0;
+      return {b,tr,tank,prod,moving,key:'bay:'+(index+1),idle:!tr,stopped:!!b.fault,phase:b.state,
+        truck:tr&&!tr.iso ? {plate:tr.plate,size,livery:vehicleStyle('MLB',tr.plate)} : null};
+    });
+  }
+  bulkSignature(rows) {
+    return rows.map(r=>[r.b.id,r.tr?.id,r.stopped,r.moving].join('/')).join('|');
+  }
+  buildBulk() {
+    this.floor(600,600,-.01);
+    const rows=this.bulkRows(), n=rows.length, unloading=this.sel==='UNL';
+    const pitch=6.3, left=-n*pitch/2, width=pitch*n;
+    const site={scale:1,bays:rows.map((_,i)=>({no:i+1,x:left+(i+.5)*pitch,y:0,w:pitch,h:18,angle:0,unloading}))};
+    const A={...parts(this.world,this.lite),assets:new Map(),ports:new Map()};
+    const clocks=[], labels=[];
+    this.disposers.push(()=>clocks.forEach(clock=>clock.dispose()));
+    gantry(A,site,{bays:rows},[],this.lite);
+    // Through lanes open onto continuous aprons at both ends. Steel uprights
+    // sit on the dividers and no low pipe crosses a wheel path.
+    const edge=site.bays[0].h/2+4.76, span=3.4, rise=.258;
+    const rampMat=this.mat(0x566369,{r:.9,m:0});
+    for (const side of [-1,1]){
+      // Join the raised lane surface to the apron without a step.
+      const ramp=new THREE.Mesh(new THREE.PlaneGeometry(width,Math.hypot(span,rise)),rampMat);
+      ramp.rotation.x=-Math.PI/2+side*Math.atan2(rise,span);
+      ramp.position.set(0,.248-rise/2,side*(edge+span/2));
+      ramp.receiveShadow=true;
+      this.world.add(ramp);
+      A.box(0,.012,side*25.2,width+.1,.022,.105,'#e2d8a4');
+      for (let x=left+1.3;x<-left;x+=4.5) A.box(x,.013,side*19.8,2.2,.022,.109,'#dedcc7');
+    }
+    const front=-5.4, back=front-(n-1)*.46, rackX=left-4.1;
+    A.box(rackX,.13,(front+back)/2,2.2,.27,front-back+1.4,'#a4aaab');
+    for (const [i,row] of rows.entries()){
+      const {x}=site.bays[i], [px,h,pz]=A.ports.get(row.key), z=front-.46*i;
+      A.tag(row.key);
+      labels.push(this.label('h3d-tag','',new THREE.Vector3(x,unloading?6.5:7.8,0)));
+      if (row.tr?.iso){
+        A.local(x,0,0,1,()=>{
+          isoTank(A,this.lite);
+          A.run([[-2.33,.83,-1],[-1.6,.58,-1],[-1.53,.42,3.34],[0,.45,3.34],[0,.45,3]],.078,'#303a40');
+        },.29);
+      }
+      const steel='#617686';
+      A.box(px,h-.214,(z+back)/2,.2,.204,z-back+.86,steel);
+      for (const edge of [back-.31,z+.31]){
+        A.box(px,h/2,edge,.16,h-.25,.16,steel);
+        A.box(px,.66,edge,.38,1.05,.38,'#efb231');
+        A.box(px,.91,edge,.4,.21,.4,'#242e35');
+      }
+      const line=[[rackX,.24,z],[rackX,h,z],[px,h,z],[px,h,pz]];
+      A.cyl(rackX,.47,z,.18,.43,'#616f77');
+      A.box(rackX,1.34,z,.43,.54,.34,steel);
+      A.cyl(rackX,1.68,z,.14,.15,row.stopped?'#c73829':'#e7a324');
+      pipeline(A,unloading ? line.reverse() : line,.112,row.moving ? this.colorOf(row.tr.code) :
+        row.stopped ? 0xac3d2a : 0xb1c0c6,row.moving,this.lite,clocks);
+    }
+    A.finish();
+    if (this.world.userData.lights) this.world.userData.lights.visible=!this.P.light;
+    this.bulk={signature:this.bulkSignature(rows),clocks,labels,site};
+    const d=(width+14)/(2*Math.tan(this.cam.fov*Math.PI/360)*Math.min(1.6,this.cam.aspect));
+    this.home={pos:new THREE.Vector3(-.37,.58,-1).setLength(d),look:new THREE.Vector3(-2,2,-2)};
+    this.ctl.maxDistance=Math.max(140,d*1.6);
+  }
+  updateBulk() {
+    const rows=this.bulkRows();
+    if (this.bulkSignature(rows)!==this.bulk.signature) { this.rebuild(true); return; }
+    rows.forEach(({b,tr,key,moving},i)=>{
+      const el=this.bulk.labels[i].el;
+      el.dataset.st=b.fault?'fault':moving?'run':'idle';
+      el.dataset.mine=String(this.pick===key);
+      el.textContent=b.id+(tr?' · '+tr.plate:'');
+    });
+  }
+
+  // Jetty and ship alongside, with one trestle line per arm or hose position.
   buildMarine() {
     const P = this.P, S = this.S, j = S.jetties.find(x => x.id === this.sel) || S.jetties[0], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
     this.scene.fog.near = 170; this.scene.fog.far = 560;
@@ -375,40 +475,97 @@ class HubView {
     [-50, 50].forEach(x => this.box(7, 4.8, 7, conc, x, 2.4, faceZ + 7));
     this.box(8, 1.0, 160, conc, -8, deckY - 0.1, faceZ + 14 + 80);
     // the ship (when one is alongside), its draft following what is aboard
-    const spec = v ? SHIP[v.cls] || SHIP.CST : null; this.ship = null; this.arms = [];
+    const spec = v ? SHIP[v.cls] || SHIP.CST : null; this.ship = null; this.arms = []; this.radars = null;
     if (v && spec) {
       const ship = makeTanker({ loa: spec[0], beam: spec[1], draft: spec[2], name: v.name, light: P.light }); this.radars = ship.radars;
       const sg = ship.group; sg.position.set(4, 0, faceZ - 1.25 - ship.B / 2); this.world.add(sg); this.ship = { sg, ship, v: v.id, z0: 0 }; sg.updateWorldMatrix(true, true);
-      const fl = ship.flanges.map(p => sg.localToWorld(p.clone()));
-      // marine loading arms: riser, inboard arm, outboard arm to the ship's manifold flange; one carries product
-      const nA = /J1|J2/.test(j.id) ? 3 : 2, hoseJ = /J5|J6|J7/.test(j.id);
-      for (let i = 0; i < nA; i++) {
-        const bx = fl[0].x - 3 + i * 3, base = new THREE.Vector3(bx, deckY + 0.7, faceZ + 4.2), tgt = fl[Math.min(i, fl.length - 1)];
-        if (hoseJ) { const pts = [base.clone().setY(base.y + 1.2), new THREE.Vector3((base.x + tgt.x) / 2, Math.min(base.y, tgt.y) - 1.2, (base.z + tgt.z) / 2), tgt]; this.pipe(pts, 0.16, dark); const fm = this.flowPipe(pts, 0.16, 0xffffff); this.arms.push({ fm, i }); continue; }
-        const H = 8.6; this.cyl(0.38, 0.5, H, white, base.x, base.y + H / 2, base.z); this.box(1.6, 0.5, 1.6, dark, base.x, base.y + 0.25, base.z);
-        const top = new THREE.Vector3(base.x, base.y + H + 0.3, base.z), apex = new THREE.Vector3((top.x + tgt.x) / 2, top.y + 3.2, (top.z + tgt.z) / 2 + 1.2);
-        this.pipe([top, apex], 0.3, white); this.pipe([apex, tgt.clone().setY(tgt.y + 0.3)], 0.25, white); this.cyl(0.42, 0.42, 0.5, yellow, apex.x, apex.y, apex.z);
-        const cw = this.box(0.9, 2.2, 1.8, this.mat(0x4a5058, { m: 0.4 }), top.x + (top.x - apex.x) * 0.35, top.y - 0.4 + (top.y - apex.y) * 0.25, top.z + (top.z - apex.z) * 0.35);
-        const fm = this.flowPipe([top, apex, tgt.clone().setY(tgt.y + 0.3)], 0.25, 0xffffff); this.arms.push({ fm, i });
-      }
-      // shore line along the trestle
-      const sp = [new THREE.Vector3(fl[0].x - 3, deckY + 1.1, faceZ + 5), new THREE.Vector3(fl[0].x - 3, deckY + 1.1, faceZ + 10), new THREE.Vector3(-6, deckY + 1.1, faceZ + 15), new THREE.Vector3(-6, deckY + 1.1, faceZ + 170)];
-      this.pipe(sp, 0.42, pipeM); this.shoreM = this.flowPipe(sp, 0.42, 0xffffff);
       this.shipL = this.label('h3d-ship', '', sg.localToWorld(new THREE.Vector3(-ship.L * 0.3, ship.deckAt(-ship.L * 0.3) + 20, 0)));
-      this.label('h3d-tag', 'Shore line ↔ tank farm', new THREE.Vector3(-6, deckY + 3, faceZ + 60));
+      this.label('h3d-tag', 'Shore lines ↔ tank farm', new THREE.Vector3(-6, deckY + 3, faceZ + 60));
       this.home = { pos: new THREE.Vector3(spec[0] * 0.75, spec[0] * 0.38 + 18, spec[0] * 0.7 + 30), look: new THREE.Vector3(0, 5, -spec[1] * 0.4) };
     } else {
       this.label('h3d-ship', `<b>${esc(j.id)} · ${j.closed ? 'closed' : 'free'}</b><span>${esc(j.role)}</span>`, new THREE.Vector3(0, 14, -10));
       this.home = { pos: new THREE.Vector3(70, 40, 70), look: new THREE.Vector3(0, 3, 0) };
     }
     this.jetty = j; this.ctl.maxDistance = 360;
+    // Each arm has its own line along the eastern side of the trestle. The
+    // fixed pipework stays in place even when no tanker is alongside.
+    // Mirror the model's berth equipment. A tanker has three visible flanges.
+    // The other hose positions stay capped, as do unused coastal arms.
+    const [rigid,count] = { J1:[3,3], J2:[3,3], J3:[2,4], J4:[2,4], J5:[0,4], J6:[0,6], J7:[0,6] }[j.id] || [0,0];
+    const hoseDuty = !rigid || (rigid<count && v && this.D.HUB.info.VCLS[v.cls]?.dir==='out');
+    const feet = parts(this.world,this.lite), V = THREE.Vector3, dir = new V(0,0,1);
+    const y = deckY + 1.55, armZ = faceZ + 4.2, radius = count===6 ? .115 : count===4 ? .18 : .22;
+    for (let i=0;i<count;i++){
+      const hose = i>=rigid, port = hose ? i-rigid : i;
+      const x = i<3 ? 1+3*i : 8.4+(i-3), lane = -7.36 + 2.16*i/(count-1), turn = armZ + 1.8 + 1.12*i;
+      const top = new V(x,hose ? y+1.16 : deckY+9.3,armZ);
+      const attached = this.ship && hose===hoseDuty && port<this.ship.ship.flanges.length;
+      const fm = attached ? liquid(0xffffff,this.flowTex,true,23) : null;
+      const path = swept([[lane,y,faceZ+174],[lane,y,turn],[x,y,turn],[x,y,armZ],top.toArray()],radius);
+      for (const mat of fm ? [pipeM,fm] : [pipeM]){
+        const run = new THREE.Mesh(new THREE.TubeGeometry(path,386,mat===fm ? radius*1.04 : radius,12),mat);
+        run.castShadow = mat!==fm; this.world.add(run);
+      }
+      for (let z=18;z<175;z+=10){
+        feet.box(lane,(3.8+y-radius)/2,z,2.6*radius,y-radius-3.8,.5,'#647680');
+        feet.box(lane,y-radius-.05,z,3.2*radius,.14,.72,'#465965');
+        if (z%20===18) coupling(feet,new V(lane,y,z+2),dir,radius,!this.lite);
+      }
+      for (let u=lane+1.5;u<x-.8;u+=3.8) feet.box(u,(4.1+y-radius)/2,turn,.5,y-radius-4.1,.64,'#647680');
+      this.box(hose ? .97 : 1.45,.38,1.44,dark,x,4.29,armZ);
+      this.cyl(.33,.44,y-4.46,white,x,(y+4.46)/2,armZ);
+      coupling(feet,new V(x,y+.61,armZ),new V(0,1,0),radius,!this.lite);
+      if (!attached) { this.cyl(.33,.33,.14,yellow,x,top.y,armZ); continue; }
+      const {sg,ship} = this.ship, flange = sg.localToWorld(ship.flanges[port].clone());
+      const end = flange.clone(); end.z+=.7;
+      const connector = new THREE.Group(); sg.add(connector); connector.position.copy(ship.flanges[port]);
+      const joint = parts(connector,this.lite);
+      joint.pipe([0,0,-.1],[0,0,.7],.2,'#c2c9cb');
+      coupling(joint,new V(0,0,.07),dir,.2,!this.lite);
+      joint.finish();
+      if (hose){
+        // Shift the flexible end with the draft while the shore end stays put.
+        const flex = new THREE.Group(); this.world.add(flex); flex.matrixAutoUpdate=false;
+        const middle = top.clone().lerp(end,.5); middle.y=5.12;
+        this.pipe([top,middle,end],.16,dark,flex); this.pipe([top,middle,end],.17,fm,flex).castShadow=false;
+        this.arms.push({fm,i,pose(rise){
+          const k=rise/(end.z-top.z);
+          flex.matrix.set(1,0,0,0, 0,1,k,-k*top.z, 0,0,1,0, 0,0,0,1);
+          flex.matrixWorldNeedsUpdate=true;
+        }});
+      } else {
+        // Solve the hinge in the YZ plane. Both sections retain their lengths
+        // while following the individual ship flange through draft and heave.
+        const link = len=>{
+          const g=new THREE.Group(); this.world.add(g);
+          const p=[new V(),new V(0,len,0)];
+          this.pipe(p,.23,white,g); this.pipe(p,.24,fm,g).castShadow=false;
+          this.cyl(.38,.38,.64,yellow,0,0,0,g).rotation.z=Math.PI/2;
+          return g;
+        };
+        const a=4.3,b=9.7,first=link(a),second=link(b);
+        first.position.copy(top);
+        this.box(.82,1.45,.85,dark,0,-1.08,0,first);
+        const pose=rise=>{
+          const dy=end.y+rise-top.y,dz=end.z-top.z,d=Math.hypot(dy,dz);
+          const theta=Math.atan2(dz,dy)+Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1));
+          first.rotation.x=theta;
+          second.position.set(x,top.y+a*Math.cos(theta),top.z+a*Math.sin(theta));
+          second.rotation.x=Math.atan2(end.z-second.position.z,end.y+rise-second.position.y);
+        };
+        pose(0); this.arms.push({fm,i,pose});
+      }
+    }
+    feet.finish();
   }
   updateMarine() {
-    if (!this.ship) return;
-    const v = this.S.vessels.find(x => x.id === this.ship.v); if (!v) return;
+    const berth = this.S.jetties.find(j=>j.id===this.jetty.id);
+    const v = this.S.vessels.find(x=>x.id===berth?.vessel);
+    if (v?.id!==this.ship?.v) { this.rebuild(); return; }
+    if (!v) return;
     const live = /Discharging|Loading|Exchange/.test(v.state) && !v.pause, inb = (this.D.HUB.info.VCLS[v.cls] || {}).dir === 'in';
     const cur = v.parcels[v.pi] || v.parcels.find(p => p.state === 'Pumping') || v.parcels[0], col = cur ? this.colorOf(cur.code) : new THREE.Color(0x888888);
-    this.arms.forEach(a => { a.fm.color.copy(col); a.on = live && a.i === 0; }); if (this.shoreM) { this.shoreM.color.copy(col); this.shoreOn = live; }
+    this.arms.forEach((a,index) => { a.fm.color.copy(col); a.on = live && index === 0; });
     this.flowDir = inb ? -1 : 1;
     const tot = v.parcels.reduce((s, p) => s + p.t, 0), done = v.parcels.reduce((s, p) => s + p.done, 0), aboard = tot ? (inb ? 1 - done / tot : done / tot) : 0;
     this.shipRise = (1 - aboard) * 2.2; // a lighter ship floats higher
@@ -419,7 +576,7 @@ class HubView {
   // ── live update (each second) and HUD ──
   update(first) {
     if (!this.ok) return;
-    try { if (this.kind === 'blend') this.updateBlend(); else if (this.kind === 'fill') this.updateFill(); else if (this.kind === 'wh') this.updateWarehouse(); else this.updateMarine(); } catch (e) { console.warn(e); }
+    try { if (this.kind === 'blend') this.updateBlend(); else if (this.kind === 'fill') this.updateFill(); else if (this.kind === 'wh') this.updateWarehouse(); else if (this.kind === 'bulk') this.updateBulk(); else this.updateMarine(); } catch (e) { console.warn(e); }
   }
   big(label, value, unit, sub) { return `<div class="h3d-big"><span class="h3d-l">${esc(label)}</span><b>${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</b>${sub ? `<span class="h3d-s">${esc(sub)}</span>` : ''}</div>`; }
   renderHud() {
@@ -443,6 +600,17 @@ class HubView {
       title = 'High-bay store'; sub = 'Automated warehouse · one stacker crane per aisle'; live = up > 0; liveText = `${up} of ${W.cranes.length} cranes in service`;
       left = this.big('Store fill', Math.round(K.wh.hbw * 100), '%', `${nf(W.hbw.occ)} of ${nf(W.hbw.cap)} pallets`) + this.big('Stored today', nf(S.today.palIn), 'pallets', `${nf(S.today.palOut)} picked for dispatch`) + this.big('Drum & IBC store', Math.round(K.wh.drm * 100), '%', `${nf(W.drm.occ)} pallets`);
       right = `<div class="h3d-q"><span class="h3d-l">Stacker cranes</span>${W.cranes.map(c => `<div><i style="background:${c.fault ? 'var(--crit)' : 'var(--run)'}"></i><span>${esc(c.id)}</span><em>${c.fault ? 'Fault' : esc(((this.cranes || []).find(C => C.id === c.id) || {}).job || 'In service')}</em><span></span></div>`).join('')}</div>`;
+    } else if (this.kind==='bulk') {
+      const rows=this.bulkRows(), active=rows.filter(r=>r.moving).length;
+      const row=rows.find(r=>r.key===this.pick)||rows.find(r=>r.moving)||rows.find(r=>r.tr)||rows[0];
+      const {b,tr,prod,tank}=row;
+      sub=D.HUB.info.BAY_CLASSES[this.sel]+' · Kendal';
+      live=active>0; liveText=active+' flowing';
+      left=this.big('Bays occupied',rows.filter(r=>r.tr).length,'of '+rows.length,rows.length+' individual lines');
+      const status=b.fault?'Blocked':row.moving?b.state:tr?'Waiting':b.state;
+      right=`<div class="h3d-card"><div class="h3d-ch"><h3>${esc(b.id)}</h3><span class="h3d-ph" data-st="${b.fault?'fault':row.moving?'run':'idle'}">${esc(status)}</span></div>`+
+        (tr ? `<div class="h3d-pct"><b>${Math.round(c01(b.pct)*100)}<small>%</small></b>${esc(prod?.short||tr.code)}</div><dl class="h3d-dl"><dt>Vehicle</dt><dd>${esc(tr.plate)}</dd><dt>${this.sel==='UNL'?'To tank':'From tank'}</dt><dd>${esc(tank?.id||(row.moving?'Shared transfer':'Unassigned'))}</dd><dt>Transferred</dt><dd>${nf(tr.done,1)} / ${nf(tr.payload,1)} t</dd></dl>` : '<p class="h3d-empty">No truck at this bay</p>')+'</div>';
+      pills=['BLK','UNL'].map(k=>({k,label:D.HUB.info.BAY_CLASSES[k],st:S.bays.some(b=>b.cls===k&&b.truck)?'run':''}));
     } else {
       const j = S.jetties.find(x => x.id === this.sel) || S.jetties[0], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
       title = j.id + (v ? ` · ${v.name}` : ''); sub = `${j.name} · ${j.role}`;
@@ -472,7 +640,20 @@ class HubView {
   intro() { const to = this.home, from = { pos: to.pos.clone().multiplyScalar(1.6).add(new THREE.Vector3(0, 20, 0)), look: to.look.clone() }; this.cam.position.copy(from.pos); this.ctl.target.copy(from.look); this.ctl.update(); this.fly(to, 2200, from); }
   pickAt(e) {
     if (!this.cam) return; const r = this.rend.domElement.getBoundingClientRect(), ptr = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), ray = new THREE.Raycaster(); ray.setFromCamera(ptr, this.cam);
-    const hits = ray.intersectObjects(this.world.children, true); for (const h of hits) { let o = h.object; while (o && !o.userData.pick) o = o.parent; if (o) { this.pick = o.userData.pick; this.update(); this.renderHud(); return; } }
+    const hits = ray.intersectObjects(this.world.children, true);
+    for (const h of hits) {
+      let o=h.object;
+      const owner=o.userData.assets?.[h.instanceId];
+      while (o && !o.userData.pick) o=o.parent;
+      const key=owner||o?.userData.pick;
+      if (!key) continue;
+      this.pick=key; this.update(); this.renderHud();
+      if (this.kind==='bulk') {
+        const bay=this.bulk.site.bays.find(b=>'bay:'+b.no===key);
+        if (bay) this.fly({pos:new THREE.Vector3(bay.x+4,5.7,-21),look:new THREE.Vector3(bay.x,2.5,-1)},700);
+      }
+      return;
+    }
   }
 
   // ── frame ──
@@ -485,6 +666,7 @@ class HubView {
     if (!this.lite && this.frame % 12 === 1) this.rend.shadowMap.needsUpdate = true;
     this.anims = this.anims.filter(a => a(now));
     if (!still) this.flowTex.offset.y -= dt * 1.6 * (this.flowDir || 1);
+    if (!still && this.kind==='bulk') for (const t of this.bulk.clocks) t.offset.x-=dt*1.45;
     if (this.waterTick && !still) this.waterTick(dt);
     if (this.radars && !still) { this.radars[0].rotation.y += dt * 2.1; this.radars[1].rotation.y -= dt * 1.4; }
     const ez = k => Math.min(1, dt * k);
@@ -502,8 +684,14 @@ class HubView {
     }
     if (this.kind === 'wh' && !still) this.tickWarehouse(dt);
     if (this.kind === 'marine') {
-      (this.arms || []).forEach(a => { a.fm.opacity += ((a.on ? 0.95 : 0) - a.fm.opacity) * ez(3); }); if (this.shoreM) this.shoreM.opacity += ((this.shoreOn ? 0.9 : 0) - this.shoreM.opacity) * ez(3);
-      if (this.ship) { this.ship.z0 += ((this.shipRise || 0) - this.ship.z0) * ez(0.5); this.ship.sg.position.y = this.ship.z0 + (still ? 0 : Math.sin(now / 2400) * 0.08); }
+      if (this.ship) {
+        this.ship.z0 += ((this.shipRise || 0) - this.ship.z0) * ez(0.5);
+        this.ship.sg.position.y = this.ship.z0 + (still ? 0 : Math.sin(now / 2400) * 0.08);
+        this.arms.forEach(a => {
+          a.fm.opacity += ((a.on ? 0.95 : 0) - a.fm.opacity) * ez(3);
+          a.pose(this.ship.sg.position.y);
+        });
+      }
     }
     if (this.roofMat) { const want = this.cam.position.y > 13 ? 0.06 : 1; this.roofMat.opacity += (want - this.roofMat.opacity) * ez(4); this.roofMat.depthWrite = this.roofMat.opacity > 0.95; const wf = this.cam.position.z > 12 ? 0.12 : 1; this.frontMat.opacity += (wf - this.frontMat.opacity) * ez(4); this.frontMat.depthWrite = this.frontMat.opacity > 0.95; }
     this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
@@ -520,6 +708,7 @@ class HubView {
   }
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); if (this.onResize) window.removeEventListener('resize', this.onResize);
+    this.disposers.splice(0).forEach(dispose=>dispose());
     const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}

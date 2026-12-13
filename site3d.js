@@ -73,7 +73,9 @@ const style = `
 .tn-site3d .preset svg{flex:none;width:18px;height:18px}
 .tn-site3d .view-controls{display:flex;flex-direction:column;gap:8px;align-items:end;max-width:54%;pointer-events:none}
 .tn-site3d .presets{padding:5px;gap:2px;pointer-events:auto}
-.tn-site3d .source{color:#fff;font-size:11px;text-shadow:0 1px 3px #0a1929,0 0 7px #001e27,0 0 16px #001e27;max-width:100%;text-align:right}
+.tn-site3d .source{color:#f4fafc;font-size:11px;line-height:1.35;padding:4px 8px;background:#0b1e2cd9;border-radius:6px;max-width:min(100%,555px);text-align:right;text-wrap:balance}
+.tn-site3d .source a{color:inherit;pointer-events:auto;text-decoration:underline;text-underline-offset:2px}
+.tn-site3d .source a:focus-visible{outline:2px solid var(--s3-accent);outline-offset:1px}
 .tn-site3d .zoom-tools{position:absolute;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);flex-direction:column;gap:2px;padding:4px}
 .tn-site3d .zoom-tools button{font-size:21px;padding:0 6px;width:32px;height:33px;line-height:1}
 .tn-site3d button[aria-pressed=true]{background:#75e8d52b;color:#a3f5e1;border-color:#77edcf48}
@@ -86,7 +88,7 @@ const style = `
 .tn-site3d .reading{color:#f3f9fa}
 .tn-site3d .details{margin-top:3px}
 .tn-site3d .tools .close{font-size:23px}
-@media(max-width:960px){.tn-site3d .source{display:none}.tn-site3d .preset{padding:9px 8px;gap:4px}.tn-site3d .tools select{max-width:166px}.tn-site3d .info{min-width:0}}
+@media(max-width:960px){.tn-site3d .source{font-size:10.5px}.tn-site3d .preset{padding:9px 8px;gap:4px}.tn-site3d .tools select{max-width:166px}.tn-site3d .info{min-width:0}}
 @media(max-width:740px){
 .tn-site3d .zoom-tools{display:none}
 .tn-site3d header,.tn-site3d footer{left:10px;right:10px}
@@ -97,6 +99,7 @@ const style = `
 .tn-site3d .tools .close{top:max(17px,calc(env(safe-area-inset-top) + 6px));right:16px}
 .tn-site3d footer{display:flex;flex-direction:column-reverse;bottom:max(10px,env(safe-area-inset-bottom));gap:5px;align-items:stretch}
 .tn-site3d .info,.tn-site3d .view-controls{width:100%;max-width:none}
+.tn-site3d .source{width:100%;text-align:center}.tn-site3d .view-controls{gap:5px}
 .tn-site3d .info{padding:10px 13px}.tn-site3d .details{margin-top:1px}
 .tn-site3d h2,.tn-site3d h3{font-size:15px}
 .tn-site3d .presets{width:100%;justify-content:space-around;gap:1px}
@@ -108,7 +111,8 @@ const style = `
 @media(max-height:540px) and (orientation:landscape){
 .tn-site3d header{top:6px;display:flex}.tn-site3d .title{padding:7px 10px;max-width:30vw}
 .tn-site3d .tools{max-width:65vw;flex-wrap:nowrap;padding:3px}.tn-site3d .tools .close{position:static}
-.tn-site3d .title h2{margin:5px 0}.tn-site3d .preset svg,.tn-site3d .source,.tn-site3d .zoom-tools{display:none}
+.tn-site3d .title h2{margin:5px 0}.tn-site3d .preset svg,.tn-site3d .zoom-tools{display:none}
+.tn-site3d .source{font-size:10px;line-height:1.25}
 .tn-site3d footer{flex-direction:row;align-items:end;bottom:6px}.tn-site3d .info{width:54%;max-width:54%;padding:7px 10px}.tn-site3d .view-controls{width:auto;max-width:45%}
 .tn-site3d .preset{padding:7px 5px;font-size:11px}.tn-site3d .details{font-size:10px}.tn-site3d h3{font-size:14px}
 }
@@ -157,9 +161,19 @@ export function openSite3D(o) {
   $('h2').textContent=t.name;
   const atlas=layout2.atlas;
   const [nx,nz]=atlas?.north||[0,-1];
-  $('.source').textContent=atlas
-    ? (atlas.source||'Modelled positions')+' · Surroundings and connections estimated · © OpenStreetMap contributors'
-    : (layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
+  const source=$('.source');
+  if(atlas){
+    const credit=(title,url)=>{
+      const a=document.createElement('a');
+      a.href=url;a.textContent=title;a.target='_blank';a.rel='noopener noreferrer';
+      return a;
+    };
+    source.append((atlas.source||'Modelled positions')+' · Surroundings and connections estimated · ',
+      credit('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),document.createElement('br'),
+      credit('EOxCloudless','https://cloudless.eox.at/'),' by ',credit('EOX IT Services GmbH','https://eox.at/'),
+      ' (Contains modified Copernicus Sentinel data 2016 & 2017) · ',
+      credit('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
+  }else source.textContent=(layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
   $('.port').hidden=!atlas?.berths.length;
   $('.gantry').hidden=!atlas?.bays.length;
   const airside=atlas?.buildings.some(b=>b.kind==='apron');
@@ -178,22 +192,37 @@ export function openSite3D(o) {
   sun.position.set(95,820,1050);side.position.set(720,480,-680);
   scene.add(sunCenter,hemi,sun,side);
   // Equirectangular sky for reflections on paint, glass and machined steel.
-  let sky;
+  // Each viewer has one fixed atlas and graphics mode. During rebuilds the
+  // static meshes move into the new group before the old model is disposed.
+  let cache={};
+  let sky,nightSky;
   let photographicLight;
   function skyLight(){
-    if(lite||sky)return;
-    const w=512,h=256,rgba=new Float32Array(w*h*4);
-    for(let i=0;i<w*h;i++){
-      const u=(i%w+.5)/w,v=(Math.floor(i/w)+.5)/h;
-      const y=Math.sin((v-.5)*Math.PI),z=Math.cos((v-.5)*Math.PI);
-      const a=2*Math.PI*(u-.5),light=Math.max(0,y*.69+z*(-.54*Math.cos(a)+.48*Math.sin(a)));
-      const sunDisk=24*Math.pow(light,750)+3*Math.pow(light,32),haze=Math.exp(-Math.abs(y)*6);
-      rgba.set(y>0?[.29+.6*haze+sunDisk,.5+.41*haze+.88*sunDisk,.81+.14*haze+.68*sunDisk,1]:
-        [.18+.48*haze,.21+.5*haze,.17+.56*haze,1],i*4);
+    if(lite)return;
+    let texture=night?nightSky:sky;
+    if(!texture){
+      const w=night?256:512,h=w/2,rgba=new Float32Array(w*h*4);
+      for(let i=0;i<w*h;i++){
+        const u=(i%w+.5)/w,v=(Math.floor(i/w)+.5)/h;
+        const y=Math.sin((v-.5)*Math.PI),z=Math.cos((v-.5)*Math.PI);
+        const a=2*Math.PI*(u-.5),haze=Math.exp(-Math.abs(y)*6);
+        if(night){
+          // Low urban skyglow replaces the bright daytime sun in reflections.
+          const glow=haze*(.8+.2*Math.cos(3*a));
+          rgba.set([.009+.044*glow,.017+.065*haze,.042+.102*haze,1],i*4);
+        }else{
+          const light=Math.max(0,y*.69+z*(-.54*Math.cos(a)+.48*Math.sin(a)));
+          const sunDisk=24*Math.pow(light,750)+3*Math.pow(light,32);
+          rgba.set(y>0?[.29+.6*haze+sunDisk,.5+.41*haze+.88*sunDisk,.81+.14*haze+.68*sunDisk,1]:
+            [.18+.48*haze,.21+.5*haze,.17+.56*haze,1],i*4);
+        }
+      }
+      texture=new T.DataTexture(rgba,w,h,T.RGBAFormat,T.FloatType);
+      texture.mapping=T.EquirectangularReflectionMapping;texture.needsUpdate=true;
+      if(night)nightSky=texture;else sky=texture;
     }
-    sky=new T.DataTexture(rgba,w,h,T.RGBAFormat,T.FloatType);
-    sky.mapping=T.EquirectangularReflectionMapping;sky.needsUpdate=true;
-    scene.environment=sky;
+    scene.environment=texture;
+    if(night){scene.background=texture;scene.backgroundIntensity=.8;scene.backgroundBlurriness=0;}
   }
   const layers=siteLayers(dialog,{scene,on,focus,refresh:update,risk:o.asset==='risk',riskOptions:o.riskOptions,offset,
     scrub(mins){
@@ -223,10 +252,11 @@ export function openSite3D(o) {
     $('.light').setAttribute('aria-pressed',String(night));
     scene.background=new T.Color(night?'#21344a':'#c4d4d6');
     scene.fog=new T.Fog(scene.background,1700,5400);
-    hemi.color.set(night?'#a0ceff':'#edf6ff');hemi.groundColor.set(night?'#354b69':'#8c998e');
-    hemi.intensity=night?1.02:.48;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
-    side.intensity=night?.46:.12;
-    scene.environmentIntensity=night?.12:.68;
+    hemi.color.set(night?'#afceee':'#edf6ff');hemi.groundColor.set(night?'#64564a':'#8c998e');
+    hemi.intensity=night?.84:.48;sun.color.set(night?'#91b5ec':'#fff1d8');sun.intensity=night?1.22:2.82;
+    side.color.set(night?'#ffdcac':'#d5edff');side.intensity=night?.49:.12;
+    scene.environmentIntensity=night?.81:.68;
+    if(renderer)skyLight();
     photographicLight?.apply();
     $('.light').textContent=night?'Day':'Night';
     $('.light').setAttribute('aria-label',night?'Switch to daylight':'Switch to night lighting');
@@ -238,7 +268,8 @@ export function openSite3D(o) {
     if(frame)cancelAnimationFrame(frame);
     controls?.dispose();controls=null;hits?.dispose();hits=null;
     model?.dispose();model=null;
-    photographicLight?.dispose();sky?.dispose();sky=null;scene.environment=null;
+    cache=null;
+    photographicLight?.dispose();sky?.dispose();nightSky?.dispose();sky=nightSky=null;scene.environment=null;scene.background=null;
     renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
     t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
@@ -249,7 +280,8 @@ export function openSite3D(o) {
   function close(){
     if(!run)return;run=false;events.abort();layers.dispose();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
     controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
-    photographicLight?.dispose();sky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
+    cache=null;
+    photographicLight?.dispose();sky?.dispose();nightSky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
     const prior=list.value;
@@ -429,8 +461,18 @@ export function openSite3D(o) {
   }
   function rebuild(){
     const prev=model;
-    if(renderer)model=makeSite(D,t,layout2,snap,lite);
-    else fallback();
+    if(renderer){
+      model=makeSite(D,t,layout2,snap,lite,cache);
+      // Reduced-motion views sleep between changes, even while textures load.
+      if(!cache.watching){
+        cache.watching=true;
+        for(const name of ['Terminal ground','District ground']){
+          model.group.getObjectByName(name)?.material?.yardReady?.then(()=>{
+            if(run&&renderer)dirty=true;
+          });
+        }
+      }
+    }else fallback();
     prev?.dispose();
     if(renderer){hits?.dispose();hits=picker(model,atlas);scene.add(model.group);renderer.shadowMap.needsUpdate=true;}
     choices();makeMarks();
@@ -544,7 +586,9 @@ export function openSite3D(o) {
     update();
     if(renderer)resize();
     if(o.asset)focus(o.asset==='risk'?'tanks':o.asset,true);
-    if(renderer)draw(performance.now());
+    // Let the dialog, focus selector and close button paint before the
+    // first GPU upload. A close or a drill-down cancels the pending frame.
+    if(renderer)frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(draw);});
     refresh=setInterval(()=>{if(offset==null)update();},3000);
   }catch(error){close();throw error;}
   return opened;

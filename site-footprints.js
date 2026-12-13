@@ -11,7 +11,7 @@ export const contexts = {
     labels:[[1240,727,'Tanjung Priok  /  separate port',0],[432,93,'Plumpang  ·  North Jakarta',13.8]],
     streets:[[28,'street',0,588,260,640,798,768,949,803],[18,'street',40,33,590,162,1030,272,1540,392],[15,'yard',87,495,764,640,921,614]],
     blocks:[[205,566,131,35,14],[708,694,120,37,13],[910,713,72,34,15],[1290,126,124,50,14],[1451,166,86,38,14]],
-    pump:[755,394],blend:[841,569],road:[132,520]
+    pump:[755,394],blend:[841,569],road:[92,547]
   },
   SBY:{
     title:'Semampir · Tanjung Perak',setting:'North harbour frontage',
@@ -32,7 +32,7 @@ export const contexts = {
     labels:[[144,471,'Makassar Strait',-76],[995,70,'Port basin',-6]],
     streets:[[29,'street',1109,142,1146,309,1200,498,1457,828,1539,862],[16,'street',292,890,498,614,513,443,459,411,392,301],[11,'yard',916,195,1047,279,1096,565,1056,830]],
     blocks:[[385,617,120,39,-73],[343,712,63,40,-50],[1269,249,197,42,71],[1359,462,120,40,56],[1299,749,110,33,42]],
-    pump:[760,465],blend:[1010,621],road:[1135,396]
+    pump:[760,465],blend:[1010,621],road:[1124,407]
   },
   BIK:{
     title:'Biak · south coast',setting:'Coastal depot and oil wharf',
@@ -42,7 +42,7 @@ export const contexts = {
     labels:[[386,769,'Biak  /  south coast',7]],
     streets:[[29,'street',0,71,191,119,518,48,884,56,1380,189,1540,162],[16,'yard',1037,99,1188,275,1223,548,1375,659],[14,'street',92,0,57,222,130,445,282,570]],
     blocks:[[1286,305,121,46,15],[1301,391,100,45,15],[220,382,108,43,66],[1020,534,99,32,18]],
-    shed:[1113,414,22,41,12],pump:[851,550],blend:[316,454],road:[1199,231]
+    shed:[1113,414,22,41,12],pump:[851,550],blend:[316,454],road:[1207,213]
   },
   BOY:{
     title:'Teras · Boyolali',setting:'Inland pipeline depot',
@@ -50,7 +50,7 @@ export const contexts = {
     streets:[[45,'street',0,245,262,216,333,132,340,0],[34,'street',1540,708,1174,786,834,821,274,853,0,871],[16,'yard',1311,180,1259,593,1137,780],[14,'yard',245,163,287,218,301,644,442,797]],
     labels:[[400,824,'Solo–Semarang corridor',-4]],
     blocks:[[116,130,133,41,-6],[182,524,154,73,84],[214,710,114,47,81],[1209,353,135,49,95],[1312,659,102,45,-9],[1361,242,148,37,100]],
-    shed:[1108,563,21,66,-6],inlet:[277,298],pump:[941,707],blend:[1037,401],road:[1210,698]
+    shed:[1108,563,21,66,-6],inlet:[277,298],pump:[941,707],blend:[1037,401],road:[1122,698]
   },
   SMB:{
     title:'Pulau Sambu · island storage',setting:'Strait-facing island strip',
@@ -60,7 +60,7 @@ export const contexts = {
     labels:[[805,822,'Singapore Strait',-3]],
     streets:[[15,'yard',168,480,339,345,680,292,1079,189,1242,131,1361,111],[12,'yard',1020,322,1242,235,1352,132]],
     blocks:[[337,402,100,33,-32],[1175,302,106,31,-20],[1216,191,67,27,-19]],
-    pump:[773,548],blend:[991,347],road:[600,305]
+    pump:[773,548],blend:[991,347],road:[620,335]
   },
   PLJ:{
     title:'Plaju · Musi river bend',setting:'Approximate refinery yard',
@@ -70,7 +70,7 @@ export const contexts = {
     labels:[[234,87,'Musi River',4],[1464,479,'Komering River',78]],
     streets:[[25,'street',0,850,209,869,346,869,651,831,910,745,1190,572,1294,400],[13,'yard',103,255,53,576,112,830],[15,'yard',919,779,1195,635,1242,575]],
     blocks:[[1150,722,168,44,-19],[1029,800,87,35,-18],[1175,777,120,45,-20],[1195,456,53,32,-3]],
-    shed:[800,723,22,56,-20],pump:[709,539],blend:[982,627],road:[1139,561]
+    shed:[800,723,22,56,-20],pump:[709,539],blend:[982,627],road:[1121,534]
   },
   PNJ:{
     title:'Panjang · Lampung Bay',setting:'Tapered east-shore depot',
@@ -88,7 +88,7 @@ export const contexts = {
     streets:[[96,'apron',1391,0,1330,419,1240,890],[36,'apron',1312,534,1540,587],[21,'street',1,721,470,788,1042,865],[14,'yard',378,61,263,235,215,597,280,758]],
     labels:[[1418,416,'Apron',-81]],
     blocks:[[1148,357,303,116,-80,'apron'],[1125,686,174,113,-78,'apron'],[322,305,132,44,-75],[272,516,91,34,-75]],
-    pump:[841,351],blend:[468,148],inlet:[380,691],hydrant:[1068,571],road:[549,756]
+    pump:[841,351],blend:[468,148],inlet:[380,691],hydrant:[1068,571],road:[545,736]
   },
   CGK:{
     title:'Soekarno–Hatta · airport depot',setting:'Approximate pipeline endpoint',
@@ -96,7 +96,7 @@ export const contexts = {
     streets:[[71,'apron',0,124,763,35,1114,9],[71,'apron',1267,813,1419,692,1540,346],[23,'street',83,185,455,728,579,890],[13,'yard',272,253,456,557,686,796]],
     labels:[[220,142,'Apron A',-7],[1362,809,'Apron B',-43]],
     blocks:[[369,164,272,72,-7,'apron'],[1290,542,343,132,-60,'apron'],[399,552,115,41,46],[492,687,94,47,46],[988,122,167,40,-10]],
-    pump:[828,481],blend:[824,632],inlet:[424,368],hydrant:[1107,414],road:[502,570]
+    pump:[828,481],blend:[824,632],inlet:[424,368],hydrant:[1107,414],road:[522,540]
   },
   DPS:{
     title:'Ngurah Rai · Benoa supply',setting:'Airport depot, remote port',
@@ -104,7 +104,7 @@ export const contexts = {
     streets:[[70,'apron',0,47,1540,67],[93,'apron',1377,44,1354,890],[23,'street',148,890,137,208,0,179],[14,'yard',192,825,781,807,1172,726]],
     blocks:[[1202,325,344,125,91,'apron'],[1192,611,196,121,91,'apron'],[58,604,114,43,88],[1137,815,141,39,-4]],
     labels:[[535,55,'Airside',1],[1459,412,'Apron',-88]],
-    pump:[645,491],blend:[537,689],inlet:[208,668],hydrant:[1063,535],road:[828,762]
+    pump:[645,491],blend:[537,689],inlet:[208,668],hydrant:[1063,535],road:[819,740]
   },
   KNO:{
     title:'Kualanamu · airport depot',setting:'Elongated airfield parcel',
@@ -122,7 +122,7 @@ export const contexts = {
     labels:[[1313,269,'Remote marine link',-90],[293,834,'Refinery complex',0]],
     streets:[[24,'street',0,784,911,846,1540,805],[17,'yard',72,0,66,162,51,331,132,519,182,795],[14,'yard',590,49,983,62,1216,94,1231,307,1214,575,1242,826]],
     blocks:[[1108,623,143,38,-5],[1372,710,170,41,-6],[1370,586,128,47,0],[183,98,116,43,0]],
-    shed:[995,501,19,49,-12],pump:[686,419],blend:[444,141],road:[1190,509],pipeout:[487,770]
+    shed:[995,501,19,49,-12],pump:[686,419],blend:[444,141],road:[1170,509],pipeout:[487,770]
   },
   VPK:{
     title:'Vopak Jakarta · port basin',setting:'Vessel and barge terminal',

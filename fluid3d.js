@@ -64,6 +64,7 @@ export function pipeline(A,points,r,color,moving,lite,traces){
   const m=new T.MeshPhysicalMaterial({color:moving?0xd5e8ed:color,metalness:moving?0:.78,roughness:moving?.075:.29,clearcoat:moving?1:.25,ior:1.46,
     transparent:moving,opacity:moving?.21:1,depthWrite:!moving});
   const sleeve=new T.Mesh(geo,m);
+  sleeve.userData.routePoints=points;
   sleeve.castShadow=true;sleeve.receiveShadow=true;sleeve.renderOrder=2;A.attach(sleeve);
   if(moving){
     const clock=flowClock();traces.push(clock);
@@ -74,6 +75,7 @@ export function pipeline(A,points,r,color,moving,lite,traces){
   for(const f of ends)coupling(A,path.getPointAt(f),path.getTangentAt(f),r,!lite);
   if(!lite)for(let s=48*r;s<length-12*r;s+=55*r)
     coupling(A,path.getPointAt(s/length),path.getTangentAt(s/length),r,moving);
+  return sleeve;
 }
 
 // Derivative-filtered aggregate and expansion joints stay sharp at ground level.
