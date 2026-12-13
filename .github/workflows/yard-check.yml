@@ -1,0 +1,32 @@
+name: Inspect model views
+on:
+  push:
+    branches: [codex/yard-render-checks]
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [PLM,UJB,SBY]
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          node tests/server.js &
+          sleep 1
+          node capture-yard.cjs ${{ matrix.site }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-${{ matrix.site }}
+          path: ${{ matrix.site }}.jpg
+          retention-days: 2
