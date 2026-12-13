@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as D from '../data.js';
 import { SITES, inPoly } from '../site-fit.js';
-import { atlasFor } from '../site-atlas.js?v=1';
+import { atlasFor } from '../site-atlas.js?v=2';
 import { layout, route } from '../sch-layout.js';
 import { W, H } from '../sch-base.js';
 

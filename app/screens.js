@@ -3,7 +3,7 @@ import { h, useState, useContext, useMemo, useEffect, useRef, ic, fmt, kL, pct, 
 import { replaySite } from '../site-replay.js?v=1';
 import { Screen, ScreenCtx } from './shell.js';
 import { HUB_SCREENS, hubTitle, hubRoute } from './hub.js';
-import { insightsModel, coverState } from '../insights.js?v=42';
+import { insightsModel, coverState } from '../insights.js?v=44';
 import { MapCard, MapScreen } from './netmap.js';
 import { ShipSchedule, TruckJourney, Maintenance, WORow } from './ops.js';
 import { WhatIf, Activity } from './whatif.js';
@@ -161,7 +161,7 @@ function showBay(app,trId,bay){
 // resumes the existing camera. A Back during import cancels the pending open.
 function showSite(app,t,asset,replay=null,onReplay,riskOptions){
   const hash=location.hash;
-  return import('../site3d.js?v=47').then(m=>{
+  return import('../site3d.js?v=48').then(m=>{
     if(location.hash!==hash||history.state?.site3d)return;
     const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
     let detail=null,view=null;
@@ -200,7 +200,7 @@ function SitePlan({ app, t }) {
   const [mode,setMode]=useMem('siteMode','level');
   const D = app.D, [S, setS] = useState(null), [zoom, setZoom] = useMem('spz', false), tz = t.tz;
   const [rp, setRp] = useState(null), [playing, setPlaying] = useState(false), timer = useRef(null), rpRef = useRef(rp); rpRef.current = rp;
-  useEffect(() => { let on = true; import('../schematic.js?v=45').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; import('../schematic.js?v=46').then(m => { if (on) setS(m); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   const stop = () => { clearInterval(timer.current); setPlaying(false); };
   const play = () => {

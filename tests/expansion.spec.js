@@ -7,7 +7,7 @@ test('operator roster, fleet, vessel dimensions and map coverage stay consistent
     const {vehicleStyle,SJIP,dispatchOrders}=await import('/sim/dispatch.js?v=42');
     const {vesselDimensions}=await import('/sim/bays.js?v=42');
     const {neighborhoods}=await import('/site-neighborhoods.js');
-    const {atlasFor}=await import('/site-atlas.js?v=1');
+    const {atlasFor}=await import('/site-atlas.js?v=2');
     const {neighborhood}=await import('/site-context.js');
     const {inPoly}=await import('/site-fit.js');
     D.tick();

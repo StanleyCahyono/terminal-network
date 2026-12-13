@@ -111,7 +111,7 @@
         <sc-if value="{{ tb.notes }}" hint-placeholder-val="{{ true }}">
           <div style="padding:8px 14px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3);display:flex;gap:4px 14px;flex-wrap:wrap">
             <span>Expected = opening + receipts − dispatches ± adjustments. Closing shows the current gauge or a historical estimate.</span>
-            <span>Pre-run openings use the frozen demonstration history. Review and sign records in Shift desk.</span>
+            <span>Pre-run openings use the recorded history. Review and sign records in Shift desk.</span>
             <span>Quality held is part of closing stock and is not available.</span>
           </div>
         </sc-if>
@@ -233,7 +233,7 @@ class Component extends DCLogic {
     ];
     return { ...base, unavailable: false, available: true, summary, tables,
       numHeads: ['Opening', '+ Receipts', '− Dispatches', '± Adjust.', '= Closing', 'Quality held', 'Available'],
-      balIcon: deltaRows.length ? I.st.attention : I.st.ok, balText: b < D.NOW - 1e-6 ? 'Historical book estimate · independent closing gauge unavailable.' : deltaRows.length ? `Measured − expected ${D.sgn(bal,2)} ${unit} · ${deltaRows.length} discrepancies · largest ${deltaRows[0].id} ${D.sgn(deltaRows[0].v,2)} ${unit} · review in Shift desk` : 'Balanced against independent simulated readings · no open tank variances.',
+      balIcon: deltaRows.length ? I.st.attention : I.st.ok, balText: b < D.NOW - 1e-6 ? 'Historical book estimate · independent closing gauge unavailable.' : deltaRows.length ? `Measured − expected ${D.sgn(bal,2)} ${unit} · ${deltaRows.length} discrepancies · largest ${deltaRows[0].id} ${D.sgn(deltaRows[0].v,2)} ${unit} · review in Shift desk` : 'Balanced against independent readings · no open tank variances.',
       // each phrase stays on one line; the text wraps only after a · separator
       periodText: [net ? `Network · ${D.TERMINALS.length} terminals` : t.name, ctx.range + (ctx.range === 'Current shift' ? ' ' + ctx.shift : ''), `${D.tm(a, tz, { date: true })} → ${D.tm(b, tz, { date: true })}`, `basis ${mass ? 'mass t (in vacuum)' : 'GSV kL @ 15 °C'}`].map(p => p.replace(/ /g, '\u00a0')).join('\u00a0· ') };
   }

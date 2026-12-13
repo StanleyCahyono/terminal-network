@@ -784,7 +784,7 @@ class Component extends DCLogic {
     const B = v => [D.fmt(v / vcf), D.fmt(v), D.fmt(v * dens / 1000)];
     const P = B(tr.planned), R = B(tr.recv), M = B(tr.remaining);
     const basis = [{ label: 'Observed volume (GOV)', unit: `kL @ ${D.fmt(temp, 1)} °C`, p: P[0], r: R[0], m: M[0] }, { label: 'Standard volume (GSV)', unit: 'kL @ 15 °C', p: P[1], r: R[1], m: M[1] }, { label: 'Mass', unit: 't · in vacuum', p: P[2], r: R[2], m: M[2] }];
-    const basisNote = `Reference temperature 15 °C (terminal setting) · VCF ${vcf.toFixed(4)} (simulation estimate) · density ${D.fmt(dens, 1)} kg/m³ @ 15 °C`;
+    const basisNote = `Reference temperature 15 °C (terminal setting) · VCF ${vcf.toFixed(4)} (model estimate) · density ${D.fmt(dens, 1)} kg/m³ @ 15 °C`;
     // No provisional gauge or meter ticket is manufactured from moved volume.
     let recon = [], reconState = 'Not applicable', reconNote = 'Reconciled in the daily inventory balance.';
     const evidence = tr.marine ? D.cargoReconciliation(tr) : null;

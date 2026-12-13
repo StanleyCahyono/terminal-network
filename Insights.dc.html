@@ -60,7 +60,7 @@ class Component extends DCLogic {
       this.updateConsole();
       return;
     }
-    import(new URL('./insights.js?v=43', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e));
+    import(new URL('./insights.js?v=44', document.baseURI).href).then(m => { this.IN = m; this.forceUpdate(); }).catch(e => console.error(e));
   }
   componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
   pick(t, code) { this.setState({ sel: { t, code }, delays: {}, hover: null }, () => this.props.d.ui.save('ins', { sel: this.state.sel })); }

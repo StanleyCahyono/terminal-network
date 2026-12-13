@@ -6,8 +6,8 @@ import { inspectionLights, sunDirection } from './site-lighting.js';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { picker, frameFor } from './site-camera.js?v=1';
-import { layout } from './schematic.js?v=45';
-import { makeSite, siteSnapshot } from './site-scene.js?v=47';
+import { layout } from './schematic.js?v=46';
+import { makeSite, siteSnapshot } from './site-scene.js?v=48';
 import { siteLayers, layerStyle } from './site-layers.js?v=1';
 import { replaySite } from './site-replay.js?v=1';
 
@@ -345,7 +345,7 @@ export function openSite3D(o) {
         open=resume=>onBay(tr.id,p.no,resume);btn=p.type==='ship'?'Open jetty':'Open bay';
       }
       if(b?.truck?.haulier)details=b.truck.haulier+' · '+details;
-      if(p.modelOnly)details+=' · Simulated slot only';
+      if(p.modelOnly)details+=' · Model slot only';
     } else if(p?.type==='gantry' && snap.board){
       const g=snap.board;row=g.loading+' loading · '+g.queue+' queued · '+g.bays.length+' bays';
       details=fmt(g.kLh)+' kL/h · Select a bay for its load';

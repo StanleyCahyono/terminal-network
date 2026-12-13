@@ -4,12 +4,12 @@
 // Every label is fitted with real text measurement, so labels never collide; elements carry stable keys so selection,
 // hover and live updates transition smoothly instead of being re-created.
 import { DY, FADE_IN, H, M1X, M2X, NOW_, OW, OX, PAL, PCX, QUAY, ROADX, RY, SANS, STATE_OK, STATIC, SUCX, TX0, TX1, T_FAST, T_SLOW, UH, UY, W, WATER, clip, hashS, pick, rpath, setNow, textW, tx, wave2, wrapW, ROADW, RACK0, RACK1 } from './sch-base.js?v=42';
-import { route } from './sch-layout.js?v=44';
+import { route } from './sch-layout.js?v=45';
 import { tank, planTank } from './sch-tanks.js?v=42';
 import { renderAtlas } from './atlas-plan.js?v=2';
 export { W, H } from './sch-base.js?v=42';
-export { mapSources } from './site-atlas.js?v=1';
-export { layout, route } from './sch-layout.js?v=44';
+export { mapSources } from './site-atlas.js?v=2';
+export { layout, route } from './sch-layout.js?v=45';
 
 // Shed geometry for the plan: fit the sheds into the gantry area at one scale (turned 90° when that fits better), and for every
 // bay its lane centre, its loading arm and the point on the shed's header above it, in shed and in plan coordinates.

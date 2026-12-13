@@ -77,9 +77,9 @@ const fuelNotes = {
   R98: 'In this model RON 95 and a high-octane component feed the blend. Check the final test result before assigning the grade.',
   NAP: 'Light naphtha is a blend stock. Associate its assay, volatility and distillation data with the source lot.',
   HOMC: 'The model groups high-octane components under one label. Keep each source assay and blend response distinct.',
-  B0: 'The simulation treats the diesel base as zero FAME for recipe arithmetic. A measured residual would change the finished fraction.',
+  B0: 'The model treats the diesel base as zero FAME for recipe arithmetic. A measured residual would change the finished fraction.',
   FAME: 'The model treats this component as B100. Compare the incoming certificate, water and oxidation data before allocating a lot. The US B100 reference below covers the feedstock only.',
-  B40: 'B40 denotes a nominal 40% biodiesel share. This simulation targets 40.4% by volume. Its recipe tolerance and laboratory limits are scenario settings.',
+  B40: 'B40 denotes a nominal 40% biodiesel share. This model targets 40.4% by volume. Its recipe tolerance and laboratory limits are scenario settings.',
   J2: 'J2 is a local label for a nominal 2% scenario. The configured recipe uses 2.04% HEFA-SPK by volume.',
   J53: 'J53 is a local label for a nominal 5.3% scenario. On sites using J2 as an input, count its existing synthetic share as well as the added HEFA-SPK.',
   HEFA: 'The HEFA-SPK route is listed under ASTM D7566 Annex A2. ICAO lists a 50% maximum for this pathway. The HC-HEFA and co-processing routes have distinct limits.',
@@ -209,7 +209,7 @@ function composition(h,D,parts,byMass) {
   if (!total) return h('div',{style:small},'No positive component quantities recorded.');
   const rows = all.map(c=>({...c,p:D.prod(c.c),pct:c.qty/total*100}));
   return h('div',{style:{minWidth:0}},
-    h('div',{style:{...caption,marginBottom:8}},byMass?'Formulation by mass · simulated':'Component volumes · simulated'),
+    h('div',{style:{...caption,marginBottom:8}},byMass?'Formulation by mass · modelled':'Component volumes · modelled'),
     h('div',{style:{display:'flex',height:13,overflow:'hidden',gap:1,borderRadius:3,background:'var(--surf2)'}},
       ...rows.map((c,i)=>h('span',{key:i,title:c.p.label+' · '+n(c.pct,2)+'%',style:{background:c.p.color,flex:c.qty+' 1 0',minWidth:1}}))),
     ...rows.map((c,i)=>h('div',{key:i,style:{display:'flex',alignItems:'baseline',gap:9,paddingTop:8,...copy,fontSize:12}},
@@ -261,7 +261,7 @@ function historyChart(h,S,series) {
     h('div',{style:{...spread,...small,justifyContent:'space-between'}},
       h('span',null,'● Assay · ',h('b',{style:{color:'var(--acc)'}},'━ Smoothed mean')),
       h('span',{style:num},n(lo,series.dp)+' – '+n(hi,series.dp)+' '+series.unit)),
-    h('svg',{role:'img','aria-label':series.label+' by observation, '+pts.length+' simulated results',viewBox:'0 0 502 144',
+    h('svg',{role:'img','aria-label':series.label+' by observation, '+pts.length+' modelled results',viewBox:'0 0 502 144',
       style:{display:'block',width:'100%',background:'var(--surf2)',borderRadius:4,marginTop:6}},
       ...[17,44.5,72,99.5,127].map(v=>h('line',{key:'grid'+v,x1:14,x2:488,y1:v,y2:v,stroke:'var(--line)',strokeWidth:.65})),
       ...[series.spec?.lo,series.spec?.hi].filter(v=>Number.isFinite(v)&&y(v)>=5&&y(v)<=139).map((v,i)=>h('line',{key:'lim'+i,x1:14,x2:488,y1:y(v),y2:y(v),stroke:'var(--critInk)',strokeDasharray:'4 3'})),
@@ -278,7 +278,7 @@ function statistics(h,D,P,t,code,o,set) {
       .sort((a,b)=>b.at-a.at);
     const current = samples[0];
     return h('section',{style:box},h('div',{style:title},'Laboratory coverage'),
-      h('div',{style:copy},current ? 'Latest simulated panel · '+current.batch : 'No comparable series for this grade at '+t.name+'.'),
+      h('div',{style:copy},current ? 'Latest modelled panel · '+current.batch : 'No comparable series for this grade at '+t.name+'.'),
       !current ? h('div',{style:small},'Select another site or product. The analysis needs results for the same grade, method and test temperature.') :
       current.tests.map((q,i)=>h('div',{key:i,style:{...spread,...copy,justifyContent:'space-between',borderTop:'1px solid var(--line)',paddingTop:8}},
         h('span',null,q.prop),h('span',{style:{...num,color:q.status==='Failed'?'var(--critInk)':'var(--ink)'}},
@@ -310,7 +310,7 @@ function statistics(h,D,P,t,code,o,set) {
         'Smoothing gave '+n(Math.abs(change),1)+'% '+(change>0?'less':'more')+' error than repeating the previous value.'),
     h('details',{style:small},h('summary',{style:{cursor:'pointer',color:'var(--acc)'}},'How to interpret the model'),
       h('p',null,'After five observations, each forecast uses only earlier results in this sequence. The mean applies the selected weight to the newest reading. Limits appear as dashed lines if in view. Red points fall outside the demo limits.'),
-      h('p',null,'The Wilson interval describes the fraction within limits under an independent-observation assumption. Correlation and simulated drift can narrow it artificially. Changing the weight after reviewing the errors makes the comparison exploratory. These data cannot validate plant performance or authorize release.'),
+      h('p',null,'The Wilson interval describes the fraction within limits under an independent-observation assumption. Correlation and modelled drift can narrow it artificially. Changing the weight after reviewing the errors makes the comparison exploratory. These data cannot validate plant performance or authorize release.'),
       refs(h,['ewma','wilson'])));
 }
 function policy(h,o,set,code) {

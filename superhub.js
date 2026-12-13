@@ -1455,7 +1455,7 @@ export function createSuperhub(api) {
     const issue = smp.caseId && S.qaCases.find(c => c.id === smp.caseId);
     if (!issue) return;
     const inProcess = smp.type === 'In-process';
-    const remedy = inProcess ? 'Cleared to finish blending' : 'Released by simulated QA';
+    const remedy = inProcess ? 'Cleared to finish blending' : 'Released by model QA';
     issue.history.push({ id: smp.id, at: s, outcome: 'Passed', remedy });
     issue.state = inProcess ? 'Cleared' : 'Released'; issue.closed = s;
     clear(issue.alert, s, 'Quality officer', smp.id + ' passed · ' + remedy);

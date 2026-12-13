@@ -12,7 +12,7 @@ import { water, berth } from './site-waterfront.js?v=1';
 import { storage } from './site-storage.js?v=2';
 import { gantry, equipment } from './site-equipment.js?v=2';
 import * as T from './vendor/three.module.min.js';
-import { route, siteSheds, siteMargins } from './schematic.js?v=45';
+import { route, siteSheds, siteMargins } from './schematic.js?v=46';
 import { W, H, PCX, RY, DY, UY, WATER, OX } from './sch-base.js?v=42';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);

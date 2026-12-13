@@ -59,7 +59,7 @@ const aviation = airfields.map(([id, name, area, tz, icao, heading, size, gates,
   airportProfiles[id] = {
     name, icao, iata, heading, hydrant: 'Apron supply · model', wide: large ? .09 : .02,
     dispensers: Math.ceil(gates / 2), refuellers: Math.ceil(remote * .7),
-    note: 'Estimated stand groups and equipment. Service assignments are simulated.',
+    note: 'Estimated stand groups and equipment. Service assignments are modelled.',
     aprons: [{ name: 'Passenger apron', hyd: true, stands: [['A', 1, gates]], est: true },
       { name: 'Remote apron', hyd: false, stands: [['R', 1, remote]], est: true }],
   };

@@ -259,7 +259,7 @@ export function insightsView(h, D, o) {
       h('div', { className: 'in-cover' }, heatmap(h, D, M, o), o.sel ? projection(h, D, M, o) : null)),
     sec('ships', 'Ships and demurrage', 'Loading and discharge share the berth calendar. The model uses a six-hour notice period or earlier berthing unless the call specifies other terms. Estimated charges are provisional.',
       h('div', { className: 'in-split' }, ships(h, D, M, o), berths(h, D, M)), closedCalls(h, D, M, o)),
-    sec('lg', 'Losses and gains', `Today compares gauge readings with the movement ledger. Prior days use signed cutoffs where available and simulated figures otherwise. Tolerance ±${D.LG_TOL.toFixed(2)}% of throughput.`,
+    sec('lg', 'Losses and gains', `Today compares gauge readings with the movement ledger. Prior days use signed cutoffs where available and modelled figures otherwise. Tolerance ±${D.LG_TOL.toFixed(2)}% of throughput.`,
       h('div', { className: 'in-split' }, losses(h, D, M), marineR1(h, D, M))),
     sec('trucks', 'Truck turnaround', 'Gate in to gate out at the loading gantries, today.', trucks(h, D, M, o), hourly(h, D, M)));
 }

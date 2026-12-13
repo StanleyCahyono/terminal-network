@@ -214,7 +214,7 @@ class Component extends DCLogic {
     this.onKey = e => { if (e.key === 'Escape' && this.state.open) this.setState({ open: false }); };
   }
   componentDidMount() { this.observe(); this.applyFocus(); window.addEventListener('keydown', this.onKey);
-    import(new URL('./blend-research.js?v=2', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
+    import(new URL('./blend-research.js?v=3', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
       .catch(() => this.setState({ researchError: true }));
     Promise.all([import(new URL('./sim/perf.js?v=47', document.baseURI).href), import(new URL('./perf-ui.js?v=47', document.baseURI).href)]).then(([P, U]) => { this.P = P; this.U = U; this.forceUpdate(); }).catch(e => console.error(e)); }
 
@@ -382,7 +382,7 @@ class Component extends DCLogic {
       showTrends: trends, showResearch: research, researchBody, showSamples: !trends && !research, trendsBody,
       viewOpts: [['samples', 'Samples'], ['trends', 'Trends'], ['science','Blend science']].map(([id, label]) => { const on = s.view===id; return { label, on, bg: on ? 'var(--ink)' : 'var(--surf)', fg: on ? 'var(--surf)' : 'var(--ink)', hbg: on ? 'var(--ink)' : 'var(--surf2)', onClick: () => this.upd({ view: id, tHover: null, open: false }) }; }),
       listKey: `list-${s.filter}-${net ? 'net' : t.id}`, hasSel: !!sel, noSel: !sel, showDetail: phone ? sheet && !!sel : true, sd, tr,
-      scopeText: research ? 'Simulated recipes and assays · External references for planning only' : trends ? `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · per-batch results over the last 60 days with control limits` : `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
+      scopeText: research ? 'Reference recipes and assays · for planning only' : trends ? `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · per-batch results over the last 60 days with control limits` : `${net ? `All ${D.TERMINALS.length} terminals` : t.name} · ${s.filter === 'All' || !base.length ? nS(base.length) : `${list.length} of ${nS(base.length)} · ${s.filter}`}`,
       scopeOpts: [
         { label: 'This terminal', on: !net, ...onT(!net, 'var(--surf2)'), onClick: () => { if (shellNet) this.props.setCtx && this.props.setCtx({ scope: 'terminal' }); this.upd({ net: false }); } },
         { label: 'All terminals', on: net, ...onT(net, 'var(--surf2)'), onClick: () => this.upd({ net: true }) },

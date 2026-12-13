@@ -4,7 +4,7 @@ import { SITES as mapped } from './sites.js';
 import { contexts } from './site-footprints.js?v=1';
 import { makeLinks } from './atlas-links.js?v=1';
 import { coastSources } from './site-sources-coast.js?v=1';
-import { otherSources } from './site-sources-other.js?v=1';
+import { otherSources } from './site-sources-other.js?v=2';
 import { settings, references } from './site-expansion.js';
 export const evidence={...references,...coastSources,...otherSources};
 // Approximate registration of map into trace coordinates. Translation is the
@@ -141,7 +141,7 @@ export function mapSources(h,t) {
       ' · '+count+' tank positions from '+a.source+(unmapped.length?' · '+unmapped.length+' model only':'')+
       ' · Features approximate · Sources'),
     h('p',{style:{margin:'7px 0 4px'}},a.evidence.summary),
-    h('div',null,'Tank IDs, products and transfers belong to the simulation. Roads, loading lanes and pipes are schematic. The scale applies to the tank group.'),
+    h('div',null,'Tank IDs, products and transfers belong to the model. Roads, loading lanes and pipes are schematic. The scale applies to the tank group.'),
     unmapped.length?h('div',null,'Dashed violet rings mark tanks without a mapped position ('+unmapped.join(', ')+').'):null,
     outside.length?h('div',null,'The source outline excludes '+outside.join(', ')+'. Their source positions are preserved.'):null,
     h('div',{style:{display:'flex',gap:'4px 16px',flexWrap:'wrap',marginTop:6}},

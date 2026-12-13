@@ -9,14 +9,14 @@ export const otherSources = {
     ]
   },
   CGK: {
-    summary: 'The airport fuel terminal serves Soekarno-Hatta in Tangerang. The pipeline endpoint gives an approximate location. The source map shows five tank positions and the simulation adds two.',
+    summary: 'The airport fuel terminal serves Soekarno-Hatta in Tangerang. The pipeline endpoint gives an approximate location. The source map shows five tank positions and the model adds two.',
     links: [
       ['ANTARA · airport fuel terminal', 'https://www.antaranews.com/berita/4056705/bph-migas-pastikan-stok-avtur-di-bandara-soetta-aman-saat-arus-balik'],
       ['InJourney · airport overview', 'https://soekarnohatta.injourneyairports.id/information/about']
     ]
   },
   JUA: {
-    summary: 'Juanda’s Terminal 2 expansion included four storage tanks and an apron hydrant system. The source map shows a group of four and a separate fifth tank. The sixth position is simulated.',
+    summary: 'Juanda’s Terminal 2 expansion included four storage tanks and an apron hydrant system. The source map shows a group of four and a separate fifth tank. The sixth position is modelled.',
     links: [
       ['JGC Indonesia · Terminal 2 project', 'https://www.jgc-indonesia.com/en/projects/305/juanda-airport-aviation-fuel-supply-facilities'],
       ['ANTARA · Juanda hydrant system', 'https://www.antaranews.com/berita/4252155/pertamina-patra-niaga-layani-avtur-juanda-via-pipa-bawah-tanah']
@@ -36,7 +36,7 @@ export const otherSources = {
     ]
   },
   VPK: {
-    summary: 'This Port of Jakarta terminal handles trucks, pipelines, barges and ships. Vopak lists one vessel berth and one barge berth. The simulation uses three scheduling slots.',
+    summary: 'This Port of Jakarta terminal handles trucks, pipelines, barges and ships. Vopak lists one vessel berth and one barge berth. The model uses three scheduling slots.',
     links: [
       ['Royal Vopak · terminal facts', 'https://www.vopak.com/terminals/vopak-terminal-jakarta']
     ]
@@ -49,7 +49,7 @@ export const otherSources = {
     ]
   },
   MLB: {
-    summary: 'The lubricant superhub is a fictional plant set in Kendal, Central Java. The regional source describes the industrial area. All plant buildings, docks and stock positions are scenario designs.',
+    summary: 'The lubricant superhub is a modelled plant set in Kendal, Central Java. The regional source describes the industrial area. All plant buildings, docks and stock positions are scenario designs.',
     links: [
       ['Central Java · Kendal industrial area', 'https://cjip.jatengprov.go.id/detail-kawasan-industri/kek-kendal']
     ]

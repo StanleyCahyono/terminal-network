@@ -256,7 +256,7 @@ function Books({D,ctx,t,post,log,items,go,bookFocus}){
     const detail=handover?{shift,pending}:{snapshot:snapshot()};
     if(post(handover?'handover.sign':'close.sign',{term:t.id,...detail,note:len(note,360)}))write('');
   }
-  return div('sd-stack',stats(metric('Opening',num(s.open,1),'Finished product · kL'),metric('Expected',num(s.expected,1),'Opening + in − out ± adjustments'),metric('Gauge',num(s.close,1),'Simulated reading · kL'),metric('Absolute gap',num(s.absolute,2),'All tanks · before netting',s.absolute>.01?'sd-red':'')),
+  return div('sd-stack',stats(metric('Opening',num(s.open,1),'Finished product · kL'),metric('Expected',num(s.expected,1),'Opening + in − out ± adjustments'),metric('Gauge',num(s.close,1),'Tank gauge reading · kL'),metric('Absolute gap',num(s.absolute,2),'All tanks · before netting',s.absolute>.01?'sd-red':'')),
     div('sd-columns',card(div('sd-spread',heading('Tank reconciliation','All quantities in kL'),choose('Local period',[['shift','Shift '+shift],['day','Day to date']],period,setPeriod)),
       txt(stamp(from,t.tz)+' – '+s.label+' · Includes modelled opening balances. Select a tank to inspect its movements.'),
       !t.superhub&&div('sd-spread',row(pick.id+' · gap',sgn(s.rows.find(r=>r.id===pick.id).variance,2)+' kL'),
@@ -274,7 +274,7 @@ function Books({D,ctx,t,post,log,items,go,bookFocus}){
         ctx.perm.resolve?div('sd-fields',input('Review note or revision reason',{maxLength:360,value:note,onChange:e=>write(e.target.value)}),
           btn(latest?'Sign revised cutoff':'Sign '+period+' cutoff',()=>sign(false),'sd-primary',!note.trim()),
           btn('Acknowledge handover',()=>sign(true),'',!note.trim())):txt('A shift supervisor can sign this record.'),
-        txt('Saved on this device in the simulation. Export records before clearing browser data.')),
+        txt('Saved on this device only. Export records before clearing browser data.')),
         card(heading('Signed records','Most recent first'),...log.filter(a=>a.term===t.id&&['close.sign','handover.sign'].includes(a.type)).slice(0,10).map(a=>
           div('sd-record',txt(a.who+' · '+new Date(a.ts).toISOString().slice(0,16)+' UTC'),a.payload.note,
             btn(a.type==='close.sign'?'Download '+a.payload.snapshot.period+' record':'Download handover',()=>download(a.id,a),'sd-link'))),
@@ -335,7 +335,7 @@ function Outlook({D,t,go,ctx}){
         ...[0,12,24,36,48,60,72].map(x=>h('text',{key:'h'+x,x:sx(x),y:230,textAnchor:'middle',fill:'var(--ink2)',fontSize:12},x?'+'+x+'h':'Now')),
         trace(base.pts,'var(--acc)'),trace(stress.pts,'var(--warnInk)','6 4')),
       div('sd-spread',txt('Solid · average demand · first gap '+horizon(base)),txt('Dashed · P90 demand · first gap '+horizon(stress),'sd-amber')),
-      txt((hist.demo?'Simulated or signed site history, allocated by grade capacity when needed.':'Dated grade demand.')+' The stress case repeats a high-demand day. It is a scenario, not a confidence interval. Expected releases remain provisional.'),
+      txt((hist.demo?'Modelled or signed site history, allocated by grade capacity when needed.':'Dated grade demand.')+' The stress case repeats a high-demand day. It is a scenario, not a confidence interval. Expected releases remain provisional.'),
       table('Projected movements',['Reference','Signed kL','Movement or release'],base.events.map((e,i)=>[i,e.label||e.id||e.name||e.type||code,num(e.kl),stamp(e.draw?e.from:e.relAt,t.tz)])),
       div('sd-spread',btn('Test a disruption →',()=>go('whatif',{terminalId:t.id,scope:'terminal'})),btn('Open blend science →',()=>go('quality',{terminalId:t.id,scope:'terminal',focus:{type:'science',id:code}})))));
 }
@@ -350,7 +350,7 @@ export function Desk({d:D,ctx,go,toast,setCtx}){
   const specific=!['queue','dispatch'].includes(tab);
   function post(type,payload){
     const need=({'contract.set':'config','order.accept':'act','case.update':'ack'})[type]||'resolve';
-    if(!ctx.perm[need]||ctx.stale){toast('Check your role and refresh the simulation first.');return false;}
+    if(!ctx.perm[need]||ctx.stale){toast('Check your role and refresh the data first.');return false;}
     const a=D.act(type,payload,ctx.user,{term:payload.term});
     if(!a){toast('The record could not be applied. Check the quantity and status.');return false;}
     toast(a.localOnly?'Applied for this session. Local archive unavailable.':a.label);
@@ -363,7 +363,7 @@ export function Desk({d:D,ctx,go,toast,setCtx}){
   }
   const props={D,ctx,go,setCtx,t,network,scope,items,post,log,setTab,selected,selectStation,bookFocus,openBooks};
   const stations=network.priority.filter(r=>(!scope||r.term===scope)&&r.atRisk);
-  return div('sd-root',div('sd-spread',div('',txt('OPERATIONS   /   SIMULATION','sd-kicker'),tag('h1','','Shift desk')),
+  return div('sd-root',div('sd-spread',div('',txt('OPERATIONS   /   RECORDS','sd-kicker'),tag('h1','','Shift desk')),
       choose('Scope',[...(!specific?[['','Entire network']]:[]),...D.TERMINALS.map(t=>[t.id,t.name])],specific?t.id:scope||'',chooseSite)),
     div('sd-tabs',...tabs.map(([id,name])=>btn(name,()=>{setBookFocus(null);setTab(id);},id===tab?'sd-active':''))),
     tab==='dispatch'&&h(Service,{D,network,scope}),
@@ -371,7 +371,7 @@ export function Desk({d:D,ctx,go,toast,setCtx}){
       metric('At-risk stations',stations.length,'First grade at risk'),metric('Cargo outstanding',num(items.reduce((n,e)=>n+(e.tr?.shortQty||0),0),1)+' kL','Undecided shortfalls')),
     tab==='queue'&&!items.length?h(Watch,props):specific&&t.superhub&&tab!=='books'?card(heading('Lubricant superhub','Batch, packaging and contract records'),btn('Open production board →',()=>go('terminal',{terminalId:t.id,scope:'terminal'}))):
       h(({queue:Queue,dispatch:Dispatch,books:Books,contracts:Contracts,outlook:Outlook})[tab],{...props,key:tab+(specific?t.id:'')}),
-    div('sd-spread',txt('Model time · '+tm(NOW,t.tz,{date:true})+' · '+t.id),txt('Simulated records · '+ctx.roleLabel)));
+    div('sd-spread',txt('Model time · '+tm(NOW,t.tz,{date:true})+' · '+t.id),txt('Local records · '+ctx.roleLabel)));
 }
 
 export const css=`

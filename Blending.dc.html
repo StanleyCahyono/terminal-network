@@ -452,7 +452,7 @@ class Component extends DCLogic {
     this.barRef = React.createRef(); this.rootRef = React.createRef(); this.mainRef = React.createRef();
   }
   componentDidMount() {
-    import(new URL('./blend-research.js?v=2', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
+    import(new URL('./blend-research.js?v=3', document.baseURI).href).then(B => { this.B = B; this.forceUpdate(); })
       .catch(() => this.setState({ researchError: true }));
     this.applyFocus();
     this.onMove = e => this.drag(e);

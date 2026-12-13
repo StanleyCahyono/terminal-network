@@ -1602,7 +1602,7 @@ function planTab() {
   const planBox = h('section', { key: 'planbox', 'aria-label': 'Site plan', 'data-plan-box': '1', className: 'tn-rise', style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, scrollMarginTop: 8 } },
     dg ? crumbs : div({ display: 'flex', alignItems: 'baseline', gap: '6px 14px', flexWrap: 'wrap', minWidth: 0 },
       h('h2', { style: { margin: 0, fontSize: 17, fontWeight: 500, letterSpacing: '-.01em', flex: '1 1 auto' } }, 'Site plan'),
-      h('a', {href:'https://cjip.jatengprov.go.id/detail-kawasan-industri/kek-kendal',target:'_blank',rel:'noopener noreferrer',style:{color:'var(--ink2)',fontSize:12.5}},'Kendal · Fictional plant layout'),
+      h('a', {href:'https://cjip.jatengprov.go.id/detail-kawasan-industri/kek-kendal',target:'_blank',rel:'noopener noreferrer',style:{color:'var(--ink2)',fontSize:12.5}},'Kendal · Modelled plant layout'),
       span({ fontSize: 12.5, color: 'var(--ink3)' }, ctx.mobile ? 'Tap a zone or an asset for details' : 'Press a zone to zoom in, or an asset for its details'),
       ctx.mobile ? seg([['cards', 'Zones'], ['map', 'Plan']], ST.pv || 'cards', v => A.set({ pv: v }), 'Plan view') : null),
     cards ? zoneCards() : dg && ctx.mobile && (ST.dv || 'list') === 'list' ? h('div', { 'data-drill-list': dg, style: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 } }, ...drillList(dg)) : div({ overflowX: ctx.mobile || ctx.tablet || dg ? 'auto' : 'visible', minWidth: 0, borderRadius: 'var(--r-p)' }, div({ minWidth: ctx.mobile || ctx.tablet || dg ? 1200 : 0, maxWidth: dg ? 'max(1200px, min(1640px, calc((100vh - 250px) * 1.5)))' : 1640, margin: '0 auto' }, plan())),
@@ -1850,7 +1850,7 @@ const traceText = (o, q) => !q || [o.id, o.code, o.customer, o.contract, o.plate
   .some(v => v && v.toLowerCase().includes(q)) || o.lots?.some(l => traceText(l, q));
 
 function exportOrders(rows) {
-  const header = ['Simulation', 'Order', 'Contract', 'Customer', 'Grade', 'Pack', 'Ordered units',
+  const header = ['Model', 'Order', 'Contract', 'Customer', 'Grade', 'Pack', 'Ordered units',
     'Ordered tonnes', 'Allocated units', 'Short tonnes', 'Truck', 'Plate', 'Bay', 'Status', 'Appointment WIB',
     'Gate-out WIB', 'Shipped tonnes', 'Promised WIB', 'ETA WIB', 'Delivered WIB', 'POD', 'OTIF',
     'Picked lots and units', 'Source references'];
@@ -1864,7 +1864,7 @@ function exportOrders(rows) {
   const csv = [header, ...lines].map(row => row.map(cell).join(',')).join('\r\n');
   const a = document.createElement('a');
   const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
-  a.href = url; a.download = 'MLB-orders-simulation.csv'; a.click();
+  a.href = url; a.download = 'MLB-orders.csv'; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
@@ -1892,9 +1892,9 @@ function ordersTab() {
       kpi('Open orders', D.fmt(stats.open), stats.transit + ' in transit'),
       kpi('Overdue', D.fmt(stats.late), 'past promised delivery', stats.late ? 'crit' : 'ok'),
       kpi('At risk', D.fmt(stats.risk), 'ETA after promise', stats.risk ? 'warn' : 'ok'),
-      kpi('Short or unfilled', D.fmt(stats.short), 'this simulation run', stats.short ? 'warn' : 'ok'),
+      kpi('Short or unfilled', D.fmt(stats.short), 'this run', stats.short ? 'warn' : 'ok'),
     ]),
-    section('Road orders', note('Simulated distributor contracts · WIB'), [
+    section('Road orders', note('Modelled distributor contracts · WIB'), [
       div({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }, search,
         seg([['open', 'Open'], ['risk', 'Exceptions'], ['done', 'Delivered'], ['all', 'All']], filter, v => A.set({ orderFilter: v, orderPage: 0 }), 'Order status'),
         rows.length ? btn('Export ' + D.fmt(rows.length) + ' orders', () => exportOrders(rows)) : null),
@@ -1911,7 +1911,7 @@ function ordersTab() {
         note(rows.length ? (page * 50 + 1) + '–' + Math.min(rows.length, (page + 1) * 50) + ' of ' + rows.length : '0 orders'),
         page ? btn('Previous', () => A.set({ orderPage: page - 1 })) : null,
         rows.length > (page + 1) * 50 ? btn('Next', () => A.set({ orderPage: page + 1 })) : null),
-      para('Select a row for its lot history and simulated proof of delivery. Before departure the risk estimate allows one hour for loading and gate checks.'),
+      para('Select a row for its lot history and modelled proof of delivery. Before departure the risk estimate allows one hour for loading and gate checks.'),
     ]),
     q ? section('Stock and containers matching this search', note(matches.length + ' stored lots · ' + boxes.length + ' recent containers'), [
       table([
@@ -1961,7 +1961,7 @@ function dOrder(o) {
     o.short && o.sku != null ? sub('Filling schedule', active.length ? dl(active.map(l => [l.id, link(l.wo.id + ' · ' + TM(l.wo.eta), () => A.sel('line', l.id))])) :
       para('No matching work order is running. Review released product, packaging and demand before confirming the next slot.')) : null,
     sub('Movement', dl([['Order booked', TM(o.at)], ['Appointment', TM(o.appointment)], ['Picked', TM(o.picked)], ['Loading finished', TM(o.loaded)],
-      ['Gate-out', TM(o.gate)], ['Estimated arrival', TM(o.eta)], ['Delivered', TM(o.delivered)], ['Simulated POD', o.pod],
+      ['Gate-out', TM(o.gate)], ['Estimated arrival', TM(o.eta)], ['Delivered', TM(o.delivered)], ['Modelled POD', o.pod],
       o.delivered != null ? ['On time and in full', o.onTime && o.inFull ? 'Yes' : 'No'] : null])),
     o.lots.length ? sub('Picked lots', ...o.lots.map(l => div({ key: l.id, padding: '8px 0', borderTop: '1px solid var(--line2)' },
       ctx.embed ? note(l.id) : link(l.id, () => showTrace(l.id)),
@@ -2076,7 +2076,7 @@ function isoTab() {
       kpi('ISO turnaround P90', HRS(K.iso.dwellP90), K.iso.exited + ' hand-offs in 24 h'),
       kpi('Beyond free time', D.fmt(K.iso.overFree), HRS(K.iso.excessMins) + ' excess dwell', K.iso.overFree ? 'warn' : 'ok'),
     ], 8),
-    section('Next ISO returns and collections', note('Simulated free time by arrival mode · road 24 h, rail 48 h, sea 72 h'), [table([
+    section('Next ISO returns and collections', note('Modelled free time by arrival mode · road 24 h, rail 48 h, sea 72 h'), [table([
       { label: 'ISO tank', w: '138px', f: x => x.id, mono: true },
       { label: 'Location', w: 'minmax(125px,1fr)', f: x => x.loc },
       { label: 'State', w: 'minmax(136px,1fr)', f: x => ISO_CAT[x.cat]?.[0] || x.cat },
