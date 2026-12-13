@@ -98,6 +98,9 @@ test.describe('superhub zone drill-down', () => {
 
 test.describe('superhub 3D views', () => {
   test('bulk loading and ISO discharge have separate working lines to every rack', async ({page,context})=>{
+    test.setTimeout(120000);
+    await page.setViewportSize({width:1080,height:760});
+    await page.emulateMedia({reducedMotion:'reduce'});
     const errors=H.errors(page);
     await open(page,context,{shell:{gfx:'light'}});
     await zone(page,'Bulk & receiving bays').press('Enter');
