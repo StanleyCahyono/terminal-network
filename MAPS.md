@@ -12,11 +12,13 @@ These inspection renders use the scene models, a fixed simulated shift and dayli
 
 ## Physical surfaces and Cycles inspection
 
-The live viewers use distinct paint, metal, rubber and masonry finishes. Photographic concrete and asphalt normal and roughness maps retain metre-based detail as the camera moves closer. Outdoor HDR reflections apply in Full graphics. Shared texture ownership keeps cached maps alive across scene rebuilds and closes. The loading view starts with solid truck exteriors. **Solid exterior** switches to the live compartment cutaway.
+The live viewers use distinct paint, metal, rubber and masonry finishes. Photographic concrete and asphalt normal and roughness maps retain metre-based detail as the camera moves closer. Outdoor HDR reflections and a photographic sky apply in Full graphics. Shared texture ownership keeps cached maps alive across scene rebuilds and closes. The loading view starts with solid truck exteriors. **Solid exterior** switches to the live compartment cutaway.
 
 ![Blender Cycles equipment inspection](docs/terminal-3d/sjip-gantry-cycles.png)
 
 This image is an equipment study built from exported application models on a loading canopy inspection stage. The surrounding stage was composed for the render. [Open the packed Blender scene](docs/terminal-3d/sjip-gantry-cycles.blend). The interactive views use WebGL, while this inspection render uses Blender Cycles path tracing. Site-specific background geometry remains based on the existing map and imagery sources. The reconstructed interior dimensions and equipment assignments remain model assumptions.
+
+![Ujung Berung in Full graphics](docs/terminal-3d/ujung-berung-full.jpg)
 
 ![Ujung Berung in Light graphics](docs/terminal-3d/ujung-berung-physical.jpg)
 

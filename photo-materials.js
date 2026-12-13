@@ -83,21 +83,22 @@ export function photoPavement(material, pitch = 5, asphalt = false, albedo = fal
 }
 // A measured outdoor HDR sky provides reflections. Local buildings remain the backdrop.
 // Async completion is guarded so closing a view never resurrects GPU resources.
-export function outdoorLight(renderer, scene, { ready, active = () => true } = {}) {
-  let alive = true, target;
+export function outdoorLight(renderer, scene, { ready, active = () => true, backdrop = false } = {}) {
+  let alive = true, target, panorama;
   new RGBELoader().load(new URL('outdoor-sky.hdr',root).href, hdr => {
     if(!alive){hdr.dispose();return;}
     hdr.mapping = T.EquirectangularReflectionMapping;
     const generator = new T.PMREMGenerator(renderer);
     try { target = generator.fromEquirectangular(hdr); }
-    finally { hdr.dispose();generator.dispose(); }
-    if(!alive){target.dispose();return;}
-    if(active())scene.environment = target.texture;
+    finally { if(!backdrop)hdr.dispose();generator.dispose(); }
+    if(backdrop)panorama=hdr;
+    if(!alive){target.dispose();panorama?.dispose();return;}
+    if(active()){scene.environment=target.texture;if(panorama){scene.background=panorama;scene.backgroundIntensity=.8;scene.backgroundBlurriness=.015;}}
     ready?.(target.texture);
   },undefined,()=>{});
   return {
-    apply(){if(target && alive && active())scene.environment=target.texture;},
-    dispose(){alive=false;if(scene.environment===target?.texture)scene.environment=null;target?.dispose();}
+    apply(){if(target && alive && active()){scene.environment=target.texture;if(panorama)scene.background=panorama;}},
+    dispose(){alive=false;if(scene.environment===target?.texture)scene.environment=null;if(scene.background===panorama)scene.background=null;target?.dispose();panorama?.dispose();}
   };
 }
 export const ownedTexture = tex => tex?.isTexture && !tex.userData?.sharedPhoto;

@@ -224,9 +224,9 @@ export function openSite3D(o) {
     scene.background=new T.Color(night?'#21344a':'#c4d4d6');
     scene.fog=new T.Fog(scene.background,1700,5400);
     hemi.color.set(night?'#a0ceff':'#edf6ff');hemi.groundColor.set(night?'#354b69':'#8c998e');
-    hemi.intensity=night?1.02:1.56;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
-    side.intensity=night?.46:.54;
-    scene.environmentIntensity=night?.12:.82;
+    hemi.intensity=night?1.02:.48;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
+    side.intensity=night?.46:.12;
+    scene.environmentIntensity=night?.12:.68;
     photographicLight?.apply();
     $('.light').textContent=night?'Day':'Night';
     $('.light').setAttribute('aria-label',night?'Switch to daylight':'Switch to night lighting');
@@ -484,7 +484,7 @@ export function openSite3D(o) {
     renderer=new T.WebGLRenderer({canvas:cv,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
     renderer.setPixelRatio(Math.min(lite?1:1.75,window.devicePixelRatio||1));
     skyLight();
-    if(!lite)photographicLight=outdoorLight(renderer,scene,{active:()=>!night,ready(){if(run){dirty=true;}}});
+    if(!lite)photographicLight=outdoorLight(renderer,scene,{active:()=>!night,backdrop:true,ready(){if(run){dirty=true;}}});
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
