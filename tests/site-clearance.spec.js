@@ -15,6 +15,8 @@ for(let batch=0;batch<3;batch++){
       const {atlasFor}=await import('/site-atlas.js');
       const {siteSnapshot,makeSite}=await import('/site-scene.js');
       const {roadPlan,blockedSpans,onRoad,gap}=await import('/site-roads.js');
+      const {yardAtlas}=await import('/site-atlas.js');
+      const {districtPlan}=await import('/site-surroundings.js');
       const {bayRoutes,rackPort,equipmentScale}=await import('/site-feeds.js');
       const {projection}=await import('/site-roads.js');
       function crossFeeds(a,b){
@@ -36,7 +38,37 @@ for(let batch=0;batch<3;batch++){
         const fail=why=>failures.push(t.id+' '+why);
         const sockets=new Set(),routes=bayRoutes(site);
         const roads=plan.roads.filter(r=>r.kind!=='rail'&&r.kind!=='apron');
-        if(plan.parcel&&!roads.some(r=>r.pts.some(([x,z])=>Math.min(x,z,1540-x,890-z)<.1)))
+        const yard=yardAtlas(site),district=districtPlan(yard);
+        if(site.buildings.some(b=>b.kind!=='apron')||district.lots?.length)
+          fail('decorative building visible');
+        if(roads.filter(r=>r.kind==='street').length!==1||
+           [...roads,...district.roads].some(r=>r.mapped||r.kind==='yard'||r.kind==='drive'&&r.w<26))
+          fail('minor streets or duplicate main road');
+        for(const road of roads){
+          for(const k of site.tanks)if(onRoad([k.x,k.y],road,k.r))fail('road crosses '+k.id);
+          for(const pt of [road.pts[0],road.pts.at(-1)]){
+            const [x,y]=pt;
+            if(Math.min(x,y,1540-x,890-y)<.1)continue;
+            if(roads.some(o=>o!==road&&onRoad(pt,o,road.w/2)))continue;
+            const stands=[...plan.pads,...site.buildings,...site.points.filter(p=>p.key==='road').map(p=>({...p,w:92,h:73}))];
+            if(!stands.some(b=>gap(b,x,y)<=road.w/2))fail('road ends in grass at '+pt);
+          }
+        }
+        for(const {pts,r,no} of routes){
+          for(let i=1;i<pts.length;i++){
+            const [x,y]=pts[i-1],[u,v]=pts[i];
+            for(const t of site.tanks){
+              const [a,b]=projection(t.x,t.y,pts[i-1],pts[i]);
+              if(Math.hypot(a-t.x,b-t.y)<t.r+r)fail('feed '+no+' crosses '+t.id);
+            }
+            if(i<2)continue;
+            // Allow a four-degree transition into Makassar's rotated sheds.
+            const [a,b]=pts[i-2],dot=Math.abs((u-x)*(x-a)+(v-y)*(y-b));
+            const cosine=dot/(Math.hypot(u-x,v-y)*Math.hypot(x-a,y-b));
+            if(!Number.isFinite(cosine)||cosine>.07&&cosine<.9975)fail('skew feed '+no);
+          }
+        }
+        if(!roads.some(r=>r.pts.some(([x,z])=>Math.min(x,z,1540-x,890-z)<.1)))
           fail('no exterior access');
         for(const b of site.buildings.filter(b=>b.kind==='apron')){
           if(!roads.some(r=>r.pts.some(p=>gap(b,...p)<r.w/2)))fail('apron without service access');
@@ -62,6 +94,7 @@ for(let batch=0;batch<3;batch++){
           fail('neighbourhood rail crosses yard');
         const model=makeSite(D,t,{atlas:site},snap,true);
         try{
+          if(model.group.getObjectByName('District roofs')||model.group.getObjectByName('District facades'))fail('district buildings drawn');
           model.group.updateMatrixWorld(true);
           model.group.traverse(mesh=>{
             if(!mesh.matrixWorld.elements.every(Number.isFinite)||

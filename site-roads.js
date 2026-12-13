@@ -1,6 +1,5 @@
 // Shared paving and obstacle geometry. The visible apron extends beyond the
 // surveyed shed by the two slab extensions plus room to turn the vehicle.
-import { inPoly } from './site-fit.js';
 const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const length=([x,z],[u,v])=>Math.hypot(x-u,z-v);
 export function at(b,x,z){
@@ -70,7 +69,10 @@ function turningAreas(site){
     const scale=laneScale(site,first),turn=clamp(scale*10,13,30);
     const half=first.h/2+4.76*scale;
     const center={x:(first.x+last.x)/2,y:(first.y+last.y)/2,angle:first.angle};
-    const w=group.length*first.w+4;
+    // Extend the three parallel courts at Makassar to meet the same entry
+    // and exit strips. The westernmost pad stops early beside the tank farm.
+    const shoulder=site.id==='UPG'?(first.no===1?8:22):2;
+    const w=group.length*first.w+2*shoulder;
     const a=first.angle*rad,c=Math.cos(a),s=Math.sin(a);
     // Fit each apron edge independently. Tight racks share pavement along
     // their sides, and the slab must stop before an adjacent tank shell.
@@ -90,203 +92,167 @@ function turningAreas(site){
   });
 }
 
-// A scenario's boundary only outlines the storage farm. Keep the actual
-// neighborhood outside the whole reconstructed plant, avoiding isolated
-// road and rail fragments around individual simulated structures.
-function perimeterRoads(site){
-  if(site.source!=='scenario layout')return {network:site.roads};
-  const local=site.roads.filter(r=>!r.mapped).map(r=>({...r,pts:r.pts.map(p=>p.slice())}));
-  const loop=local.find(r=>r.kind==='yard'&&r.pts.length===5);
-  const front=local.find(r=>r.kind==='street');
-  if(!loop||!front)return {network:site.roads};
-  const [[left,top],[east],[,bottom]]=loop.pts;
-  const [[,south],,,[right]]=front.pts;
-  // Keep the receipt skid on the parcel side of the fire lane.
-  const inlet=site.points.find(p=>p.kind==='inlet');
-  const north=inlet?Math.min(top,inlet.y-47):top;
-  loop.pts[0][1]=loop.pts[1][1]=loop.pts[4][1]=north;
-  const perimeter={x:left,z:(north+south)/2,d:right-left,c:1,s:0,w:(south-north)/2,end:0};
-  front.pts[0][0]=left;
-  const service=local.find(r=>r.kind==='yard'&&r.w===20);
-  if(service)front.pts.at(-1)[1]=service.pts.at(-1)[1];
-  // Connect the distribution loop to the frontage and close the service
-  // aisle on the inboard side of the loading shed.
-  for(const x of [left,east])local.push({w:18,kind:'yard',pts:[[x,bottom],[x,south]]});
-  const aisle=local.filter(r=>r.kind==='yard'&&r.w===29);
-  if(aisle.length===2){
-    const x=aisle[0].pts[0][0]+34;
-    for(const r of aisle)r.pts[0][0]=x;
-    local.push({w:17,kind:'yard',pts:aisle.map(r=>[x,r.pts[0][1]])});
-  }
-  const outside=[];
-  for(const r of site.roads)if(r.mapped){
-    let pts=[];
-    const finish=()=>{
-      if(pts.length>1){
-        const atEdge=([x,z])=>Math.min(x,z,1540-x,890-z)<.1;
-        const len=pts.slice(1).reduce((d,p,i)=>d+length(pts[i],p),0);
-        if(r.kind!=='rail'&&r.kind!=='apron'){
-          for(const i of [0,pts.length-1]){
-            if(atEdge(pts[i]))continue;
-            const [x,z]=pts[i];
-            let best=66,q;
-            for(const line of local)if(line.kind==='street'||line.kind==='yard'){
-              for(let k=1;k<line.pts.length;k++){
-                const p=projection(x,z,line.pts[k-1],line.pts[k]),d=length(p,pts[i]);
-                if(d<best){best=d;q=p;}
-              }
-            }
-            if(q&&!site.water.some(poly=>inPoly(...q,poly)))pts[i]=q;
-          }
-        }
-        if(len>Math.max(16,r.w)&&
-          (r.kind!=='rail'||len>120&&atEdge(pts[0])&&atEdge(pts.at(-1)))&&
-          length(pts[0],pts.at(-1))>1)outside.push({...r,pts});
+// The lane plan is illustrative. Preserve the apron, rail and operational
+// equipment, but give every terminal just one frontage and broad connections
+// to its working slabs. In particular, never append the neighbourhood's cut
+// streets or run a separate driveway to each bay.
+function circulation(site,pads){
+  const roads=site.roads.slice();
+  const receipt=site.points.find(p=>p.key==='road');
+  const [b]=pads;
+  const mouth=(side,end=0,p=b)=>at(p,end*p.w/2,
+    side*(p.h/2-(end&&p.turn>=24?p.turn/2:0)));
+  const gate=side=>[receipt.x,receipt.y+side*34];
+  // Round each turn with a short quadratic fillet. Clamp adjacent turns to
+  // half their shared segment to keep even the tightest approach monotone.
+  function soften(pts){
+    const out=[pts[0]];
+    for(let j=1;j<pts.length-1;j++){
+      const p=pts[j],u=pts[j-1],v=pts[j+1];
+      const a=length(p,u),b=length(p,v),r=Math.min(35,.45*a,.45*b);
+      if(r<2||Math.abs((u[0]-p[0])*(v[1]-p[1])-(v[0]-p[0])*(u[1]-p[1]))<.001){
+        out.push(p);continue;
       }
-      pts=[];
-    };
-    for(let i=1;i<r.pts.length;i++){
-      const p=r.pts[i-1],q=r.pts[i],d=length(p,q);
-      if(d<.001)continue;
-      const span=blockedSpans(p,q,[perimeter],r.w/2+8)[0];
-      if(!pts.length)pts.push(p);
-      if(!span){pts.push(q);continue;}
-      const atLength=t=>p.map((x,j)=>x+(q[j]-x)*t/d);
-      if(span[0]>.01)pts.push(atLength(span[0]));
-      finish();
-      if(span[1]<d-.01)pts.push(atLength(span[1]),q);
-    }
-    finish();
-  }
-  // Where the clipped neighbourhood has no gate, face an access road
-  // towards the closest exterior street, avoiding airfield pavement and water.
-  const motor=r=>r.kind==='street'||r.kind==='drive'||r.kind==='yard';
-  if(!outside.some(r=>motor(r)&&r.pts.some(p=>local.some(o=>motor(o)&&onRoad(p,o))))){
-    const candidates=[];
-    for(const f of [.78,.58,.39,.18,.9]){
-      const x=left+(right-left)*f,z=top+(south-top)*f;
-      for(const [p,q] of [[[x,south],[x,890]],[[right,z],[1540,z]],[[left,z],[0,z]],[[x,north],[x,0]]]){
-        if(!local.some(o=>motor(o)&&onRoad(p,o))||
-          site.water.some(poly=>inPoly(...q,poly)||inPoly(...p,poly)))continue;
-        const strip={pts:[p,q],w:18};
-        if([...outside,...local].some(r=>!motor(r)&&r.pts.slice(1).some((b,i)=>
-          blockedSpans(p,q,[zone(r.pts[i],b,r.w)],strip.w/2).length)))continue;
-        let score=Infinity;
-        for(const [,pts,kind] of site.outside?.roads||[])if(motor({kind}))
-          for(let i=1;i<pts.length;i++){
-            const a=projection(...q,pts[i-1],pts[i]);
-            if((a[0]-q[0])*(q[0]-p[0])+(a[1]-q[1])*(q[1]-p[1])<0)continue;
-            score=Math.min(score,length(q,a)+length(p,q));
-          }
-        candidates.push({score,strip});
+      for(let i=0;i<=6;i++){
+        const t=i/6;
+        out.push(p.map((x,k)=>x+(u[k]-x)*r/a*(1-t)**2+(v[k]-x)*r/b*t*t));
       }
     }
-    const entry=candidates.sort((a,b)=>a.score-b.score)[0];
-    if(entry)local.push({...entry.strip,kind:'yard',gate:true});
+    return [...out,pts.at(-1)];
   }
-  return {network:[...outside,...local],parcel:perimeter};
+  let frontage,parcel;
+  function street(...pts){
+    frontage=soften(pts);
+    roads.push({kind:'street',w:28,pts:frontage});
+  }
+  function access(...pts){
+    roads.push({kind:'drive',w:26,pts:soften(pts),access:true});
+  }
+  // Snap each apron approach to the same centreline used for rendering,
+  // traffic, pipe crossings and supports.
+  function connect(...pts){
+    const p=pts.at(-1);
+    const near=frontage.slice(1).map((q,i)=>projection(...p,frontage[i],q));
+    near.sort((a,b)=>length(p,a)-length(p,b));
+    access(...pts,near[0]);
+  }
+  if(site.source==='scenario layout'){
+    // Reconstructed layouts share the same relative road receipt position.
+    // On the west and east coasts turn inland at the end facing the water.
+    const {x,y}=receipt,z=y+68;
+    const left=Math.min(...site.boundary.map(p=>p[0]))-32;
+    const top=Math.min(...site.boundary.map(p=>p[1]-28),...site.points.map(p=>p.y-38));
+    const right=x+127,east=Math.max(...site.boundary.map(p=>p[0]))+30;
+    parcel={x:left,z:(top+z)/2,d:right-left,c:1,s:0,w:(z-top)/2,end:0};
+    if(site.shore==='W')street([east,890],[east,z],[1540,z]);
+    else if(site.shore==='E')street([0,z],[right,z],[right,890]);
+    else street([0,z],[1540,z]);
+    connect(gate(1));
+    if(b){
+      // Enter from the outer end of the inbound strip, then drive straight
+      // from the outbound strip back onto the frontage.
+      const entry=mouth(-1,1);
+      connect(entry,[x+91,entry[1]]);
+      connect(mouth(1));
+    }
+    for(const air of site.buildings.filter(b=>b.kind==='apron')){
+      // Dock at a southern corner of the actual rotated airside pavement,
+      // leaving the aircraft stands and hydrant in its centre untouched.
+      // Inset the approach by more than half its width on both axes. A
+      // square-ended stroke meeting a rotated corner at a point leaves a gap.
+      const corners=[-1,1].flatMap(i=>[-1,1].map(j=>at(air,i*(air.w/2-16),j*(air.h/2-16))));
+      const p=corners.sort((a,b)=>b[1]-a[1])[0];
+      if(Math.abs(p[0]-x)<62)access(gate(-1),p);
+      else access(gate(-1),[x,p[1]+101],[p[0],p[1]+101],p);
+    }
+  }else switch(site.id){
+    // At traced facilities use the individual shed bearing and its actual
+    // turning strip. The remaining waypoints are in the atlas' local frame.
+    case 'PLM':{
+      const slope=Math.tan(b.angle*rad),z=709-520*slope;
+      street([0,z],[(890-z)/slope,890]);
+      connect(gate(1));
+      connect(mouth(-1));
+      connect(mouth(1,1),at(b,b.w/2+69,b.h/2-b.turn/2));
+      break;
+    }
+    case 'SBY':
+      street([0,844],[1540,844]);
+      connect(gate(1));
+      connect(mouth(-1,1),[1177,607],[1210,621]);
+      connect(mouth(1,-1),[934,770]);
+      break;
+    case 'UPG':
+      // Three tightly spaced, back-to-back rows share a single paved court.
+      street([1540,723],[1230,723],[1230,244],[980,244],[880,244],[831,244]);
+      connect(gate(1),[1124,492]);
+      access([844,376],[880,376],[980,376],[1032,376],[1075,334],[1230,334]);
+      break;
+    case 'BIK':
+      street([0,95],[1540,95]);
+      connect(gate(-1));
+      connect(mouth(-1),[1170,145]);
+      connect(mouth(1,-1),[963,429]);
+      break;
+    case 'BOY':
+      street([0,818],[1283,818],[1283,0]);
+      connect(gate(1));
+      connect(mouth(-1,1));connect(mouth(1,1));
+      break;
+    case 'SMB':
+      street([0,442],[170,442],[347,294],[1107,163],[1376,163],[1376,0]);
+      connect(gate(-1));
+      break;
+    case 'PLJ':
+      street([0,858],[822,858],[1225,711],[1225,534],[1165,534]);
+      connect(mouth(-1,-1),[578,742]);connect(mouth(1));
+      break;
+    case 'PNJ':
+      street([1340,0],[1035,890]);
+      connect(gate(-1));
+      connect(mouth(-1,1),[973,389]);
+      connect(mouth(1,-1),[984,658]);
+      break;
+    case 'JUA':
+      street([0,821],[987,821],[1098,750]);
+      connect(gate(1));
+      connect([1081,452],[958,452],[958,773]);
+      break;
+    case 'CGK':
+      street([0,320],[321,821],[974,821],[1150,654]);
+      connect(gate(1));
+      connect([376,197],[376,260]);
+      break;
+    case 'DPS':
+      street([0,834],[989,834],[989,434],[1140,434]);
+      connect(gate(1));connect([1132,621]);
+      break;
+    case 'KNO':
+      street([0,815],[1540,815]);
+      // The eastern stand is across the active taxiway. Use its own gate.
+      access([1540,484],[1486,484]);
+      connect(gate(1));connect([1154,573]);
+      break;
+    case 'BLG':
+      street([0,831],[1310,831],[1310,0]);
+      connect(gate(1),[1170,598]);
+      connect(mouth(-1,1),[1210,408]);
+      connect(mouth(1));
+      break;
+    case 'VPK':
+      street([0,816],[1105,816],[1105,482],[1042,482],[1042,545]);
+      connect(mouth(-1,-1),[449,611]);
+      connect(mouth(1));
+      break;
+  }
+  return {roads,parcel};
 }
 
 const plans=new WeakMap();
 export function roadPlan(site){
   if(plans.has(site))return plans.get(site);
-  const {water,buildings,tanks}=site;
-  const pads=turningAreas(site),drives=[];
-  const {network,parcel}=perimeterRoads(site);
-  // A line clipped on both sides of a reconstructed block may be completely
-  // detached. Do not build a driveway to that fragment, or paint it as a road.
-  const bands=network.flatMap(r=>r.pts.slice(1).map((q,i)=>({...zone(r.pts[i],q,r.w),road:r})));
-  const roads=network.filter(r=>{
-    if(!r.mapped||r.kind==='apron')return true;
-    const atEdge=r.pts.some(([x,z])=>Math.min(x,z,1540-x,890-z)<.1);
-    if(atEdge)return true;
-    if(r.kind==='rail')return false;
-    if(r.pts.some(([x,z])=>buildings.some(b=>gap(b,x,z)<r.w/2+19)||
-      pads.some(b=>gap(b,x,z)<r.w/2+5)))return true;
-    return r.pts.slice(1).some((q,i)=>blockedSpans(r.pts[i],q,bands,r.w/2,r).length);
-  }).map(r=>({...r,pts:r.pts.map(p=>p.slice())}));
-  const obstacles=[...buildings,...site.points.filter(p=>p.key!=='gantry'&&p.key!=='road')
-    .map(p=>({...p,w:43,h:33}))];
-  const clear=(p,q,w,own)=>{
-    const band={w,pts:[p,q]};
-    if(tanks.some(t=>onRoad([t.x,t.y],band,t.r+2)))return false;
-    const n=Math.ceil(length(p,q)/4)||1;
-    for(let j=0;j<=n;j++){
-      const x=p[0]+(q[0]-p[0])*j/n,z=p[1]+(q[1]-p[1])*j/n;
-      if(x<0||x>1540||z<0||z>890||water.some(poly=>inPoly(x,z,poly)||
-        onRoad([x,z],{pts:[...poly,poly[0]],w:0},w/2))||
-        obstacles.some(b=>b!==own&&gap(b,x,z)<w/2)||pads.some(b=>b!==own&&gap(b,x,z)<w/2))return false;
-    }
-    return true;
-  };
-  // Connect access drives cut short by the street-to-site clipping.
-  for(const r of roads)if(r.mapped&&r.kind==='drive'){
-    for(const i of [0,r.pts.length-1]){
-      const p=r.pts[i],a=r.pts[i?i-1:1],d=length(p,a);
-      if(d<.01||pads.some(b=>gap(b,...p)<1))continue;
-      const end=[p[0]+(p[0]-a[0])*42/d,p[1]+(p[1]-a[1])*42/d];
-      for(const pad of pads){
-        const span=blockedSpans(p,end,[rectangle(pad)])[0];
-        if(!span)continue;
-        const q=p.map((v,k)=>v+(end[k]-v)*(span[0]+2)/42);
-        if(clear(p,q,r.w,pad)){r.pts[i]=q;break;}
-      }
-    }
-  }
-  const usable=roads.filter(r=>r.kind!=='rail'&&r.kind!=='apron');
-  function access(starts,w,limit,own){
-    const candidates=[];
-    for(const p of starts)for(const r of usable){
-      if(onRoad(p,r))return true;
-      for(let i=1;i<r.pts.length;i++){
-        const q=projection(...p,r.pts[i-1],r.pts[i]),d=length(p,q);
-        if(d<limit)candidates.push({p,q,score:d+(r.w<w*.75?18:0)});
-      }
-    }
-    for(const {p,q} of candidates.sort((a,b)=>a.score-b.score)){
-      if(!clear(p,q,w,own))continue;
-      drives.push({kind:'drive',w,pts:[p,q],access:true});
-      return true;
-    }
-    return false;
-  }
-  for(const b of buildings){
-    if(b.kind==='apron'){
-      // Service traffic enters at the edge, away from parked aircraft.
-      const starts=[];
-      for(const side of [-1,1])for(const f of [-.42,.42,0])
-        starts.push(at(b,f*b.w,side*(b.h/2-2)));
-      access(starts,13,360,b);
-    }else for(const side of [-1,1])access([at(b,0,side*(b.h/2+10))],10,135);
-  }
-  const service=site.points.find(p=>p.key==='road');
-  if(service){
-    if(parcel){
-      const x=service.x,z=service.y;
-      const right=parcel.x+parcel.d,south=parcel.z+parcel.w;
-      // A pull-through receipt island has separate entry and exit drives.
-      drives.push({kind:'drive',w:18,pts:[[x,z+30],[x,south]],access:true},
-        {kind:'drive',w:15,pts:[[x,z-31],[x,z-43],[x+11,z-54],[right,z-54]],access:true});
-    }else access([[service.x,service.y]],14,205);
-  }
-  for(const b of pads)for(const side of [-1,1]){
-    if(b.ends[side>0?1:0]<b.half+6)continue;
-    const starts=[0,-.4,.4,-.48,.48].map(f=>at(b,f*b.w,side*(b.h/2-3)));
-    access(starts,clamp(b.group[0].w*.85,11,19),310,b);
-  }
-  // Adjacent sheds can have a common forecourt. Connect its lateral edge
-  // back to the access road when an end is blocked by the next canopy.
-  if(pads.length>1){
-    for(const b of pads){
-      const edge=[];
-      for(const side of [-1,1])for(const f of [-.36,.36,-.22,.22]){
-        const p=at(b,side*(b.w/2-2),f*b.h);
-        if(!pads.some(o=>o!==b&&gap(o,...p)<7))edge.push(p);
-      }
-      if(edge.length)access(edge,12,170,b);
-    }
-  }
-  roads.unshift(...drives);
+  const pads=turningAreas(site),{buildings}=site;
+  const {roads,parcel}=circulation(site,pads);
   const zones=pads.map(rectangle);
   for(const r of roads)for(let i=1;i<r.pts.length;i++)
     zones.push({...zone(r.pts[i-1],r.pts[i],r.w),road:r});

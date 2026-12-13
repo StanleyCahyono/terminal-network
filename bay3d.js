@@ -32,7 +32,8 @@ function textTexture(text, o = {}) {
   x.fillStyle = o.color || '#ffffff'; x.font = `${o.weight || 500} ${o.size || 150}px 'Hanken Grotesk', system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, hgt / 2 + (o.dy || 0));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-import { flowClock, liquid } from './fluid3d.js';
+import { flowClock, liquid, swept, coupling } from './fluid3d.js';
+import { parts } from './model-parts.js';
 
 // ── palette per theme ─────────────────────────────────────────────────────────
 function palette(theme) {
@@ -328,10 +329,6 @@ class BayView {
     for (let i = 1; i <= n; i++) { this.paint(String(i), 3.2, 1.6, this.bayX(i), depth / 2 + 3.2, 0, 0.6); const stop = new THREE.Mesh(new THREE.PlaneGeometry(W - 1.6, 0.3), new THREE.MeshBasicMaterial({ color: P.paint, transparent: true, opacity: 0.7 })); stop.rotation.x = -Math.PI / 2; stop.position.set(this.bayX(i), 0.016, depth / 2 + 0.8); sc.add(stop); }
     this.laneLine(x0 - W / 2 - 6, -90, 40, true); this.laneLine(x0 - W / 2 - 1.4, -90, -depth / 2 - 2, false);
     this.paint('QUEUE', 6, 1.6, x0 - W / 2 - 3.6, -depth / 2 - 8, 0, 0.45);
-    // control room and pump house context
-    this.box(9, 4.2, 6, this.mat(P.light ? 0xdfe1e4 : 0x1f2226, { r: 0.6 }), n * W / 2 + 9, 2.1, -4);
-    const win = this.box(8.2, 1.1, 0.05, this.mat(0x9fc3ff, { e: 0x6f9cff, ei: P.light ? 0.2 : 0.7 }), n * W / 2 + 9, 2.9, -0.98, sc, false);
-    this.label('b3d-tag', 'Gantry control room').pos.set(n * W / 2 + 9, 5.0, -4);
     // arms per bay (mounted on the island to the left of each lane)
     this.arms = {}; for (let i = 1; i <= n; i++) { const a = makeArm(P, this.flowTex, this.prodColor); a.group.position.set(this.bayX(i) - W / 2 + 0.25, 4.0, -1); sc.add(a.group); this.arms[i] = a; a.pose(2.2, 0, 1.0, false);
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 18), this.mat(0x333333, { e: 0x000000 })); lamp.rotation.x = Math.PI / 2; lamp.position.set(this.bayX(i) - W / 2 + 0.25, 3.0, depth / 2 - 3.5); sc.add(lamp); a.lamp = lamp;
@@ -429,10 +426,29 @@ class BayView {
     for (let x = bankX - 3 - hl / 2 + 2; x < bankX - 3 + hl / 2; x += 5) this.box(0.2, 1.0, 2.6, this.mat(0x6f757c, { m: 0.5 }), x, deckY + 0.95, hz + 0.9);
     // trestle to shore with walkway and pipe rack carrying the product
     this.box(9, 1.0, 170, conc, -10, deckY - 0.1, faceZ + 14 + 85);
-    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(base.x, base.y + 0.3, base.z + 0.6), new THREE.Vector3(base.x, base.y + 0.2, faceZ + 10), new THREE.Vector3(-8, base.y + 0.2, faceZ + 15), new THREE.Vector3(-8, base.y + 0.2, faceZ + 190)]);
-    sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 160, 0.42, 14), this.mat(0xb9bfc7, { m: 0.9, r: 0.25 })));
-    const pf = liquid(this.prodColor, this.flowTex); this.pipeFlow = pf; sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 160, 0.48, 14), pf));
-    [-11.6, -12.6].forEach(x => sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x, base.y + 0.2, faceZ + 15), new THREE.Vector3(x, base.y + 0.2, faceZ + 190)), 4, 0.3, 10), this.mat(0x8f969e, { m: 0.6 }))));
+    // Keep all three header takeoffs parallel over the trestle. Each rises
+    // above the manifold and turns down into the bank beyond the walkway.
+    const stands = parts(sc, this.lite), along = new THREE.Vector3(0, 0, 1);
+    const top = hy + 1.6, shore = faceZ + 190;
+    [-8, -11.1, -12.2].forEach((x, i) => {
+      const r = i ? 0.3 : 0.42, z = hz + i * 0.9;
+      const inlet = i ? [] : [[base.x, hy, base.z], [base.x, hy, hz]];
+      const path = swept([...inlet, [x, hy, z], [x, top, z], [x, top, shore], [x, 3.5, shore]], r);
+      const pipe = new THREE.Mesh(new THREE.TubeGeometry(path, 416, r, 14), pipeM);
+      pipe.castShadow = true;
+      sc.add(pipe);
+      if (!i) {
+        this.pipeFlow = liquid(this.prodColor, this.flowTex, true, 24);
+        sc.add(new THREE.Mesh(new THREE.TubeGeometry(path, 416, r * 1.04, 14), this.pipeFlow));
+      }
+      const height = top - r - 3.8;
+      for (let p = 20; p < shore; p += 12) {
+        stands.box(x, 3.8 + height / 2, p, r * 1.4, height, 0.38, '#657782');
+        stands.box(x, top - r - 0.04, p, r * 2.6, 0.15, 0.52, '#465965');
+        if (p % 24 === 20) coupling(stands, new THREE.Vector3(x, top, p + 2), along, r, !this.lite);
+      }
+    });
+    stands.finish();
     this.shipL = this.label('b3d-ship', ''); this.shipL.pos.copy(sg.localToWorld(new THREE.Vector3(-ship.L * 0.36, ship.deckAt(-ship.L * 0.36) + 24, 0)));
         this.label('b3d-tag', `Shore line → ${esc(d.dst)}`).pos.set(-8, base.y + 2.5, faceZ + 70);
     this.home = { pos: new THREE.Vector3(150, 72, 132), look: new THREE.Vector3(0, 6, -8) };

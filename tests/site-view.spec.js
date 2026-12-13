@@ -14,6 +14,8 @@ test('3D site picks the physical tank and opens the same cutaway',async({page,co
   await page.getByRole('button',{name:'3D site',exact:true}).click();
   const site=page.locator('dialog.tn-site3d'), select=site.locator('select');
   await expect(site.locator('canvas')).toBeVisible({timeout:15000});
+  const bar=site.locator('.site-op-bar');
+  expect((await bar.boundingBox()).height).toBeGreaterThanOrEqual(32);
   await site.locator('.tanks').click();
   await site.locator('.port').click();
   await site.locator('.north').click();

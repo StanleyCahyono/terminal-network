@@ -499,8 +499,8 @@ class NetMap {
   // Labels. Each terminal's chip sits beside its pad (above, below, right or left) where that is free. Where pads crowd
   // (Jakarta Bay, east Java at the overview zoom) the chip moves out along a fine leader line into the nearest free
   // space, fanned away from its neighbours, and crowded chips take the small variant. Nothing lands on another chip,
-  // a pad, a leader or the info card; if a chip finds no such place, a second pass lets it sit over a pad or cross a
-  // leader rather than vanish. The chip's last place is tried early, so chips hold still while the camera moves.
+  // a pad, a leader or the info card in the first pass. Crowded layouts can relax leader and pad clearance in
+  // stages. The chip's last place is tried early, so chips hold still while the camera moves.
   placeLabels() {
     const w = this.w, h = this.h, v = new THREE.Vector3(), cam = this.cam, P = [];
     for (const m of this.markers.values()) {
@@ -534,7 +534,12 @@ class NetMap {
       const r = [c[1], c[2], c[1] + a.bw, c[2] + a.bh], ld = c[3];
       if (r[0] < 4 || r[1] < 4 || r[2] > w - 4 || r[3] > h - 4 || (card && hitR(r, card, 0))) return false;
       for (const q of L) if (hitR(r, q)) return false;
-      if (ld) { if (card && segR(ld, card)) return false; for (const q of L) if (segR(ld, q)) return false; }
+      if (ld) {
+        if (card && segR(ld, card)) return false;
+        // A dense cluster can enclose a marker on every side. As a last resort let
+        // the SVG leader pass behind another chip. Keep buttons and the card clear.
+        if (lv >= 0) for (const q of L) if (segR(ld, q)) return false;
+      }
       if (lv > 0) for (const b of vis) if (b !== a && hitR(r, b.box, 1)) return false;
       if (lv > 1) for (const t of S) if (segR(t, r)) return false;
       if (lv > 2 && ld) for (const t of S) if (segS(ld, t)) return false;
@@ -561,7 +566,13 @@ class NetMap {
       if (!pick) pick = cs.find(ok);
       if (pick) place(a, pick); else late.push(a);
     }
-    for (const a of late) { let pick = null; for (let lv = 2; lv >= 0 && !pick; lv--) pick = a.cs.find(c => free(a, c, lv)); if (!pick && isOn(a)) pick = a.cs[0]; if (pick) place(a, pick); else { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); } }
+    for (const a of late) {
+      let pick = null;
+      for (let lv = 2; lv >= -1 && !pick; lv--) pick = a.cs.find(c => free(a, c, lv));
+      if (!pick && isOn(a)) pick = a.cs[0];
+      if (pick) place(a, pick);
+      else { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); }
+    }
     for (const a of P) if (a.out) { a.m.lastC = null; a.m.el.dataset.hide = 'true'; a.m.ld.setAttribute('d', ''); }
   }
   dispose() {

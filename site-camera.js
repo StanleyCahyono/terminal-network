@@ -23,6 +23,7 @@ function bounds(site,mode){
     for(const p of site.points)push(p.x,p.y,12,20);
   }
   if(mode!=='tanks')for(const b of site.berths){
+    if(b.remote&&mode!=='port')continue;
     const angle=rads(b.angle);
     for(const s of [-.5,.5])push(b.x+Math.cos(angle)*s*b.len,b.y+Math.sin(angle)*s*b.len,b.len*.105,b.len*.13);
     push(...b.land,20);
@@ -104,7 +105,7 @@ export function picker(model,site){
     }else if(a.type==='gantry')continue;
     else mesh.scale.set(Math.min(46,a.span*.52),Math.min(36,a.pos.y),Math.min(38,a.span*.42));
     if(!a.k)mesh.position.y=mesh.scale.y*.5;
-    mesh.userData.key=a.key;mesh.updateMatrixWorld();meshes.push(mesh);
+    mesh.userData.key=a.key;mesh.userData.offsite=!!a.remote;mesh.updateMatrixWorld();meshes.push(mesh);
   }
   const ray=new T.Raycaster(),uv=new T.Vector2(),p=v();
   return {
@@ -113,11 +114,12 @@ export function picker(model,site){
       uv.set(x/r.width*2-1,1-y/r.height*2);
       camera.updateMatrixWorld();
       ray.setFromCamera(uv,camera);
-      const hit=ray.intersectObjects(meshes,false)[0];
+      const visible=model.showPort?meshes.filter(m=>m.userData.offsite===model.offsite):meshes;
+      const hit=ray.intersectObjects(visible,false)[0];
       if(hit)return hit.object.userData.key;
       // On a miss only, use the nearest visible small target for a finger tap.
       let k=null,best=e.pointerType==='touch'?16:4;
-      for(const m of meshes){
+      for(const m of visible){
         p.copy(m.position).project(camera);if(p.z< -1||p.z>1)continue;
         const d=Math.hypot((p.x+1)*r.width/2-x,(1-p.y)*r.height/2-y);
         if(d<best){best=d;k=m.userData.key;}
