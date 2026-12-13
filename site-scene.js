@@ -10,7 +10,7 @@ import { surroundings, coastalExtent } from './site-surroundings.js?v=1';
 import { ground } from './site-surface.js?v=1';
 import { water, berth } from './site-waterfront.js?v=1';
 import { storage } from './site-storage.js?v=2';
-import { gantry, equipment } from './site-equipment.js?v=1';
+import { gantry, equipment } from './site-equipment.js?v=2';
 import * as T from './vendor/three.module.min.js';
 import { route, siteSheds, siteMargins } from './schematic.js?v=45';
 import { W, H, PCX, RY, DY, UY, WATER, OX } from './sch-base.js?v=42';

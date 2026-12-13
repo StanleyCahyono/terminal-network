@@ -6,10 +6,12 @@ import { tankPaint } from './tank-paint.js';
 // product), the high-level and maximum operating marks, nozzles with their valves, the radar gauge and a level scale.
 // While the tank receives or dispatches, the line flows and a jet shows on the cut face; the HUD carries every figure as
 // text, so the view is readable without WebGL too. Heated tanks (and any tank with a temperature) show temperature layers.
-// Same idiom as bay3d.js and hub3d.js: dark studio, ACES tone mapping, room-environment light, key and rim lights.
+// Same idiom as bay3d.js and hub3d.js: on full graphics the real sky, sun and haze over the terminal (real3d.js); on light
+// graphics a studio with room-environment light, key and rim lights.
 // Light graphics: no antialiasing or shadows, 1x resolution, about 30 frames a second. Reduced motion: no camera flight,
 // no moving pulses, the level jumps to its value.
-import { enhanceScene, tankDress } from './industrial3d.js?v=1';
+import { enhanceScene, tankDress } from './industrial3d.js?v=2';
+import { createStage, realize } from './real3d.js?v=1';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -86,7 +88,8 @@ export function tankModel(D, t, k) {
 }
 
 // ── palette per theme ──
-function palette(theme) {
+function palette(theme, real) {
+  if (real) return { ...palette('light'), floor: 0x8d8b86, wall: 0xa9a69f, conc: 0x9a978f, real: true };
   return theme !== 'light'
     ? { bg: 0x07080a, floor: 0x0f1113, wall: 0x14161a, steel: 0xaab1ba, steelIn: 0x6f7680, inner: 0x3c4148, cut: 0xdfe3e8, roof: 0x9aa1aa, deck: 0xb9bfc7, conc: 0x22252a, rubber: 0x15161a, copper: 0xb7703d, course: 0x7d848e, moc: 0xc9ced4, hla: 0xf2a43a, crit: 0xf0473d, ink: '#c3c7cd', envI: 0.42, hemi: 0.32, key: 2.3, light: false }
     : { bg: 0xe9eaec, floor: 0xd3d5d8, wall: 0xdcdee1, steel: 0xc6ccd3, steelIn: 0x9aa1a9, inner: 0x8a9098, cut: 0xf6f7f8, roof: 0xb7bdc5, deck: 0xd3d8de, conc: 0xb7babf, rubber: 0x26282c, copper: 0xa8622f, course: 0x9298a0, moc: 0x5c5e62, hla: 0xc27a00, crit: 0xcf3b2e, ink: '#393c41', envI: 0.9, hemi: 0.85, key: 2.5, light: true };
@@ -189,24 +192,29 @@ class TankView {
 
   // ── scene ──
   buildScene() {
-    const P = this.P = palette(this.theme), stage = this.q('.t3d-stage'), lite = this.lite = document.documentElement.dataset.gfx === 'light';
+    const lite = this.lite = document.documentElement.dataset.gfx === 'light', P = this.P = palette(this.theme, !lite), stage = this.q('.t3d-stage');
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? .85 : 1.08; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFSoftShadowMap;
     stage.appendChild(rend.domElement);
     this.effects = cameraEffects(rend, lite);
-    const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg);
-    const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
-    try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
-    finally { pm.dispose(); room.dispose?.(); }
-    sc.environmentIntensity = P.envI * (lite ? 1.25 : 1);
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.5)));
+    const sc = this.scene = new THREE.Scene();
     const M = this.model, R = M.R, H = M.H, span = Math.max(R * 2, H) + 12;
-    const key = this.key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-span * 0.9, span * 1.6, span * 1.1); key.castShadow = !lite; key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 5 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; sc.add(key);
-    const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.85); rim.position.set(span, span * 0.6, -span * 1.2); sc.add(rim);
-    const fill = new THREE.PointLight(0xffffff, P.light ? 0.6 : 1.1, span * 3, 1.6); fill.position.set(R * 0.8, H * 1.4, R * 0.8); sc.add(fill); // lights the inside of the cut
-    const cam = this.cam = new THREE.PerspectiveCamera(36, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.2, span * 20);
+    const cam = this.cam = new THREE.PerspectiveCamera(36, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.2, lite ? span * 20 : Math.max(1600, span * 20));
+    if (lite) {
+      sc.background = new THREE.Color(P.bg);
+      const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
+      try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
+      finally { pm.dispose(); room.dispose?.(); }
+      sc.environmentIntensity = P.envI * 1.25;
+      sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.9));
+      const key = this.key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-span * 0.9, span * 1.6, span * 1.1); sc.add(key);
+      const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.85); rim.position.set(span, span * 0.6, -span * 1.2); sc.add(rim);
+    } else {
+      // full graphics: the sky over this terminal at the run's clock and its sun, haze and night lighting (real3d.js)
+      this.stage = createStage(rend, sc, { cam, lat: this.t.lat, lon: this.t.lon, size: span, fog: 0.0016, post: false });
+    }
+    const fill = new THREE.PointLight(0xffffff, P.real ? 2.2 : P.light ? 0.6 : 1.1, span * 3, 1.6); fill.position.set(R * 0.8, H * 1.4, R * 0.8); sc.add(fill); // lights the inside of the cut
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.49; ctl.screenSpacePanning = false; ctl.enablePan = false;
     this.stair = [112 * DEG, clamp(H / (R * 1.1), 0.9, 2.2)];
     const shape = [R, H, ...this.stair];
@@ -228,7 +236,7 @@ class TankView {
     };
     this.prodColor = cssColor(this.D.prod(this.k.code).color || '#888');
     this.flowTex = flowClock(); this.flowTex.repeat.set(1, 3); this.flowTexOut = flowClock(); this.flowTexOut.repeat.set(1, 3); this.jetTex = flowClock(); this.jetTex.repeat.set(4, 1);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(span * 30, span * 30), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.95, metalness: 0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(lite ? span * 30 : Math.max(2400, span * 30), lite ? span * 30 : Math.max(2400, span * 30)), new THREE.MeshStandardMaterial({ color: P.floor, roughness: 0.95, metalness: 0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     this.buildStatic(); this.buildBody();
     const cancelFlight = () => { this.anims = this.anims.filter(a => a !== this.flyAnim); };
     ctl.addEventListener('start', cancelFlight);
@@ -264,6 +272,7 @@ class TankView {
     };
     this.onResize(); window.addEventListener('resize', this.onResize);
     enhanceScene(this, 'tank');
+    if (this.stage) { realize(this.scene); this.stage.update(); }
   }
   m(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = !this.lite; o.receiveShadow = !this.lite; (parent || this.scene).add(o); return o; }
   ring(radius, tube, y, a0, al, mat, parent) { const g = new THREE.TorusGeometry(radius, tube, 6, Math.max(24, Math.round(al / DEG / 3)), al); g.rotateX(-Math.PI / 2); const o = this.m(g, mat, parent, 0, y, 0); o.rotation.y = a0 - Math.PI / 2; o.castShadow = false; return o; }
@@ -474,7 +483,8 @@ class TankView {
       this.flowTex.offset.y += dt * 1.4; this.flowTexOut.offset.y -= dt * 1.4; this.jetTex.offset.x -= dt * 0.9; // pulses run toward the tank on the inlet, away on the outlet
       if (this.target != null && Math.abs(this.levelCur - this.target) > 0.0005) { this.levelCur += (this.target - this.levelCur) * Math.min(1, dt * 1.6); this.applyLevel(this.levelCur); }
     }
-    this.ctl.update(); this.effects.render(this.scene, this.cam, !this.P.light); this.placeLabels();
+    if (this.stage && (this.frameN = (this.frameN || 0) + 1) % 600 === 0) this.stage.update(); // the sun moves with the run's clock
+    this.ctl.update(); this.effects.render(this.scene, this.cam, this.stage ? this.stage.night : !this.P.light); this.placeLabels();
   }
   placeLabels() {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
@@ -494,7 +504,7 @@ class TankView {
     cancelAnimationFrame(this.openFrame); clearTimeout(this.startTimer); clearTimeout(this.focusTimer);
     const done = () => {
       try {
-        this.effects?.dispose();
+        this.effects?.dispose(); this.stage?.dispose();
         this.ctl?.dispose();
         const resources = new Set([this.env, this.key?.shadow, this.flowTex, this.flowTexOut, this.jetTex, ...Object.values(this.mat || {})]);
         this.scene?.traverse(o => {

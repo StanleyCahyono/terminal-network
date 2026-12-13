@@ -472,7 +472,7 @@ class Component extends DCLogic {
     if (this.map) { this.map.update(st); return; }
     if (this.mapLoading) return;
     this.mapLoading = true;
-    import(new URL('./netmap3d.js?v=3', document.baseURI).href).then(m => {
+    import(new URL('./netmap3d.js?v=5', document.baseURI).href).then(m => {
       this.mapLoading = false; const host = this.mapRef.current; if (this.unmounted || !host) return;
       this.mapEl = host; this.mapGfx = this.props.ctx.gfx; host.addEventListener('terminalselect', this.onSel);
       // the map keeps land and terminals clear of the info card and picks the bottom corner the card takes

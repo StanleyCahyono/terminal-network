@@ -4,10 +4,11 @@ import { cameraEffects } from './optics.js';
 // Loaded lazily from superhub-ui.js. The house style follows bay3d.js: a full-screen overlay on a dark studio (light
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
 // blender levels and agitators, line speed and stops, stacker-crane jobs, the ship's cargo and pump rate.
-import { enhanceScene } from './industrial3d.js?v=1';
+import { enhanceScene } from './industrial3d.js?v=2';
+import { createStage, realize, detail } from './real3d.js?v=1';
 import { parts } from './model-parts.js';
 import { coupling, swept, pipeline, flowClock, liquid } from './fluid3d.js';
-import { gantry } from './site-equipment.js?v=1';
+import { gantry } from './site-equipment.js?v=2';
 import { vehicleStyle } from './sim/dispatch.js?v=42';
 import { isoTank } from './hardware3d.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -31,7 +32,9 @@ let CVS;
 function cssColor(c, fallback = '#888888') { // any CSS colour (oklch included) → THREE.Color
   try { if (!CVS) { CVS = document.createElement('canvas'); CVS.width = CVS.height = 1; } const x = CVS.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); } catch (e) { return new THREE.Color(fallback); }
 }
-function palette(theme) {
+function palette(theme, real) {
+  // full graphics: true-to-life plant colours under the real sky (the theme styles the panels only)
+  if (real) return { ...palette('light'), bg: 0xb9c6d2, floor: 0x8f8d88, slab: 0x9d9a93, steel: 0x8e959d, frame: 0x6f767e, roof: 0xb9bec3, grate: 0x7d838a, belt: 0x2c2e32, rack: 0x3f6aa8, beam: 0xd9822b, box: 0xbfa47f, real: true };
   const dark = theme !== 'light';
   return dark ? { bg: 0x060708, floor: 0x0f1113, slab: 0x15171a, steel: 0x2b2f35, frame: 0x3a3f46, roof: 0x1c1f23, shell: 0xc2c8cf, stain: 0xb9c0c8, grate: 0x50565e, rail: 0xd9a530, pipe: 0x8f969e, belt: 0x1a1c1f, rack: 0x343b44, beam: 0x4b535d, load: 0x7d838b, pallet: 0x6d5a44, box: 0xa9927a, envI: 0.4, hemi: 0.22, key: 2.3, light: false }
     : { bg: 0xe9eaec, floor: 0xcfd1d4, slab: 0xb7bbc0, steel: 0x9ca1a8, frame: 0x8b9097, roof: 0xdadcdf, shell: 0xd5dae0, stain: 0xc7ccd2, grate: 0x8d939a, rail: 0xd29a1c, pipe: 0x9aa0a7, belt: 0x3a3d42, rack: 0x7d848c, beam: 0x9aa0a7, load: 0xb9bec5, pallet: 0x9c8466, box: 0xcbb293, envI: 0.85, hemi: 0.75, key: 2.5, light: true };
@@ -106,25 +109,42 @@ class HubView {
 
   // ── scene ──
   buildScene() {
-    const P = this.P = palette(this.theme), stage = this.q('.h3d-stage');
-    const lite = this.lite = document.documentElement.dataset.gfx === 'light';
+    const stage = this.q('.h3d-stage'), lite = this.lite = document.documentElement.dataset.gfx === 'light', P = this.P = palette(this.theme, !lite);
     const rend = this.rend = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true;
     stage.appendChild(rend.domElement);
     this.effects = cameraEffects(rend, lite);
-    const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.bg, 90, 260);
-    const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose();
-    sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6)));
-    const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; sc.add(key); this.key = key;
-    const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
-    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, 900);
+    const sc = this.scene = new THREE.Scene();
+    const cam = this.cam = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.3, lite ? 900 : 2400);
+    if (lite) {
+      sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.bg, 90, 260);
+      const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * 1.25; pm.dispose();
+      sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * 1.9));
+      const key = new THREE.DirectionalLight(0xffffff, P.key); key.position.set(-40, 70, 45); sc.add(key); this.key = key;
+      const rim = new THREE.DirectionalLight(0x9fb6ff, P.light ? 0.4 : 0.9); rim.position.set(50, 25, -60); sc.add(rim);
+    } else {
+      // full graphics: the sky over the superhub at the run's clock, its sun, haze and night lighting (real3d.js);
+      // the camera pipeline (optics.js) still resolves the frame
+      const t = this.D.term('MLB') || { lat: -6.92, lon: 110.25 };
+      this.stage = createStage(rend, sc, { cam, lat: t.lat, lon: t.lon, size: 90, fog: 0.0018, post: false });
+    }
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 4; ctl.maxDistance = 260; ctl.screenSpacePanning = false;
     this.flowTex = flowClock(); this.flowTex.repeat.set(1, 4);
     this.onResize = () => { const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 58 : 38; cam.updateProjectionMatrix(); };
     this.onResize(); window.addEventListener('resize', this.onResize);
     this.rebuild(true);
+  }
+  // indoor halls keep their working lights on after dark: a grid of ceiling downlights over the hall (real3d.js lamps,
+  // lit only at night); the same number every time, so switching halls never recompiles the shaders
+  hallLights() {
+    (this.hallLamps || []).forEach(L => this.stage.removeLamp(L)); this.hallLamps = [];
+    if (!['blend', 'fill', 'wh'].includes(this.kind)) return;
+    const box = new THREE.Box3(), sz = new THREE.Vector3(); this.world.updateMatrixWorld(true);
+    this.world.children.forEach(o => { const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.getSize(sz).length() < 400) box.union(b); });
+    if (box.isEmpty()) return; box.getSize(sz); const c = box.getCenter(new THREE.Vector3()), y = clamp(box.max.y - 0.6, 6, 30);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = c.x + (i - 1) * sz.x / 3, z = c.z + (j - 0.5) * sz.z / 2;
+      this.hallLamps.push(this.stage.addLamp(new THREE.Vector3(x, y, z), new THREE.Vector3(x, 0, z), { intensity: 260, dist: y * 3, angle: 1.2, color: 0xf2f4f7 })); }
   }
   // the world group holds everything for the current selection, so a new hall, line or jetty rebuilds cleanly
   rebuild(first) {
@@ -132,10 +152,11 @@ class HubView {
     if (this.world) { this.disposeTree(this.world); this.scene.remove(this.world); }
     this.labels.forEach(L => L.el.remove()); this.labels = []; this.anims = this.anims.filter(a => a.keep);
     this.world = new THREE.Group(); this.scene.add(this.world); this.live = {}; this.waterTick = null;
-    this.scene.fog.near = 90; this.scene.fog.far = 260;
+    if (!this.stage) { this.scene.fog.near = 90; this.scene.fog.far = 260; }
     const fn = { blend: this.buildBlend, fill: this.buildFill, wh: this.buildWarehouse, marine: this.buildMarine, bulk: this.buildBulk }[this.kind];
     fn.call(this);
     enhanceScene(this, this.kind, this.world);
+    if (this.stage) { realize(this.world); this.hallLights(); this.stage.update(); }
     if (this.rend) this.rend.shadowMap.needsUpdate = true;
     if (!first && this.home) this.fly(this.home, 1300);
     this.update(true);
@@ -146,7 +167,7 @@ class HubView {
   pipe(points, r, m, parent = this.world) { const curve = points.length === 2 ? new THREE.LineCurve3(points[0], points[1]) : new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.02); const t = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(4, points.length * 12), r, 10), m); t.castShadow = true; parent.add(t); return t; }
   flowPipe(points, r, color, parent = this.world) { const m = liquid(color, this.flowTex); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
   label(cls, html, pos) { const el = document.createElement('div'); el.className = 'h3d-lab ' + (cls || ''); el.innerHTML = html; this.q('.h3d-labels').appendChild(el); const L = { el, pos: pos ? pos.clone() : new THREE.Vector3() }; this.labels.push(L); return L; }
-  floor(w, d, y = 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
+  floor(w, d, y = 0) { if (this.stage) w = d = 3000; const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
   disposeTree(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (ownedTexture(m.map) && m.map !== this.flowTex) m.map.dispose(); if(ownedTexture(m.normalMap))m.normalMap.dispose(); if(ownedTexture(m.emissiveMap))m.emissiveMap.dispose(); m.dispose(); }); }); }
 
   // ── blend hall: vessels through an operators' platform, headers overhead, agitators turning, levels live ──
@@ -467,7 +488,7 @@ class HubView {
   // Jetty and ship alongside, with one trestle line per arm or hose position.
   buildMarine() {
     const P = this.P, S = this.S, j = S.jetties.find(x => x.id === this.sel) || S.jetties[0], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
-    this.scene.fog.near = 170; this.scene.fog.far = 560;
+    if (!this.stage) { this.scene.fog.near = 170; this.scene.fog.far = 560; }
     const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), white = this.mat(0xe4e6e8, { m: 0.35, r: 0.4 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 }), pipeM = this.mat(0xb9bfc7, { m: 0.85, r: 0.3 });
     const deckY = 3.4, faceZ = 1.4;
     this.box(44, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(44.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
@@ -697,7 +718,8 @@ class HubView {
       }
     }
     if (this.roofMat) { const want = this.cam.position.y > 13 ? 0.06 : 1; this.roofMat.opacity += (want - this.roofMat.opacity) * ez(4); this.roofMat.depthWrite = this.roofMat.opacity > 0.95; const wf = this.cam.position.z > 12 ? 0.12 : 1; this.frontMat.opacity += (wf - this.frontMat.opacity) * ez(4); this.frontMat.depthWrite = this.frontMat.opacity > 0.95; }
-    this.ctl.update(); this.effects.render(this.scene, this.cam, !this.P.light); this.placeLabels();
+    if (this.stage && (this.frame || 0) % 600 === 599) this.stage.update(); // the sun moves with the run's clock
+    this.ctl.update(); this.effects.render(this.scene, this.cam, this.stage ? this.stage.night : !this.P.light); this.placeLabels();
   }
   placeLabels() {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
@@ -713,7 +735,7 @@ class HubView {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); if (this.onResize) window.removeEventListener('resize', this.onResize);
     this.disposers.splice(0).forEach(dispose=>dispose());
     this.effects?.dispose();
-    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
+    const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.stage) this.stage.dispose(); else if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}
     if (!silent && this.onClose) this.onClose();

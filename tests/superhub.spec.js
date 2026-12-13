@@ -119,7 +119,7 @@ test.describe('superhub 3D views', () => {
     const errors=H.errors(page);
     await page.goto('/login.html');
     const check=await page.evaluate(async()=>{
-      const D=await import('/data.js'), {openHub3D}=await import('/hub3d.js?v=42');
+      const D=await import('/data.js'), {openHub3D}=await import('/hub3d.js?v=43');
       const {rackPort}=await import('/site-feeds.js');
       D.tick();
       const view=openHub3D({D,kind:'bulk',focus:'BLK',theme:'light',reduced:true});

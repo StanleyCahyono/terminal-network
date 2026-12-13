@@ -149,7 +149,7 @@ function Terminals({ app }) {
 // ── Site plan: the console's live top-down map of the terminal, fitted to the phone; Zoom shows it at full size to pan.
 // Replay 24 h scrubs the plan back through the last day (tank levels from D.volAt, movements running at that minute). ──
 function showBay(app,trId,bay){
-  return import('../bay3d.js?v=46').then(m=>{
+  return import('../bay3d.js?v=47').then(m=>{
     const onPop=()=>{window.removeEventListener('popstate',onPop);m.closeBay3D();};
     m.openBay3D({D:app.D,trId,bay,theme:app.theme,reduced:document.documentElement.dataset.motion==='off',
       onClose:()=>{window.removeEventListener('popstate',onPop);if(history.state?.b3d)history.back();}});
@@ -161,7 +161,7 @@ function showBay(app,trId,bay){
 // resumes the existing camera. A Back during import cancels the pending open.
 function showSite(app,t,asset,replay=null,onReplay,riskOptions){
   const hash=location.hash;
-  return import('../site3d.js?v=46').then(m=>{
+  return import('../site3d.js?v=47').then(m=>{
     if(location.hash!==hash||history.state?.site3d)return;
     const options={D:app.D,termId:t.id,theme:app.theme,reduced:document.documentElement.dataset.motion==='off'};
     let detail=null,view=null;
@@ -184,8 +184,8 @@ function showSite(app,t,asset,replay=null,onReplay,riskOptions){
       }
     }
     view=m.openSite3D({...options,asset,riskOptions,replay,onReplay,nested:true,gfx:document.documentElement.dataset.gfx,
-      onTank:(tankId,resume)=>inspect(import('../tank3d.js?v=45'),(mod,o)=>mod.openTank3D({...o,tankId}),resume),
-      onBay:(trId,bay,resume)=>inspect(import('../bay3d.js?v=46'),(mod,o)=>mod.openBay3D({...o,trId,bay}),resume),
+      onTank:(tankId,resume)=>inspect(import('../tank3d.js?v=46'),(mod,o)=>mod.openTank3D({...o,tankId}),resume),
+      onBay:(trId,bay,resume)=>inspect(import('../bay3d.js?v=47'),(mod,o)=>mod.openBay3D({...o,trId,bay}),resume),
       onClose:()=>{
         window.removeEventListener('popstate',onPop);
         if(history.state?.site3d&&location.hash===hash)history.back();
@@ -295,7 +295,7 @@ function SdsRow({ app, code, term }) {
 }
 // opens the tank in 3D (../tank3d.js), cut away to show the live level; it takes a history entry so back closes it
 export function Tank3dRow({ app, term, tank }) {
-  const open = () => import('../tank3d.js?v=45').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
+  const open = () => import('../tank3d.js?v=46').then(m => m.openTank3D({ D: app.D, termId: term, tankId: tank, theme: app.theme, reduced: document.documentElement.dataset.motion === 'off', history: true })).catch(() => app.toast('The 3D view could not open on this phone.'));
   return h(Section, { title: '3D view', small: true }, h(Group, null, h(Row, { icon: 'layers', iconBg: 'var(--acc)', title: 'View in 3D', sub: 'Cutaway with the live level, roof and alarms', onPress: open })));
 }
 function Tank({ p, app }) {

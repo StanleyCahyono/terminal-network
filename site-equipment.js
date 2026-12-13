@@ -4,7 +4,7 @@ import { laneScale } from './site-roads.js';
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
 import { rack, isoTank, pumpDetail, mixerDetail, refinery, equipmentSign, truckCab } from './hardware3d.js';
-import { siteTruck } from './bay3d.js?v=46';
+import { siteTruck } from './bay3d.js?v=47';
 import { color } from './model-parts.js';
 import * as T from './vendor/three.module.min.js';
 

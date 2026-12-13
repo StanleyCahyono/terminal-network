@@ -7,7 +7,7 @@ import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { picker, frameFor } from './site-camera.js?v=1';
 import { layout } from './schematic.js?v=45';
-import { makeSite, siteSnapshot } from './site-scene.js?v=46';
+import { makeSite, siteSnapshot } from './site-scene.js?v=47';
 import { siteLayers, layerStyle } from './site-layers.js?v=1';
 import { replaySite } from './site-replay.js?v=1';
 

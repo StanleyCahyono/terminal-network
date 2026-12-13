@@ -96,6 +96,7 @@ export function truckDress(parent, length, tankCenter, tankLength) {
 }
 
 function atmosphere(v, world, port, tank) {
+  if (v.stage) return; // full graphics: real3d.js brings the real sky, sun, haze and night for this place and time
   const { scene, cam, P } = v;
   const light = P.light;
   const horizon = light ? 0xc3d9e2 : 0x244359;
@@ -226,8 +227,11 @@ function laneMarkings(v, k, world, unload) {
     pose.applyMatrix4(k.frame);world.add(pose);
     const fittings=parts(pose,false);
     rack(fittings,-w/2+.21,h-.41,false);
-    for(let x=-w/2+.16;x<w/2;x+=.315)fittings.box(x,h-.05,0,.062,.073,z*2-.43,'#86949a');
-    fittings.finish();
+    // the slatted soffit sits just under the roof sheet, so it fades out with the roof when the camera rises above it
+    const soffit=new THREE.Group();pose.add(soffit);(v.roofParts||(v.roofParts=[])).push(soffit);
+    const slats=parts(soffit,false);
+    for(let x=-w/2+.16;x<w/2;x+=.315)slats.box(x,h-.05,0,.062,.073,z*2-.43,'#86949a');
+    slats.finish();fittings.finish();
     if(unload&&i===0)steelwork.local(offset-w/2-3.36,0,0,1,()=>isoTank(steelwork));
     const dx = Math.min(w / 2 - 0.7, 2.1);
     for (const s of [-1, 1]) {
@@ -410,7 +414,7 @@ export function enhanceScene(v, kind, world = v.scene) {
       photoPavement(obj.material,5,false,true,v.lite);
   });
   atmosphere(v, world, port, tank);
-  if(!v.lite&&!v.photoLight){
+  if(!v.lite&&!v.photoLight&&!v.stage){ // with the real sky, the image light is baked from that sky so it agrees with the sun
     v.photoLight=outdoorLight(v.rend,v.scene);
     const close=v.close.bind(v);
     v.close=(...args)=>{v.photoLight?.dispose();close(...args);};
