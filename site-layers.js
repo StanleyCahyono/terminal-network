@@ -67,7 +67,7 @@ function overlays(scene) {
       rim.count=0;
       for(const a of model.assets.values()){
         const color=pins.get(a.key)||metrics.get(a.key)?.[0];
-        if(!a.pos||!color)continue;
+        if(!a.pos||!color||!!a.remote!==!!model.offsite)continue;
         const {x,y,z}=a.pos;
         const r=a.k?a.r*(pins.has(a.key)?1.13:1.025):a.no?10:a.type==='ship'?a.span*.105:26;
         rim.setMatrixAt(rim.count,matrix.makeScale(r,1,r).setPosition(x,a.rimY??y,z));
@@ -114,8 +114,8 @@ dialog.tn-site3d:not([open]){display:none!important}
 .tn-site3d .site-insights{position:absolute;z-index:3;left:max(16px,env(safe-area-inset-left));width:min(338px,calc(100vw - 32px));display:grid;gap:6px;pointer-events:none}
 .tn-site3d .site-insights .panel{min-width:0;max-width:100%;background:var(--s3-panel);font-size:12px}
 .tn-site3d .site-insights button{font-size:12px;padding:8px 9px;min-height:32px;display:flex;align-items:center;justify-content:center;gap:5px}
-.tn-site3d .op-bar{width:max-content;padding:4px;gap:1px}
-.tn-site3d .op-bar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tn-site3d .site-op-bar{width:max-content;padding:4px;gap:1px}
+.tn-site3d .site-op-bar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tn-site3d .site-insights .op-detail{display:grid;padding:10px 12px;gap:8px;max-height:min(48vh,var(--op-height,48vh));overflow-y:auto;overscroll-behavior:contain}
 .tn-site3d .site-insights .op-flex{display:flex;align-items:center;gap:5px;justify-content:space-between}
 .tn-site3d .site-insights .op-key{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
@@ -138,15 +138,15 @@ dialog.tn-site3d:not([open]){display:none!important}
 .tn-site3d .site-insights .replay-slider{width:100%;height:25px;accent-color:var(--s3-accent);margin:0}
 .tn-site3d .site-insights progress{accent-color:var(--s3-accent);width:100%;height:6px}
 .tn-site3d .mark[data-color]{box-shadow:inset 0 -3px 0 var(--layer-color),0 1px 5px #0d1c2644}
-@media(max-width:740px){.tn-site3d .site-insights{left:10px;width:calc(100vw - 20px)}.tn-site3d .site-insights .op-bar{width:100%;justify-content:space-evenly}
+@media(max-width:740px){.tn-site3d .site-insights{left:10px;width:calc(100vw - 20px)}.tn-site3d .site-insights .site-op-bar{width:100%;justify-content:space-evenly}
 .tn-site3d .site-insights .op-detail{max-height:min(27vh,var(--op-height,27vh));padding:7px 10px;gap:5px}
-.tn-site3d .op-bar button{padding:7px 5px}}
-@media(max-width:370px){.tn-site3d .op-bar button svg{display:none}}
-@media(max-height:540px) and (orientation:landscape){.tn-site3d .site-insights{left:10px;width:min(325px,43vw);gap:3px}.tn-site3d .op-bar button{padding:5px 6px}.tn-site3d .op-bar button svg{display:none}.tn-site3d .site-insights .op-detail{padding:6px 8px}}
+.tn-site3d .site-op-bar button{padding:7px 5px}}
+@media(max-width:370px){.tn-site3d .site-op-bar button svg{display:none}}
+@media(max-height:540px) and (orientation:landscape){.tn-site3d .site-insights{left:10px;width:min(325px,43vw);gap:3px}.tn-site3d .site-op-bar button{padding:5px 6px}.tn-site3d .site-op-bar button svg{display:none}.tn-site3d .site-insights .op-detail{padding:6px 8px}}
 `;
 
 export function siteLayers(dialog,{scene,on,focus,refresh,scrub,risk,riskOptions,offset}){
-  const overlay=overlays(scene),bar=node('div','op-bar panel'),wrap=node('div','site-insights');
+  const overlay=overlays(scene),bar=node('div','site-op-bar panel'),wrap=node('div','site-insights');
   const options=node('div','op-options op-detail panel'),summary=node('div','op-detail panel op-summary');
   const compare=node('section','op-detail panel comparison'),follow=node('section','op-detail panel op-follow');
   const replay=node('section','op-detail panel op-replay');
@@ -275,9 +275,9 @@ export function siteLayers(dialog,{scene,on,focus,refresh,scrub,risk,riskOptions
   return {
     get follow(){return trId;},
     // Fit the chosen endpoints without inventing a surveyed path between them.
-    // Include a berth's ship length, even if its source is an off-site inset.
+    // Only frame the endpoints that belong to the current scene.
     targets(model) {
-      return [...pins.keys()].map(k=>model.assets.get(k)).filter(a=>a?.pos).map(a=>({
+      return [...pins.keys()].map(k=>model.assets.get(k)).filter(a=>a?.pos&&!!a.remote===!!model.offsite).map(a=>({
         x:a.pos.x,y:a.pos.z,r:a.r?a.r+60:a.type==='ship'?a.span*.42:a.type==='gantry'?a.span*.37:65
       }));
     },

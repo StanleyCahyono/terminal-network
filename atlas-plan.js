@@ -3,6 +3,7 @@
 import { PAL, W, H, SANS, textW } from './sch-base.js?v=42';
 import { at, laneScale, roadPlan } from './site-roads.js';
 import { bayRoutes, feedState } from './site-feeds.js';
+import { yardAtlas } from './site-atlas.js?v=1';
 
 const rad = Math.PI / 180;
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
@@ -46,38 +47,42 @@ function mapGround(h,A,C,dark,lite){
       h('circle',{cx:1.5,cy:1.5,r:.9,fill:C.mute,opacity:.17})),
     h('pattern',{id:'at-wave-'+A.id,patternUnits:'userSpaceOnUse',width:78,height:46,patternTransform:'rotate(-12)'},
       stroke('foam','M6 12h11m5 0h16m-8 21h22m4 0h9',dark?'#98dfef':'#ffffff',1.4,{opacity:dark?.14:.37})),
-    h('pattern',{id:'at-rib-'+A.id,patternUnits:'userSpaceOnUse',width:7,height:8},
-      stroke('fold','M1 0v8',C.txt,.75,{opacity:.23})),
     h('pattern',{id:'at-hatch-'+A.id,patternUnits:'userSpaceOnUse',width:7,height:7,patternTransform:'rotate(35)'},
       stroke('hatch','M1 0v7',C.warn,2,{opacity:.58})));
   K.push(defs,h('rect',{key:'base',width:W,height:H,fill:bg}),h('rect',{key:'grid',width:W,height:H,fill:'url(#at-point-'+A.id+')'}));
   if(A.boundary.length>2)K.push(polygon('yard',A.boundary,lawn,{stroke:dark?'#335057':'#afc3b5',strokeWidth:8,strokeLinejoin:'round'}));
   A.water.forEach((pts,i)=>{
-    const remote=A.berths.some(b=>b.remote&&inside(b.x,b.y,pts));
-    K.push(polygon('water'+i,pts,'url(#at-water-'+A.id+')',{stroke:remote?C.faint:C.waterBd,strokeWidth:remote?3:5,strokeDasharray:remote?'9 7':null,strokeLinejoin:'round'}));
+    K.push(polygon('water'+i,pts,'url(#at-water-'+A.id+')',{stroke:C.waterBd,strokeWidth:5,strokeLinejoin:'round'}));
     if(!lite)K.push(polygon('foam'+i,pts,'url(#at-wave-'+A.id+')'));
-    if(!remote)K.push(polygon('bank'+i,pts,'none',{stroke:dark?'#6095a0':'#d7f1f2',strokeWidth:1.7}));
+    K.push(polygon('bank'+i,pts,'none',{stroke:dark?'#6095a0':'#d7f1f2',strokeWidth:1.7}));
   });
   if(A.boundary.length>2)K.push(polygon('edge',A.boundary,'none',{stroke:C.fence,strokeWidth:1.7,strokeDasharray:'10 4'}));
   // Use the same entrances and turning space as the 3D shed. Outline every
   // road first so the fence and shoulders leave the junctions open.
   const {roads,pads}=roadPlan(A);
+  // The approach stops at the unloading slab. Continue the two lane guides
+  // across it so the receipt symbol doesn't appear detached from its road.
+  const receipt=A.points.find(p=>p.key==='road');
   for(const pass of [0,1,2]){
+    if(receipt&&pass<2)K.push(h('rect',{key:'receipt'+pass,transform:xy(receipt.x,receipt.y),
+      x:-46,y:-36.5,width:92,height:73,rx:6,fill:pass?C.road:'none',stroke:pass?'none':edge,strokeWidth:2}));
     if(pass<2)pads.forEach(({x,y,angle,w,h:depth},i)=>{
       K.push(h('rect',{key:'apron'+i+':'+pass,transform:xy(x,y,angle),x:-w/2,y:-depth/2,
         width:w,height:depth,rx:3,fill:pass?C.road:'none',stroke:pass?'none':edge,strokeWidth:2}));
     });
-    for(const kind of ['drive','apron','yard','street','rail'])roads.forEach((r,i)=>{
+    for(const kind of ['drive','apron','street','rail'])roads.forEach((r,i)=>{
       if(r.kind!==kind||!r.pts?.length)return;
       const d=path(r.pts),k='road'+i+':'+pass,w=r.w||16;
       if(kind==='rail'){
         if(!pass)K.push(stroke(k,d,C.pipe,w+2,{strokeDasharray:'2 6'}));
         else K.push(stroke(k,d,pass===1?C.faint:bg,w*(pass===1?.62:.34)));
       }else if(!pass)K.push(stroke(k,d,edge,w+3));
-      else if(pass===1)K.push(stroke(k,d,kind==='yard'||kind==='drive'?C.road:asphalt,w));
+      else if(pass===1)K.push(stroke(k,d,kind==='drive'?C.road:asphalt,w));
       else if(kind==='apron'||(kind!=='drive'&&w>13))K.push(stroke(k,d,kind==='apron'?'#f3c65d':dark?'#d5dfe3':'#ffffff',kind==='apron'?2.4:1.5,{strokeDasharray:kind==='apron'?null:'12 10',opacity:kind==='street'?.85:.59}));
     });
   }
+  if(receipt)K.push(stroke('unload','M-16 -29v58M16 -29v58','#ddad61',1,
+    {transform:xy(receipt.x,receipt.y),opacity:.7}));
   for(const {group,half} of pads)for(const {no,x,y,w,h:depth,angle} of group){
     const lane=w*.315;
     K.push(h('g',{key:'lane'+no,transform:xy(x,y,angle)},
@@ -85,15 +90,11 @@ function mapGround(h,A,C,dark,lite){
       stroke('tracks','M'+(-lane)+' '+(-half)+'V'+half+'M'+lane+' '+(-half)+'V'+half,'#ddad61',.8,{opacity:.63})));
   }
   for(const [i,b] of A.buildings.entries()) {
-    const {x,y,w,h:ht,angle,kind}=b,apron=kind==='apron';
-    const body=apron?asphalt:kind==='office'?dark?'#627e8b':'#dbe4e6':kind==='shed'?dark?'#526d79':'#a8bbc0':C.building;
-    const rect=(dx,dy,fill,attrs={})=>h('rect',{x:dx-w/2,y:dy-ht/2,width:w,height:ht,fill,...attrs});
+    if(b.kind!=='apron')continue;
+    const {x,y,w,h:ht,angle}=b;
     K.push(h('g',{key:'b'+i,transform:xy(x,y,angle)},
-      !apron&&rect(4,5,'#061623',{opacity:.18}),rect(0,0,body,{stroke:edge,strokeWidth:1.2}),
-      !apron&&!lite&&rect(0,0,'url(#at-rib-'+A.id+')'),
-      !apron&&h('rect',{x:-w/2,y:-ht/2,width:w,height:ht/2,fill:'white',opacity:.14}),
-      !apron&&stroke('ridge','M'+(-w/2)+' 0h'+w,edge,1.2),
-      apron&&stroke('taxi','M'+(-w*.4)+' 0h'+(w*.7)+'v'+(ht*.24),'#fce090',1.5,{opacity:.95})));
+      h('rect',{x:-w/2,y:-ht/2,width:w,height:ht,fill:asphalt,stroke:edge,strokeWidth:1.2}),
+      stroke('taxi','M'+(-w*.4)+' 0h'+(w*.7)+'v'+(ht*.24),'#fce090',1.5,{opacity:.95})));
   }
   // Small groups of foliage soften the off-site background; no invented streets.
   if(!lite) {
@@ -114,7 +115,7 @@ function mapGround(h,A,C,dark,lite){
 }
 
 
-function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked){
+function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked,berths){
   const tankIDs=new Set(A.tanks.map(a=>a.id)),lanes=new Map();
   for(const tr of o.active) {
     const end=tr.berth?'ship:'+tr.berth:tr.node||({'Road receipt':'road','Pipeline receipt':'inlet','Pipeline dispatch':'pipeout','Ship loading':'ship:'+tr.dst,'Rail loading':'rail','Hydrant dispatch':'hydrant','Truck dispatch':'gantry'})[tr.type];
@@ -128,12 +129,18 @@ function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked){
       if(tankIDs.has(id))live.set(id,lane);
     }
   }
-  for(const [i,l] of A.links.entries()){
-    const name=l.from==='pumps'?l.to:l.from;
+  // Shared headers can occupy the same pixels. Paint inactive links first
+  // so an idle branch cannot cover the active flow selected by the operator.
+  const ordered=A.links.map((l,i)=>{
+    const name=l.from==='pumps'?l.to:l.from,item=lanes.get(name);
+    const order=!item?0:item.stop?1:item.selected?3:2;
+    return {i,l,name,item,order};
+  }).sort((a,b)=>a.order-b.order);
+  for(const {i,l,name,item} of ordered){
     if(name==='gantry'&&A.bays.length)continue; // Individual feeds use the board below.
-    const item=lanes.get(name),d=path(l.pts);
     if(l.pts.length<2)continue;
-    const remote=A.berths.some(b=>(b.remote||b.modelOnly)&&name==='ship:'+b.name)||A.tanks.some(k=>k.est&&name===k.id);
+    const d=path(l.pts);
+    const remote=A.berths.some(b=>b.modelOnly&&name==='ship:'+b.name)||A.tanks.some(k=>k.est&&name===k.id);
     K.push(h('path',{key:'link'+i,d,stroke:C.pipe,strokeWidth:item?6:2.5,opacity:item?.75:.48,strokeDasharray:remote?'5 8':null,strokeLinejoin:'round',fill:'none',pointerEvents:'none'}));
     if(!item)continue;
     const dir=item.reverse===(l.from==='pumps')?1:-1;
@@ -146,17 +153,33 @@ function flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked){
       if(dist(a,b)>45)K.push(h('path',{key:'arrow'+i,d:'M-6 -5L6 0L-6 5Z',fill:item.color,stroke:C.shell,strokeWidth:.85,transform:xy((a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(b[1]-a[1],b[0]-a[0])/rad+(dir<0?180:0)),pointerEvents:'none'}));
     }
   }
-  for(const [i,b] of A.berths.entries()){
+  for(const [i,b] of berths.entries()){
     const {x,y,len,angle,name,land,remote}=b;
     const tr=o.active.find(m=>m.berth===name&&m.vessel),vessel=tr?.vessel,col=tr?D.prod(tr.code).color:C.faint;
     const caption=(b.label||name)+(vessel?' · '+vessel:' · Vacant');
-    const launch=()=>{if(!o.replay&&tr?.type==='Ship-to-shore'&&o.on3d)o.on3d(tr.id);else if(o.onSite&&!o.replay)o.onSite('ship:'+name);else o.onEq?.('MLA-'+(i+1));};
+    const launch=()=>{
+      if(remote&&!o.replay&&o.onSite)o.onSite('ship:'+name);
+      else if(!o.replay&&tr?.type==='Ship-to-shore'&&o.on3d)o.on3d(tr.id);
+      else if(o.onSite&&!o.replay)o.onSite('ship:'+name);
+      else o.onEq?.('MLA-'+(i+1));
+    };
+    if(remote){
+      // A shortcut in the berth's zoom area keeps keyboard and drill-down
+      // access without drawing a pier or a fictitious route across the yard.
+      port.push(h('g',{key:'berth'+i,...keyAction(launch),'aria-label':'Off-site '+caption,transform:xy(x,y)},
+        h('title',null,caption+' · Off-site port'),
+        h('rect',{x:-86,y:-18,width:172,height:36,rx:18,fill:C.shell,stroke:C.fence,strokeWidth:1.5}),
+        h('circle',{cx:-70,cy:0,r:4,fill:col}),
+        h('text',{x:6,y:1,textAnchor:'middle',dominantBaseline:'central',fontSize:15,fontWeight:600,fill:C.txt},name+' · Off-site ↗')));
+      blocked.push({x,y,r:85});
+      continue;
+    }
     // Vessel centre and length come from the same plan geometry as the WebGL view.
     const w=len*.18,side=Math.sign((land[1]-y)*Math.cos(angle*rad)-(land[0]-x)*Math.sin(angle*rad))||1;
     const anchor=[x-Math.sin(angle*rad)*side*w*.92,y+Math.cos(angle*rad)*side*w*.92];
     const pier=path([land,anchor]),hull='M-48 -7 Q-46 -9 -40 -9 H31 Q44 -8 50 0 Q44 8 31 9 H-40 Q-48 8 -48 6Z';
     port.push(h('g',{key:'berth'+i,...keyAction(launch),'aria-label':caption},
-      h('title',null,caption+(remote?' · Separate port connection':'')+(tr?' · '+D.fmt(tr.flow)+' kL/h':'')),
+      h('title',null,caption+(tr?' · '+D.fmt(tr.flow)+' kL/h':'')),
       h('path',{d:pier,fill:'none',stroke:C.waterBd,strokeWidth:14}),
       h('path',{d:pier,fill:'none',stroke:C.quay,strokeWidth:10}),
       h('path',{d:pier,fill:'none',stroke:col,strokeWidth:2.3}),
@@ -355,7 +378,7 @@ function compass(h,A,C,view,z) {
 }
 
 export function renderAtlas(h,D,t,L,o){
-  const A=L.atlas, dark=o.theme!=='light',lite=o.gfx==='light';
+  const A=yardAtlas(L.atlas), dark=o.theme!=='light',lite=o.gfx==='light';
   const C={...PAL[dark?'dark':'light'],...(o.contrast==='high'?PAL[dark?'darkHC':'lightHC']:{})};
   const view=o.view||{x:0,y:0,w:W},z=clamp(view.w/W,.25,1.35);
   const K=[],labels=[],port=[],live=new Map(),blocked=[];
@@ -367,7 +390,7 @@ export function renderAtlas(h,D,t,L,o){
   const stored=scenery.get(id);
   K.push(stored.h===h?stored.surface:mapGround(h,A,C,dark,lite));
   K.push(h('style',{key:'css'},'@keyframes atMove{to{stroke-dashoffset:-26}}.at-flow{animation:atMove 1.45s linear infinite}.at-reverse{animation-direction:reverse}[data-motion="off"] .at-flow{animation:none}@media(prefers-reduced-motion:reduce){.at-flow{animation:none}}.at-plan [role=button]:focus-visible{outline:2px solid '+C.sel+';outline-offset:3px}'));
-  flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked);
+  flowsAndBerths(h,D,A,C,o,K,port,labels,live,blocked,L.atlas.berths);
   K.push(...port);
   loading(h,D,t,A,C,o,K,blocked,z);
   markers(h,D,t,A,C,o,K,labels,live,blocked,z);

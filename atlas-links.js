@@ -82,6 +82,85 @@ function addPoint(pts, pt) {
   pts.push(pt);
 }
 
+// A clear aisle between parallel storage rows can carry a single collection
+// header. Project whole shells onto the row normal to find those aisles,
+// then check both end legs. Irregular clusters still use the obstacle grid.
+function rowHeaders(site, pump) {
+  const rows = site.tanks.filter(t => !t.est);
+  const routes = new Map();
+  if (rows.length < 2) return routes;
+  const [a, b] = rows;
+  const bearing = site.id === 'PLM' && site.bays.length ? site.bays[0].angle * Math.PI / 180 :
+    site.source === 'scenario layout' ? Math.atan2(b.y - a.y, b.x - a.x) : 0;
+  const c = Math.cos(bearing), s = Math.sin(bearing);
+  const local = p => [(p.x-pump.x)*c + (p.y-pump.y)*s, (p.y-pump.y)*c - (p.x-pump.x)*s];
+  const world = (x,z) => [pump.x+x*c-z*s, pump.y+x*s+z*c];
+  const spans = rows.map(t => {
+    const z = local(t)[1];
+    return [z-t.r, z+t.r];
+  }).sort((a,b) => a[0]-b[0]);
+  const aisles = [];
+  let high = spans[0][1];
+  for (const [lo,hi] of spans) {
+    if (lo-high >= 8) aisles.push((lo+high)/2);
+    high = Math.max(high, hi);
+  }
+  if (!aisles.length) return routes;
+  const inFrame = ([x,y]) => x>=0 && y>=0 && x<=1540 && y<=890;
+  for (const t of [...rows,...site.points.filter(p => p!==pump && p.key!=='gantry')]) {
+    const [x,z] = local(t), r = t.r || 0;
+    let best = Infinity;
+    for (const y of aisles) {
+      const distance = Math.abs(y-z) + Math.abs(y) + Math.abs(x);
+      if (distance >= best || Math.abs(y-z) <= r+2) continue;
+      const pts = [world(x,z+Math.sign(y-z)*r), world(x,y), world(0,y), [pump.x,pump.y]];
+      if (!pts.every(inFrame) || pts.slice(1).some((p,i) => !clear(...pts[i],...p,site.tanks))) continue;
+      best = distance;
+      routes.set(t.id || t.key, pts);
+    }
+  }
+  return routes;
+}
+
+// Enter the first straight section normal to the shell. Avoid a diagonal
+// stub where the common grid is a few units off the pump's true position.
+function squareEnds(pts, x, y, r, tanks) {
+  if (pts.length<2) return pts;
+  const end = pts.at(-1), last = pts.at(-2);
+  if (end[0]!==last[0] && end[1]!==last[1]) {
+    const bend = [[end[0],last[1]],[last[0],end[1]]].find(p =>
+      clear(...last,...p,tanks) && clear(...p,...end,tanks));
+    if (bend) {
+      pts.pop();
+      addPoint(pts,bend);
+      addPoint(pts,end);
+    }
+  }
+  for (let i=1; i<pts.length; i++) {
+    const [u,v] = pts[i];
+    // At a tight radial connection both components can be less than r.
+    // Allow a short return from the nozzle to the nearest clear grid leg.
+    const options = [];
+    if (v!==y) {
+      const z = r && Math.abs(v-y)<r+3 ? y+Math.sign(v-y)*(r+3) : v;
+      options.push([[x,y+Math.sign(v-y)*r],[x,z],[u,z]]);
+    }
+    if (u!==x) {
+      const z = r && Math.abs(u-x)<r+3 ? x+Math.sign(u-x)*(r+3) : u;
+      options.push([[x+Math.sign(u-x)*r,y],[z,y],[z,v]]);
+    }
+    for (const [start,bend,foot] of options) {
+      if (!clear(...start,...bend,tanks) || !clear(...bend,...foot,tanks) || !clear(...foot,u,v,tanks)) continue;
+      const result = [start];
+      addPoint(result,bend);
+      addPoint(result,foot);
+      for (const p of pts.slice(i)) addPoint(result,p);
+      if (result.length>1) return result;
+    }
+  }
+  return pts;
+}
+
 export function makeLinks(a) {
   const pump = a.points.find(p => p.key === 'pumps');
   if (!pump) return [];
@@ -98,6 +177,7 @@ export function makeLinks(a) {
     if (best === Infinity) return [];
   }
   const { prev, dist } = buildTree(cost, root);
+  const headers = rowHeaders(a, pump);
   const used = new Uint8Array(N), links = [];
   const starts = [
     ...a.tanks.map(k => [k.id, k.x, k.y, k.r]),
@@ -108,6 +188,10 @@ export function makeLinks(a) {
   const range = ([, x, y]) => (x - pump.x) ** 2 + (y - pump.y) ** 2;
   starts.sort((a, b) => range(b) - range(a));
   for (const [from, x, y, r] of starts) {
+    if (headers.has(from)) {
+      links.push({ from, to: 'pumps', pts: headers.get(from) });
+      continue;
+    }
     let best = Infinity, cell = -1, start;
     for (const extra of [12, 35, 90]) {
       const span = r + extra;
@@ -132,7 +216,7 @@ export function makeLinks(a) {
     const pts = [start];
     for (let i = cell; i !== -1; i = prev[i]) { used[i] = 1; addPoint(pts, at(i)); }
     addPoint(pts, endpoint);
-    if (pts.length > 1) links.push({ from, to: 'pumps', pts });
+    if (pts.length > 1) links.push({ from, to: 'pumps', pts: squareEnds(pts,x,y,r,a.tanks) });
   }
   return links;
 }

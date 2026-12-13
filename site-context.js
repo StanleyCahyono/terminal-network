@@ -66,24 +66,3 @@ export function neighborhood(site, inside) {
   }
   return {blocks,roads,outer};
 }
-
-// Individual inspection scenes use metre units.
-export function district(k,id,clearance){
-  const data=neighborhoods[id];
-  if(!data)return false;
-  let n=0;
-  for(const [x,z,w,d,deg,h] of data.b){
-    const r=Math.hypot(x,z);
-    if(r<clearance+Math.hypot(w,d)*.5||r>580)continue;
-    const y=h||Math.min(16,4+w*d*.004), a=-deg*Math.PI/180;
-    k.box(0x99a5a1,x,y*.5-1,z,w,y+1,d,a);
-    k.box(n++%3?0x697f8c:0x966c59,x,y-.36,z,w+.6,.7,d+.6,a);
-  }
-  for(const [w,...xy] of data.r)for(let i=2;i<xy.length;i+=2){
-    const x=xy[i-2],z=xy[i-1],dx=xy[i]-x,dz=xy[i+1]-z,l=Math.hypot(dx,dz);
-    const r=Math.hypot(x+dx/2,z+dz/2);
-    if(r<clearance+l/2||r>580)continue;
-    k.box(0x5c676b,x+dx/2,-.15,z+dz/2,l+.1,.1,Math.abs(w),-Math.atan2(dz,dx));
-  }
-  return n>3;
-}

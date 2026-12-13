@@ -116,6 +116,14 @@ function checkLinks(a) {
     // Test complete segments, including the first connection to a tank shell.
     for (let i=1;i<pts.length;i++) {
       const [x,y] = pts[i-1], dx = pts[i][0]-x, dy = pts[i][1]-y;
+      // A rotated tank farm can still have square elbows. Use the relative
+      // bearing of consecutive segments, never the map's horizontal axis.
+      const length = Math.hypot(dx,dy);
+      assert.ok(length>EPS,tag+' collapsed header segment');
+      if (i>1) {
+        const ax=x-pts[i-2][0], ay=y-pts[i-2][1];
+        near((dx*ax+dy*ay)/(length*Math.hypot(ax,ay)),0,tag+' non-square elbow '+(i-1));
+      }
       for (const k of a.tanks) {
         const f = Math.max(0,Math.min(1,((k.x-x)*dx+(k.y-y)*dy)/(dx*dx+dy*dy||1)));
         assert.ok(Math.hypot(k.x-x-f*dx,k.y-y-f*dy)>=k.r-EPS,tag+' crosses '+k.id);

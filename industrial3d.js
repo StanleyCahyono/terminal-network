@@ -8,7 +8,6 @@ const zinc = 0x99adba, safety = 0xf8b132, ink = 0x1c303c, ice = 0xd8e2e4, red = 
 const up = new V(0, 1, 0);
 
 // Batch small repeat parts. Local transforms keep markings aligned on rotated shed plans.
-import { district } from './site-context.js';
 import { parts } from './model-parts.js';
 import { rack, isoTank } from './hardware3d.js';
 import { pavement } from './fluid3d.js';
@@ -153,61 +152,30 @@ function atmosphere(v, world, port, tank) {
   floor.material.needsUpdate = true;
 }
 
-// Simple distant silhouettes keep the selected facility visually distinct from its setting.
-function skyline(k, z, width, port, light) {
-  const { box, lamp, cyl, bar } = k;
-  const side = Math.sign(z), wall = light ? 0xbac4c9 : 0x425868;
-  if (port) {
-    box(0x52636b, 0, 0.5, z + side * 94, width * 2, 5, 188);
-    box(ink, 0, 2.9, z, width * 2, 0.5, 1.7);
-  }
-  const h = port ? 3 : 0;
-  for (let x = -width; x < width; x += 16) {
-    box(zinc, x, h + 3, z + side * 2, 0.2, 6, 0.2);
-    lamp(0xffdc94, x, h + 6.1, z + side * 2, 1.1, 0.48, 0.7);
-    box(ink, x, h + 2, z + side * 7, 0.4, 4, 2.4);
-    for (let j = 0; j < 2; j++) box(j ? zinc : red, x + 8, h + 4, z + side * (6.4 + j), 16, 0.48, 0.6);
-  }
-  for (let i = -Math.floor(width / 34); i <= Math.floor(width / 34); i++) {
-    const x = i * 34, t = z + side * (28 + Math.cos(i) * 4);
-    if (Math.abs(i) % 5 === 3) {
-      // Lattice utility towers and vent stacks beyond the storage yard.
-      for (let j = 0; j < 3; j++) {
-        const tx = x + j * 6 - 6, m = 24 + j * 4;
-        cyl(wall, tx, h + m / 2, t, 1.8, m);
-        for (let y = 4; y < m; y += 6) cyl(red, tx, h + y, t, 1.95, 1.6);
-        lamp(0xff6947, tx, h + m, t, 0.8, 0.7, 0.8);
-      }
-      continue;
+// A single bank receives the trestle. Keep the seaward side open and
+// extend land as far as the water plane, beyond the camera's fog range.
+function quay(k, end, x0, width) {
+  const { box, lamp } = k;
+  const depth = 800 - end;
+  box(0x657574, 0, 0.8, end + depth / 2, 1600, 6, depth);
+  box(ink, 0, 2.9, end, 1600, 0.5, 1.7);
+  for (const side of [-1, 1]) {
+    const gap = x0 + side * (width / 2 + 1);
+    const span = 800 - side * gap;
+    box(safety, gap + side * span / 2, 3.83, end + 0.85, span, 0.06, 0.18);
+    for (let i = 0; i < 12; i++) {
+      const x = gap + side * (4 + i * 26);
+      box(zinc, x, 6.8, end + 2, 0.2, 6, 0.2);
+      lamp(0xffdc94, x, 9.8, end + 2, 1.1, 0.48, 0.7);
     }
-    const height = 14 + (i * i % 7), r = 10 + (i * i % 4);
-    cyl(wall, x, h + height / 2, t, r, height);
-    cyl(ink, x, h + 0.7, t, r + 0.12, 1.4);
-    cyl(zinc, x, h + height, t, r + 0.25, 0.5);
-    cyl(ink, x, h + height + 0.5, t, r * 0.58, 0.65);
-    box(zinc, x, h + height * 0.5, t - side * r, 0.9, height + 2, 0.4);
-    lamp(0xffe2a2, x, h + height + 1, t - side * r, 0.7, 0.4, 0.55);
-  }
-  if (!port) return;
-  for (const x of [-205, -145, 86, 143, 219]) {
-    const t = z + side * 69;
-    for (const a of [-1, 1]) {
-      bar(wall, new V(x + a * 9, h, t), new V(x + a * 4, 28, t), 1.5);
-      bar(wall, new V(x + a * 4, 28, t), new V(x, 46, t), 1.35);
-      bar(zinc, new V(x + a * 21, 28, t), new V(x, 46, t), 0.42);
-    }
-    box(wall, x + 4, 28, t, 56, 1.7, 3.5);
-    box(red, x - 9, 30, t, 8, 3, 4);
-    box(ink, x + 24, 22, t, 0.36, 12, 0.36);
-    lamp(0xff6551, x, 46, t, 0.8, 0.8, 0.8);
   }
 }
 
 function pier(v, k, world, hub) {
   const { box, lamp, bar, cyl } = k;
-  const half = hub ? 22 : 28, x0 = hub ? -8 : -10, end = hub ? 175 : 185, outer = hub ? 50 : 62;
-  if (!district(k, v.t?.id || v.detail?.term || 'MLB', 180)) skyline(k, -177, 310, true, v.P.light);
-  skyline(k, end - 1, 310, true, v.P.light);
+  const half = hub ? 22 : 28, x0 = hub ? -8 : -10, end = 15.4 + (hub ? 160 : 170), outer = hub ? 50 : 62;
+  const width = hub ? 8 : 9;
+  quay(k, end, x0, width);
   for (let x = -half + 0.5; x < half; x++) {
     box((x + half - 0.5) % 2 === 0 ? ink : safety, x, 3.75, 15.41, 1, 0.58, 0.06);
     box(safety, x, 4.12, 2.3, 1, 0.025, 0.16);
@@ -224,7 +192,6 @@ function pier(v, k, world, hub) {
   box(zinc, c - 2.5, 9.65, 12, 0.09, 3.3, 0.09);
   lamp(0xff835e, c - 2.5, 11.35, 12, 0.19, 0.24, 0.19);
   plate(world, hub ? v.sel : v.detail.berth, 4.2, c, 5.54, 14.1);
-  const width = hub ? 8 : 9;
   for (const s of [-1, 1]) {
     const x = x0 + s * (width / 2 - 0.2);
     for (const y of [4.33, 4.88]) box(safety, x, y, (end + 15) / 2, 0.08, 0.09, end - 15);
@@ -478,8 +445,6 @@ export function enhanceScene(v, kind, world = v.scene) {
     if (tank) bund(v, k);
     else if (kind === 'gantry' || kind === 'unload') laneMarkings(v, k, world, kind === 'unload');
     else hall(v, k, world, kind);
-    const z = tank ? v.model.R + 24 : Math.max(65, (v.layout?.depth || 0) / 2 + 38);
-    if (!district(k, v.t?.id || v.detail?.term || v.term?.id || 'MLB', z)) skyline(k, -z, 128, false, v.P.light);
   }
   k.finish();
   cameraTools(v);

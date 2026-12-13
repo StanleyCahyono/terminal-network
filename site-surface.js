@@ -20,6 +20,7 @@ function rng(id) {
   return ()=>((i=(Math.imul(i,1664525)+1013904223)>>>0)/4294967296);
 }
 
+import { bayRoutes } from './site-feeds.js';
 import { yardMaterial } from './photo-materials.js';
 // Reparent the static mesh on a roster refresh rather than uploading
 // its large canvas textures once per loading phase. Cache is viewer-local.
@@ -39,10 +40,6 @@ export function ground(A,site,lite) {
   A.tag(null);
   const random=rng(site.id+'structures');
   for(const [x,z,h,shrub] of last.trees)tree(A,x,z,h,shrub,random,lite);
-  for(const b of site.buildings){
-    if(b.kind==='apron')continue;
-    A.local(b.x,b.y,-deg*b.angle,1,()=>hall(A,b,random,lite));
-  }
   for(const [x,z,a,size] of last.planes)A.local(x,z,-a,size,()=>airliner(A,lite));
   for(const [x,z,a,size] of last.cars)A.local(x,z,-a,size,()=>car(A,random,lite));
   for(const [x,z,a] of last.lights){
@@ -126,10 +123,14 @@ function prepare(site,lite) {
   }))];
   const occupied=(x,z,pad)=>objects.some(b=>gap(b,x,z)<pad);
   const plan=roadPlan(site),{roads,zones,pads:turns}=plan;
+  // Use the rendered pipe rack for clearance, including every branch.
+  // The schematic gantry link goes to a single point and has no width.
+  const pipes=[
+    ...site.links.filter(l=>l.from!=='gantry').map(l=>({pts:l.pts,w:6})),
+    ...bayRoutes(site).map(f=>({pts:f.pts,w:2*f.r+6}))
+  ];
+  const nearPipe=(x,z,pad)=>pipes.some(r=>onRoad([x,z],r,pad));
   const paved=(x,z,pad)=>zones.some(r=>insideZone(r,x,z,pad));
-  const mapped=(site.outside?.blocks||[]).filter(([x,z,w,h])=>x>-w&&x<W+w&&z>-h&&z<H+h)
-    .map(([x,y,w,h,a])=>({x,y,w,h,angle:a/deg}));
-  const nearBuilding=(x,z,r)=>mapped.some(b=>gap(b,x,z)<r);
   const junction=(r,x,z,pad)=>zones.some(other=>other.road!==r&&insideZone(other,x,z,pad));
   // Large-scale soil variation and a finer, continuous aggregate texture give
   // the same footprints relief both at runway scale and at tank inspection.
@@ -165,35 +166,22 @@ function prepare(site,lite) {
   const edge=boundary.concat([boundary[0]]);
   line(edge,13,'#8a927c');line(edge,7,'#ccc9b8');line(edge,.9,'#81887c');
 
-  // Use the dominant local tank axis for the gravel and concrete yard pads.
-  let sx=0,sy=0;
-  for(const t of tanks){
-    let nearest,dist=Infinity;
-    for(const b of tanks)if(t!==b&&!b.est){
-      const d=Math.hypot(t.x-b.x,t.y-b.y);
-      if(d<dist){dist=d;nearest=b;}
-    }
-    if(nearest){const a=Math.atan2(nearest.y-t.y,nearest.x-t.x)*4;sx+=Math.cos(a);sy+=Math.sin(a);}
+  // A single gravel bed follows the yard boundary. Circular foundation
+  // collars follow each actual shell instead of piling up square pads.
+  mc.beginPath();for(const p of boundary)mc.lineTo(...p);
+  mc.closePath();mc.fillStyle='#00f';mc.fill();
+  for(const {x,y,r} of tanks){
+    const collar=r+clamp(r*.19,5,11);
+    mc.beginPath();mc.arc(x,y,collar,0,TAU);mc.fillStyle='#f00';mc.fill();
+    circle(x,y,collar,'#8c8f7e');
+    circle(x,y,collar-.9,'#bcb9a8');
   }
-  const axis=Math.atan2(sy,sx)*.25;
-  const pads=tanks.map(t=>({...t,w:2*t.r+clamp(.9*t.r,11,35)}));
-  for(const pass of [0,1,2])for(const {x,y:z,w,est} of pads)local(x,z,axis,()=>{
-    if(pass===0)mark(x,z,w+10,w+10,axis,'#00f');
-    const r=w*.5+(pass===0?5:pass===1?3:0);
-    rect(-r,-r,2*r,2*r,pass===0?'#7f8674':pass===1?'#d2cfbe':est?'#b0a69e':'#bcb8a4');
-    if(pass===2){
-      for(let j=-r+14;j<r-5;j+=14)rect(j,-r,.5,r*2,'#837e6945');
-      for(let j=-r+14;j<r-5;j+=14)rect(-r,j,r*2,.5,'#837e6945');
-    }
-  });
   for(const b of buildings)local(b.x,b.y,deg*b.angle,()=>{
-    const air=b.kind==='apron',w=b.w+(air?5:22),d=b.h+(air?5:39);
+    const w=b.w+5,d=b.h+5;
     mark(b.x,b.y,w,d,deg*b.angle);
-    concrete(w,d,air?'#a8aca7':'#a3a49d');
-    if(air){
-      rect(-w/2+1,-d/2+1,w-2,1.8,'#ebe6c7');
-      rect(-w/2+1,d/2-3,w-2,1.8,'#ebe6c7');
-    }
+    concrete(w,d,'#a8aca7');
+    rect(-w/2+1,-d/2+1,w-2,1.8,'#ebe6c7');
+    rect(-w/2+1,d/2-3,w-2,1.8,'#ebe6c7');
   });
   for(const p of points){
     if(p.key==='gantry')continue;
@@ -210,17 +198,30 @@ function prepare(site,lite) {
       const z=side*(b.h/2-b.turn/2);
       rect(-b.w/2,z-b.turn/2,b.w,b.turn,'#4c565440');
       for(const bay of b.group){
-        const u=(bay.no-b.group[0].no+.5)*bay.w-(b.w-4)*.5;
+        const u=(bay.no-b.group[0].no+.5-b.group.length*.5)*bay.w;
         for(const tire of [-1,1])rect(u+tire*bay.w*.147-1,z-b.turn/2,2,b.turn,'#242e2e25');
         local(u,z,0,()=>area([[-.37,-3.4],[.37,-3.4],[.37,.7],[1.6,.7],[0,3.3],[-1.6,.7],[-.37,.7]],'#efeada'));
       }
     }
   });
-  const surfaces=roads.filter(r=>r.kind!=='rail');
-  ctx.lineCap='round';mc.lineCap=mc.lineJoin='round';
-  for(const r of surfaces)line(r.pts,r.w+2.4,'#989c91');
+  // Continue the full road width through an oblique edge. Otherwise a
+  // circular cap leaves a notch where the two ground textures meet.
+  const surfaces=roads.filter(r=>r.kind!=='rail').map(r=>{
+    const pts=r.pts.slice();
+    for(const front of [true,false]){
+      const [p,q]=front?r.pts:r.pts.slice(-2).reverse();
+      const [x,z]=p;
+      if(Math.min(x,z,W-x,H-z)>.01)continue;
+      const dx=x-q[0],dz=z-q[1],normal=x===0||x===W?Math.abs(dx):Math.abs(dz);
+      const k=Math.min(400/Math.max(1,Math.hypot(dx,dz)),(r.w/2+2)/Math.max(.01,normal));
+      pts[front?0:pts.length-1]=[x+dx*k,z+dz*k];
+    }
+    return {...r,pts};
+  });
+  ctx.lineCap=mc.lineCap='butt';mc.lineJoin='round';
+  for(const r of surfaces)line(r.pts,r.w+2.4,r.access?'#bac0ae':'#989c91');
   for(const r of surfaces){
-    const base={street:'#51575a',apron:'#828786',drive:'#606363',yard:'#686d68'}[r.kind];
+    const base={street:'#51575a',apron:'#828786',drive:'#585e5f'}[r.kind];
     line(r.pts,r.w,base||'#606363');
     mc.beginPath();for(const p of r.pts)mc.lineTo(...p);
     mc.lineWidth=r.w;mc.strokeStyle=r.kind==='apron'?'#f00':'#0f0';mc.stroke();
@@ -233,6 +234,18 @@ function prepare(site,lite) {
       line(pts,w*.43,'#6d675d');continue;
     }
     const air=kind==='apron',main=kind==='street';
+    if(r.access){
+      // Run the guide mark continuously through curves and stop it short
+      // of the frontage, so the centre line never cuts across a junction.
+      const path=pts.slice(),setback=19;
+      let rest=setback;
+      while(path.length>1&&rest>0){
+        const [x,z]=path.pop(),[u,v]=path.at(-1),d=Math.hypot(x-u,z-v);
+        if(d>rest)path.push([x+(u-x)*rest/d,z+(v-z)*rest/d]);
+        rest-=d;
+      }
+      if(path.length>1)line(path,.66,'#f4dc94b5',[5,6]);
+    }
     for(let i=1;i<pts.length;i++){
       const [x,z]=pts[i-1],[u,q]=pts[i],d=Math.hypot(x-u,z-q),a=Math.atan2(q-z,u-x);
       // Break markings at intersecting carriageways and apron entrances.
@@ -265,8 +278,8 @@ function prepare(site,lite) {
           for(const shift of [0,-.18,.18,-.32,.32]){
             const f=(j+.5+shift)/count;
             const p=x+(u-x)*f-offset*Math.sin(a),y=z+(q-z)*f+offset*Math.cos(a);
-            if(wet(p,y,5)||hard(p,y,6)||occupied(p,y,4)||nearBuilding(p,y,3)||paved(p,y,2.5)||
-               lights.some(([a,b])=>Math.hypot(a-p,b-y)<26)||site.links.some(l=>onRoad([p,y],{pts:l.pts,w:4},2)))continue;
+            if(wet(p,y,5)||hard(p,y,6)||occupied(p,y,4)||paved(p,y,2.5)||
+               lights.some(([a,b])=>Math.hypot(a-p,b-y)<26)||nearPipe(p,y,4))continue;
             lights.push([p,y,main?a:a+Math.PI]);shadow(p,y,3,3,.72);break;
           }
         }
@@ -276,46 +289,29 @@ function prepare(site,lite) {
   // Fit the apron markings to its bearing and to the nearest taxiway.
   for(const b of buildings){
     const {x,y:z,w,h:d}=b,a=b.angle*deg;
-    if(b.kind==='apron'){
-      const count=Math.max(1,Math.min(3,Math.floor(w/(d*.92))));
-      const size=Math.min(w/(count*145),d/155,1.2);
-      const near=sign=>{
-        const [px,pz]=at(b,0,sign*d*.5);
-        let dist=Infinity;
-        for(const r of roads)if(r.kind==='apron')for(let j=1;j<r.pts.length;j++){
-          const [u,v]=projection(px,pz,r.pts[j-1],r.pts[j]);dist=Math.min(dist,Math.hypot(px-u,pz-v));
-        }
-        return dist;
-      };
-      const dir=a+(near(1)<near(-1)?0:Math.PI);
-      for(let j=0;j<count;j++){
-        const [px,pz]=at(b,(j+.5)*w/count-w*.5,0);
-        local(px,pz,dir,()=>{
-          rect(-w/count*.45,-d*.42,w/count*.9,1.2,'#ad4a34');
-          rect(-w/count*.45,-d*.42,1.2,d*.75,'#ad4a34');
-          rect(w/count*.45,-d*.42,1.2,d*.75,'#ad4a34');
-          rect(-1,-d*.28,2,d*.78,'#4f504c');
-          rect(-.58,-d*.28,1.16,d*.78,'#f3c34b');
-          for(let k=0;k<3;k++)rect(-6,-d*(.32-.05*k),12,1,'#f4c859');
-          shadow(0,3,55*size,77*size,.32);
-        });
-        if(!points.some(p=>Math.hypot(p.x-px,p.y-pz)<66*size+25))planes.push([px,pz,dir,size]);
+    const count=Math.max(1,Math.min(3,Math.floor(w/(d*.92))));
+    const size=Math.min(w/(count*145),d/155,1.2);
+    const near=sign=>{
+      const [px,pz]=at(b,0,sign*d*.5);
+      let dist=Infinity;
+      for(const r of roads)if(r.kind==='apron')for(let j=1;j<r.pts.length;j++){
+        const [u,v]=projection(px,pz,r.pts[j-1],r.pts[j]);dist=Math.min(dist,Math.hypot(px-u,pz-v));
       }
-      continue;
-    }
-    local(x,z,a,()=>{
-      shadow(0,0,w*.79,d*1.28,.65);
-      for(const s of [-1,1]){
-        rect(-w/2-3,s*d/2-2,w+6,4,'#343e3c55');
-        for(let u=-w*.45;u<w*.44;u+=12)rect(u,s*d/2-12*(s<0?1:0),.64,12,'#eaebd9');
-      }
-    });
-    for(let j=0;j<Math.floor(w/11)-1;j++){
-      for(const s of [-1,1]){
-        const [p,q]=at(b,-w*.45+6+12*j,s*(d/2+7));
-        if(random()>.39||wet(p,q,6)||hard(p,q,6)||paved(p,q,6)||nearBuilding(p,q,6)||objects.some(o=>o!==b&&gap(o,p,q)<6))continue;
-        cars.push([p,q,a,.84]);shadow(p,q,5.8,7,.72);
-      }
+      return dist;
+    };
+    const dir=a+(near(1)<near(-1)?0:Math.PI);
+    for(let j=0;j<count;j++){
+      const [px,pz]=at(b,(j+.5)*w/count-w*.5,0);
+      local(px,pz,dir,()=>{
+        rect(-w/count*.45,-d*.42,w/count*.9,1.2,'#ad4a34');
+        rect(-w/count*.45,-d*.42,1.2,d*.75,'#ad4a34');
+        rect(w/count*.45,-d*.42,1.2,d*.75,'#ad4a34');
+        rect(-1,-d*.28,2,d*.78,'#4f504c');
+        rect(-.58,-d*.28,1.16,d*.78,'#f3c34b');
+        for(let k=0;k<3;k++)rect(-6,-d*(.32-.05*k),12,1,'#f4c859');
+        shadow(0,3,55*size,77*size,.32);
+      });
+      if(!points.some(p=>Math.hypot(p.x-px,p.y-pz)<66*size+25))planes.push([px,pz,dir,size]);
     }
   }
   for(const r of roads){
@@ -327,7 +323,7 @@ function prepare(site,lite) {
       for(let i=0;i<n;i++){
         const f=(i+random()*.7+.15)/n,side=random()<.5?1:-1;
         const px=x+(u-x)*f-Math.sin(a)*r.w*.29*side,pz=z+(q-z)*f+Math.cos(a)*r.w*.29*side;
-        if(junction(r,px,pz,7)||nearBuilding(px,pz,6)||cars.some(([x,y])=>Math.hypot(px-x,pz-y)<13)||hard(px,pz,8)||occupied(px,pz,8)||wet(px,pz,7)||px<7||px>W-7||pz<7||pz>H-7)continue;
+        if(junction(r,px,pz,7)||cars.some(([x,y])=>Math.hypot(px-x,pz-y)<13)||hard(px,pz,8)||occupied(px,pz,8)||wet(px,pz,7)||px<7||px>W-7||pz<7||pz>H-7)continue;
         cars.push([px,pz,a-side*Math.PI/2,Math.min(1.15,r.w/19)]);shadow(px,pz,7.8,7.8,.74);
       }
     }
@@ -354,7 +350,7 @@ function prepare(site,lite) {
   }
   const clear=(x,z,r)=>x>r&&z>r&&x<W-r&&z<H-r&&!contains(boundary,x,z)&&
     !onRoad([x,z],{pts:edge,w:12},r)&&!wet(x,z,r+6)&&!hard(x,z,r+9)&&
-    !nearBuilding(x,z,r)&&!occupied(x,z,r+14)&&!paved(x,z,r+1)&&!site.links.some(l=>onRoad([x,z],{pts:l.pts,w:6},r));
+    !occupied(x,z,r+14)&&!paved(x,z,r+1)&&!nearPipe(x,z,r+3);
   const airport=buildings.some(b=>b.kind==='apron');
   for(let i=0;i<(airport?115:180);i++){
     const x0=random()*W,z0=random()*H;
@@ -450,52 +446,6 @@ function tree(A,x,z,h,shrub,rnd,lite) {
     A.put('crown',tint.clone().multiplyScalar(.52),v(px,py,pz),w*.68,height*.7,d*.68,a);
     A.put('leaves',tint,v(px,py,pz),w,height,d,a);
   }
-}
-
-function hall(A,b,rnd,lite) {
-  const {w,h:d}=b,{box}=A;
-  const office=w<102||b.kind==='office';
-  const h=clamp(Math.min(w,d)*.39,8,25);
-  const walls=office?'#dedacd':'#bac4c2';
-  const roof=['#8d999a','#8d9289','#6d8b96','#a2a6a0'][Math.floor(rnd()*4)];
-  box(0,h*.5,0,w,h,d,walls);
-  box(0,1,0,w+1.2,2,d+1.2,'#6b7776');
-  box(0,h,0,w+2.1,1.55,d+2.1,roof);
-  box(0,h-.93,0,w+1.93,.91,d+2,'#3d5963');
-  if(office){
-    for(const s of [-1,1]){
-      for(const y of [.31,.74]){
-        box(0,h*y,s*d*.5,w*.94,h*.23,.85,'#425f68');
-        if(!lite)for(let j=6;j<w;j+=8)box(j-w/2,h*y,s*(d*.5+.5),.7,h*.23,.48,walls);
-      }
-    }
-  }else{
-    for(const s of [-1,1]){
-      const n=Math.max(1,Math.floor(w/20));
-      for(let j=0;j<n;j++){
-        const x=(j+.5)*w/n-w/2;
-        box(x,h*.37,s*d/2,13,h*.68,1.55,'#34505e');
-        box(x,h*.34,s*(d/2+.76),11,h*.6,.4,'#8b9491');
-        if(!lite){
-          box(x,h*.81,s*(d/2+.45),14,.5,3,'#64747a');
-          for(const f of [-1,1])box(x+f*6.5,1.71,s*(d/2+1.4),.65,3.4,.75,'#eab354');
-        }
-      }
-    }
-    for(let u=3;u<w;u+=lite?12:6)box(u-w*.5,h+.86,0,.52,.44,d+1.34,'#b7bfbc');
-    box(0,h+1.1,0,w+2.1,1,1.4,'#c7d0cf');
-    for(const s of [-1,1]){
-      box(s*w/2,h*.71,0,.75,h*.19,d*.76,'#50656e');
-      box(0,h+1.05,s*d*.26,w*.78,.6,2.15,'#d7e0dc');
-    }
-  }
-  const units=Math.max(1,Math.floor(w/42));
-  for(let i=0;i<units;i++){
-    const u=(i+.5)*w/units-w/2;
-    box(u,h+1.95,-d*.13,9,2.7,5.2,'#c1c8c6');
-    if(!lite)for(const dx of [-2,2])A.cyl(u+dx,h+3.36,-d*.13,1.62,.23,'#627579');
-  }
-  A.lamp?.(0,h*.8,d/2+1,1,'#ffe4b2');
 }
 
 function airliner(A,lite){

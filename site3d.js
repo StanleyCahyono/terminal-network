@@ -175,6 +175,8 @@ export function openSite3D(o) {
       credit('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
   }else source.textContent=(layout2.real?.note||'Modelled tank positions')+' · Illustrative site';
   $('.port').hidden=!atlas?.berths.length;
+  const remotePort=atlas?.berths.some(b=>b.remote);
+  if(remotePort)$('.port').lastChild.textContent='Off-site port';
   $('.gantry').hidden=!atlas?.bays.length;
   const airside=atlas?.buildings.some(b=>b.kind==='apron');
   if(airside){
@@ -287,6 +289,7 @@ export function openSite3D(o) {
     const prior=list.value;
     const entries=[...model.assets.values()];
     const items=[new Option('Whole site','whole')];
+    if(remotePort&&renderer)items.push(new Option('Off-site port','port'));
     for(const [name,itemsHere] of [['Operating areas',entries.filter(a=>!['tank','bay'].includes(a.type))],
       ['Tanks',entries.filter(a=>a.type==='tank')],['Gantry bays',entries.filter(a=>a.type==='bay')]]){
       if(!itemsHere.length)continue;
@@ -347,6 +350,11 @@ export function openSite3D(o) {
       const routes=p.routes||snap.active.filter(a=>p.type==='pumps'?a.pump:p.type==='apron'?a.type==='Hydrant dispatch':a.type==='Pipeline receipt');
       row=p.name||routes.length+' active movements';
       details=fmt(routes.reduce((v,a)=>v+(a.flow||0),0))+' kL/h combined';
+    } else if(model.offsite){
+      const occupied=atlas.berths.filter(b=>model.assets.get('ship:'+b.name)?.tr).length;
+      title='Off-site port';
+      row=occupied+' of '+atlas.berths.length+' berths occupied';
+      details='Select a berth to inspect it or choose Overview to return to the terminal.';
     } else {
       title=({'tanks':'Tank farm',port:'Marine berths',apron:'Airside apron'})[mode]||atlas?.title||title;
       const inv=t.tanks.reduce((v,k)=>v+k.vol,0),held=t.tanks.reduce((v,k)=>v+D.stock(k).held,0);
@@ -383,6 +391,7 @@ export function openSite3D(o) {
     const distance=camera.position.distanceTo(controls.target);
     for(const m of marks){
       const {el,a}=m;
+      if(!!a.remote!==!!model.offsite){el.hidden=true;continue;}
       pt.copy(a.pos).project(camera);
       const x=(pt.x+1)*.5*w, y=(1-pt.y)*.5*h;
       if(layers.follow&&!layers.pin(a.key)){el.hidden=true;continue;}
@@ -415,12 +424,23 @@ export function openSite3D(o) {
       marking.scale.set(b.w*.49,1,b.h*.46);
     }
   }
+  function displayPort(show){
+    if(!model.showPort||model.offsite===show)return false;
+    model.showPort(show);
+    if(show)model.group.getObjectByName('Off-site quay')?.material.yardReady.then(()=>{
+      if(run&&renderer&&model.offsite)dirty=true;
+    });
+    return true;
+  }
   function focus(next,immediate=false,north=false){
     key=model.assets.has(next)?next:'whole';
     mode=north?'north':['tanks','port','apron'].includes(next)?next:key;
     selected=model.assets.get(key)||null;
-    list.value=key;read();
-    dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===mode)));
+    const offsite=mode==='port'||!!selected?.remote;
+    // Switching between unrelated coordinate systems is a cut, never a flyover.
+    if(displayPort(offsite))immediate=true;
+    list.value=model.offsite&&!selected?'port':key;read();
+    dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===(model.offsite?'port':mode))));
     $('.north').setAttribute('aria-pressed',String(mode==='north'));
     if(!renderer)return;
     if(!lite){
@@ -474,10 +494,13 @@ export function openSite3D(o) {
       }
     }else fallback();
     prev?.dispose();
-    if(renderer){hits?.dispose();hits=picker(model,atlas);scene.add(model.group);renderer.shadowMap.needsUpdate=true;}
+    if(renderer){
+      displayPort(mode==='port'||!!model.assets.get(key)?.remote);
+      hits?.dispose();hits=picker(model,atlas);scene.add(model.group);renderer.shadowMap.needsUpdate=true;
+    }
     choices();makeMarks();
     if(!model.assets.has(key)){key='whole';if(marking)marking.visible=false;}
-    selected=model.assets.get(key)||null;list.value=key;selectionRing();
+    selected=model.assets.get(key)||null;list.value=model.offsite&&!selected?'port':key;selectionRing();
   }
   function update(){
     if(!run||!dialog.open)return;

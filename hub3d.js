@@ -501,7 +501,8 @@ class HubView {
       const top = new V(x,hose ? y+1.16 : deckY+9.3,armZ);
       const attached = this.ship && hose===hoseDuty && port<this.ship.ship.flanges.length;
       const fm = attached ? liquid(0xffffff,this.flowTex,true,23) : null;
-      const path = swept([[lane,y,faceZ+174],[lane,y,turn],[x,y,turn],[x,y,armZ],top.toArray()],radius);
+      const shore = faceZ + 178;
+      const path = swept([[lane,3.5,shore],[lane,y,shore],[lane,y,turn],[x,y,turn],[x,y,armZ],top.toArray()],radius);
       for (const mat of fm ? [pipeM,fm] : [pipeM]){
         const run = new THREE.Mesh(new THREE.TubeGeometry(path,386,mat===fm ? radius*1.04 : radius,12),mat);
         run.castShadow = mat!==fm; this.world.add(run);

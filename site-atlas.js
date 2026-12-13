@@ -5,7 +5,6 @@ import { contexts } from './site-footprints.js?v=1';
 import { makeLinks } from './atlas-links.js?v=1';
 import { coastSources } from './site-sources-coast.js?v=1';
 import { otherSources } from './site-sources-other.js?v=1';
-import { neighborhood } from './site-context.js';
 import { settings, references } from './site-expansion.js';
 export const evidence={...references,...coastSources,...otherSources};
 // Approximate registration of map into trace coordinates. Translation is the
@@ -59,8 +58,10 @@ export function atlasFor(t){
     extras.forEach((k,i)=>tanks.push({id:k.id,x:x0+(i-(extras.length-1)/2)*95,y:z,r:Math.min(40,k.d*scale/2),est:true}));
   }
   const water=C.sea||[],north=C.native?S.n:[0,-1];
-  const roads=C.streets.map(([w,kind,...p])=>({w,kind,pts:Array.from({length:p.length/2},(_,i)=>p.slice(i*2,i*2+2))}));
-  const buildings=C.blocks.map(([x,y,w,h,angle,kind='industrial'])=>({x,y,w,h,angle,kind}));
+  const roads=C.streets.filter(([,kind])=>kind==='apron'||(id==='MLG'&&kind==='rail'))
+    .map(([w,kind,...p])=>({w,kind,pts:Array.from({length:p.length/2},(_,i)=>p.slice(i*2,i*2+2))}));
+  // Only aprons describe functional surfaces. Omit decorative sheds and offices.
+  const buildings=C.blocks.filter(b=>b[5]==='apron').map(([x,y,w,h,angle,kind])=>({x,y,w,h,angle,kind}));
   const berths=(t.marine||[]).map((name,i)=>{
     const [x,y,len,angle,lx,ly,remote=false]=C.docks[i];
     const modelOnly=id==='VPK'&&i===2;
@@ -104,9 +105,6 @@ export function atlasFor(t){
   const source=S.src==='scenario'?'scenario layout':S.src==='photo'?'imagery traces':S.conf==='estimate'?'OpenStreetMap (approximate site)':'OpenStreetMap';
   const A={id,shore:C.shore,title:C.title,setting:C.setting,source,scale,north,boundary,water,roads,buildings,tanks,berths,bays,points,labels,evidence:evidence[id]};
   A.origin=S.src==='scenario'?xy([0,0]):xy([(l+r)/2,(u+v)/2]);
-  const district=neighborhood(A,inPoly);
-  A.roads.unshift(...district.roads);
-  A.outside={blocks:district.blocks,roads:district.outer};
   A.links=makeLinks(A);cache.set(key,A);return A;
 }
 export function attachAtlas(t,L){
@@ -143,9 +141,29 @@ export function mapSources(h,t) {
       ' · '+count+' tank positions from '+a.source+(unmapped.length?' · '+unmapped.length+' model only':'')+
       ' · Features approximate · Sources'),
     h('p',{style:{margin:'7px 0 4px'}},a.evidence.summary),
-    h('div',null,'Tank IDs, products and transfers belong to the simulation. Roads, shorelines, buildings, loading lanes and connections are illustrative. The scale applies to the tank group.'),
+    h('div',null,'Tank IDs, products and transfers belong to the simulation. Roads, loading lanes and pipes are schematic. Remote berths have a separate port view. The scale applies to the tank group.'),
     unmapped.length?h('div',null,'Dashed violet rings mark tanks without a mapped position ('+unmapped.join(', ')+').'):null,
     outside.length?h('div',null,'The source outline excludes '+outside.join(', ')+'. Their source positions are preserved.'):null,
     h('div',{style:{display:'flex',gap:'4px 16px',flexWrap:'wrap',marginTop:6}},
       ...a.evidence.links.map(link),link(['OpenFreeMap','https://openfreemap.org/']),link(['OpenMapTiles','https://openmaptiles.org/']),link(['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'])));
+}
+
+// A remote berth belongs to the operating roster, but its drawing occupies
+// a separate coordinate space. Both yard views must agree on dry land, pipe
+// corridors and scenery. Keep the original atlas intact for the port view.
+const yards=new WeakMap();
+export function yardAtlas(site){
+  if(yards.has(site))return yards.get(site);
+  const remote=site.berths.filter(b=>b.remote);
+  if(!remote.length)return site;
+  const ports=new Set(remote.map(b=>'ship:'+b.name));
+  const inset=site.water.filter(p=>remote.some(b=>inPoly(b.x,b.y,p)));
+  const yard={...site,
+    berths:site.berths.filter(b=>!b.remote),
+    water:site.water.filter(p=>!inset.includes(p)),
+    labels:site.labels.filter(l=>!inset.some(p=>inPoly(l.x,l.y,p))),
+    links:site.links.filter(l=>!ports.has(l.from)&&!ports.has(l.to))
+  };
+  yards.set(site,yard);
+  return yard;
 }

@@ -377,8 +377,8 @@ function plan() {
   kids.push(rect(0, 120, 1200, 680, { fill: P.land }, { key: 'land' }), h('line', { key: 'coast', x1: 0, x2: 1200, y1: 120.5, y2: 120.5, stroke: P.waterBd, strokeWidth: 1.2 }));
   kids.push(rect(6, 126, 1188, 670, { fill: 'none', stroke: P.fence, strokeWidth: 1, strokeDasharray: '6 4' }, { key: 'fence', rx: 14 }));
   const road = (key, x, y, w, hh, line) => { kids.push(rect(x, y, w, hh, { fill: P.road }, { key, rx: Math.min(w, hh) / 2 })); if (line) kids.push(h('line', { key: key + 'l', x1: w > hh ? x + 8 : x + w / 2, x2: w > hh ? x + w - 8 : x + w / 2, y1: w > hh ? y + hh / 2 : y + 8, y2: w > hh ? y + hh / 2 : y + hh - 8, stroke: P.roadLine, strokeWidth: 0.8, strokeDasharray: '8 7' })); };
-  road('r-quay', 12, 128, 1176, 9, true); road('r-ew1', 12, 436, 412, 8); road('r-ew2', 12, 598, 412, 8);
-  road('r-ns1', 810, 140, 9, 610, true); road('r-ns2', 1012, 140, 9, 610, true); road('r-south', 12, 744, 1176, 9, true);
+  road('r-quay', 12, 128, 1176, 9, true);
+  road('r-ns1', 810, 128, 9, 625, true); road('r-ns2', 1012, 128, 9, 625, true); road('r-south', 12, 744, 1176, 9, true);
   // pipe racks: north along the quay, the spine between the tank farms and the plant, the middle rack east to the ISO station
   const rackBand = (key, x, y, w, hh) => kids.push(rect(x, y, w, hh, { fill: P.rack, stroke: P.bundBd, strokeWidth: 0.6 }, { key, rx: 2 }));
   rackBand('rk-n', 40, 140, 790, 11); rackBand('rk-s', 428, 140, 30, 544); rackBand('rk-m', 428, 400, 590, 22);

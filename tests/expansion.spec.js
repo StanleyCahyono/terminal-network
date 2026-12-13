@@ -8,6 +8,8 @@ test('operator roster, fleet, vessel dimensions and map coverage stay consistent
     const {vesselDimensions}=await import('/sim/bays.js?v=42');
     const {neighborhoods}=await import('/site-neighborhoods.js');
     const {atlasFor}=await import('/site-atlas.js?v=1');
+    const {neighborhood}=await import('/site-context.js');
+    const {inPoly}=await import('/site-fit.js');
     D.tick();
     const original=D.TERMINALS.filter(t=>t.match==='Confirmed');
     const java=['PLM','SBY','VPK','BLG','BOY','TGR','UJB','CLP','SMG','MLG','TJW','HLP','YIA','JUA','CGK','MLB'];
@@ -15,7 +17,7 @@ test('operator roster, fleet, vessel dimensions and map coverage stay consistent
     return {
       confirmed:original.map(t=>t.id).sort(), inferred:D.TERMINALS.filter(t=>t.match==='Pin estimate').length,
       unique:new Set(D.TERMINALS.map(t=>t.id)).size,
-      uncovered:D.TERMINALS.filter(t=>!neighborhoods[t.id]?.r.length||(!t.superhub&&!atlasFor(t)?.outside?.blocks.length)).map(t=>t.id),
+      uncovered:D.TERMINALS.filter(t=>!neighborhoods[t.id]?.r.length||(!t.superhub&&!neighborhood(atlasFor(t),inPoly).blocks.length)).map(t=>t.id),
       profiles:D.TERMINALS.filter(t=>t.match&&t.hydrant&&D.hydrantDetail(t)?.aprons?.length).length,
       share:samples.filter(plate=>vehicleStyle('SBY',plate)==='sjip').length/samples.length,
       away:D.TERMINALS.filter(t=>!java.includes(t.id)&&samples.some(plate=>vehicleStyle(t.id,plate)==='sjip')).map(t=>t.id),
