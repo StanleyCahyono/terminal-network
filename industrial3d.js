@@ -1,5 +1,6 @@
 // Shared detail layer for the orbit viewers. Context outside the asset is illustrative.
 // All geometry belongs to the view (or rebuilt hub world) and uses the asset's metre scale.
+import { photoPavement, outdoorLight } from './photo-materials.js';
 import * as THREE from './vendor/three.module.min.js';
 
 const V = THREE.Vector3, TAU = Math.PI * 2;
@@ -148,24 +149,7 @@ function atmosphere(v, world, port, tank) {
 
   const floor = world.children.find(o => o.geometry?.type === 'PlaneGeometry' && o.geometry.parameters.width > 200);
   if (!floor) return;
-  const map = canvas(512, 512, (p, w, h) => {
-    const pixels = p.createImageData(w, h);
-    let r = 239;
-    for (let j = 0; j < pixels.data.length; j += 4) {
-      r = Math.imul(16807, r) >>> 0;
-      const d = 202 + (r >>> 26);
-      pixels.data.set([d, d, d, 255], j);
-    }
-    p.putImageData(pixels, 0, 0);
-    p.strokeStyle = '#0003'; p.lineWidth = 3; p.strokeRect(0, 0, w, h);
-    p.fillStyle = '#89909a';
-    for (let x = 222; x < 287; x += 8) p.fillRect(x, 11, 4, 14);
-  });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.setScalar(floor.geometry.parameters.width / 8);
-  map.anisotropy = 4;
-  floor.material.map = map;
-  floor.material.color.set(light ? 0x98a6b0 : 0x435360);
+  photoPavement(floor.material,5,false,true);
   floor.material.needsUpdate = true;
 }
 
@@ -473,6 +457,11 @@ export function enhanceScene(v, kind, world = v.scene) {
       pavement(obj.material);
   });
   atmosphere(v, world, port, tank);
+  if(!v.lite&&!v.photoLight){
+    v.photoLight=outdoorLight(v.rend,v.scene);
+    const close=v.close.bind(v);
+    v.close=(...args)=>{v.photoLight?.dispose();close(...args);};
+  }
   if (port) {
     pier(v, k, world, kind === 'marine');
     const shipLength = v.ship?.ship?.L || v.detail?.ship?.loa;

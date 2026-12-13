@@ -8,7 +8,7 @@ export function flowClock() {
   return t;
 }
 export function liquid(color,clock,tube=true,cycles=4,opacity=0) {
-  const m=new T.MeshStandardMaterial({color,roughness:.14,metalness:.08,transparent:true,depthWrite:false,opacity});
+  const m=new T.MeshPhysicalMaterial({color,roughness:.095,metalness:0,ior:1.44,clearcoat:1,clearcoatRoughness:.08,transparent:true,depthWrite:false,opacity});
   m.onBeforeCompile=shader=>{
     shader.uniforms.stream={value:clock.offset};
     shader.uniforms.repeats={value:cycles};
@@ -24,7 +24,7 @@ export function liquid(color,clock,tube=true,cycles=4,opacity=0) {
       float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.);
       diffuseColor.rgb*=.62+.2*swell+.13*ripple+.25*streak;
       diffuseColor.rgb+=vec3(.26,.28,.3)*(rim+.6*streak);
-    `).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.45;');
+    `).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.045;');
   };
   m.customProgramCacheKey=()=>tube?'liquid-tube':'liquid-cylinder';
   return m;
@@ -61,7 +61,7 @@ export function pipeline(A,points,r,color,moving,lite,traces){
   const path=swept(points,r);if(!path.curves.length)return;
   const length=path.getLength(),n=Math.min(500,Math.max(12,Math.ceil(length/(r*1.8))));
   const geo=new T.TubeGeometry(path,n,r,lite?8:16,false);
-  const m=new T.MeshStandardMaterial({color:moving?0xb7d9e4:color,metalness:moving?.1:.52,roughness:.25,
+  const m=new T.MeshPhysicalMaterial({color:moving?0xd5e8ed:color,metalness:moving?0:.78,roughness:moving?.075:.29,clearcoat:moving?1:.25,ior:1.46,
     transparent:moving,opacity:moving?.21:1,depthWrite:!moving});
   const sleeve=new T.Mesh(geo,m);
   sleeve.castShadow=true;sleeve.receiveShadow=true;sleeve.renderOrder=2;A.attach(sleeve);

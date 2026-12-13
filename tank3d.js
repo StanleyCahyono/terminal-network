@@ -1,3 +1,4 @@
+import { ownedTexture } from './photo-materials.js';
 // 3D tank view: one storage tank in cutaway (a quarter of the shell removed, or the whole shell as x-ray), the product at
 // its live level in the product colour, the real roof (fixed cone, internal or external floating deck that rides on the
 // product), the high-level and maximum operating marks, nozzles with their valves, the radar gauge and a level scale.
@@ -324,7 +325,7 @@ class TankView {
         o.geometry?.dispose();
         if (o.material) for (const m of [].concat(o.material)) {
           if (shared.has(m)) continue;
-          if (m.map !== this.jetTex && m.map !== this.layerTex) m.map?.dispose();
+          if (m.map !== this.jetTex && m.map !== this.layerTex) if(ownedTexture(m.map))m.map.dispose();
           m.dispose();
         }
       });
@@ -487,7 +488,7 @@ class TankView {
         this.scene?.traverse(o => {
           if (o.isInstancedMesh) resources.add(o);
           if (o.geometry) resources.add(o.geometry);
-          if (o.material) for (const m of [].concat(o.material)) { resources.add(m.map); resources.add(m); }
+          if (o.material) for (const m of [].concat(o.material)) { if(ownedTexture(m.map))resources.add(m.map); resources.add(m); }
         });
         for (const r of resources) r?.dispose?.();
       } finally {

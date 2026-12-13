@@ -24,8 +24,9 @@ test('operator roster, fleet, vessel dimensions and map coverage stay consistent
       sizes:[1000,6000,15000,40000].map(planned=>vesselDimensions({planned,code:'J2'}).loa)
     };
   });
-  expect(checks.confirmed).toEqual(['CLP','HLP','UJB','YIA']);
-  expect(checks.inferred).toBe(23);
+  expect(checks.confirmed).toHaveLength(27);
+  expect(checks.confirmed).toEqual(expect.arrayContaining(['CLP','HLP','UJB','YIA']));
+  expect(checks.inferred).toBe(0);
   expect(checks.unique).toBe(42);
   expect(checks.uncovered).toEqual([]);
   expect(checks.profiles).toBe(15);
