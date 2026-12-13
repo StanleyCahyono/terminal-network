@@ -66,7 +66,7 @@ test('every mapped tank is modelled and sized from its real diameter; gantries h
   expect(r.counts).toEqual([26, 28, 24, 36, 12]); // Plumpang, Surabaya, Makassar and Biak traced from satellite imagery
   expect(r.bays).toEqual([12, 11, 14]); // Plumpang's published 12 filling points; Surabaya and Makassar as mapped
 });
-// published truck-loading figures (README, Gantry bays): road-tanker bays and sheds, and the airports' fleets
+// published truck-loading figures (gantry bays): road-tanker bays and sheds, and the airports' fleets
 const PUBLISHED = { PLM: { bays: 12, sheds: 1 }, PNJ: { bays: 6 }, JUA: { dispensers: 7, refuellers: 9 }, DPS: { dispensers: 14, refuellers: 9 } };
 test('every gantry matches the published bay and shed counts, and every view draws that many bays', () => {
   const r = inNode(`D.tick(); const out = {};

@@ -1,7 +1,7 @@
 // Sharing operator actions. Every action (sim/actions.js) is kept for the current 12-hour run and shared:
 // - between tabs and windows of this browser at once (BroadcastChannel, with storage events as a fallback);
 // - across reloads (localStorage, one journal per run; journals of finished runs are cleared);
-// - between devices when a hosted table is configured in sync-config.js (Supabase REST, see README "Shared actions").
+// - between devices when a hosted table is configured in sync-config.js (Supabase REST).
 //   Local actions are sent at once (queued while offline) and other devices' actions are fetched every few seconds.
 // The status (mode, connected, pending) is shown in the console's user menu and the app's settings.
 const CHAN = 'tnops-actions', POLL = 5000;
