@@ -1,3 +1,4 @@
+import { ownedTexture } from './photo-materials.js';
 // 3D bay view: fly into the gantry, the road-tanker unloading bays or the jetty of a live transfer.
 // Trucks are drawn with see-through tanks so each compartment can be watched filling (or draining) live;
 // the HUD carries the same live numbers as text, so everything is readable without WebGL too.
@@ -56,7 +57,7 @@ function retireTruck(group) {
     o.geometry?.dispose();
     if (o.material) for (const m of [].concat(o.material)) materials.add(m);
   });
-  for (const m of materials) { m.map?.dispose(); m.dispose(); }
+  for (const m of materials) { if(ownedTexture(m.map))m.map.dispose(); m.dispose(); }
 }
 import { vehicleTrim } from './hardware3d.js';
 export function siteTruck(truck,color,product) {
@@ -72,8 +73,8 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
   const zCab = total / 2 - cabLen / 2, zTank0 = zCab - cabLen / 2 - gap, zTankC = zTank0 - tankLen / 2;
   truckDress(g, zCab + cabLen / 2, total, zTankC, tankLen);
   const mat = {
-    cab: new THREE.MeshStandardMaterial({ color: home ? 0x036cda : P.cab, metalness: 0.15, roughness: 0.32 }),
-    glass: new THREE.MeshStandardMaterial({ color: P.light ? 0x2a3442 : 0x1d2632, metalness: 0.25, roughness: 0.04, envMapIntensity: 2.2 }),
+    cab: new THREE.MeshPhysicalMaterial({ color: home ? 0x036cda : P.cab, metalness: .12, roughness: .27, clearcoat: 1, clearcoatRoughness: .19 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: P.light ? 0x233849 : 0x1d2632, metalness: .12, roughness: .045, clearcoat: 1, envMapIntensity: 1.4 }),
     chassis: new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.6, roughness: 0.5 }),
     rubber: new THREE.MeshStandardMaterial({ color: P.rubber, roughness: 0.92 }),
     hub: new THREE.MeshStandardMaterial({ color: P.hub, metalness: 0.9, roughness: 0.3 }),
@@ -104,8 +105,8 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
   // tank barrel (elliptical) along z
   const barrel = new THREE.Group(); barrel.position.set(0, 1.25 + b + 0.12, zTankC); g.add(barrel);
   const shellGeo = new THREE.CylinderGeometry(1, 1, tankLen, 64, 1, true); shellGeo.rotateX(Math.PI / 2);
-  const shell = new THREE.Mesh(shellGeo, mat.shell); shell.scale.set(a, b, 1); shell.renderOrder = 3; barrel.add(shell);
-  [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.shell); cap.rotation.x = s * Math.PI / 2; cap.scale.set(a, 0.32, b); cap.position.z = s * tankLen / 2; cap.renderOrder = 3; barrel.add(cap); });
+  const shell = new THREE.Mesh(shellGeo, mat.shell); shell.scale.set(a, b, 1); shell.renderOrder = 3; shell.castShadow=exterior; shell.receiveShadow=true; barrel.add(shell);
+  [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.shell); cap.rotation.x = s * Math.PI / 2; cap.scale.set(a, 0.32, b); cap.position.z = s * tankLen / 2; cap.renderOrder = 3; cap.castShadow=exterior; cap.receiveShadow=true; barrel.add(cap); });
   if(home){
     for(const s of [-1,1]){
       const band=new THREE.CylinderGeometry(1,1,tankLen*.86,36,1,true,s*Math.PI/2-.56,1.12);
@@ -149,13 +150,18 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
   if(exterior)for(const s of segs){s.liq.visible=false;s.surf.visible=false;}
   g.traverse(o => { if (o.isMesh && o.material !== mat.shell) o.castShadow = true; });
   const api = {
+    setExterior(value){
+      exterior=!!value;mat.shell.transparent=!exterior;mat.shell.opacity=exterior?1:home?.56:.26;mat.shell.depthWrite=exterior;mat.shell.needsUpdate=true;
+      mat.rib.visible=!exterior;g.traverse(o=>{if(o.material===mat.shell)o.castShadow=exterior;});
+      this.apply();
+    },
     group: g, segs, barrel, a, b, total, valveLocal: valve.position.clone(),
     manholeWorld(i, out = new THREE.Vector3()) { const s = segs[clamp(i, 0, segs.length - 1)]; out.set(0, b + 0.2, s.zc); return barrel.localToWorld(out); },
     setColor(c) { segs.forEach(s => { s.liq.material.color.copy(c); s.liq.material.emissive.copy(c); s.surf.material.color.copy(c); s.surf.material.emissive.copy(c); }); },
     // v: 0..1 volume fraction per compartment; positions the clipping plane and the liquid surface in world space
     apply() {
       barrel.updateWorldMatrix(true, true); const wp = new THREE.Vector3(); barrel.getWorldPosition(wp);
-      segs.forEach(s => { const h = levelFor(s.v), yLocal = -b + 2 * b * h; s.plane.constant = wp.y + yLocal; s.liq.visible = s.v > 0.004; s.surf.visible = s.v > 0.004 && s.v < 0.996;
+      segs.forEach(s => { const h = levelFor(s.v), yLocal = -b + 2 * b * h; s.plane.constant = wp.y + yLocal; s.liq.visible = !exterior && s.v > 0.004; s.surf.visible = !exterior && s.v > 0.004 && s.v < 0.996;
         const ny = yLocal / b; s.surf.scale.x = 2 * a * 0.965 * Math.sqrt(Math.max(0, 1 - ny * ny)); s.surf.position.y = yLocal; s.lid.rotation.z = 0; });
     },
   };
@@ -214,10 +220,13 @@ class BayView {
     r.innerHTML = `<style>${CSS}</style><div class="b3d-stage"></div><div class="b3d-vig" aria-hidden="true"></div><div class="b3d-labels" aria-hidden="true"></div><div class="b3d-scrim" aria-hidden="true"></div>
       <header class="b3d-top"><div class="b3d-title"><h2></h2><span class="b3d-k"></span></div><div class="b3d-live"><i></i><span></span></div><button class="b3d-x" aria-label="Close 3D view" title="Close (Esc)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
       <aside class="b3d-left"></aside><aside class="b3d-right"></aside>
-      <nav class="b3d-bays" aria-label="Choose a bay"></nav><div class="b3d-hint"></div>`;
+      <button class="b3d-exterior" type="button" aria-pressed="true">Solid exterior</button><nav class="b3d-bays" aria-label="Choose a bay"></nav><div class="b3d-hint"></div>`;
     document.body.appendChild(r);
     r.querySelector('.b3d-hint').textContent = this.kind === 'jetty' ? 'Drag to orbit · scroll to zoom' : 'Drag to orbit · scroll to zoom · click a truck';
     this.q = s => r.querySelector(s);
+    this.exterior=true;
+    this.q('.b3d-exterior').hidden=this.kind==='jetty';
+    this.q('.b3d-exterior').addEventListener('click',()=>{this.exterior=!this.exterior;this.q('.b3d-exterior').setAttribute('aria-pressed',String(this.exterior));this.trucks?.forEach(t=>t.api.setExterior(this.exterior));if(this.rend)this.rend.shadowMap.needsUpdate=true;});
     this.q('.b3d-x').addEventListener('click', () => this.close());
     this.onKey = e => { if (e.key === 'Escape') { e.preventDefault(); this.close(); } };
     window.addEventListener('keydown', this.onKey);
@@ -544,7 +553,7 @@ class BayView {
     let T = this.trucks.get(key);
     if (T && (T.size !== size || T.nComp !== nComp || T.plate !== truck.plate || T.code !== code)) { retireTruck(T.api.group); this.trucks.delete(key); T = null; }
     if (!T) { const api = makeTruck(this.P, size, nComp, color, HAZ(this.D.prod(code || this.detail.code).fam), truck); this.scene.add(api.group); T = { api, plate:truck.plate, code, size, nComp, seq: null }; this.trucks.set(key, T); api.group.userData.pick = key; }
-    T.api.setColor(color); return T;
+    T.api.setColor(color); T.api.setExterior(this.exterior); return T;
   }
   syncGantry(first) {
     const n = this.layout.n, b = this.board, W = this.layout.W;
@@ -661,7 +670,7 @@ class BayView {
           if (o.shadow) resources.add(o.shadow);
           if (o.geometry) resources.add(o.geometry);
           if (o.material) for (const m of [].concat(o.material)) {
-            resources.add(m.map); resources.add(m.normalMap); resources.add(m.emissiveMap); resources.add(m);
+            if(ownedTexture(m.map))resources.add(m.map); if(ownedTexture(m.normalMap))resources.add(m.normalMap); if(ownedTexture(m.emissiveMap))resources.add(m.emissiveMap); resources.add(m);
           }
         });
         for (const item of resources) item?.dispose?.();
@@ -699,6 +708,7 @@ const CSS = `
 .b3d-live i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}.b3d-live[data-state="on"] i{background:var(--run);box-shadow:0 0 0 4px color-mix(in srgb,var(--run) 25%,transparent);animation:b3dp 2s ease-in-out infinite}
 @keyframes b3dp{50%{opacity:.45}}
 .b3d-x{pointer-events:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--panel);box-shadow:0 0 0 1px var(--line);color:inherit;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color .2s}
+.b3d-exterior{position:absolute;right:24px;top:86px;z-index:6;border:1px solid #a8b9bd6b;border-radius:8px;padding:9px 14px;background:#10242ee8;color:#f5ffff;font:inherit;cursor:pointer}.b3d-exterior[aria-pressed=true]{background:#a2eadc;color:#12332b}.b3d-exterior:focus-visible{outline:2px solid #a2eadc;outline-offset:3px}
 .b3d-x:hover{background:color-mix(in srgb,var(--panel) 60%,#888)}.b3d-x:focus-visible,.b3d-bays button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .b3d-left,.b3d-right{position:absolute;top:104px;bottom:96px;width:300px;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none}
 .b3d-left::-webkit-scrollbar,.b3d-right::-webkit-scrollbar{display:none}

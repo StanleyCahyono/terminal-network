@@ -1,5 +1,6 @@
 // On-demand 3D site explorer. WebGL is optional. Keyboard-accessible text
 // navigation remains available if the browser cannot render the canvas.
+import { outdoorLight } from './photo-materials.js';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { picker, frameFor } from './site-camera.js?v=1';
@@ -178,6 +179,7 @@ export function openSite3D(o) {
   scene.add(sunCenter,hemi,sun,side);
   // Equirectangular sky for reflections on paint, glass and machined steel.
   let sky;
+  let photographicLight;
   function skyLight(){
     if(lite||sky)return;
     const w=512,h=256,rgba=new Float32Array(w*h*4);
@@ -222,9 +224,10 @@ export function openSite3D(o) {
     scene.background=new T.Color(night?'#21344a':'#c4d4d6');
     scene.fog=new T.Fog(scene.background,1700,5400);
     hemi.color.set(night?'#a0ceff':'#edf6ff');hemi.groundColor.set(night?'#354b69':'#8c998e');
-    hemi.intensity=night?1.02:1.56;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
-    side.intensity=night?.46:.54;
-    scene.environmentIntensity=night?.12:.54;
+    hemi.intensity=night?1.02:.48;sun.color.set(night?'#8bb9ff':'#fff1d8');sun.intensity=night?1.86:2.82;
+    side.intensity=night?.46:.12;
+    scene.environmentIntensity=night?.12:.68;
+    photographicLight?.apply();
     $('.light').textContent=night?'Day':'Night';
     $('.light').setAttribute('aria-label',night?'Switch to daylight':'Switch to night lighting');
     dirty=true;
@@ -235,7 +238,7 @@ export function openSite3D(o) {
     if(frame)cancelAnimationFrame(frame);
     controls?.dispose();controls=null;hits?.dispose();hits=null;
     model?.dispose();model=null;
-    sky?.dispose();sky=null;scene.environment=null;
+    photographicLight?.dispose();sky?.dispose();sky=null;scene.environment=null;
     renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
     t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
@@ -246,7 +249,7 @@ export function openSite3D(o) {
   function close(){
     if(!run)return;run=false;events.abort();layers.dispose();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
     controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
-    sky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
+    photographicLight?.dispose();sky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
     const prior=list.value;
@@ -481,10 +484,11 @@ export function openSite3D(o) {
     renderer=new T.WebGLRenderer({canvas:cv,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
     renderer.setPixelRatio(Math.min(lite?1:1.75,window.devicePixelRatio||1));
     skyLight();
+    if(!lite)photographicLight=outdoorLight(renderer,scene,{active:()=>!night,backdrop:true,ready(){if(run){dirty=true;}}});
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-    sun.castShadow=!lite;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.42;
+    sun.castShadow=!lite;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0002;sun.shadow.normalBias=.42;
     Object.assign(sun.shadow.camera,{left:-1030,right:1030,bottom:-920,top:920,near:2,far:2750});
     sun.shadow.camera.updateProjectionMatrix();
     controls=new OrbitControls(camera,cv);

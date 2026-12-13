@@ -1,3 +1,4 @@
+import { ownedTexture } from './photo-materials.js';
 // 3D views of the superhub: a blend hall, a filling line, the automated high-bay warehouse and a jetty with its ship.
 // Loaded lazily from superhub-ui.js. The house style follows bay3d.js: a full-screen overlay on a dark studio (light
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
@@ -136,7 +137,7 @@ class HubView {
   flowPipe(points, r, color, parent = this.world) { const m = liquid(color, this.flowTex); const t = this.pipe(points, r * 1.15, m, parent); t.castShadow = false; return m; }
   label(cls, html, pos) { const el = document.createElement('div'); el.className = 'h3d-lab ' + (cls || ''); el.innerHTML = html; this.q('.h3d-labels').appendChild(el); const L = { el, pos: pos ? pos.clone() : new THREE.Vector3() }; this.labels.push(L); return L; }
   floor(w, d, y = 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mat(this.P.floor, { r: 0.94, m: 0 })); f.rotation.x = -Math.PI / 2; f.position.y = y; f.receiveShadow = true; this.world.add(f); return f; }
-  disposeTree(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== this.flowTex) m.map.dispose(); m.normalMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }); }
+  disposeTree(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (ownedTexture(m.map) && m.map !== this.flowTex) m.map.dispose(); if(ownedTexture(m.normalMap))m.normalMap.dispose(); if(ownedTexture(m.emissiveMap))m.emissiveMap.dispose(); m.dispose(); }); }); }
 
   // ── blend hall: vessels through an operators' platform, headers overhead, agitators turning, levels live ──
   buildBlend() {

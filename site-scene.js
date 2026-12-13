@@ -1,5 +1,6 @@
 // Shared site-plan coordinates.  The farm, routes and shed axes are the same as
 // the 2D plan.  Structures around the farm are illustrative, not a survey.
+import { ownedTexture } from './photo-materials.js';
 import { pipeline } from './fluid3d.js';
 import { surroundings, coastalExtent } from './site-surroundings.js?v=1';
 import { ground } from './site-surface.js?v=1';
@@ -542,7 +543,7 @@ function completeSite(A,traces,sea,lite,lineScale=1){
       if(obj.material){
         for(const mat of [obj.material].flat()){
           resources.add(mat);
-          for(const m of Object.values(mat))if(m?.isTexture)resources.add(m);
+          for(const m of Object.values(mat))if(ownedTexture(m))resources.add(m);
           for(const u of Object.values(mat.uniforms||{}))if(u.value?.isTexture)resources.add(u.value);
         }
       }

@@ -31,6 +31,15 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
           put('post',c,V(x+.033*side,.53+r*Math.sin(a),z+r*Math.cos(a)),b,.028,b,axial(X));
       }
       for(const f of [.04,.098,.156])hub(.535,.019,'#0b1014',-f);
+      // Individual tread blocks, brake drum, air spring and axle suspension.
+      for(let i=0;i<36;i++)for(const lane of [-1,0,1]){
+        const angle=tau*i/36;
+        const q=new T.Quaternion().setFromAxisAngle(X,Math.PI/2-angle);
+        put('box',dark,V(x+side*(lane*.081-.105),.53+.529*Math.sin(angle),z+.529*Math.cos(angle)),.067,.018,.063,q);
+      }
+      put('drum',steel,V(side*.77,.53,z),.244,.28,.244,axial(X));
+      cyl(side*.77,.91,z-.23,.13,.28,dark,'drum');
+      for(let j=0;j<4;j++)box(side*.78,.745+j*.026,z,.13,.022,.86-.1*j,steel);
       box(side*1.04,1.1,z,.61,.065,1.19,steel);
       box(side*1.04,.67,z-.61,.55,.8,.044,dark);
     }
@@ -59,10 +68,22 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
     }
     for(let i=0;i<10;i++)put('drum',i%2?ink:steel,V(side*(1.01+i*.029),1.19,mid-1.05),.355,.03,.355,axial(X));
     for(const z of [tail+.33,tail+len-.38])box(side*1.235,2.2,z,.045,.18,.17,yellow);
+    // Reflective side underrun guards and compartment outlet tags.
+    for(let i=0;i<4;i++)sign(A,String(i+1),side*1.355,1.8,mid+(i-1.5)*.48,.13,.10,side*Math.PI/2,yellow,ink);
     if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',side*1.239,2.57,mid,len*.72,.59,side*Math.PI/2);
   }
   if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',0,3.14,front+.109,1.8,.175,0,ink,white);
-  if(truck.plate)sign(A,truck.plate,0,.799,front+.225,.61,.19,0,'#f8be38',ink);
+  if(truck.plate)sign(A,truck.plate,-.70,.799,front+.225,.61,.19,0,'#f8be38',ink);
+  // Rear frame crossmembers, mudflaps, landing feet and vapor-recovery plumbing.
+  for(const s of [-1,1]){
+    box(s*.52,.92,mid,.11,.29,len,steel);
+    box(s*1.01,.55,tail+.36,.55,.69,.045,dark);
+    box(s*.78,.38,mid+len*.31,.12,.72,.12,chrome);
+    box(s*.78,.08,mid+len*.31,.34,.07,.36,steel);
+    pipe([s*.4,3.38,tail+.32],[s*.4,3.38,tail+len-.25],.044,chrome);
+    for(let i=0;i<4;i++)pipe([s*.4,3.38,mid+(i-1.5)*len/4],[s*.4,3.15,mid+(i-1.5)*len/4],.039,chrome);
+  }
+  for(let z=tail+.5;z<tail+len;z+=.74)box(0,.87,z,1.94,.12,.08,steel);
   box(0,.71,front+.09,2.44,.23,.26,paint);
   box(0,2,front+.104,1.72,.14,.087,chrome);
   for(let y=1.21;y<1.94;y+=.165)box(0,y,front+.095,1.55,.057,.1,chrome);
@@ -218,3 +239,5 @@ export function refinery(A){
   for(let i=0;i<6;i++)pipe([-31,2.5,9+i],[31,2.5,9+i],.29,i%3?chrome:yellow);
   for(let x=-29;x<31;x+=6)box(x,1.07,11.5,.41,2.22,7,steel);
 }
+
+export { sign as equipmentSign };

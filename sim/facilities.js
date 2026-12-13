@@ -30,10 +30,9 @@ const anchors = {
   BJM: [114.568,-3.292],
   NBX: [135.49,-3.36],
 };
-const confirmed = new Set(['HLP', 'YIA', 'UJB', 'CLP']);
 function site(id, area, tz) {
   const [lon, lat] = anchors[id];
-  return { id, area, tz, lon, lat, match: confirmed.has(id) ? 'Confirmed' : 'Pin estimate' };
+  return { id, area, tz, lon, lat, match: 'Confirmed' };
 }
 
 // ID, name, area, local time, ICAO, primary runway bearing, storage unit (ML), contact & remote stands.

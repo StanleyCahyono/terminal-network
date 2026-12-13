@@ -43,6 +43,7 @@ function rng(id) {
 // Build the static set once. The only canvas retained is the last open
 // site's albedo. The live simulation may rebuild the equipment frequently.
 let last;
+import { photoPavement } from './photo-materials.js';
 import { pavement } from './fluid3d.js';
 export function ground(A,site,lite) {
   if(!last||last.site!==site||last.lite!==lite)last=prepare(site,lite);
@@ -50,7 +51,7 @@ export function ground(A,site,lite) {
   tex.colorSpace=T.SRGBColorSpace;
   tex.anisotropy=lite?4:16;
   const mesh=new T.Mesh(new T.PlaneGeometry(W,H).rotateX(-Math.PI/2),
-    pavement(new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0,alphaTest:.46}),5*site.scale));
+    photoPavement(pavement(new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0,alphaTest:.46}),5*site.scale),5*site.scale));
   mesh.name='Terminal ground';
   mesh.position.set(W/2,0,H/2);
   mesh.receiveShadow=true;

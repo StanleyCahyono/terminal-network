@@ -1,9 +1,10 @@
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
-import { rack, isoTank, pumpDetail, mixerDetail, refinery } from './hardware3d.js';
+import { rack, isoTank, pumpDetail, mixerDetail, refinery, equipmentSign } from './hardware3d.js';
 import { siteTruck } from './bay3d.js?v=46';
 import { color } from './model-parts.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import * as T from './vendor/three.module.min.js';
 
 const V = (x,y,z) => new T.Vector3(x,y,z);
@@ -39,9 +40,13 @@ function truck(A,row,lite,dispenser=false){
   const nose=-len*.5-1.5, tail=nose+len+3;
   const cab=nose+1.27, mid=tail-len*.5-.25;
   box(0,1.08,0,2.08,.45,tail-nose,tyre);
-  box(0,1.86,cab,2.43,1.46,2.53,dispenser?yellow:home?'#056ccc':orange);
-  box(0,2.92,cab,2.4,.92,2.47,glass);
-  box(0,3.47,cab,2.55,.23,2.64,white);
+  const cabPaint=dispenser?yellow:home?'#056ccc':orange;
+  const cabBody=new T.Mesh(new RoundedBoxGeometry(2.43,2.7,2.53,3,.17),new T.MeshStandardMaterial({color:cabPaint,metalness:.12,roughness:.31}));
+  cabBody.position.set(0,2.1,cab);cabBody.castShadow=cabBody.receiveShadow=true;A.attach(cabBody);
+  const windshield=new T.Mesh(new RoundedBoxGeometry(2.23,.94,.07,2,.035),new T.MeshStandardMaterial({color:glass,metalness:.25,roughness:.08}));
+  windshield.position.set(0,2.92,nose-.017);A.attach(windshield);
+  for(const side of [-1,1])box(side*1.22,2.92,cab-.35,.035,.82,1.35,glass);
+  box(0,3.36,nose,.2+2.1,.065,.31,tyre);
   box(0,1.26,nose,2.5,.32,.21,zinc);
   box(0,1.78,nose,1.74,.66,.12,tyre);
   if(!lite){
@@ -57,8 +62,11 @@ function truck(A,row,lite,dispenser=false){
   const axles=[cab,tail-1.12,tail-2.32];
   if(!dispenser&&row.truck.size>=24) axles.push(cab+2.9);
   for(const z of axles){
-    put('post',tyre,V(0,.79,z),.54,2.55,.54,alongX);
-    if(!lite) put('post',zinc,V(0,.79,z),.30,2.58,.30,alongX);
+    for(const side of [-1,1]){
+      put('drum',tyre,V(side*1.08,.79,z),.54,.40,.54,alongX);
+      put('drum',zinc,V(side*1.30,.79,z),.30,.033,.30,alongX);
+      for(let i=0;i<6;i++)put('post',steel,V(side*1.33,.79+.18*Math.sin(i*Math.PI/3),z+.18*Math.cos(i*Math.PI/3)),.029,.035,.029,alongX);
+    }
   }
   if(dispenser){
     box(0,1.82,mid,2.5,1.15,len,yellow);
@@ -73,16 +81,24 @@ function truck(A,row,lite,dispenser=false){
     }
     return;
   }
-  put(lite?'post':'drum',home?'#056ccc':white,V(0,2.57,mid),1.2,len,1.18,alongZ);
+  put('drum',home?'#056ccc':white,V(0,2.57,mid),1.2,len,1.18,alongZ);
   for(const s of [-1,1]){
-    put('post',col,V(0,2.57,mid+s*(len*.5-.55)),1.24,.48,1.22,alongZ);
-    if(!lite){
+    put('drum',col,V(0,2.57,mid+s*(len*.5-.55)),1.24,.48,1.22,alongZ);
+    {
       put('dome',white,V(0,2.57,mid+s*len*.5),1.18,1.12,.32);
       box(s*1.18,2.57,mid,.09,.35,len-.25,col);
       box(s*1.24,1.45,mid,.18,.15,len,zinc);
     }
   }
   box(0,3.75,mid,.81,.13,len-.45,deck);
+  for(const side of [-1,1]){
+    box(side*1.34,2.9,nose+.13,.18,.48,.12,steel);
+    box(side*.95,1.58,nose-.08,.29,.38,.06,white);
+    if(home)equipmentSign(A,'PT. SINARJAYA INTIMPERKASA',side*1.25,2.62,mid,len*.73,.48,side*Math.PI/2);
+  }
+  for(let y=1.42;y<1.96;y+=.14)box(0,y,nose-.075,1.46,.046,.035,zinc);
+  for(let i=0;i<6;i++)box(0,1.25+.41*i,tail+.12,.68,.065,.07,steel);
+  for(const x of [-.33,.33])box(x,2.41,tail+.12,.065,2.61,.075,steel);
   if(!lite){
     const ports=Math.max(1,row.truck.comps?.length||1);
     for(let i=0;i<ports;i++)A.cyl(0,3.87,mid+len*((i+.5)/ports-.5),.25,.1,zinc);

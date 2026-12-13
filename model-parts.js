@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { finish as surfaceFinish, finishFor } from './photo-materials.js';
 const V=(...p)=>new T.Vector3(...p),steel='#497489';
 const tint = new Map();
 export function color(css) {
@@ -19,13 +20,14 @@ export function parts(group, lite) {
   const forms = {
     box: new T.BoxGeometry(),
     drum: new T.CylinderGeometry(1,1,1,lite ? 24 : 52),
-    post: new T.CylinderGeometry(1,1,1,8),
+    post: new T.CylinderGeometry(1,1,1,lite?8:24),
     cone: new T.CylinderGeometry(.14,1,1,lite ? 24 : 44),
     dome: new T.SphereGeometry(1,20,10),
     hoop: new T.TorusGeometry(1,.022,5,lite ? 26 : 48).rotateX(Math.PI/2),
     crown: new T.IcosahedronGeometry(1,lite?0:1)
   };
-  const mat = new T.MeshStandardMaterial({ roughness:.54, metalness:.22 });
+  const materials=new Map();
+  const material=kind=>{if(!materials.has(kind))materials.set(kind,surfaceFinish(kind));return materials.get(kind);};
   const pieces = new Map(), yAxis=V(0,1,0), q=new T.Quaternion(), scale=new T.Vector3();
   let owner, frame;
   // Reuse ship, vehicle and pier geometry at each berth's own scale and angle.
@@ -36,10 +38,11 @@ export function parts(group, lite) {
     try{draw();}finally{frame=saved;}
   }
   function put(name, clr, p, x,y,z,rot=0) {
-    if (!pieces.has(name)) pieces.set(name,[]);
+    const key=name+'|'+(lite?'paint':finishFor(color(clr)));
+    if (!pieces.has(key)) pieces.set(key,[]);
     const a = rot.isQuaternion ? rot : q.setFromAxisAngle(yAxis,rot);
     const m=new T.Matrix4().compose(p,a,scale.set(x,y,z));
-    pieces.get(name).push([frame?m.premultiply(frame):m,clr,owner]);
+    pieces.get(key).push([frame?m.premultiply(frame):m,clr,owner]);
   }
   const box = (x,y,z,w,h,d,c,r=0) => put('box',c,V(x,y,z),w,h,d,r);
   const cyl = (x,y,z,r,h,c,form='post') => put(form,c,V(x,y,z),r,h,r);
@@ -74,16 +77,17 @@ export function parts(group, lite) {
   }
   function finish() {
     finishLights();
-    for(const [name,geo] of Object.entries(forms)){
-      const all=pieces.get(name);
-      if(!all){ geo.dispose(); continue; }
-      const mesh=new T.InstancedMesh(geo,mat,all.length);
+    for(const [key,all] of pieces){
+      const [name,kind]=key.split('|'),geo=forms[name];
+      const mesh=new T.InstancedMesh(geo,material(kind),all.length);
+      mesh.name=name+' '+kind;
       const owners=[];
-      all.forEach(([m,c,who],i)=>{mesh.setMatrixAt(i,m); mesh.setColorAt(i,color(c)); owners.push(who);});
-      mesh.castShadow=true; mesh.receiveShadow=true;
-      if (owners.some(Boolean)) mesh.userData.assets=owners;
+      all.forEach(([m,c,who],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color(c));owners.push(who);});
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      if(owners.some(Boolean))mesh.userData.assets=owners;
       group.add(mesh);
     }
+    for(const [name,geo] of Object.entries(forms))if(![...pieces.keys()].some(key=>key.startsWith(name+'|')))geo.dispose();
     pieces.clear();
   }
   return { put, box, cyl, pipe, run, lamp, finish, local, attach:mesh=>{
