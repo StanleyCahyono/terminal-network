@@ -190,7 +190,10 @@ export function districtPlan(site,water=coastalExtent(site)){
   const roads=streets(site),fade=mend(roads,site,water),lots=[],trees=[],lights=[],rnd=randomFor(site.id+'district');
   const airport=site.points.some(p=>p.kind==='hydrant'),size=site.scale;
   const strips=[],reserved=[],wet=(x,z)=>water.some(poly=>inPoly(x,z,poly));
-  const {exclusion}=roadPlan(site);
+  const {exclusion,parcel}=roadPlan(site);
+  // The farm polygon covers the tanks only. Reserve the rest of each
+  // reconstructed yard too, so a house cannot appear beside a loading lane.
+  if(parcel)reserved.push(bounds(parcel.x+parcel.d/2,parcel.z,parcel.d,parcel.w*2,0));
   for(const {x,z,d,c,s,w,end} of exclusion)
     reserved.push(bounds(x+c*d/2,z+s*d/2,d+end*2,2*w,Math.atan2(s,c)));
   for(const t of site.tanks)reserved.push(bounds(t.x,t.y,2*t.r+16,2*t.r+16,0));

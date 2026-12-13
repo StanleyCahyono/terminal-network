@@ -69,8 +69,24 @@ function turningAreas(site){
     const first=group[0],last=group.at(-1);
     const scale=laneScale(site,first),turn=clamp(scale*10,13,30);
     const half=first.h/2+4.76*scale;
-    return {x:(first.x+last.x)/2,y:(first.y+last.y)/2,angle:first.angle,
-      w:group.length*first.w+4,h:2*(half+turn),half,turn,group};
+    const center={x:(first.x+last.x)/2,y:(first.y+last.y)/2,angle:first.angle};
+    const w=group.length*first.w+4;
+    const a=first.angle*rad,c=Math.cos(a),s=Math.sin(a);
+    // Fit each apron edge independently. Tight racks share pavement along
+    // their sides, and the slab must stop before an adjacent tank shell.
+    const ends=[-1,1].map(side=>{
+      let extent=half+turn;
+      for(const t of site.tanks){
+        const dx=t.x-center.x,dz=t.y-center.y;
+        const lateral=Math.max(0,Math.abs(c*dx+s*dz)-w/2);
+        const forward=side*(c*dz-s*dx),radius=t.r+2;
+        if(forward>0&&lateral<radius)
+          extent=Math.min(extent,forward-Math.sqrt(radius*radius-lateral*lateral));
+      }
+      return Math.max(first.h/2,extent);
+    });
+    const [x,y]=at(center,0,(ends[1]-ends[0])/2);
+    return {x,y,angle:first.angle,w,h:ends[0]+ends[1],half,turn,group,center,ends};
   });
 }
 
@@ -78,20 +94,28 @@ function turningAreas(site){
 // neighborhood outside the whole reconstructed plant, avoiding isolated
 // road and rail fragments around individual simulated structures.
 function perimeterRoads(site){
-  if(site.source!=='scenario layout')return site.roads;
+  if(site.source!=='scenario layout')return {network:site.roads};
   const local=site.roads.filter(r=>!r.mapped).map(r=>({...r,pts:r.pts.map(p=>p.slice())}));
   const loop=local.find(r=>r.kind==='yard'&&r.pts.length===5);
   const front=local.find(r=>r.kind==='street');
-  if(!loop||!front)return site.roads;
+  if(!loop||!front)return {network:site.roads};
   const [[left,top],[east],[,bottom]]=loop.pts;
   const [[,south],,,[right]]=front.pts;
-  const perimeter={x:left,z:(top+south)/2,d:right-left,c:1,s:0,w:(south-top)/2,end:0};
+  // Keep the receipt skid on the parcel side of the fire lane.
+  const inlet=site.points.find(p=>p.kind==='inlet');
+  const north=inlet?Math.min(top,inlet.y-47):top;
+  loop.pts[0][1]=loop.pts[1][1]=loop.pts[4][1]=north;
+  const perimeter={x:left,z:(north+south)/2,d:right-left,c:1,s:0,w:(south-north)/2,end:0};
+  front.pts[0][0]=left;
+  const service=local.find(r=>r.kind==='yard'&&r.w===20);
+  if(service)front.pts.at(-1)[1]=service.pts.at(-1)[1];
   // Connect the distribution loop to the frontage and close the service
   // aisle on the inboard side of the loading shed.
   for(const x of [left,east])local.push({w:18,kind:'yard',pts:[[x,bottom],[x,south]]});
   const aisle=local.filter(r=>r.kind==='yard'&&r.w===29);
   if(aisle.length===2){
     const x=aisle[0].pts[0][0]+34;
+    for(const r of aisle)r.pts[0][0]=x;
     local.push({w:17,kind:'yard',pts:aisle.map(r=>[x,r.pts[0][1]])});
   }
   const outside=[];
@@ -134,7 +158,7 @@ function perimeterRoads(site){
     }
     finish();
   }
-  return [...outside,...local];
+  return {network:[...outside,...local],parcel:perimeter};
 }
 
 const plans=new WeakMap();
@@ -142,7 +166,19 @@ export function roadPlan(site){
   if(plans.has(site))return plans.get(site);
   const {water,buildings,tanks}=site;
   const pads=turningAreas(site),drives=[];
-  const roads=perimeterRoads(site).map(r=>({...r,pts:r.pts.map(p=>p.slice())}));
+  const {network,parcel}=perimeterRoads(site);
+  // A line clipped on both sides of a reconstructed block may be completely
+  // detached. Do not build a driveway to that fragment, or paint it as a road.
+  const bands=network.flatMap(r=>r.pts.slice(1).map((q,i)=>({...zone(r.pts[i],q,r.w),road:r})));
+  const roads=network.filter(r=>{
+    if(!r.mapped||r.kind==='apron')return true;
+    const atEdge=r.pts.some(([x,z])=>Math.min(x,z,1540-x,890-z)<.1);
+    if(atEdge)return true;
+    if(r.kind==='rail')return false;
+    if(r.pts.some(([x,z])=>buildings.some(b=>gap(b,x,z)<r.w/2+19)||
+      pads.some(b=>gap(b,x,z)<r.w/2+5)))return true;
+    return r.pts.slice(1).some((q,i)=>blockedSpans(r.pts[i],q,bands,r.w/2,r).length);
+  }).map(r=>({...r,pts:r.pts.map(p=>p.slice())}));
   const obstacles=[...buildings,...site.points.filter(p=>p.key!=='gantry'&&p.key!=='road')
     .map(p=>({...p,w:43,h:33}))];
   const clear=(p,q,w,own)=>{
@@ -193,8 +229,21 @@ export function roadPlan(site){
   const service=site.points.find(p=>p.key==='road');
   if(service)access([[service.x,service.y]],14,205);
   for(const b of pads)for(const side of [-1,1]){
+    if(b.ends[side>0?1:0]<b.half+6)continue;
     const starts=[0,-.4,.4,-.48,.48].map(f=>at(b,f*b.w,side*(b.h/2-3)));
     access(starts,clamp(b.group[0].w*.85,11,19),310,b);
+  }
+  // Adjacent sheds can have a common forecourt. Connect its lateral edge
+  // back to the access road when an end is blocked by the next canopy.
+  if(pads.length>1){
+    for(const b of pads){
+      const edge=[];
+      for(const side of [-1,1])for(const f of [-.36,.36,-.22,.22]){
+        const p=at(b,side*(b.w/2-2),f*b.h);
+        if(!pads.some(o=>o!==b&&gap(o,...p)<7))edge.push(p);
+      }
+      if(edge.length)access(edge,12,170,b);
+    }
   }
   roads.unshift(...drives);
   const zones=pads.map(rectangle);
@@ -203,7 +252,7 @@ export function roadPlan(site){
   const exclusion=[...zones,...buildings.map(rectangle)];
   for(const p of site.points)if(p.key==='road'||p.key==='hydrant')
     exclusion.push(rectangle({...p,w:p.key==='road'?94:42,h:p.key==='road'?88:47}));
-  const plan={roads,pads,zones,exclusion};
+  const plan={roads,pads,zones,exclusion,parcel};
   plans.set(site,plan);return plan;
 }
 

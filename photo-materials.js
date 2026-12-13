@@ -191,7 +191,12 @@ export function yardMaterial(tex, mask, pitch, lite, site) {
         vec2 edgeDistance=abs(aerialUv-.5);
         float coverage=1.-smoothstep(.41,.50,max(edgeDistance.x,edgeDistance.y));
         vec3 terrainColor=texture2D(yardAerial,clamp(aerialUv,0.,1.)).rgb;
-        diffuseColor.rgb=mix(diffuseColor.rgb,terrainColor,.8*grass*coverage*aerialReady);
+        // Satellite roofs and sun glints must not appear as bright pools
+        // underneath the rebuilt structures. Retain local soil and foliage.
+        float luma=dot(terrainColor,vec3(.2126,.7152,.0722));
+        terrainColor*=1./(1.+max(0.,luma-.15)*4.);
+        terrainColor*=clamp(1.+.42*clumps.g+.36*grit,.7,1.32);
+        diffuseColor.rgb=mix(diffuseColor.rgb,terrainColor,.62*grass*coverage*aerialReady);
       ` : ''}
       // Project the detail atlas in mirrored two-metre patches. Sampling
       // the inner 48% of each axis leaves the neighbouring material outside

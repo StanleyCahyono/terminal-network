@@ -206,6 +206,7 @@ function prepare(site,lite) {
     mark(b.x,b.y,b.w,b.h,b.angle*deg);
     concrete(b.w,b.h,'#999d99',Math.max(7,b.group[0].w*.5));
     for(const side of [-1,1]){
+      if(b.ends[side>0?1:0]<b.half+b.turn-.01)continue;
       const z=side*(b.h/2-b.turn/2);
       rect(-b.w/2,z-b.turn/2,b.w,b.turn,'#4c565440');
       for(const bay of b.group){

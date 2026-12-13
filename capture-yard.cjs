@@ -38,6 +38,8 @@ const {chromium}=require('playwright');
   if(plm){
     camera.setViewOffset(2560,1278,1267,633,970,626);
     camera.position.set(724.17,71.88,659);camera.lookAt(266.22,0,862.61);
+  }else if(id==='UPG'){
+    camera.position.set(870,532,635);camera.lookAt(858,0,342);
   }else if(id==='SBY'){
     camera.position.set(828,755,1211);camera.lookAt(857,0,639);
   }else{
