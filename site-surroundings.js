@@ -10,6 +10,10 @@ export function coastalExtent(site) {
   const a=site.water, F=14200;
   if(!a.length)return a;
   const [p,q]=a;
+  if(site.shore)return [p.map(([x,z])=>[
+    x===0?(site.id==='BJM'?-380:-F):x===W?F:x,
+    z===0?-F:z===H?F:z
+  ])];
   switch(site.id){
     case 'SBY':return [[[-F,-F],[F,-F],[F,188],[2640,155],...p.slice(2),[-1100,352],[-F,260]]];
     case 'UPG':return [[[-F,-F],[F,-F],[F,50],...p.slice(2),[-105,F],[-F,F]]];
@@ -28,7 +32,7 @@ export function coastalExtent(site) {
 export function surroundings(A,site,water,lite) {
   const {box,cyl,put,pipe,lamp}=A;
   const cw=6144, cx=W/2, cz=H/2, half=cw/2;
-  const res=lite?1024:2048;
+  const res=lite?1536:4096;
   const cv=document.createElement('canvas');cv.width=cv.height=res;
   const ctx=cv.getContext('2d'),scale=res/cw;
   ctx.scale(scale,scale);ctx.translate(half-cx,half-cz);
@@ -52,7 +56,7 @@ export function surroundings(A,site,water,lite) {
     ctx.fillRect(x,z,15+rnd()*126,16+rnd()*58);
   }
   const roadEnds=[];
-  for(const {pts,w,kind} of site.roads)for(const dir of [1,-1]){
+  for(const {pts,w,kind} of site.roads.filter(r=>!r.mapped))for(const dir of [1,-1]){
     const [[x,z],[u,v]]=dir===1?pts:pts.slice().reverse();
     if(Math.min(x,z,W-x,H-z)>12)continue;
     const d=Math.hypot(x-u,z-v)||1;
@@ -73,7 +77,7 @@ export function surroundings(A,site,water,lite) {
   const stacks=['#99503d','#b26942','#39706d','#486586','#b59c78','#5e7979'];
   for(let i=-8;i<9;i++)for(let j=-10;j<11;j++){
     const x=cx+i*pitch,z=cz+j*cellZ;
-    if(inside(x,z,110))continue;
+    if(inside(x,z,110)||site.outside&&Math.hypot(x-cx,z-cz)<Math.min(2850,site.scale*1450))continue;
     if(wet(x,z))continue;
     const far=Math.hypot(x-cx,z-cz)>1580;
     const built=rnd()>(airport?.64:inland?.65:.22);
@@ -114,6 +118,18 @@ export function surroundings(A,site,water,lite) {
     line(knots,w+4,'#b1b6a4');
     line(knots,w,kind==='yard'?'#686d68':street);
     if(kind!=='yard')line(knots,1.4,'#eee2ad',[9,8]);
+  }
+  if(site.outside){
+    for(const [width,pts] of site.outside.roads){
+      line(pts,width+2,'#979a90');
+      line(pts,width,street);
+      if(width>15)line(pts,1.1,'#ece5cc',[9,8]);
+    }
+    for(const [x,z,w,d,a,h] of site.outside.blocks){
+      if(!flat(x,z,w,d)||Math.hypot(x-cx,z-cz)>3380)continue;
+      box(x,h/2-1.6,z,w,h,d,'#acb1a8',-a);
+      box(x,h-1.6,z,w+1,1.4,d+1,roofs[Math.floor(rnd()*roofs.length)],-a);
+    }
   }
   const trees=lite?80:260;
   for(let i=0;i<trees;i++){
