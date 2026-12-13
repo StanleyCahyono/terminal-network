@@ -22,10 +22,11 @@ function rng(id) {
 
 import { bayRoutes } from './site-feeds.js';
 import { yardMaterial } from './photo-materials.js';
+import { sunDirection } from './site-lighting.js';
 // Reparent the static mesh on a roster refresh rather than uploading
 // its large canvas textures once per loading phase. Cache is viewer-local.
-export function ground(A,site,lite) {
-  const last=A.cache?.ground||prepare(site,lite);
+export function ground(A,site,lite,storage) {
+  const last=A.cache?.ground||prepare(site,lite,storage);
   if(A.cache)A.cache.ground=last;
   if(!last.mesh){
     const tex=new T.CanvasTexture(last.albedo);
@@ -39,7 +40,6 @@ export function ground(A,site,lite) {
   A.group.add(last.mesh);
   A.tag(null);
   const random=rng(site.id+'structures');
-  for(const [x,z,h,shrub] of last.trees)tree(A,x,z,h,shrub,random,lite);
   for(const [x,z,a,size] of last.planes)A.local(x,z,-a,size,()=>airliner(A,lite));
   for(const [x,z,a,size] of last.cars)A.local(x,z,-a,size,()=>car(A,random,lite));
   for(const [x,z,a] of last.lights){
@@ -61,9 +61,9 @@ export function ground(A,site,lite) {
   return last;
 }
 
-function prepare(site,lite) {
+function prepare(site,lite,storage) {
   const {boundary,water,buildings,bays,tanks,points}=site;
-  const trees=[],lights=[],planes=[],cars=[],fence=[];
+  const lights=[],planes=[],cars=[],fence=[];
   const random=rng(site.id+'ground');
   const scale=lite?1:4, albedo=document.createElement('canvas');
   albedo.width=W*scale;albedo.height=H*scale;
@@ -339,6 +339,20 @@ function prepare(site,lite) {
       ctx.beginPath();ctx.arc(x,z,r+6,0,TAU);ctx.lineWidth=1.75;ctx.setLineDash([4,4]);ctx.strokeStyle='#795595';ctx.stroke();
     }
   }
+  if(lite){
+    // Project the tank silhouette onto the cached ground in Light mode.
+    // Stroke all cylinders in one pass so overlapping shadows don't stack.
+    const heights=new Map(storage.map(t=>[t.id,t.height]));
+    ctx.save();
+    const shade=document.createElement('canvas');shade.width=W;shade.height=H;
+    const g=shade.getContext('2d');g.lineCap='round';g.strokeStyle='#162335';
+    for(const {id,x,y,r} of tanks){
+      const cast=((heights.get(id)||0)+.55)*site.scale/sunDirection.y;
+      g.lineWidth=2*r;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x-cast*sunDirection.x,y-cast*sunDirection.z);g.stroke();
+    }
+    ctx.globalAlpha=.38;ctx.drawImage(shade,0,0);ctx.restore();
+  }
   for(let j=1;j<edge.length;j++){
     const [x,z]=edge[j-1],[u,q]=edge[j],d=Math.hypot(u-x,q-z);
     const count=Math.max(1,Math.ceil(d/11)),a=Math.atan2(q-z,u-x);
@@ -348,26 +362,10 @@ function prepare(site,lite) {
       fence.push({x:px,z:pz,len:d/count,a});
     }
   }
-  const clear=(x,z,r)=>x>r&&z>r&&x<W-r&&z<H-r&&!contains(boundary,x,z)&&
-    !onRoad([x,z],{pts:edge,w:12},r)&&!wet(x,z,r+6)&&!hard(x,z,r+9)&&
-    !occupied(x,z,r+14)&&!paved(x,z,r+1)&&!nearPipe(x,z,r+3);
-  const airport=buildings.some(b=>b.kind==='apron');
-  for(let i=0;i<(airport?115:180);i++){
-    const x0=random()*W,z0=random()*H;
-    if(!clear(x0,z0,3))continue;
-    const shrub=i%3===0;
-    for(let j=0;j<7;j++){
-      const x=x0+(random()-.5)*105,z=z0+(random()-.5)*96;
-      const h=shrub?5+random()*8:13+random()*12;
-      if(!clear(x,z,h*.51))continue;
-      trees.push([x,z,h,shrub]);
-      shadow(x,z,h*.84,h*.72,.63);
-    }
-  }
   grain(1,.105);
   ctx.globalCompositeOperation='destination-out';
   for(const poly of water)area(poly,'#000');
-  return {site,lite,albedo,mask,plan,trees,lights,planes,cars,fence};
+  return {site,lite,albedo,mask,plan,lights,planes,cars,fence};
 }
 
 function car(A,rnd,lite){
@@ -414,38 +412,6 @@ function car(A,rnd,lite){
   }
   for(const s of [-1,1])box(0,1.29,s*5.013,1.02,.33,.087,'#e0e4dd');
   if(!lite)for(const y of [1.01,1.13,1.6])box(0,y,-5.045,2,.034,.04,steel);
-}
-
-function tree(A,x,z,h,shrub,rnd,lite) {
-  const angle=rnd()*TAU,wood='#695949';
-  function branch(from,to,r){
-    const axis=to.clone().sub(from),rot=new T.Quaternion().setFromUnitVectors(v(0,1,0),axis.clone().normalize());
-    A.put('branch',wood,from.lerp(to,.5),r,axis.length(),r,rot);
-  }
-  const palette=['#67854b','#507647','#7b904b','#517345','#779552','#587949'];
-  const base=new T.Color(palette[Math.floor(rnd()*palette.length)]);
-  const r=h*(shrub?.41:.32),fork=h*(shrub?.08:.3);
-  const u=x+Math.cos(angle)*h*.038,q=z+Math.sin(angle)*h*.038;
-  if(!shrub){
-    branch(v(x,0,z),v(u,fork,q),h*.021);
-    branch(v(u,fork-.02*h,q),v(x,h*.69,z),h*.013);
-  }
-  const count=lite?4:7;
-  for(let i=0;i<count;i++){
-    const a=angle+i*2.4,top=i===0;
-    const offset=top?0:r*(.47+rnd()*.32);
-    const px=x+offset*Math.cos(a),pz=z+offset*Math.sin(a);
-    const py=h*(top?(shrub?.48:.77):(shrub?.2:.48)+rnd()*.21);
-    const w=r*(top?.69:.4+rnd()*.24),d=w*(.76+rnd()*.36);
-    const height=shrub?py*1.15:w*(.72+rnd()*.34);
-    if(!top&&!shrub){
-      const base=v(u,fork,q).lerp(v(x,h*.69,z),.08*(i%4));
-      branch(base,v(px,py,pz),h*.009);
-    }
-    const tint=base.clone().multiplyScalar(top?1.32:.69+rnd()*.49);
-    A.put('crown',tint.clone().multiplyScalar(.52),v(px,py,pz),w*.68,height*.7,d*.68,a);
-    A.put('leaves',tint,v(px,py,pz),w,height,d,a);
-  }
 }
 
 function airliner(A,lite){

@@ -83,11 +83,10 @@ function approaches(site,water){
 const plans=new WeakMap();
 export function districtPlan(site,water=coastalExtent(site)){
   if(plans.has(site))return plans.get(site);
-  const {roads,fade}=approaches(site,water),trees=[],lights=[],rnd=randomFor(site.id+'district');
-  const size=site.scale;
+  const {roads,fade}=approaches(site,water),lights=[];
   const strips=[],reserved=[],wet=(x,z)=>water.some(poly=>inPoly(x,z,poly));
   const {exclusion,parcel}=roadPlan(site);
-  // Reserve operating areas, road verges and shoreline before planting.
+  // Keep streetlights clear of equipment, road verges and the shoreline.
   if(parcel)reserved.push(bounds(parcel.x+parcel.d/2,parcel.z,parcel.d,parcel.w*2,0));
   for(const {x,z,d,c,s,w,end} of exclusion)
     reserved.push(bounds(x+c*d/2,z+s*d/2,d+end*2,2*w,Math.atan2(s,c)));
@@ -119,17 +118,7 @@ export function districtPlan(site,water=coastalExtent(site)){
       lights.push([u,v,c,s]);reserved.push(bounds(u,v,4,4,0));
     }
   }
-  // Vegetation respects the same clearances. Keep the same
-  // positions across graphics modes and change only the distant detail.
-  for(let i=0;i<780;i++){
-    const u=cx+(rnd()-.5)*5350,v=cz+(rnd()-.5)*4630;
-    for(let j=0;j<4;j++){
-      const x=u+(rnd()-.5)*140,z=v+(rnd()-.5)*138,r=(3.8+5*rnd())*Math.min(2.2,size);
-      if(inFrame(x,z,r)||!free(bounds(x,z,2.1*r,2.1*r,0)))continue;
-      trees.push([x,z,r]);
-    }
-  }
-  const plan={trees,roads,strips,lights,fade};
+  const plan={roads,strips,lights,fade};
   plans.set(site,plan);return plan;
 }
 
@@ -218,10 +207,6 @@ function groundMaps(site,water,plan,lite){
       ctx.fillRect(cx-half+(x>0?2*half-300:0),cz-half+(z>0?2*half-300:0),x?300:half*2,z?300:half*2);
     }
   }
-  g.fillStyle='#1628193d';
-  for(const [x,z,r] of plan.trees){
-    g.beginPath();g.ellipse(x,z,r*1.08,r*.88,0,0,2*Math.PI);g.fill();
-  }
   g.globalCompositeOperation='destination-out';g.fillStyle='#000';
   for(const poly of water){path(g,poly);g.closePath();g.fill();}
   return {base:g.canvas,mask:mask.canvas};
@@ -234,7 +219,7 @@ function cranes(id){
   return [];
 }
 export function surroundings(A,site,water,lite){
-  const {box,put,pipe,lamp}=A;
+  const {box,pipe,lamp}=A;
   const wet=(x,z)=>water.some(poly=>inPoly(x,z,poly));
   const plan=districtPlan(site,water);
   if(A.cache?.district)A.group.add(A.cache.district);
@@ -253,18 +238,6 @@ export function surroundings(A,site,water,lite){
     pipe([x,15,z],[x+s*3,16,z-c*3],.39,'#acb9b7');
     box(x+s*3,16,z-c*3,1.6,.72,3,'#d7dedb',-Math.atan2(s,c));
     lamp(x+s*3,15.45,z-c*3,1.25,'#ffd496');
-  }
-  const rnd=randomFor(site.id+'canopy');
-  const greens=['#476641','#769249','#63814f','#4d7147','#64845a'];
-  let count=0;
-  for(const [x,z,r] of plan.trees){
-    const near=Math.hypot(x-cx,z-cz)<1450,a=rnd()*6.28;
-    const color=new T.Color(greens[Math.floor(rnd()*greens.length)]);
-    if(lite&&!near&&count++%3)continue;
-    const p=new T.Vector3(x,r*1.26,z);
-    put('branch','#705c47',new T.Vector3(x,r*.51,z),r*.055,r*1.02,r*.055,a);
-    put('crown',color.clone().multiplyScalar(.67),p,r*.84,r*.89,r*.76,a);
-    if(near||!lite)put('leaves',color,p,r,r,r*.88,a);
   }
   // Along a port, a few distant gantry silhouettes establish scale.
   for(const [x,z,yaw] of cranes(site.id)){

@@ -1,4 +1,5 @@
 import { ownedTexture } from './photo-materials.js';
+import { cameraEffects } from './optics.js';
 // 3D bay view: fly into the gantry, the road-tanker unloading bays or the jetty of a live transfer.
 // Trucks are drawn with see-through tanks so each compartment can be watched filling (or draining) live;
 // the HUD carries the same live numbers as text, so everything is readable without WebGL too.
@@ -72,27 +73,16 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
   const semi = size >= 24, tankLen = size >= 32 ? 11.2 : size >= 24 ? 9.2 : 6.6, a = 1.22, b = 0.98; // semi-axes of the elliptical barrel
   const cabLen = 2.4, gap = semi ? 0.9 : 0.35, total = cabLen + gap + tankLen + 0.6;
   const zCab = total / 2 - cabLen / 2, zTank0 = zCab - cabLen / 2 - gap, zTankC = zTank0 - tankLen / 2;
-  truckDress(g, zCab + cabLen / 2, total, zTankC, tankLen);
+  truckDress(g, total, zTankC, tankLen);
   const mat = {
-    cab: new THREE.MeshPhysicalMaterial({ color: home ? 0x036cda : P.cab, metalness: .12, roughness: .27, clearcoat: 1, clearcoatRoughness: .19 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: P.light ? 0x233849 : 0x1d2632, metalness: .12, roughness: .045, clearcoat: 1, envMapIntensity: 1.4 }),
     chassis: new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.6, roughness: 0.5 }),
     rubber: new THREE.MeshStandardMaterial({ color: P.rubber, roughness: 0.92 }),
     hub: new THREE.MeshStandardMaterial({ color: P.hub, metalness: 0.9, roughness: 0.3 }),
     shell: new THREE.MeshStandardMaterial({ color: home ? 0x045acc : P.shell, metalness: home ? .27 : .48, roughness: 0.22, transparent: !exterior, opacity: exterior ? 1 : home ? .56 : .26, depthWrite: exterior, side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ color: 0xaab0b8, metalness: 0.9, roughness: 0.3, transparent: true, opacity: 0.55 }),
-    light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 }),
     tail: new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 1.4 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.85, roughness: 0.3 }),
   };
-  // cab
-  const cab = new THREE.Mesh(new RoundedBoxGeometry(2.5, 2.85, cabLen, 4, 0.22), mat.cab); cab.position.set(0, 2.05, zCab); cab.castShadow = true; g.add(cab);
-  const ws = new THREE.Mesh(new RoundedBoxGeometry(2.3, 1.05, 0.08, 2, 0.04), mat.glass); ws.position.set(0, 2.75, zCab + cabLen / 2 + 0.01); ws.rotation.x = -0.12; g.add(ws);
-  [-1, 1].forEach(s => { const sw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 1.1), mat.glass); sw.position.set(s * 1.26, 2.8, zCab + 0.35); g.add(sw);
-    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.16), mat.chassis); mir.position.set(s * 1.48, 2.85, zCab + 1.0); g.add(mir);
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.04), mat.light); hl.position.set(s * 0.82, 1.08, zCab + cabLen / 2 + 0.03); g.add(hl); });
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.04), mat.chassis); grille.position.set(0, 1.55, zCab + cabLen / 2 + 0.02); g.add(grille);
-  const bump = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.32, 0.3, 2, 0.08), mat.chassis); bump.position.set(0, 0.78, zCab + cabLen / 2 + 0.05); g.add(bump);
   // chassis rails
   const ch = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.32, total - 0.6), mat.chassis); ch.position.set(0, 0.95, (zCab - cabLen / 2 + (zTank0 - tankLen)) / 2 + cabLen / 2 - 0.3); g.add(ch);
   // wheels
@@ -102,7 +92,7 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
   wheel(zCab + 0.55, false); wheel(zCab - cabLen / 2 - (semi ? 0.15 : 0.6), true); if (semi) wheel(zCab - cabLen / 2 - 1.5, true);
   const rearAx = zTank0 - tankLen + (semi ? 1.3 : 1.0); for (let i = 0; i < (semi ? 3 : 1); i++) wheel(rearAx + i * 1.32, true);
   if (semi) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), mat.chassis); leg.position.set(0, 0.6, zTank0 - 1.2); g.add(leg); }
-  vehicleTrim(g, zCab + cabLen / 2, zTankC, tankLen, truck, axles);
+  vehicleTrim(g, zCab + cabLen / 2, zTankC, tankLen, truck, axles, new THREE.Color(P.cab));
   // tank barrel (elliptical) along z
   const barrel = new THREE.Group(); barrel.position.set(0, 1.25 + b + 0.12, zTankC); g.add(barrel);
   const shellGeo = new THREE.CylinderGeometry(1, 1, tankLen, 64, 1, true); shellGeo.rotateX(Math.PI / 2);
@@ -139,10 +129,6 @@ export function makeTruck(P, size, nComp, prodColor, haz, truck={}, exterior=fal
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.04), mat.tail); tl.position.set(s * 1.0, 1.25, zTank0 - tankLen - 0.32); g.add(tl); });
   // bottom outlet valve (used by unloading)
   const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.5, 14), mat.rail); valve.rotation.z = Math.PI / 2; valve.position.set(1.15, 1.18, zTankC - tankLen * 0.15); g.add(valve);
-  // windscreen frame, sun visor, door seams
-  const frame = new THREE.Mesh(new RoundedBoxGeometry(2.42, 1.17, 0.06, 2, 0.05), mat.chassis); frame.position.set(0, 2.75, zCab + cabLen / 2 - 0.02); frame.rotation.x = -0.12; g.add(frame);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.32), mat.chassis); visor.position.set(0, 3.36, zCab + cabLen / 2 + 0.1); g.add(visor);
-  [-1, 1].forEach(sd => { const seam = new THREE.Mesh(new THREE.BoxGeometry(0.01, 1.6, 0.02), mat.chassis); seam.position.set(sd * 1.255, 1.95, zCab - 0.35); g.add(seam); });
   // ADR orange plates: front bumper (plain), rear and both sides (hazard id over UN number)
   const adr = haz !== undefined ? haz : null; if (adr) { const pm = new THREE.MeshStandardMaterial({ map: adrTexture(adr), roughness: 0.5 }), plain = new THREE.MeshStandardMaterial({ map: adrTexture(null), roughness: 0.5 });
     const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), plain); fp.position.set(0, 0.78, zCab + cabLen / 2 + 0.21); g.add(fp);
@@ -245,6 +231,7 @@ class BayView {
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true; rend.localClippingEnabled = true;
     stage.appendChild(rend.domElement);
+    this.effects = cameraEffects(rend, lite);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.fog, 70, 230);
     const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
     try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
@@ -384,7 +371,6 @@ class BayView {
     // each berth has its own arm bank: 3 to 6 arms, which one is assigned, tower side and fenders (seeded, so it is the same everywhere)
     const rb = seededRng('berth:' + this.t.id + ':' + d.berth), armNo = parseInt(String(d.arm || '').replace(/\D/g, ''), 10) || 1, nA = Math.max(armNo + 1, 3 + Math.floor(rb() * 4)), live = armNo - 1, sp = 3.0, armX = i => (i - (nA - 1) / 2) * sp, towerSide = rb() < 0.5 ? -1 : 1, nFend = 3 + Math.floor(rb() * 3);
     if (this.floor) this.floor.visible = false; sc.fog = new THREE.Fog(P.fog, 170, 560);
-    const water = makeWater(P.light); sc.add(water.mesh); this.waterTick = water.tick;
     const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), steel = this.mat(0xc9ced4, { m: 0.75, r: 0.35 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 });
     // jetty head on piles, fendered face, edge beam
     const deckY = 3.4, faceZ = 1.4; this.box(56, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(56.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
@@ -400,6 +386,7 @@ class BayView {
     // the tanker, at real scale, alongside the fenders
     const ship = makeTanker({ loa: sh.loa, beam: sh.beam, draft: sh.draft, name: d.vessel || 'Vessel', light: P.light }); this.radars = ship.radars;
     const sg = ship.group; sg.position.set(armX(live) + 3, 0, faceZ - 1.25 - ship.B / 2); sc.add(sg); this.ship = sg; sg.updateWorldMatrix(true, true);
+    const water = makeWater(P.light, this.lite, false, ship); sc.add(water.mesh); this.waterTick = water.tick;
     this.manifoldW = sg.localToWorld(ship.manifold.clone());
     const tX = towerSide < 0 ? armX(0) - 9 : armX(nA - 1) + 9, tZ = faceZ + 3.4, tH = 16, tw = 2.6, red = this.mat(0x9e3b2a, { m: 0.4, r: 0.55 }), grate = this.mat(0x6f757c, { m: 0.5, r: 0.6 });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => this.box(0.22, tH, 0.22, red, tX + a * tw / 2, deckY + 0.7 + tH / 2, tZ + b * tw / 2));
@@ -660,7 +647,7 @@ class BayView {
     if (this.mlaTarget) this.poseMLA(this.mlaTarget.conn, this.mlaTarget.on);
     if (this.roofMats) { const want = this.cam.position.y > 7.2 ? 0 : 1; this.roofMats.forEach(m => { m.opacity += (want - m.opacity) * (this.reduced ? 1 : Math.min(1, dt * 5)); m.depthWrite = m.opacity > 0.95; m.visible = m.opacity > 0.005; }); }
     if (this.tankLiq && this.tankFill != null) { this.tankCur = this.tankCur == null ? this.tankFill : this.tankCur + (this.tankFill - this.tankCur) * Math.min(1, dt * 1.5); this.applyTank(this.tankCur); }
-    this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
+    this.ctl.update(); this.effects.render(this.scene, this.cam, !this.P.light); this.placeLabels();
   }
   placeLabels() {
     // project every label, then keep the important ones (this transfer's bays first, then nearest) and fade any label that would overlap one already placed
@@ -679,6 +666,7 @@ class BayView {
     const done = () => {
       try {
         this.rend?.domElement.removeEventListener('click', this.onClick);
+        this.effects?.dispose();
         this.ctl?.dispose();
         const resources = new Set([this.env, this.flowTex]);
         this.scene?.traverse(o => {

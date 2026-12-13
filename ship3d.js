@@ -1,3 +1,4 @@
+import { harbourField, harbourWater } from './marine-water.js';
 // Product tanker and jetty for the 3D view, built at real scale from the vessel's particulars.
 // The hull is lofted from cross-sections (full midbody, fine flared bow with raked stem, transom stern, sheer),
 // painted like a working tanker; deck, accommodation and fittings follow common product-tanker layouts.
@@ -179,56 +180,38 @@ export function makeTanker(o) {
     fairleads: { bow: new THREE.Vector3(X(0.95), f.deck(0.95) + 0.9, f.hb(0.95) + 0.1), fwd: new THREE.Vector3(X(0.72), f.deck(0.72) + 0.9, f.hb(0.72) + 0.1), aft: new THREE.Vector3(X(0.24), f.deck(0.24) + 0.9, f.hb(0.24) + 0.1), stern: new THREE.Vector3(X(0.05), f.deck(0.05) + 0.9, f.hb(0.05) + 0.1) } };
 }
 
-// Two crossing wind-wave fields share one tile. The normal texture is periodic so
-// changing the phase costs two uniforms per frame and never needs an upload.
-export function makeWater(light) {
-  const n = 256, field = new Float32Array(n * n), rng = seededRng('channel');
-  for (let k = 0; k < 18; k++) {
-    const angle = (rng() - 0.5) * 1.9, freq = 2 + k * 1.47;
-    const fx = Math.round(Math.sin(angle) * freq), fy = Math.round(Math.cos(angle) * freq);
-    const phase = rng() * Math.PI * 2, amplitude = 1.4 / freq;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      field[j * n + i] += amplitude * Math.sin((i * fx + j * fy) * Math.PI * 2 / n + phase);
+// The jetty viewers work in metres. Project the individual vessel outline
+// and the lit fittings into the same contact map as the whole-site views.
+export function makeWater(light,lite=false,hub=false,ship=null) {
+  const mask=harbourField(lite,384,384,-192,-164,2);
+  const {ctx,line}=mask;
+  const half=hub?22:28, outer=hub?50:62, bridge=hub?-8:-10, shore=hub?175.4:185.4;
+  line(-192,shore,192,shore,40,'#270000');
+  line(-192,shore,192,shore,7,'#352500');
+  line(bridge,12,bridge,shore,hub?8:9,'#003900');
+  ctx.fillStyle='#005d00';ctx.fillRect(-half,1.4,half*2,14);
+  for(const side of [-1,1]){
+    line(side*outer,8,side*outer,9,9,'#0088a0');
+    line(side*half,8,side*outer,8,2,'#002800');
+    for(const z of [-112,-45,64])line(side*135,z,side*135,z+.1,2.5,'#006068');
+  }
+  if(!hub)for(const x of [-24,24,-8,10])line(x,14,x,14.5,3,'#0000c0');
+  if(ship){
+    const {x,z}=ship.group.position;
+    ctx.beginPath();
+    for(const side of [-1,1])for(let j=0;j<=48;j++){
+      const u=side*(.5-j/48)*ship.L;
+      ctx.lineTo(x+u,z+side*ship.hbAt(u));
     }
+    ctx.closePath();
+    ctx.fillStyle='#006600';ctx.fill();
+    ctx.lineWidth=6;ctx.strokeStyle='#002500';ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#003300';ctx.stroke();
+    const bridgeX=x-.36*ship.L;
+    line(bridgeX,z-.33*ship.B,bridgeX,z+.33*ship.B,4,'#00006e');
   }
-  const data = new Uint8ClampedArray(n * n * 4);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const dx = field[j * n + (i + 1) % n] - field[j * n + (i + n - 1) % n];
-    const dy = field[((j + 1) % n) * n + i] - field[((j + n - 1) % n) * n + i];
-    const q = (j * n + i) * 4;
-    data[q] = 128 + dx * 106; data[q + 1] = 128 + dy * 106;
-    data[q + 2] = 255; data[q + 3] = 255;
-  }
-  const nt = new THREE.DataTexture(new Uint8Array(data.buffer), n, n);
-  nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(46, 46);
-  nt.minFilter = THREE.LinearMipmapLinearFilter; nt.magFilter = THREE.LinearFilter;
-  nt.generateMipmaps = true; nt.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({
-    color: light ? 0x236f80 : 0x0c394a, roughness: 0.26, metalness: 0.21,
-    normalMap: nt, normalScale: new THREE.Vector2(0.62, 0.62)
-  });
-  const phase = { value: new THREE.Vector2() };
-  const sky = { value: new THREE.Color(light ? 0x91c9d4 : 0x276282) };
-  m.onBeforeCompile = shader => {
-    shader.uniforms.chopPhase = phase;
-    shader.uniforms.waterSky = sky;
-    const ripple = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `
-      vec2 windUV = mat2(1.79, 0.87, -0.87, 1.79) * vNormalMapUv + chopPhase;
-      vec2 chop = texture2D(normalMap, windUV).xy * 2.0 - 1.0;
-      mapN.xy = (mapN.xy + mat2(0.65,-0.31,0.31,0.65) * chop) * normalScale;
-    `);
-    shader.fragmentShader = 'uniform vec2 chopPhase; uniform vec3 waterSky;\n' + shader.fragmentShader
-      .replace('#include <normal_fragment_maps>', ripple)
-      .replace('#include <opaque_fragment>', `
-        float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.5);
-        outgoingLight = mix(outgoingLight, waterSky, 0.04 + 0.68 * rim);
-        #include <opaque_fragment>
-      `);
-  };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), m);
-  mesh.rotation.x = -Math.PI / 2; mesh.receiveShadow = true;
-  return { mesh, tick(dt) {
-    nt.offset.x += dt * 0.004; nt.offset.y += dt * 0.009;
-    phase.value.x -= dt * 0.012; phase.value.y -= dt * 0.017;
-  } };
+  const {material,time}=harbourWater(mask,{lite,light});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),material);
+  mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;
+  return {mesh,tick(dt){time.value+=dt;}};
 }

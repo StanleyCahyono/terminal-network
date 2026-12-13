@@ -139,18 +139,11 @@ export function render(h, D, t, L, o) {
     K.push(h('rect', { key: 'grain', x: fx0, y: 6, width: W - 6 - fx0, height: UY - 16, rx: 26, fill: 'url(#scDots)', opacity: dark ? .9 : .65 }));
     [north, south].forEach((y, i) => {
       if (!y) return;
-      const d = `M324 438V${y}H1160V438`, ty = y + (i ? 30 : -30);
+      const d = `M324 438V${y}H1160V438`;
       K.push(h('g', { key: 'service-' + i, pointerEvents: 'none' },
         h('path', { d, fill: 'none', stroke: C.bundBd, strokeWidth: 21, strokeLinejoin: 'round' }),
         h('path', { d, fill: 'none', stroke: C.road, strokeWidth: 18, strokeLinejoin: 'round' }),
-        h('path', { d, fill: 'none', stroke: C.eq, strokeWidth: 1.3, strokeDasharray: '10 9' }),
-        ...Array.from({length: 41}, (_, j) => {
-          const x = 353 + 19 * j, r = 5 + (j * 11) % 4;
-          return j % 9 === 2 ? null : h('g', { key: j, opacity: .74 },
-            h('circle', { cx: x + 2, cy: ty + 2, r: r + 1, fill: dark ? '#10252a' : '#afc7b8' }),
-            h('circle', { cx: x, cy: ty, r, fill: dark ? '#315f56' : '#98bda7' }),
-            h('circle', { cx: x - 2, cy: ty - 2, r: r * .67, fill: dark ? '#427368' : '#b0cfb7' }));
-        })));
+        h('path', { d, fill: 'none', stroke: C.eq, strokeWidth: 1.3, strokeDasharray: '10 9' })));
     });
     if (!(L.real && L.real.outline)) K.push(h('rect', { key: 'fence', x: fx0 + 4, y: 10, width: W - 14 - fx0, height: UY - 24, rx: 22, fill: 'none', stroke: C.fence, strokeWidth: 1.2, strokeDasharray: '6 4' }));
     const rd = (key, x, y, w, hh) => K.push(h('rect', { key, x, y, width: w, height: hh, rx: Math.min(w, hh) / 2, fill: C.road }));

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { finish as surfaceFinish, finishFor } from './photo-materials.js';
+import { finish as surfaceFinish, finishFor, photoPavement } from './photo-materials.js';
 const V=(...p)=>new T.Vector3(...p),steel='#497489';
 const tint = new Map();
 export function color(css) {
@@ -55,42 +55,6 @@ function coachwork(part) {
   geo.setIndex(idx);geo.computeVertexNormals();return geo;
 }
 
-// A small, repeatable cutout of leaf clusters. Crossed sprays break up the
-// silhouette while a shaded core keeps the canopy dense at atlas distance.
-function leafMaterial(){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  let n=9403;
-  const random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<45;i++){
-    const a=i*2.4,r=Math.sqrt(random())*95,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r;
-    for(let j=0;j<15;j++){
-      const b=random()*6.28,d=random()*23,l=4+random()*6,c=Math.round(157+r*.47+random()*52);
-      ctx.fillStyle='rgb('+c+','+c+','+c+')';
-      ctx.beginPath();ctx.ellipse(x+Math.cos(b)*d,y+Math.sin(b)*d,l,l*.46,b,0,2*Math.PI);ctx.fill();
-    }
-  }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
-  return new T.MeshStandardMaterial({map,alphaTest:.24,side:T.DoubleSide,roughness:1,metalness:0});
-}
-function leafSprays(lite){
-  const pos=[],uv=[],normals=[],idx=[],count=lite?8:20;
-  for(let i=0;i<count;i++){
-    const n=V().setFromSphericalCoords(1,Math.acos(1-2*(i+.5)/count),i*2.4);
-    const u=V(n.z,0,-n.x).normalize(),w=V().crossVectors(n,u),k=i*4;
-    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-      const p=n.clone().multiplyScalar(.78+.18*Math.sin(i*6.9)).addScaledVector(u,x*.89).addScaledVector(w,y*.81);
-      pos.push(...p.toArray());normals.push(...p.normalize().toArray());uv.push((x+1)/2,(y+1)/2);
-    }
-    idx.push(k,k+1,k+2,k,k+2,k+3);
-  }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);return geo;
-}
-
 // Instance the pipe bundles, vessels and buildings by shape. Preserve per-part
 // selection without thousands of scene objects and separate draw calls.
 export function parts(group, lite) {
@@ -101,12 +65,38 @@ export function parts(group, lite) {
     cone: new T.CylinderGeometry(.14,1,1,lite ? 24 : 44),
     dome: new T.SphereGeometry(1,20,10),
     hoop: new T.TorusGeometry(1,.022,5,lite ? 26 : 48).rotateX(Math.PI/2),
-    crown: new T.IcosahedronGeometry(1,lite?0:1)
+    rock: new T.IcosahedronGeometry(1,lite?0:1)
   };
-  const finishes={crown:'masonry',branch:'masonry',leaves:'foliage',body:'paint',glass:'glass',roof:'paint',tyre:'rubber'};
+  const finishes={rock:'masonry',body:'paint',glass:'glass',roof:'paint',tyre:'rubber',
+    concrete:'concrete',asphalt:'asphalt',lens:'lens',contact:'contact'};
+  const pavement=kind=>kind==='concrete'||kind==='asphalt';
   const materials=new Map();
   const material=kind=>{
-    if(!materials.has(kind))materials.set(kind,kind==='foliage'?leafMaterial():surfaceFinish(kind));
+    if(kind==='lens'&&!materials.has(kind)){
+      materials.set(kind,new T.MeshStandardMaterial({emissive:0xe7f2ff,emissiveIntensity:1.55,roughness:.18}));
+    }
+    if(kind==='contact'&&!materials.has(kind)){
+      // Soft shadow beneath parked chassis even with shadow maps off.
+      materials.set(kind,new T.ShaderMaterial({
+        transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
+        vertexShader:`
+          varying vec2 footprint;
+          void main(){
+            footprint=2.*uv-1.;
+            gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+          }`,
+        fragmentShader:`
+          varying vec2 footprint;
+          void main(){
+            vec2 p=abs(footprint);
+            float shade=(1.-smoothstep(.33,1.,p.x))*(1.-smoothstep(.77,1.,p.y));
+            gl_FragColor=vec4(.006,.008,.012,shade*.69);
+          }`
+      }));
+    }
+    if(!materials.has(kind))materials.set(kind,pavement(kind)
+      ?photoPavement(new T.MeshStandardMaterial(),5,kind==='asphalt',true,lite)
+      :surfaceFinish(kind));
     return materials.get(kind);
   };
   const pieces = new Map(), yAxis=V(0,1,0), q=new T.Quaternion(), scale=new T.Vector3();
@@ -120,8 +110,9 @@ export function parts(group, lite) {
   }
   function put(name, clr, p, x,y,z,rot=0) {
     if(!forms[name]){
-      if(name==='leaves')forms[name]=leafSprays(lite);
-      else if(name==='branch')forms[name]=new T.CylinderGeometry(.54,1,1,lite?6:9);
+      if(pavement(name))forms[name]=new T.BoxGeometry();
+      else if(name==='contact')forms[name]=new T.PlaneGeometry().rotateX(-Math.PI/2);
+      else if(name==='lens')forms[name]=new T.CylinderGeometry(1,1,1,18);
       else if(name==='tyre'){
         // A closed tread and rolled sidewalls about local Y, before the axle rotation.
         const rim=[[0,-.5],[.77,-.5],[.94,-.44],[1,-.3],[1,.3],[.94,.44],[.77,.5],[0,.5]];
@@ -132,7 +123,11 @@ export function parts(group, lite) {
     if (!pieces.has(key)) pieces.set(key,[]);
     const a = rot.isQuaternion ? rot : q.setFromAxisAngle(yAxis,rot);
     const m=new T.Matrix4().compose(p,a,scale.set(x,y,z));
-    pieces.get(key).push([frame?m.premultiply(frame):m,clr,owner]);
+    const item=[frame?m.premultiply(frame):m,clr,owner];
+    // Keep the metre scale before the lane width and slab depth entered
+    // the matrix. Adjacent landings and wheel paths share the same scan.
+    if(pavement(name))item.push(frame?.getMaxScaleOnAxis()||1);
+    pieces.get(key).push(item);
   }
   const box = (x,y,z,w,h,d,c,r=0) => put('box',c,V(x,y,z),w,h,d,r);
   const cyl = (x,y,z,r,h,c,form='post') => put(form,c,V(x,y,z),r,h,r);
@@ -160,7 +155,9 @@ export function parts(group, lite) {
           gl_PointSize=clamp(7.0+radius*16000.0/max(-mv.z,1.0),4.0,56.0);
           col=tint*(1.0-smoothstep(1900.0,4800.0,-mv.z));}`,
       fragmentShader:`varying vec3 col;void main(){float d=length(gl_PointCoord-.5)*2.;
-        gl_FragColor=vec4(sqrt(col),.65*exp(-d*4.)+1.0-smoothstep(.05,.20,d));}`});
+        float glow=.48*exp(-d*5.)*(1.-smoothstep(.56,1.,d));
+        float core=1.-smoothstep(.018,.135,d);
+        gl_FragColor=vec4(sqrt(col)*(1.+core*2.4),glow+core);}`});
     const lights=new T.Points(geo,m);lights.visible=false;
     lights.raycast=()=>{};group.add(lights);
     group.userData.lights=lights;
@@ -169,11 +166,14 @@ export function parts(group, lite) {
     finishLights();
     for(const [key,all] of pieces){
       const [name,kind]=key.split('|'),geo=forms[name];
+      if(pavement(name))geo.setAttribute('instanceMetre',new T.InstancedBufferAttribute(
+        new Float32Array(all.map(item=>item[3])),1));
       const mesh=new T.InstancedMesh(geo,material(kind),all.length);
       mesh.name=name+' '+kind;
       const owners=[];
       all.forEach(([m,c,who],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color(c));owners.push(who);});
-      mesh.castShadow=true;mesh.receiveShadow=true;
+      mesh.castShadow=mesh.receiveShadow=name!=='contact';
+      if(name==='contact')mesh.raycast=()=>{};
       if(owners.some(Boolean))mesh.userData.assets=owners;
       group.add(mesh);
     }

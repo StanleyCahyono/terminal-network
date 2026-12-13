@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { coupling } from './fluid3d.js';
 import { parts } from './model-parts.js';
 const V=(...p)=>new T.Vector3(...p);
@@ -16,9 +17,117 @@ function sign(A,text,x,y,z,w,h,rot=0,bg=white,fg=ink){
   m.position.set(x,y,z);m.rotation.y=rot;A.attach(m);
 }
 
-export function vehicleTrim(group,front,mid,len,truck,axles){
+// Cab-over body in metres, with the front axle .65 m behind the grille.
+// The glass follows a continuous raked curve into the side windows. The
+// dashboard, seats and steering wheel sit inside the cab behind the glass.
+export function truckCab(A,truck,paint,lite){
+  const {box,pipe,cyl,put}=A, dark='#11171c', trim='#38434c';
+  const enamel=new T.MeshPhysicalMaterial({color:paint,metalness:.13,roughness:.29,
+    clearcoat:lite?.25:.85,clearcoatRoughness:.2});
+  const shell=(y,z,w,h,d,r)=>{
+    const panel=new T.Mesh(new RoundedBoxGeometry(w,h,d,lite?1:3,r),enamel);
+    panel.position.set(0,y,z);panel.castShadow=panel.receiveShadow=true;A.attach(panel);
+  };
+  shell(1.72,-1.2,2.47,1.2,2.4,.16);
+  shell(2.76,-1.97,2.45,1.19,.84,.14);
+  shell(3.34,-1.22,2.45,.29,2.37,.135);
+  shell(.85,-.02,2.53,.49,.43,.094);
+  const arc=[];
+  for(const s of [-1,1]){
+    const side=[[1.216,-1.62,0],[1.216,-.24,1]];
+    for(let i=1;i<=5;i++){
+      const a=i*Math.PI/10;
+      side.push([.986+.23*Math.cos(a),-.24+.23*Math.sin(a),1]);
+    }
+    for(let i=1;i<(s<0?7:6);i++){
+      const x=1-i/6;
+      side.push([.986*x,.061-.071*x*x,1]);
+    }
+    for(const [x,z,rake] of s<0?side:side.reverse())arc.push([s*x,z,rake]);
+  }
+  const pos=[],colors=[],idx=[];
+  for(const [t,tint] of [[0,'#0a151e'],[.072,'#192c37'],[.67,'#4e737e'],[.9,'#112e40'],[1,'#0a1e2f']]){
+    const base=pos.length/3;
+    for(const [i,[x,z,rake]] of arc.entries()){
+      pos.push(x*(1-.022*t),2.238+t*1.04,z-rake*t*.132);
+      colors.push(...new T.Color(tint).toArray());
+      if(base&&i){
+        const k=base+i,n=k-arc.length;
+        idx.push(n-1,n,k,n-1,k,k-1);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const pane=new T.Mesh(geo,new T.MeshPhysicalMaterial({vertexColors:true,
+    metalness:.22,roughness:.076,clearcoat:lite?0:1,clearcoatRoughness:.096,
+    envMapIntensity:1.35,transparent:true,opacity:.71,depthWrite:false}));
+  pane.name='Laminated cab glazing';pane.receiveShadow=true;A.attach(pane);
+  box(0,2.73,-1.55,2.21,1.04,.068,dark);
+  box(0,2.31,-.4,2.31,.18,.6,trim);
+  box(0,2.261,.027,2.23,.078,.067,dark);
+  box(0,3.235,-.04,2.26,.073,.32,dark);
+  if(truck.livery==='sjip')sign(A,'PT. SINARJAYA INTIMPERKASA',0,3.13,.012,1.66,.144,0,dark,white);
+  if(truck.plate)sign(A,truck.plate,-.68,.808,.207,.61,.175,0,'#f8be38',ink);
+  // Recessed air intake and rolled horizontal louvers over a dark radiator.
+  box(0,1.57,.01,1.51,.97,.081,dark);
+  for(let i=0;i<4;i++){
+    const y=1.175+i*.228,w=1.37+i*.087;
+    put('box',chrome,V(0,y,.101),w,.085,.067,new T.Quaternion().setFromAxisAngle(X,.31));
+    box(0,y-.054,.084,w-.035,.029,.058,trim);
+  }
+  box(0,2.015,.06,1.84,.115,.094,chrome);
+  put('drum',chrome,V(0,2.032,.12),.183,.039,.115,axial(Z));
+  put('drum',paint,V(0,2.032,.142),.148,.028,.088,axial(Z));
+  for(const s of [-1,1]){
+    box(s*.64,2.58,-1.14,.57,.58,.24,trim);
+    box(s*.64,2.92,-1.15,.38,.23,.18,dark);
+    pipe([s*1.171,2.251,-.09],[s*1.143,3.26,-.224],.065,paint);
+    box(s*1.208,2.74,-1.118,.046,1.04,.06,dark);
+    box(s*1.239,2.016,-1.32,.033,.076,.254,dark);
+    box(s*1.237,1.736,-1.57,.017,.994,.016,trim);
+    box(s*1.236,1.914,-.883,.012,.079,1.27,yellow);
+    for(const y of [.535,.79])box(s*1.083,y,-1.56,.346,.065,.65,chrome);
+    for(const y of [2.36,3.15])pipe([s*1.18,y,-.198],[s*1.416,y,.116],.025,dark);
+    box(s*1.43,2.757,.102,.211,.671,.119,dark);
+    box(s*1.43,2.743,.038,.168,.583,.018,steel);
+    box(s*1.43,2.54,.165,.2,.015,.012,trim);
+    // Wiper arms and blades follow the bowed windscreen.
+    pipe([s*.224,2.25,.102],[s*.544,2.368,.109],.017,dark);
+    pipe([s*.155,2.373,.087],[s*.973,2.351,.044],.018,dark);
+    box(s*1.007,1.422,.002,.346,.615,.102,trim);
+    box(s*1.007,1.643,.068,.292,.106,.048,'#f3a328');
+    for(const y of [1.241,1.449]){
+      box(s*1.007,y,.055,.287,.164,.065,chrome);
+      put(y<1.4?'lens':'drum',white,V(s*1.007,y,.101),.091,.034,.064,axial(Z));
+    }
+    box(s*.915,.979,.198,.403,.069,.021,white);
+    box(s*.818,.67,.198,.382,.081,.018,dark);
+    box(s*.986,3.491,-.521,.215,.064,.212,trim);
+    cyl(s*.986,3.592,-.521,.079,.151,'#ee8b11','drum');
+    box(s*.989,3.295,.047,.155,.055,.098,'#f89526');
+    if(lite)continue;
+    // Curved wheel openings, tread inserts and split mirror heads.
+    box(s*1.43,2.35,.11,.202,.148,.112,dark);
+    for(let j=0;j<7;j++){
+      const p=i=>[s*1.225,.53+.634*Math.sin(i*Math.PI/7),-.65+.634*Math.cos(i*Math.PI/7)];
+      pipe(p(j),p(j+1),.048,trim);
+    }
+    for(let i=0;i<7;i++)box(s*(.064+i*.096),1.56,.064,.012,.872,.019,trim);
+  }
+  if(!lite){
+    const tilt=new T.Quaternion().setFromAxisAngle(X,.53);
+    put('hoop',dark,V(.628,2.476,-.587),.223,.72,.223,tilt);
+    pipe([.628,2.34,-.478],[.628,2.476,-.587],.039,trim);
+  }
+}
+
+export function vehicleTrim(group,front,mid,len,truck,axles,cabColor){
   const A=parts(group,false),{pipe,box,cyl,put}=A;
-  const home=truck.livery==='sjip',paint=home?'#046bcc':'#ebebe5',cab=front-1.2,tail=mid-len/2;
+  const home=truck.livery==='sjip',paint=home?'#046bcc':cabColor||'#ebebe5',tail=mid-len/2;
+  A.local(0,front,0,1,()=>truckCab(A,truck,paint,false));
   const dark='#12181f';
   for(const side of [-1,1]){
     for(const [z,dual] of axles){
@@ -43,19 +152,6 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
       box(side*1.04,1.1,z,.61,.065,1.19,steel);
       box(side*1.04,.67,z-.61,.55,.8,.044,dark);
     }
-    for(const y of [2.34,3.13])pipe([side*1.14,y,front-.07],[side*1.47,y,front+.09],.033,dark);
-    box(side*1.47,2.73,front+.09,.234,.76,.15,dark);
-    box(side*1.47,2.74,front+.177,.201,.67,.04,steel);
-    box(side*1.252,2.76,cab+.17,.02,.88,1.48,'#183241');
-    box(side*1.267,2.76,cab+.59,.032,.91,.045,ink);
-    box(side*1.273,2.18,cab-.26,.04,.08,.29,ink);
-    pipe([side*.31,2.19,front+.124],[side*.72,2.35,front+.128],.021,dark);
-    box(side*.62,2.35,front+.129,.81,.037,.049,dark);
-    box(side*.99,1.48,front+.045,.32,.54,.081,chrome);
-    for(const y of [1.33,1.53,1.7])box(side*.99,y,front+.092,.29,.12,.04,y>1.6?yellow:white);
-    for(const y of [.49,.69])box(side*1.17,y,cab-.55,.33,.04,.74,chrome);
-    box(side*1.02,3.49,cab+.78,.24,.07,.23,steel);
-    cyl(side*1.02,3.59,cab+.78,.085,.16,'#f39117','drum');
     for(const y of [.72,.97,1.24])box(side*1.17,y,mid+.32,.092,.076,len*.38,chrome);
     for(const z of [-1,0,1])box(side*1.17,.96,mid+.32+len*.18*z,.086,.58,.086,chrome);
     pipe([side*1.18,1.54,tail+.63],[side*1.18,1.54,tail+len-.6],.065,chrome);
@@ -72,8 +168,6 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
     for(let i=0;i<4;i++)sign(A,String(i+1),side*1.355,1.8,mid+(i-1.5)*.48,.13,.10,side*Math.PI/2,yellow,ink);
     if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',side*1.239,2.57,mid,len*.72,.59,side*Math.PI/2);
   }
-  if(home)sign(A,'PT. SINARJAYA INTIMPERKASA',0,3.14,front+.109,1.8,.175,0,ink,white);
-  if(truck.plate)sign(A,truck.plate,-.70,.799,front+.225,.61,.19,0,'#f8be38',ink);
   // Rear frame crossmembers, mudflaps, landing feet and vapor-recovery plumbing.
   for(const s of [-1,1]){
     box(s*.52,.92,mid,.11,.29,len,steel);
@@ -84,9 +178,6 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
     for(let i=0;i<4;i++)pipe([s*.4,3.38,mid+(i-1.5)*len/4],[s*.4,3.15,mid+(i-1.5)*len/4],.039,chrome);
   }
   for(let z=tail+.5;z<tail+len;z+=.74)box(0,.87,z,1.94,.12,.08,steel);
-  box(0,.71,front+.09,2.44,.23,.26,paint);
-  box(0,2,front+.104,1.72,.14,.087,chrome);
-  for(let y=1.21;y<1.94;y+=.165)box(0,y,front+.095,1.55,.057,.1,chrome);
   A.finish();
 }
 

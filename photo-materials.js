@@ -37,59 +37,110 @@ export function finishFor(css) {
   if (max > .27) return 'metal';
   return 'masonry';
 }
-export function photoPavement(material, pitch = 5, asphalt = false, albedo = false) {
+export function photoPavement(material, pitch = 5, asphalt = false, albedo = false, lite = false) {
   const prefix = asphalt ? 'aerial_asphalt_01' : 'concrete_floor_worn_001';
-  const normal = texture(prefix + '_normal.jpg'), rough = texture(prefix + '_roughness.jpg');
   // Use dedicated samplers so yard UVs and rotated slab dimensions never stretch detail.
-  material.normalMap = normal;
-  material.roughnessMap = rough;
-  material.normalScale = new T.Vector2(asphalt ? .52 : .38,asphalt ? .52 : .38);
-  material.roughness = 1;
+  material.normalMap = lite ? null : texture(prefix + '_normal.jpg');
+  material.roughnessMap = lite ? null : texture(prefix + '_roughness.jpg');
+  material.normalScale = new T.Vector2().setScalar(asphalt ? .72 : .62);
+  material.roughness = lite ? .87 : 1;
   if (albedo) {
     material.map = texture(prefix + '_albedo.jpg');
     material.map.colorSpace = T.SRGBColorSpace;
     material.color.set(0xffffff);
   }
+  const loaded=new T.Vector3();
+  [material.map,material.normalMap,material.roughnessMap].forEach((m,i)=>{
+    if(m?.image?.width)loaded.setComponent(i,1);
+    else m?.photoReady?.then(ok=>loaded.setComponent(i,ok?1:0));
+  });
   const before = material.onBeforeCompile;
   material.onBeforeCompile = shader => {
     before?.(shader);
     shader.uniforms.photoPitch = { value: pitch };
-    shader.vertexShader = 'varying vec3 photoPosition;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\nphotoPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
-    shader.fragmentShader = 'varying vec3 photoPosition; uniform float photoPitch;\n' + shader.fragmentShader;
-    // The normal code's derivative frame uses the same projected coordinates as the samples.
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+    shader.uniforms.pavementNoise = { value: variation() };
+    shader.uniforms.pavementReady = { value: loaded };
+    shader.vertexShader = `
+      varying vec2 photoPosition;
+      #ifdef USE_INSTANCING
+        attribute float instanceMetre;
+      #endif
+    ` + shader.vertexShader.replace('#include <worldpos_vertex>',`
+      #include <worldpos_vertex>
+      // Follow the bearing of the quay even when the plane was rotated in geometry.
+      mat4 basis=modelMatrix;
+      float units=1.;
+      #ifdef USE_INSTANCING
+        basis*=instanceMatrix;
+        if(instanceMetre>0.)units=instanceMetre;
+      #endif
+      vec3 p=(basis*vec4(transformed,1.)).xyz/units;
+      vec2 along=normalize(basis[0].xz);
+      photoPosition=vec2(dot(p.xz,along),dot(p.xz,vec2(along.y,-along.x)));
+      #ifdef USE_INSTANCING
+        // Project the exposed edges vertically so their normal frame has two axes.
+        if(abs(normal.y)<.5)photoPosition=vec2(abs(normal.x)>.5?photoPosition.y:photoPosition.x,p.y);
+      #endif
+    `);
+    shader.fragmentShader = `
+      varying vec2 photoPosition;
+      uniform float photoPitch;
+      uniform sampler2D pavementNoise;
+      uniform vec3 pavementReady;
+    ` + shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 panel=photoPosition/photoPitch;
+      vec3 age=texture2D(pavementNoise,panel*.005).rgb-.5;
+      vec2 surfaceUv=panel+age.xy*.28;
+      float joint=0.;
+      ${asphalt ? '' : `
+        // Saw cuts and darkened shoulders. Integrate each narrow cut over
+        // the pixel footprint so distant concrete never becomes a grid.
+        vec2 seam=panel/vec2(.96,1.22)+.5;
+        vec2 width=max(fwidth(seam),vec2(.0001));
+        vec2 gap=abs(fract(seam)-.5);
+        vec2 cut=(1.-smoothstep(.0018-.5*width,.0018+.5*width,gap))*min(vec2(1.),.005/width);
+        vec2 dirt=(1.-smoothstep(vec2(0.),.045+width,gap))*min(vec2(1.),.045/width);
+        joint=.60*max(cut.x,cut.y)+.17*max(dirt.x,dirt.y);
+      `}
+      ${albedo ? `
+        #ifdef USE_MAP
+          vec3 scan=texture2D(map,surfaceUv).rgb;
+          #ifdef USE_COLOR
+            // Batch tint already supplies the traffic wear and base tone.
+            vec3 detail=clamp(1.+(scan-${asphalt ? '.13' : '.096'})*${asphalt ? '3.2' : '8.'},vec3(.52),vec3(1.58));
+            diffuseColor.rgb*=mix(vec3(1.),detail,pavementReady.x);
+          #else
+            diffuseColor.rgb*=mix(vec3(.22),scan,pavementReady.x);
+          #endif
+          diffuseColor.rgb*=1.+.30*age.y+.22*age.z-joint;
+        #endif
+      ` : '#include <map_fragment>'}
+    `).replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_TANGENTSPACE
-        vec2 surfaceUv=photoPosition.xz/photoPitch;
-        vec3 q0=dFdx(vViewPosition),q1=dFdy(vViewPosition);
-        vec2 st0=dFdx(surfaceUv),st1=dFdy(surfaceUv);
-        vec3 S=normalize(q0*st1.y-q1*st0.y),B=normalize(-q0*st1.x+q1*st0.x);
         vec3 sampled=texture2D(normalMap,surfaceUv).xyz*2.-1.;
-        sampled.xy*=normalScale;
-        normal=normalize(mat3(-S,-B,normal)*sampled);
+        sampled.xy=(sampled.xy-${asphalt ? '.067' : '0.'})*normalScale;
+        #ifndef USE_TANGENT
+          tbn=getTangentFrame(-vViewPosition,normal,surfaceUv);
+        #endif
+        normal=normalize(mix(normal,tbn*sampled,pavementReady.y));
       #else
         #include <normal_fragment_maps>
       #endif
     `).replace('#include <roughnessmap_fragment>', `
       float roughnessFactor=roughness;
       #ifdef USE_ROUGHNESSMAP
-        roughnessFactor*=texture2D(roughnessMap,photoPosition.xz/photoPitch).g;
-      #endif
-    `);
-    if(albedo)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      #ifdef USE_MAP
-        diffuseColor*=texture2D(map,photoPosition.xz/photoPitch);
+        roughnessFactor*=mix(.85,clamp(texture2D(roughnessMap,surfaceUv).g+.16*age.z+.3*joint,.40,1.),pavementReady.z);
       #endif
     `);
   };
-  material.customProgramCacheKey = () => 'photo-pavement-v2-'+pitch+'-'+asphalt+'-'+albedo;
+  material.customProgramCacheKey = () => 'photo-pavement-v3-'+pitch+'-'+asphalt+'-'+albedo;
   material.needsUpdate = true;
   return material;
 }
 
 // A small mipmapped noise tile gives grass and aggregate a fine grain that
 // averages out in the distance. Share it between site rebuilds like the photos.
-function variation() {
+export function variation() {
   if (!textures.has('variation')) {
     const bytes = new Uint8Array(128 * 128 * 4);
     let seed = 4417;
@@ -136,7 +187,7 @@ export function yardMaterial(tex, mask, pitch, lite, site) {
     grain.photoReady.then(ok=>{ grainReady.value = ok ? 1 : 0; }),
     Promise.resolve(aerial?.ready).catch(()=>false).then(ok=>{ aerialReady.value = ok ? 1 : 0; })
   ]);
-  material.customProgramCacheKey = () => (lite ? 'yard-light' : 'yard-full') + (aerial ? '-aerial' : '');
+  material.customProgramCacheKey = () => (lite ? 'yard-light-v2' : 'yard-full-v2') + (aerial ? '-aerial' : '');
   material.onBeforeCompile = shader => {
     for (const [name,value] of Object.entries(maps)) shader.uniforms[name] = {value};
     shader.uniforms.yardReady = ready;
@@ -170,38 +221,52 @@ export function yardMaterial(tex, mask, pitch, lite, site) {
       #include <map_fragment>
       vec3 region=texture2D(yardMask,vMapUv).rgb;
       float grass=max(0.,1.-dot(region,vec3(1.)));
-      vec3 patchNoise=texture2D(yardNoise,yardUv/256.).rgb-.5;
-      vec3 clumps=texture2D(yardNoise,yardUv*.037).rgb-.5;
-      float grit=texture2D(yardNoise,yardUv*.58).r-.5;
-      // Vary long cracks and scuffs over multiple tiles. Albedo modulation
-      // is centred on each scan's mean linear luminance, retaining markings.
+      // One coordinate system across the site and district. Bend and rotate
+      // the sample axes at each scale to break up the texture's square lattice.
+      mat2 turn=mat2(.8,.6,-.6,.8);
+      vec2 fieldUv=turn*yardUv;
+      vec3 basin=texture2D(yardNoise,fieldUv/1536.).rgb-.5;
+      vec3 patchNoise=texture2D(yardNoise,turn*fieldUv/340.+.019*basin.rg).rgb-.5;
+      vec3 tuft=texture2D(yardNoise,fieldUv/83.+.012*patchNoise.gb).rgb-.5;
+      vec3 clumps=texture2D(yardNoise,turn*fieldUv*.047+.011*tuft.rg).rgb-.5;
+      vec3 grain=texture2D(yardNoise,fieldUv*.58).rgb-.5;
+      // Sample a five-metre footprint of pavement coverage, independently
+      // of the two ground meshes' mask resolutions. Dust softens the verges.
+      vec2 groundPixel=fwidth(yardUv);
+      vec2 band=fwidth(vMapUv)/clamp(groundPixel,vec2(.00001),vec2(1.));
+      vec3 nearby=textureGrad(yardMask,vMapUv,vec2(band.x,0.),vec2(0.,band.y)).rgb;
+      float verge=smoothstep(.018,.39,dot(nearby,vec3(.8,1.,.55))+.11*clumps.r)*grass;
+      float dryness=.71*basin.r+.52*patchNoise.g+.38*tuft.r+.22*clumps.b+.57*verge;
+      float dry=smoothstep(-.18,.32,dryness);
+      float soil=smoothstep(.27,.55,dryness+.16*grain.b);
+      // Weather the scans around their linear mean. Reserve markings from
+      // the stronger variations and keep the normal and roughness maps aligned.
       vec2 roadUv=yardUv*.62+patchNoise.rg*.29;
+      vec2 slabUv=turn*yardUv+.32*patchNoise.bg;
       float asphalt=texture2D(roadColor,roadUv).g;
-      float concrete=texture2D(slabColor,yardUv).g;
+      float concrete=texture2D(slabColor,slabUv).g;
       float paint=smoothstep(.45,.68,max(diffuseColor.r,diffuseColor.g));
-      float wear=clamp((asphalt-.13)*3.75+patchNoise.b*.18,-.55,.58);
-      float stain=clamp((concrete-.096)*9.,-.36,.38);
+      float wear=clamp((asphalt-.13)*3.45+patchNoise.b*.31+.22*tuft.g,-.48,.52);
+      float stain=clamp((concrete-.096)*9.+.21*tuft.b+.23*patchNoise.r,-.37,.38);
       float weather=dot(region.rg,vec2(stain,wear))*yardReady*(1.-.86*paint);
-      float earth=.48*patchNoise.r+.44*clumps.g+.57*grit;
-      vec3 turf=mix(vec3(.55,.82,.46),vec3(1.03,.88,.63),
-                    smoothstep(-.31,.38,patchNoise.g+.46*clumps.b));
-      diffuseColor.rgb*=1.+weather+region.b*(.85*grit+.29*clumps.r);
-      diffuseColor.rgb*=mix(vec3(1.),turf*max(.43,1.+earth),grass);
+      diffuseColor.rgb*=1.+weather+region.b*(.82*grain.r+.38*clumps.r+.23*tuft.b+.18*patchNoise.g);
       ${aerial ? `
         vec2 edgeDistance=abs(aerialUv-.5);
         float coverage=1.-smoothstep(.41,.50,max(edgeDistance.x,edgeDistance.y));
         vec3 terrainColor=texture2D(yardAerial,clamp(aerialUv,0.,1.)).rgb;
-        // Satellite roofs and sun glints must not appear as bright pools
-        // underneath the rebuilt structures. Retain local soil and foliage.
+        // Retain local tones while compressing bright roofs and sun glints.
         float luma=dot(terrainColor,vec3(.2126,.7152,.0722));
         terrainColor*=1./(1.+max(0.,luma-.15)*4.);
-        terrainColor*=clamp(1.+.42*clumps.g+.36*grit,.7,1.32);
-        diffuseColor.rgb=mix(diffuseColor.rgb,terrainColor,.62*grass*coverage*aerialReady);
+        diffuseColor.rgb=mix(diffuseColor.rgb,terrainColor,.43*grass*coverage*aerialReady);
       ` : ''}
+      vec3 turf=mix(vec3(.54,.70,.49),vec3(.89,.78,.55),dry);
+      turf=mix(turf,vec3(.97,.69,.54),soil);
+      float earth=.33*patchNoise.r+.31*tuft.g+.44*clumps.g+.54*grain.r;
+      diffuseColor.rgb*=mix(vec3(1.),turf*max(.43,1.+earth),grass);
       // Project the detail atlas in mirrored two-metre patches. Sampling
       // the inner 48% of each axis leaves the neighbouring material outside
       // the filter footprint. Gradients stay continuous at the mirror seams.
-      vec2 patchCoord=yardUv*2.5;
+      vec2 patchCoord=fieldUv*2.5+.31*tuft.rg;
       vec2 folded=mod(patchCoord,2.)-1.;
       vec2 quadrant=.5*step(vec2(.5),vec2(region.r+region.b,region.r+region.g));
       vec2 grainUv=quadrant+.01+.48*(1.-abs(folded));
@@ -219,13 +284,17 @@ export function yardMaterial(tex, mask, pitch, lite, site) {
     `);
     if (lite) return;
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-      vec2 finishRough=vec2(.12+texture2D(slabRough,yardUv).g,texture2D(roadRough,roadUv).g);
-      float roughnessFactor=clamp(roughness+yardReady*dot(region.rg,finishRough-roughness),.49,1.);
+      vec2 finishRough=vec2(.09+texture2D(slabRough,slabUv).g,texture2D(roadRough,roadUv).g);
+      finishRough+=.19*tuft.bg+.12*patchNoise.rb;
+      float roughnessFactor=clamp(roughness+yardReady*dot(region.rg,finishRough-roughness)
+        -.13*paint-.09*grass*(1.-dry)+.12*grain.g,.43,1.);
     `).replace('#include <normal_fragment_maps>',`
       // The horizontal plane's UV axes point east and north, respectively.
-      vec2 ripple=(texture2D(slabNormal,yardUv).rg-.5)*1.34*region.r;
+      vec2 ripple=(texture2D(slabNormal,slabUv).rg-.5)*turn*1.58*region.r;
       ripple+=(texture2D(roadNormal,roadUv).rg-.533)*1.84*region.g;
-      normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,-ripple.y)*yardReady);
+      ripple*=yardReady*(1.-.56*paint);
+      ripple+=(grain.gb*.44+clumps.bg*.14)*(region.b+grass*.76)*turn;
+      normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,-ripple.y));
     `);
   };
   return material;

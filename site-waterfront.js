@@ -1,3 +1,4 @@
+import { harbourField, harbourWater } from './marine-water.js';
 // Site waterfront. The shore and berth axes come from the shared plan.
 // Deck fittings, hull forms and water effects are illustrative.
 import * as T from './vendor/three.module.min.js';
@@ -8,23 +9,6 @@ const pi=Math.PI, dark='#1e3442', white='#f1f4ee', gold='#f6a92f', iron='#627887
 const surfaces=new WeakMap();
 const yaw=b=>pi/2-b.angle*pi/180;
 
-// Keep the shore masks in fixed plan coordinates even where sea extends
-// to the horizon. Red represents shoaling, green occlusion and blue lights.
-function field(lite){
-  const cv=document.createElement('canvas'), scale=lite?.5:1;
-  cv.width=1540*scale;cv.height=890*scale;
-  const ctx=cv.getContext('2d');
-  ctx.scale(scale,scale);
-  ctx.fillStyle='#000';ctx.fillRect(0,0,1540,890);
-  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
-  const texture=new T.CanvasTexture(cv);
-  texture.flipY=false;
-  function line(u,v,x,z,w,c){
-    ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(x,z);
-    ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
-  }
-  return {texture,ctx,line};
-}
 function quay(A,site,polys,mask,lite){
   const {box,cyl,put}=A;
   let seed=39;
@@ -41,7 +25,7 @@ function quay(A,site,polys,mask,lite){
       if(natural){
         for(let k=0;k<len;k+=lite?8:4){
           const s=1.7+rand()*2.9;
-          put('crown',rand()<.5?'#807e6f':'#5c6663',V(k-len/2,-1.3,rand()*3-1.5),s,s*.69,s*1.2,rand()*pi);
+          put('rock',rand()<.5?'#807e6f':'#5c6663',V(k-len/2,-1.3,rand()*3-1.5),s,s*.69,s*1.2,rand()*pi);
         }
         return;
       }
@@ -104,90 +88,16 @@ export function portWater(A,berths,lite){
 
 export function water(A,site,lite=false){
   if(!site.water?.length)return null;
-  const mask=field(lite), time={value:0}, night={value:0};
+  const mask=harbourField(lite);
   surfaces.set(A,mask);
   quay(A,site,site.shore||site.water,mask,lite);
-  // A repeatable random field for the short capillary waves. Filtered mip
-  // levels avoid shimmer when the camera zooms out.
-  const noise=new Uint8Array(128*128*4);
-  let r=32;
-  for(let i=0;i<noise.length;i++){r=(Math.imul(1664525,r)+1013904223)>>>0;noise[i]=r>>>24;}
-  const tile=new T.DataTexture(noise,128,128,T.RGBAFormat);
-  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.generateMipmaps=true;
-  tile.magFilter=T.LinearFilter;tile.minFilter=T.LinearMipmapLinearFilter;
-  tile.needsUpdate=true;
-  const material=new T.ShaderMaterial({
-    fog:true,
-    uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),time,night,ripples:{value:tile},coast:{value:mask.texture},
-      river:{value:site.id==='PLJ'?1:0},island:{value:['SMB','BIK'].includes(site.id)?1:0}},
-    defines:lite?{LIGHT_DETAIL:1}:{},
-    vertexShader:`
-      #include <fog_pars_vertex>
-      varying vec3 wp;
-      void main(){
-        wp=(modelMatrix*vec4(position,1.)).xyz;
-        vec4 mvPosition=viewMatrix*vec4(wp,1.);
-        gl_Position=projectionMatrix*mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader:`
-      #include <fog_pars_fragment>
-      varying vec3 wp;
-      uniform sampler2D ripples,coast;
-      uniform float time,night,river,island;
-      const vec2 extent=vec2(1540.,890.);
-      vec3 sampleField(vec2 p){
-        vec2 uv=p/extent;
-        vec2 d=min(uv,1.-uv)*extent;
-        return texture2D(coast,uv).rgb*smoothstep(-.15,4.,min(d.x,d.y));
-      }
-      void main(){
-        vec2 world=wp.xz;
-        vec2 p=mat2(.9397,-.342,.342,.9397)*world;
-        float t=mod(time,12000.);
-        vec2 wind=vec2(.24,.92)*t;
-        vec3 viewDir=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-wp);
-        vec4 swell=texture2D(ripples,(p+wind)*vec2(.00021,.00069));
-        vec2 chop=texture2D(ripples,(p-wind*2.2)*vec2(.0011,.0037)+swell.rg*.019).rg-.5;
-        vec2 wave=chop*.25+.095*(swell.gb-.5);
-        #ifndef LIGHT_DETAIL
-          wave+=(texture2D(ripples,(p+wind)*vec2(.003,.011)+chop*.018).bg-.5)*.18;
-          wave+=(texture2D(ripples,(p-wind*.55)*vec2(.007,.024)).rg-.5)*.072;
-        #endif
-        wave+=.034*vec2(sin(p.y*.31+p.x*.13+t*.91+swell.g*4.),cos(p.y*.58-p.x*.07-t*1.5+swell.b*4.));
-        vec3 N=normalize(vec3(wave.x*.56,1.,wave.y));
-        vec3 shore=sampleField(world+wave*4.);
-        vec2 toward=viewDir.xz/max(.25,viewDir.y);
-        vec3 reflected=sampleField(world-9.*toward+wave*36.);
-        vec3 farGlow=sampleField(world-23.*toward+wave*56.);
-        float fresnel=pow(1.-clamp(dot(N,viewDir),.0,1.),3.);
-        float haze=.24*swell.x+.4*texture2D(ripples,world*.000046).r+.81*shore.r;
-        vec3 deep=mix(vec3(.008,.061,.118),vec3(.014,.092,.149),island);
-        vec3 shoal=mix(vec3(.031,.26,.285),vec3(.036,.381,.369),island);
-        deep=mix(deep, vec3(.044,.101,.098),river);
-        shoal=mix(shoal,vec3(.174,.244,.161),river);
-        vec3 water=mix(deep,shoal,min(1.,haze))*(.91+wave.y*.68+wave.x*.4);
-        vec3 sky=mix(vec3(.31,.58,.81),vec3(.8,.9,.99),fresnel);
-        vec3 halfDir=normalize(viewDir+normalize(vec3(-.28,.73,-.63)));
-        float glint=pow(max(dot(halfDir,N),.0),310.);
-        float fleck=pow(clamp(1.-abs(.129-wave.y)*7.,.0,1.),6.)*smoothstep(.032,.15,wave.x);
-        vec3 col=mix(water,sky,.053+fresnel*.67+wave.y*.057);
-        col+=vec3(1.,.93,.76)*(glint*1.14+fleck*.38);
-        col*=1.-.61*shore.g-.22*reflected.g;
-        col*=mix(vec3(1.),vec3(.16,.2,.28),night);
-        float glow=.5*shore.b+reflected.b*.40+farGlow.b*.23;
-        col+=vec3(1.,.58,.21)*glow*(.14+night*1.46)*(.64+wave.x*3.);
-        gl_FragColor=vec4(col,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`
-  });
-  material.addEventListener('dispose',()=>{mask.texture.dispose();tile.dispose()});
+  // Berth lengths are drawn to a different scale from the tank farm.
+  const scale=(site.berths[0]?.len||190)/190;
+  const {material,time,night}=harbourWater(mask,{lite,scale,id:site.id});
   for(const poly of site.water){
     const shape=new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)));
     const plane=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-pi/2),material);
-    plane.position.y=-.85;plane.raycast=()=>{};
+    plane.receiveShadow=true;plane.position.y=-.85;plane.raycast=()=>{};
     A.group.add(plane);
   }
   return {time,night};

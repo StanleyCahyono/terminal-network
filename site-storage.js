@@ -1,6 +1,7 @@
 // Shell dimensions and product state come from the simulation. The steelwork,
 // access fittings and paint are illustrative. Distances are in atlas units.
 import * as T from './vendor/three.module.min.js';
+import {tankPaint} from './tank-paint.js';
 
 const TAU=2*Math.PI, steel='#607583', zinc='#a2b3bc', yellow='#e59b22',
       charcoal='#374956', ivory='#e1e6e5';
@@ -16,56 +17,10 @@ function texture(w,h,draw) {
   return map;
 }
 
-// The same mipmapped surfaces are shared across the entire yard. Model welds
-// and roof panels as paint so they naturally disappear on the overview.
-function shellMap(lite) {
-  return texture(lite?512:1024,lite?256:512,(g,w,h)=>{
-    const bg=g.createLinearGradient(0,0,0,h);
-    for(const [y,c] of [[0,'#a4b2bf'],[.045,'#e0e5e7'],[.22,'#f6f6f0'],
-      [.8,'#edf0ed'],[.95,'#ced6d6'],[1,'#889899']])bg.addColorStop(y,c);
-    g.fillStyle=bg;g.fillRect(0,0,w,h);
-    let seed=359;
-    const rand=()=>((seed=Math.imul(seed,16807)>>>0)/4294967296);
-    for(let j=0;j<7;j++){
-      const y=j*h/7;
-      for(let i=-1;i<14;i++){
-        const x=(i+(j%2)*.5)*w/14;
-        g.fillStyle='rgba(77,91,99,'+rand()*.044+')';
-        g.fillRect(x,y,w/14,h/7);
-        g.fillStyle='#465e671c';g.fillRect(x,y,.95,h/7);
-      }
-      g.fillStyle='#56667654';g.fillRect(0,y,w,1.65);
-      g.fillStyle='#ffffffbc';g.fillRect(0,y+1.65,w,1.2);
-    }
-    for(let i=0;i<280;i++) {
-      const y=rand()>.72?.82:0;
-      g.fillStyle='rgba(85,89,79,'+rand()*.048+')';
-      g.fillRect(rand()*w,y*h,rand()*2+1,h*rand()*.19);
-    }
-  });
-}
-
-function roofMap(lite) {
-  const n=lite?256:512;
-  return texture(n,n,(g,w)=>{
-    g.translate(w/2,w/2);g.scale(w/2,w/2);
-    const col=g.createRadialGradient(0,0,0,0,0,1);
-    for(const [r,c] of [[0,'#b2c2c8'],[.2,'#eaece7'],[.87,'#dce3e4'],[.98,'#bbcbd1'],[1,'#e5ebe8']])col.addColorStop(r,c);
-    g.fillStyle=col;g.fillRect(-1,-1,2,2);
-    for(let j=0;j<24;j++){
-      g.rotate(TAU/24);g.beginPath();g.moveTo(0,0);g.arc(0,0,1,0,TAU/24);g.closePath();
-      g.fillStyle=['#19374d09','#ffffff13','#19374d0e','#ffffff24'][j%4];g.fill();
-      g.fillStyle='#596e8261';g.fillRect(.12,-.003,.88,.006);
-      g.fillStyle='#ffffffa6';g.fillRect(.12,.003,.88,.006);
-    }
-    for(const r of [.33,.63,.89,.97]){
-      g.beginPath();g.arc(0,0,r,0,TAU);g.strokeStyle='#44526455';g.lineWidth=.005;g.stroke();
-    }
-  });
-}
-
 function batch(A,geometry,material,rows,shadow=true) {
   if(!rows.length){geometry.dispose();material.map?.dispose();material.dispose();return;}
+  if(rows[0][7])geometry.setAttribute('tankSpec',
+    new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[7])),4));
   const mesh=new T.InstancedMesh(geometry,material,rows.length);
   mesh.userData.assets=[];
   const m=new T.Matrix4();
@@ -153,7 +108,7 @@ function access(A,r,h,u,base,angle,point,lite) {
 export function storage(A,L,D,t,lite=false) {
   const {tag,box,cyl,pipe}=A, u=L.scale, tanks=Object.values(L.tanks);
   if(!tanks.length)return;
-  const shells=[],roofs=[],shadows=[],ids=[];
+  const shells=[],roofs=[],decks=[],shadows=[],ids=[];
   for(const [i,a] of tanks.entries()) {
     const {cx:x,cy:z,r,k}=a;
     const h=k.height*u,foot=.55*u,roof=h+foot, key='tank:'+k.id;
@@ -188,9 +143,11 @@ export function storage(A,L,D,t,lite=false) {
     // footing down to the lower terrain at those sites.
     cyl(x,(foot-2.25)/2,z,r+.45*u,foot+2.25,'#7f8d8d','drum');
     cyl(x,foot*.87,z,r+.38*u,foot*.26,'#b7bcb4','drum');
-    shells.push([key,x,foot+h/2,z,r,h,dark?'#93a4ad':ivory]);
+    const spec=[r/u,h/u,angle,run];
+    shells.push([key,x,foot+h/2,z,r,h,dark?'#93a4ad':ivory,spec]);
     ids.push({...a,markY:foot+.53*h,width});
-    const band=(y,w,color)=>cyl(x,foot+y,z,r*1.008,w,color,'drum');
+    // Even the low-poly trim must clear the curved wall between vertices.
+    const band=(y,w,color)=>cyl(x,foot+y,z,r*(lite?1.013:1.008),w,color,'drum');
     // Horizontal trim rings are open sleeves, avoiding caps across the
     // visible interior of external floating-roof tanks.
     const trim=(y,w,color)=>{
@@ -207,14 +164,14 @@ export function storage(A,L,D,t,lite=false) {
       const deck=foot+Math.max(.42*u,Math.min(h-.37*u,D.stock(k).level*u/1000));
       cyl(x,deck-u*.12,z,r*.99,u*.24,charcoal,'drum');
       cyl(x,deck,z,r*.95,u*.2,zinc,'drum');
-      cyl(x,deck+.11*u,z,r*.78,.15*u,'#8298a2','drum');
+      decks.push([key,x,deck+.11*u,z,r*.78,.15*u,'#8298a2',[.78*r/u,h/u,angle,0]]);
       for(const side of [-.5,.5]){
         const a=angle+u*side/r;
         pipe(point(a,r,roof),point(a,.24*r,deck+.25*u),u*.13,steel);
         pipe(point(a,r,roof+u),point(a,.24*r,deck+1.25*u),u*.06,yellow);
       }
     } else {
-      roofs.push([key,x,roof+.5*rise,z,r*1.012,rise,internal?'#dbe3e7':'#f0f1ed']);
+      roofs.push([key,x,roof+.5*rise,z,r*1.012,rise,internal?'#dbe3e7':'#f0f1ed',spec]);
       // Narrow walkway and hatch at the apex. Cone radius at the crown is
       // 10% of the shell radius, so both ends follow the roof slope.
       const radius=Math.min(u*.76,r*.12);
@@ -247,14 +204,13 @@ export function storage(A,L,D,t,lite=false) {
     }
   }
   tag(null);
-  const n=lite?28:52;
-  batch(A,new T.CylinderGeometry(1,1,1,n,1,true),new T.MeshStandardMaterial({
-    map:shellMap(lite),side:T.DoubleSide,roughness:.62,metalness:.09
-  }),shells);
-  const cone=new T.CylinderGeometry(.1,1,1,n);
-  const {position:p,uv}=cone.attributes;
-  for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+1)*.5,(p.getZ(i)+1)*.5);
-  batch(A,cone,new T.MeshStandardMaterial({map:roofMap(lite),roughness:.65,metalness:.13}),roofs);
+  const n=lite?48:112;
+  batch(A,new T.CylinderGeometry(1,1,1,n,1,true),tankPaint(new T.MeshStandardMaterial({
+    side:T.DoubleSide,roughness:.43,metalness:.09
+  }),'shell',lite),shells);
+  const roofMaterial=()=>tankPaint(new T.MeshStandardMaterial({roughness:.51,metalness:.13}),'roof',lite);
+  if(roofs.length)batch(A,new T.CylinderGeometry(.1,1,1,n),roofMaterial(),roofs);
+  if(decks.length)batch(A,new T.CylinderGeometry(1,1,1,n),roofMaterial(),decks);
   const shade=texture(128,128,g=>{
     const grad=g.createRadialGradient(64,64,0,64,64,64);
     for(const [r,opacity] of [[0,.6],[.69,.57],[.76,.26],[.9,.069],[1,0]])
