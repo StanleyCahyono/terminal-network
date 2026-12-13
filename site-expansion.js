@@ -36,7 +36,7 @@ for (const t of facilities) {
       [west?129:1412,890*f,227,90,west?285:1256,890*f];
   });
   const streets=[[24,'yard',...p(.015,.05),...p(.51,.05),...p(.51,.92),...p(.015,.92),...p(.015,.05)],
-    [30,'street',...p(0,.97),...p(.94,.97),...p(.96,.90),...p(.96,.08)],
+    [30,'street',left,bottom+12,p(.94,0)[0],bottom+12,...p(.96,.90),...p(.96,.08)],
     [20,'yard',...p(.51,.10),...p(.96,.10)]];
   if(truck)for(const v of [.40,.82])streets.push([29,'yard',...p(.61,v),...p(.96,v)]);
   if(id==='MLG')streets.push([12,'rail',0,25,900,38,1540,15]);
@@ -49,7 +49,7 @@ for (const t of facilities) {
   settings[id]={title:t.short+' · '+area,setting:t.refinery?'Refinery and product jetty':air?t.icao+' · '+t.iata:
     id==='BJM'?'River terminal':shore?'Coastal transfer terminal':id==='MLG'?'Inland rail depot':'Inland pipeline depot',
     frame:[...p(.04,.09),...p(.49,.88)],photoEdge:true,sea,docks,blocks,streets,pump,
-    labels:[[...p(.26,.015),air?t.icao+' · '+t.iata:t.short,0]],road:p(.87,.91),
+    labels:[[...p(.26,.015),air?t.icao+' · '+t.iata:t.short,0]],road:p(.87,north?.925:.91),
     blend:t.refinery?p(.75,.43):p(.56,.64),hydrant:air?apron:null,inlet:t.pipeIn?p(.35,.055):null,
     pipeout:t.pipeOut?p(.91,.62):null,shed:truck?[...shed,24,62,0]:null,shore};
   references[id]={summary:(t.match==='Confirmed'?'Operator-confirmed site. ':'Inferred pin match. ')+

@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [PLM,UJB,SBY,UPG]
+        site: [PLM,UJB,SBY,UPG,YIA,BPN]
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:

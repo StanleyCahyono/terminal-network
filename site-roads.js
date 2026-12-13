@@ -158,6 +158,32 @@ function perimeterRoads(site){
     }
     finish();
   }
+  // Where the clipped neighbourhood has no gate, face an access road
+  // towards the closest exterior street, avoiding airfield pavement and water.
+  const motor=r=>r.kind==='street'||r.kind==='drive'||r.kind==='yard';
+  if(!outside.some(r=>motor(r)&&r.pts.some(p=>local.some(o=>motor(o)&&onRoad(p,o))))){
+    const candidates=[];
+    for(const f of [.78,.58,.39,.18,.9]){
+      const x=left+(right-left)*f,z=top+(south-top)*f;
+      for(const [p,q] of [[[x,south],[x,890]],[[right,z],[1540,z]],[[left,z],[0,z]],[[x,north],[x,0]]]){
+        if(!local.some(o=>motor(o)&&onRoad(p,o))||
+          site.water.some(poly=>inPoly(...q,poly)||inPoly(...p,poly)))continue;
+        const strip={pts:[p,q],w:18};
+        if([...outside,...local].some(r=>!motor(r)&&r.pts.slice(1).some((b,i)=>
+          blockedSpans(p,q,[zone(r.pts[i],b,r.w)],strip.w/2).length)))continue;
+        let score=Infinity;
+        for(const [,pts,kind] of site.outside?.roads||[])if(motor({kind}))
+          for(let i=1;i<pts.length;i++){
+            const a=projection(...q,pts[i-1],pts[i]);
+            if((a[0]-q[0])*(q[0]-p[0])+(a[1]-q[1])*(q[1]-p[1])<0)continue;
+            score=Math.min(score,length(q,a)+length(p,q));
+          }
+        candidates.push({score,strip});
+      }
+    }
+    const entry=candidates.sort((a,b)=>a.score-b.score)[0];
+    if(entry)local.push({...entry.strip,kind:'yard',gate:true});
+  }
   return {network:[...outside,...local],parcel:perimeter};
 }
 
@@ -189,7 +215,7 @@ export function roadPlan(site){
       const x=p[0]+(q[0]-p[0])*j/n,z=p[1]+(q[1]-p[1])*j/n;
       if(x<0||x>1540||z<0||z>890||water.some(poly=>inPoly(x,z,poly)||
         onRoad([x,z],{pts:[...poly,poly[0]],w:0},w/2))||
-        obstacles.some(b=>gap(b,x,z)<w/2)||pads.some(b=>b!==own&&gap(b,x,z)<w/2))return false;
+        obstacles.some(b=>b!==own&&gap(b,x,z)<w/2)||pads.some(b=>b!==own&&gap(b,x,z)<w/2))return false;
     }
     return true;
   };
@@ -224,10 +250,25 @@ export function roadPlan(site){
     }
     return false;
   }
-  for(const b of buildings)if(b.kind!=='apron')for(const side of [-1,1])
-    access([at(b,0,side*(b.h/2+10))],10,135);
+  for(const b of buildings){
+    if(b.kind==='apron'){
+      // Service traffic enters at the edge, away from parked aircraft.
+      const starts=[];
+      for(const side of [-1,1])for(const f of [-.42,.42,0])
+        starts.push(at(b,f*b.w,side*(b.h/2-2)));
+      access(starts,13,360,b);
+    }else for(const side of [-1,1])access([at(b,0,side*(b.h/2+10))],10,135);
+  }
   const service=site.points.find(p=>p.key==='road');
-  if(service)access([[service.x,service.y]],14,205);
+  if(service){
+    if(parcel){
+      const x=service.x,z=service.y;
+      const right=parcel.x+parcel.d,south=parcel.z+parcel.w;
+      // A pull-through receipt island has separate entry and exit drives.
+      drives.push({kind:'drive',w:18,pts:[[x,z+30],[x,south]],access:true},
+        {kind:'drive',w:15,pts:[[x,z-31],[x,z-43],[x+11,z-54],[right,z-54]],access:true});
+    }else access([[service.x,service.y]],14,205);
+  }
   for(const b of pads)for(const side of [-1,1]){
     if(b.ends[side>0?1:0]<b.half+6)continue;
     const starts=[0,-.4,.4,-.48,.48].map(f=>at(b,f*b.w,side*(b.h/2-3)));
