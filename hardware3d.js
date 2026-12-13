@@ -34,7 +34,7 @@ export function vehicleTrim(group,front,mid,len,truck,axles){
       // Individual tread blocks, brake drum, air spring and axle suspension.
       for(let i=0;i<36;i++)for(const lane of [-1,0,1]){
         const angle=tau*i/36;
-        const q=new T.Quaternion().setFromAxisAngle(X,-angle);
+        const q=new T.Quaternion().setFromAxisAngle(X,Math.PI/2-angle);
         put('box',dark,V(x+side*(lane*.081-.105),.53+.529*Math.sin(angle),z+.529*Math.cos(angle)),.067,.018,.063,q);
       }
       put('drum',steel,V(side*.77,.53,z),.244,.28,.244,axial(X));
