@@ -18,6 +18,10 @@ const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { 
 // ── sea lanes ────────────────────────────────────────────────────────────
 // p*: a terminal's approach (where a lane ends; the anchorage and berth are placed by world.js), o*: load ports
 const NODES = {
+  pLHW:[97.16,5.32], pMEU:[96.09,4.05], pMDN:[98.82,3.95], pTGR:[105.94,-5.93],
+  pSMG:[110.43,-6.84], pTJW:[114.421,-8.14], pBJM:[114.48,-3.66], pNBX:[135.49,-3.25],
+  MA1:[100.4,3.2], MA2:[99.05,4.25], MA3:[97.7,5.35], BA0:[114.89,-6.61], BA1:[114.58,-7.68], BA2:[114.46,-8.05],
+  BJ1:[114.4,-4.65], NB0:[135.05,-1.46], NB1:[135.1,-2.17], NB2:[135.2,-2.68], AC1:[95.05,4.1], AC2:[94.85,6.36], AC3:[96.55,6.24],
   pJKT: [106.88, -5.98], pBLG: [108.40, -6.20], pSBY: [112.68, -7.08], pUPG: [119.30, -5.10], pBIK: [136.07, -1.32], pSMB: [103.88, 1.20],
   pPLJ: [104.95, -2.33], pPNJ: [105.33, -5.58], pMLB: [110.25, -6.80],
   oCLP: [109.00, -7.85], oBPP: [116.95, -1.38], oDUM: [101.40, 2.10], oSIN: [103.72, 1.17], oKSM: [131.15, -0.80], oTBN: [112.05, -6.70],
@@ -30,6 +34,9 @@ const NODES = {
   K1: [131.60, -0.35], K2: [132.60, -0.15], K3: [134.30, -0.55], K4: [135.00, -1.00], K5: [135.60, -1.42],
 };
 const EDGES = [
+  ['MS3','MA1'],['MA1','MA2'],['MA2','pMDN'],['MA2','MA3'],['MA3','pLHW'],
+  ['pLHW','AC3'],['AC3','AC2'],['AC2','AC1'],['AC1','pMEU'],['SS4','pTGR'],['JC2','pSMG'],
+  ['JE2','BA0'],['BA0','BA1'],['BA1','BA2'],['BA2','pTJW'],['JE2','BJ1'],['BJ1','pBJM'],['K5','NB0'],['NB0','NB1'],['NB1','NB2'],['NB2','pNBX'],
   ['pJKT', 'JW1'], ['pJKT', 'JW2'], ['JW1', 'JW2'], ['JW2', 'pBLG'], ['JW2', 'JC1'], ['pBLG', 'JC1'], ['JC1', 'JC2'], ['JC2', 'pMLB'], ['JC2', 'JC3'], ['JC3', 'oTBN'], ['oTBN', 'JE1'], ['JC3', 'JE1'],
   ['JE1', 'SB1'], ['SB1', 'SB2'], ['SB2', 'pSBY'], ['JE1', 'JE2'], ['JE2', 'JE3'], ['JE3', 'FL1'], ['FL1', 'pUPG'], ['FL1', 'MK1'], ['MK1', 'pUPG'], ['MK1', 'MK2'], ['MK2', 'oBPP'],
   ['pPNJ', 'LB1'], ['LB1', 'SS1'], ['SS1', 'SS4'], ['SS4', 'SS2'], ['SS2', 'JW1'], ['SS1', 'SS3'], ['SS4', 'SS3'], ['SS3', 'SS6'], ['SS6', 'SS5'], ['SS5', 'IO1'], ['IO1', 'IO2'], ['IO2', 'oCLP'], ['IO2', 'IO3'], ['IO3', 'IO4'], ['IO4', 'LS1'], ['LS1', 'LS2'], ['LS2', 'LS3'], ['LS3', 'FL1'],
@@ -38,11 +45,11 @@ const EDGES = [
   ['oKSM', 'K1'], ['K1', 'K2'], ['K2', 'K3'], ['K3', 'K4'], ['K4', 'K5'], ['K5', 'pBIK'],
 ];
 // each terminal: approach node and, where the berth is up a river, the river path from the mouth to the berth
-const PORTS = { PLM: 'pJKT', VPK: 'pJKT', BLG: 'pBLG', SBY: 'pSBY', UPG: 'pUPG', BIK: 'pBIK', SMB: 'pSMB', PLJ: 'pPLJ', PNJ: 'pPNJ', MLB: 'pMLB' };
+const PORTS = { LHW:'pLHW', MEU:'pMEU', MDN:'pMDN', DUM:'oDUM', TGR:'pTGR', CLP:'oCLP', SMG:'pSMG', TJW:'pTJW', BJM:'pBJM', NBX:'pNBX', PLM: 'pJKT', VPK: 'pJKT', BLG: 'pBLG', SBY: 'pSBY', UPG: 'pUPG', BIK: 'pBIK', SMB: 'pSMB', PLJ: 'pPLJ', PNJ: 'pPNJ', MLB: 'pMLB' };
 const RIVERS = { PLJ: [[104.95, -2.33], [104.90, -2.42], [104.87, -2.55], [104.88, -2.70], [104.84, -2.84], [104.83, -2.96]] };
 const ORIGINS = { oCLP: 'Cilacap refinery', oBPP: 'Balikpapan refinery', oDUM: 'Dumai refinery', oSIN: 'Singapore', oKSM: 'Kasim refinery, Sorong', oTBN: 'Tuban', pBLG: 'Balongan refinery', pSMB: 'Pulau Sambu', pPLJ: 'Plaju refinery, Palembang' };
 // load ports that supply each terminal's ships, in order of likelihood
-const SUPPLY = { PLM: ['pBLG', 'pSMB', 'oCLP', 'oSIN', 'oDUM', 'oBPP'], VPK: ['oSIN', 'pSMB', 'pBLG', 'oCLP'], SBY: ['oTBN', 'oBPP', 'oCLP', 'pBLG'], UPG: ['oBPP', 'oTBN', 'oCLP'], BIK: ['oKSM'], SMB: ['oSIN', 'oDUM'],
+const SUPPLY = { LHW:['oDUM','oSIN'], MEU:['oDUM'], MDN:['oDUM','oSIN'], DUM:['pSMB','oSIN'], TGR:['oCLP','pBLG'], CLP:['oDUM','oBPP'], SMG:['pBLG','oTBN'], TJW:['oTBN','oBPP'], BJM:['oBPP','oTBN'], NBX:['oKSM'], PLM: ['pBLG', 'pSMB', 'oCLP', 'oSIN', 'oDUM', 'oBPP'], VPK: ['oSIN', 'pSMB', 'pBLG', 'oCLP'], SBY: ['oTBN', 'oBPP', 'oCLP', 'pBLG'], UPG: ['oBPP', 'oTBN', 'oCLP'], BIK: ['oKSM'], SMB: ['oSIN', 'oDUM'],
   PLJ: ['pSMB', 'oDUM', 'oSIN'], PNJ: ['pSMB', 'oCLP', 'pBLG'], BLG: ['oBPP', 'oDUM', 'oSIN'], MLB: ['oSIN', 'oCLP', 'oDUM'] };
 
 function sampleSeg(a, b, step = 0.04) { const n = Math.max(1, Math.ceil(dist(a, b) / step)), out = []; for (let i = 0; i <= n; i++) out.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); return out; }
@@ -53,6 +60,17 @@ for (const [k, v] of Object.entries(NODES)) if (onLand(v[0], v[1])) bad.push(`no
 // ── towns, roads and stations ───────────────────────────────────────────
 // [name, lon, lat, weight (stations it draws), SPBU province code]; the terminal's own coordinates come from sim/catalog.js
 const TERMS = {
+  LHW: { at: [97.15,5.186], code: '14', towns: [["Lhokseumawe",97.14,5.16,4,"14"],["Bireuen",96.7,5.2,2,"14"],["Lhoksukon",97.32,5.05,2,"14"]] },
+  MEU: { at: [96.135,4.142], code: '14', towns: [["Meulaboh",96.15,4.17,4,"14"],["Jeuram",96.53,4.25,2,"14"],["Kaway XVI",96.28,4.28,2,"14"]] },
+  MDN: { at: [98.675,3.775], code: '14', towns: [["Medan",98.67,3.59,4,"14"],["Binjai",98.49,3.6,2,"14"],["Lubuk Pakam",98.87,3.56,2,"14"]] },
+  DUM: { at: [101.43,1.684], code: '14', towns: [["Dumai",101.43,1.64,4,"14"],["Duri",101.27,1.28,2,"14"],["Minas",101.44,0.74,2,"14"]] },
+  TGR: { at: [106.002,-5.962], code: '34', towns: [["Cilegon",106.05,-6.01,4,"34"],["Serang",106.15,-6.12,2,"34"],["Pandeglang",106.11,-6.3,2,"34"]] },
+  UJB: { at: [107.69,-6.94], code: '34', towns: [["Bandung",107.61,-6.915,4,"34"],["Cimahi",107.54,-6.89,2,"34"],["Sumedang",107.92,-6.86,2,"34"]] },
+  SMG: { at: [110.433,-6.959], code: '44', towns: [["Semarang",110.41,-7,4,"44"],["Ungaran",110.4,-7.14,2,"44"],["Kendal",110.2,-6.92,2,"44"]] },
+  MLG: { at: [112.639,-7.987], code: '54', towns: [["Malang",112.63,-7.98,4,"54"],["Batu",112.53,-7.87,2,"54"],["Kepanjen",112.57,-8.13,2,"54"]] },
+  TJW: { at: [114.391,-8.135], code: '54', towns: [["Banyuwangi",114.36,-8.22,4,"54"],["Genteng",114.16,-8.36,2,"54"],["Rogojampi",114.3,-8.31,2,"54"]] },
+  BJM: { at: [114.568,-3.292], code: '64', towns: [["Banjarmasin",114.6,-3.32,4,"64"],["Banjarbaru",114.84,-3.44,2,"64"],["Martapura",114.86,-3.41,2,"64"]] },
+  NBX: { at: [135.49,-3.36], code: '84', towns: [["Nabire",135.49,-3.39,4,"84"],["Wanggar",135.35,-3.47,2,"84"],["Nabire Barat",135.41,-3.43,2,"84"]] },
   PLM: { at: [106.8997, -6.1352], code: '31', n: 40, towns: [['Jakarta Utara', 106.86, -6.14, 3, '31'], ['Jakarta Pusat', 106.83, -6.18, 3, '31'], ['Jakarta Timur', 106.90, -6.23, 3, '31'], ['Bekasi', 107.00, -6.24, 4, '34'], ['Cikarang', 107.15, -6.29, 3, '34'], ['Karawang', 107.30, -6.31, 3, '34'], ['Depok', 106.82, -6.40, 3, '34'], ['Cibinong', 106.85, -6.48, 2, '34'], ['Bogor', 106.80, -6.60, 3, '34'], ['Tangerang', 106.63, -6.18, 3, '34'], ['Serpong', 106.67, -6.30, 2, '34'], ['Purwakarta', 107.44, -6.55, 2, '34'], ['Sukabumi', 106.93, -6.92, 2, '34'], ['Serang', 106.15, -6.12, 2, '34']] },
   VPK: { at: [106.9021, -6.1054], code: '31', towns: [['Tanjung Priok', 106.88, -6.12, 2, '31'], ['Kelapa Gading', 106.91, -6.16, 2, '31'], ['Cakung', 106.95, -6.19, 2, '31'], ['Bekasi Utara', 107.00, -6.20, 2, '34'], ['Cikarang', 107.15, -6.29, 2, '34'], ['Tangerang', 106.63, -6.18, 2, '34'], ['Cengkareng', 106.73, -6.15, 2, '31']] },
   SBY: { at: [112.7304, -7.2116], code: '54', towns: [['Surabaya', 112.75, -7.26, 4, '54'], ['Gresik', 112.65, -7.16, 3, '54'], ['Sidoarjo', 112.72, -7.45, 3, '54'], ['Mojokerto', 112.43, -7.47, 2, '54'], ['Lamongan', 112.42, -7.12, 2, '54'], ['Pasuruan', 112.90, -7.65, 2, '54'], ['Malang', 112.63, -7.98, 3, '54'], ['Jombang', 112.23, -7.55, 2, '54']] },
@@ -63,7 +81,7 @@ const TERMS = {
   PNJ: { at: [105.3197, -5.4679], code: '25', towns: [['Bandar Lampung', 105.26, -5.42, 4, '25'], ['Natar', 105.20, -5.30, 2, '25'], ['Metro', 105.31, -5.11, 2, '25'], ['Kalianda', 105.59, -5.73, 2, '25'], ['Pringsewu', 104.97, -5.36, 2, '25'], ['Gunung Sugih', 105.27, -4.97, 2, '25'], ['Kotabumi', 104.88, -4.83, 2, '25'], ['Menggala', 105.27, -4.53, 2, '25']] },
 };
 // stations per terminal scale with its truck bays (sim/catalog.js; site-fit gantries for the mapped sites)
-const BAYS = { PLM: 30, VPK: 6, SBY: 11, UPG: 14, BIK: 2, BOY: 6, PLJ: 6, PNJ: 4 };
+const BAYS = { LHW: 4, MEU: 3, MDN: 8, DUM: 6, TGR: 8, UJB: 8, SMG: 10, MLG: 5, TJW: 6, BJM: 7, NBX: 2, PLM: 30, VPK: 6, SBY: 11, UPG: 14, BIK: 2, BOY: 6, PLJ: 6, PNJ: 4 };
 const nStations = id => Math.max(12, Math.min(40, Math.round(BAYS[id] * 1.6 + 8)));
 function nudge(p) { if (onLand(p[0], p[1])) return p; for (let r = 0.01; r < 0.12; r += 0.01) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, q = [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r]; if (onLand(q[0], q[1])) return q; } return null; }
 // a gently curved road between two points: a quadratic bend plus a slow wiggle, sampled about every 0.015°

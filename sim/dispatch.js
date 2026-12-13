@@ -1,12 +1,17 @@
 // Simulated loading tickets. A truck keeps one identity through the gate, bay, road and delivery.
 // Only the loading portion of the bay cycle draws inventory. All times use scenario minutes.
-import { BASE, REF, NOW, LATE, DIURNAL, clockMin, dayNo, seeded, pad } from './clock.js?v=42';
+import { BASE, REF, NOW, LATE, DIURNAL, clockMin, dayNo, seeded, pad, hashStr } from './clock.js?v=42';
 import { term } from './catalog.js?v=42';
 import { TRANSFERS } from './state.js?v=42';
 import { EXCEPTIONS } from './records.js?v=42';
 import { ROADS } from './world-geo.js?v=42';
 
-export const PLATE = { PLM: 'B', CGK: 'B', VPK: 'B', SBY: 'L', JUA: 'W', UPG: 'DD', BIK: 'PA', BOY: 'AD', SMB: 'BP', PLJ: 'BG', PNJ: 'BE', DPS: 'DK', KNO: 'BK', BLG: 'E', MLB: 'H' };
+const java = new Set('PLM VPK SBY JUA CGK BLG BOY MLB UJB CLP TGR MLG SMG TJW YIA HLP'.split(' '));
+export const SJIP = 'PT. Sinarjaya Intimperkasa';
+export function vehicleStyle(id, plate) {
+  return java.has(id) && plate && plate !== '—' && (hashStr('paint|' + plate) >>> 0) % 100 < 18 ? 'sjip' : 'contract';
+}
+export const PLATE = { LHW:'BL', MEU:'BL', MDN:'BK', DUM:'BM', TGR:'A', UJB:'D', SMG:'H', MLG:'N', TJW:'P', BJM:'DA', NBX:'PA', PLM: 'B', CGK: 'B', VPK: 'B', SBY: 'L', JUA: 'W', UPG: 'DD', BIK: 'PA', BOY: 'AD', SMB: 'BP', PLJ: 'BG', PNJ: 'BE', DPS: 'DK', KNO: 'BK', BLG: 'E', MLB: 'H' };
 export const HAULIERS = ['PT Nusantara Tangki Logistik', 'PT Lintas Energi Transport', 'PT Samudra Darat Logistik', 'PT Cahaya Trans Niaga', 'CV Mitra Tangki Utama', 'PT Garuda Muda Angkutan', 'PT Bintang Timur Trans'];
 export const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 export function plate(t, r) {
@@ -166,6 +171,8 @@ export function dispatchOrders(t) {
       do { o = { ...o, plate: plate(t, r) }; } while (plates.has(o.plate));
     }
     plates.add(o.plate);
+    const livery = vehicleStyle(t.id,o.plate);
+    o = { ...o, livery, haulier: livery === 'sjip' ? SJIP : o.haulier };
     const estimate = o.slot + o.cycle + 90;
     let pick = null, best = 0.88, projected = 0;
     for (const x of pools) {

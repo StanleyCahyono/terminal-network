@@ -38,7 +38,7 @@ test('sea lanes keep to the sea; roads and fuel stations are on land', () => {
   expect([...new Set(dry)]).toEqual([]);
   // 12 to 40 stations per fuel terminal, more where the gantry has more bays; none at the superhub or the airports
   for (const [id, n] of Object.entries(counts)) { expect(n).toBeGreaterThanOrEqual(12); expect(n).toBeLessThanOrEqual(40); }
-  expect(Object.keys(counts).sort()).toEqual(['BIK', 'BOY', 'PLJ', 'PLM', 'PNJ', 'SBY', 'UPG', 'VPK']);
+  expect(Object.keys(counts).sort()).toEqual(["BIK","BJM","BOY","DUM","LHW","MDN","MEU","MLG","NBX","PLJ","PLM","PNJ","SBY","SMG","TGR","TJW","UJB","UPG","VPK"]);
   expect(counts.PLM).toBeGreaterThan(counts.BIK);
 });
 

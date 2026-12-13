@@ -375,7 +375,7 @@ export function trucks(id, t = NOW, cap = 180) {
     const a = along(path, path.len * (returning ? (o.back - t) / o.drive : Math.min(1, (t - o.dep) / o.drive)));
     const kl = returning ? returns?.get(o.ticket) || 0 : o.kl;
     out.push({ lon: a.p[0], lat: a.p[1], hdg: returning ? (a.hdg + 180) % 360 : a.hdg, loaded: kl > 1e-6, kl,
-      code: o.code, to: o.dest, station: o.st, plate: o.plate, order: o.order, transfer: o.transfer, ticket: o.ticket,
+      code: o.code, to: o.dest, station: o.st, plate: o.plate, livery:o.livery, capacityKL:o.kl, order: o.order, transfer: o.transfer, ticket: o.ticket,
       stage: returning ? 'Returning' : t >= o.arr ? 'Unloading' : 'On road' });
     if (out.length >= cap) break;
   }
