@@ -15,11 +15,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/build-terrain.mjs
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
+          sed -i 's/Object.keys(sites)/["LHW"]/g' tools/build-terrain.mjs
+          node tools/build-terrain.mjs
       - if: always()
         name: Emit portable JPEG payloads for the offline asset commit
         run: |
-          for crop in assets/terrain/???.jpg; do
+          for crop in assets/terrain/LHW.jpg; do
             if test -f "$crop"; then
               echo "CROP:$(basename "$crop"):$(git hash-object "$crop")"
               base64 -w 6000 "$crop" | sed 's/^/JPEG:/'
