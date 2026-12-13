@@ -35,6 +35,19 @@ for(let batch=0;batch<3;batch++){
         const zones=plan.zones.filter(z=>z.road),feeds=new Map();
         const fail=why=>failures.push(t.id+' '+why);
         const sockets=new Set(),routes=bayRoutes(site);
+        const roads=plan.roads.filter(r=>r.kind!=='rail'&&r.kind!=='apron');
+        if(plan.parcel&&!roads.some(r=>r.pts.some(([x,z])=>Math.min(x,z,1540-x,890-z)<.1)))
+          fail('no exterior access');
+        for(const b of site.buildings.filter(b=>b.kind==='apron')){
+          if(!roads.some(r=>r.pts.some(p=>gap(b,...p)<r.w/2)))fail('apron without service access');
+        }
+        const receipt=site.points.find(p=>p.key==='road');
+        if(receipt&&plan.parcel){
+          if(roads.some(r=>r.kind==='street'&&onRoad([receipt.x,receipt.y],r,43)))
+            fail('receipt overlaps frontage');
+          if(!roads.some(r=>r.access&&onRoad([receipt.x,receipt.y],r,37)))
+            fail('unconnected receipt');
+        }
         for(const a of routes)for(const b of routes)if(a.no<b.no&&crossFeeds(a,b))
           fail('intersecting feeds '+a.no+' and '+b.no);
         const image=new Image();

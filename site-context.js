@@ -25,11 +25,11 @@ export function neighborhood(site, inside) {
     const [u,v]=project(x,y);
     blocks.push([u,v,w*s,d*s,deg*Math.PI/180+Math.atan2(nx,-ny),(h||Math.min(16,4+w*d*.004))*s]);
   }
-  const blocked=(x,y)=>site.water.some(p=>inside(x,y,p))||inside(x,y,site.boundary)||
+  const blocked=(x,y,radius)=>site.water.some(p=>inside(x,y,p))||inside(x,y,site.boundary)||
     site.tanks.some(k=>Math.hypot(x-k.x,y-k.y)<k.r+14)||
     site.points.some(p=>Math.hypot(x-p.x,y-p.y)<65)||
     site.bays.some(b=>Math.hypot(x-b.x,y-b.y)<b.h)||
-    site.buildings.some(b=>Math.hypot(x-b.x,y-b.y)<Math.hypot(b.w,b.h)/2);
+    site.buildings.some(b=>Math.hypot(x-b.x,y-b.y)<Math.hypot(b.w,b.h)/2+radius);
   for(const [width,...xy] of data.r){
     const kind=width<0?'rail':width>=21&&width!==22?'apron':Math.abs(width)>=8?'street':'drive';
     const w=Math.min(70,Math.max(4,Math.abs(width)*s));
@@ -56,7 +56,7 @@ export function neighborhood(site, inside) {
       for(let j=0;j<=n;j++){
         const f=lo+(hi-lo)*j/n;
         const u=Math.max(0,Math.min(1540,x+dx*f)),v=Math.max(0,Math.min(890,y+dy*f));
-        if(blocked(u,v)){flush();continue;}
+        if(blocked(u,v,w/2+2)){flush();continue;}
         const prev=path.at(-1);
         if(!prev||Math.hypot(prev[0]-u,prev[1]-v)>.01)path.push([u,v]);
       }
