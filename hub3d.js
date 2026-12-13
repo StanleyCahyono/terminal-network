@@ -1,4 +1,5 @@
 import { ownedTexture } from './photo-materials.js';
+import { cameraEffects } from './optics.js';
 // 3D views of the superhub: blend hall, filling line, warehouse, fluid bays and jetty.
 // Loaded lazily from superhub-ui.js. The house style follows bay3d.js: a full-screen overlay on a dark studio (light
 // theme palette too), HTML labels and HUD, Esc to close. Every moving thing is driven by the live simulation (D.HUB.state):
@@ -111,6 +112,7 @@ class HubView {
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? 1.0 : 1.05; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFShadowMap; rend.shadowMap.autoUpdate = false; rend.shadowMap.needsUpdate = true;
     stage.appendChild(rend.domElement);
+    this.effects = cameraEffects(rend, lite);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg); sc.fog = new THREE.Fog(P.bg, 90, 260);
     const pm = new THREE.PMREMGenerator(rend); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = P.envI * (lite ? 1.25 : 1); pm.dispose();
     sc.add(new THREE.HemisphereLight(0xffffff, P.light ? 0xb8bcc2 : 0x1a1c20, P.hemi * (lite ? 1.9 : 1.6)));
@@ -466,7 +468,6 @@ class HubView {
   buildMarine() {
     const P = this.P, S = this.S, j = S.jetties.find(x => x.id === this.sel) || S.jetties[0], v = j.vessel ? S.vessels.find(x => x.id === j.vessel) : null;
     this.scene.fog.near = 170; this.scene.fog.far = 560;
-    const water = makeWater(P.light); this.world.add(water.mesh); this.waterTick = water.tick;
     const conc = this.mat(P.light ? 0xb9bcc0 : 0x2a2d31, { r: 0.85, m: 0 }), concDark = this.mat(P.light ? 0x9ea2a7 : 0x1d1f23, { r: 0.9, m: 0 }), white = this.mat(0xe4e6e8, { m: 0.35, r: 0.4 }), dark = this.mat(0x1a1c20, { m: 0.4, r: 0.6 }), yellow = this.mat(0xe8a92a, { m: 0.3, r: 0.45 }), pipeM = this.mat(0xb9bfc7, { m: 0.85, r: 0.3 });
     const deckY = 3.4, faceZ = 1.4;
     this.box(44, 1.4, 14, conc, 0, deckY, faceZ + 7); this.box(44.4, 0.55, 0.7, concDark, 0, deckY + 0.42, faceZ + 0.2);
@@ -486,6 +487,7 @@ class HubView {
       this.label('h3d-ship', `<b>${esc(j.id)} · ${j.closed ? 'closed' : 'free'}</b><span>${esc(j.role)}</span>`, new THREE.Vector3(0, 14, -10));
       this.home = { pos: new THREE.Vector3(70, 40, 70), look: new THREE.Vector3(0, 3, 0) };
     }
+    const water = makeWater(P.light, this.lite, true, this.ship?.ship); this.world.add(water.mesh); this.waterTick = water.tick;
     this.jetty = j; this.ctl.maxDistance = 360;
     // Each arm has its own line along the eastern side of the trestle. The
     // fixed pipework stays in place even when no tanker is alongside.
@@ -695,7 +697,7 @@ class HubView {
       }
     }
     if (this.roofMat) { const want = this.cam.position.y > 13 ? 0.06 : 1; this.roofMat.opacity += (want - this.roofMat.opacity) * ez(4); this.roofMat.depthWrite = this.roofMat.opacity > 0.95; const wf = this.cam.position.z > 12 ? 0.12 : 1; this.frontMat.opacity += (wf - this.frontMat.opacity) * ez(4); this.frontMat.depthWrite = this.frontMat.opacity > 0.95; }
-    this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
+    this.ctl.update(); this.effects.render(this.scene, this.cam, !this.P.light); this.placeLabels();
   }
   placeLabels() {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
@@ -710,6 +712,7 @@ class HubView {
   close(silent) {
     if (this.closed) return; this.closed = true; clearInterval(this.timer); cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey, true); if (this.onResize) window.removeEventListener('resize', this.onResize);
     this.disposers.splice(0).forEach(dispose=>dispose());
+    this.effects?.dispose();
     const done = () => { try { if (this.rend) { this.rend.domElement.removeEventListener('click', this.onClick); this.disposeTree(this.scene); if (this.flowTex) this.flowTex.dispose(); if (this.scene.environment) this.scene.environment.dispose(); this.ctl.dispose(); this.rend.dispose(); this.rend.forceContextLoss && this.rend.forceContextLoss(); } } catch (e) {} this.root.remove(); };
     if (silent || this.reduced) done(); else { this.root.classList.remove('on'); setTimeout(done, 260); }
     if (OPEN === this) OPEN = null; if (this.prevFocus && this.prevFocus.focus) try { this.prevFocus.focus({ preventScroll: true }); } catch (e) {}

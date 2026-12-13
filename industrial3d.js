@@ -10,7 +10,6 @@ const up = new V(0, 1, 0);
 // Batch small repeat parts. Local transforms keep markings aligned on rotated shed plans.
 import { parts } from './model-parts.js';
 import { rack, isoTank } from './hardware3d.js';
-import { pavement } from './fluid3d.js';
 function workshop(parent) {
   const parts = { box: [], steel: [], lamp: [] }, obj = new THREE.Object3D();
   function place(type, c, x, y, z, w, h, d, angle = 0) {
@@ -73,8 +72,8 @@ function plate(parent, text, width, x, y, z, angle = 0) {
   sign.position.set(x, y, z); sign.rotation.y = angle; parent.add(sign);
 }
 
-export function truckDress(parent, front, length, tankCenter, tankLength) {
-  const k = workshop(parent), { box, lamp } = k;
+export function truckDress(parent, length, tankCenter, tankLength) {
+  const k = workshop(parent), { box } = k;
   // Contact under wheels and chassis stays attached to the vehicle on pull-through.
   const map = canvas(64, 64, (p, w, h) => {
     const g = p.createRadialGradient(32, 32, 8, 32, 32, 32);
@@ -86,15 +85,8 @@ export function truckDress(parent, front, length, tankCenter, tankLength) {
   patch.rotation.x = -Math.PI / 2; patch.position.y = 0.05;
   patch.raycast = () => {};
   parent.add(patch);
-  for (let i = 0; i < 4; i++) box(zinc, 0, 1.34 + i * 0.14, front + 0.05, 1.43, 0.044, 0.025);
-  box(0x107288, 0, 1.98, front + 0.025, 2.36, 0.18, 0.055);
-  box(ink, 0, 2.7, front + 0.077, 0.042, 1, 0.046);
   for (const s of [-1, 1]) {
-    box(0x107288, s * 1.26, 1.98, front - 1.2, 0.029, 0.18, 2.2);
-    box(ink, s * 1.26, 2.14, front - 1.35, 0.05, 0.07, 0.28);
-    box(zinc, s * 1.27, 2.75, front - 0.25, 0.45, 0.055, 0.06);
     box(zinc, s * 1.21, 1.36, tankCenter, 0.1, 0.25, tankLength - 0.1);
-    lamp(0xffac37, s * 1.04, 3.39, front + 0.16, 0.19, 0.096, 0.14);
     for (let t = -tankLength / 2 + 0.36; t < tankLength / 2; t += 0.75) {
       box(ice, s * 1.27, 1.37, tankCenter + t, 0.03, 0.09, 0.39);
       box(red, s * 1.27, 1.37, tankCenter + t + 0.27, 0.03, 0.09, 0.15);
@@ -144,12 +136,6 @@ function atmosphere(v, world, port, tank) {
     scene.fog.near = Math.max(near, range * 1.05);
     scene.fog.far = scene.fog.near + far - near;
   };
-  if (port) return;
-
-  const floor = world.children.find(o => o.geometry?.type === 'PlaneGeometry' && o.geometry.parameters.width > 200);
-  if (!floor) return;
-  photoPavement(floor.material,5,false,true);
-  floor.material.needsUpdate = true;
 }
 
 // A single bank receives the trestle. Keep the seaward side open and
@@ -421,7 +407,7 @@ export function enhanceScene(v, kind, world = v.scene) {
   world.traverse(obj=>{
     const p=obj.geometry?.parameters;
     if(obj.geometry?.type==='PlaneGeometry'&&p.width>80&&p.height>80&&obj.material?.isMeshStandardMaterial&&!obj.material.map&&!port)
-      pavement(obj.material);
+      photoPavement(obj.material,5,false,true,v.lite);
   });
   atmosphere(v, world, port, tank);
   if(!v.lite&&!v.photoLight){

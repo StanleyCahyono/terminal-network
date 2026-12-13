@@ -15,23 +15,6 @@ const keyAction = fn => ({
   onKeyDown:e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();fn();} }
 });
 const dist = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
-const inside = (x,y,p) => {
-  let yes=false;
-  for(let i=0,j=p.length-1;i<p.length;j=i++) {
-    const [u,v]=p[i],[a,b]=p[j];
-    if((v>y)!==(b>y)&&x<(a-u)*(y-v)/(b-v)+u)yes=!yes;
-  }
-  return yes;
-};
-const lengthTo=(x,y,[a,b],[c,d])=>{
-  const s=clamp(((x-a)*(c-a)+(y-b)*(d-b))/((a-c)**2+(b-d)**2||1),0,1);
-  return Math.hypot(x-a-(c-a)*s,y-b-(d-b)*s);
-};
-const hits=(x,y,r,b)=>{
-  const a=(b.angle||0)*rad,dx=x-b.x,dy=y-b.y;
-  return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<b.w/2+r &&
-    Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<b.h/2+r;
-};
 const scenery = new Map();
 function mapGround(h,A,C,dark,lite){
   const K=[], bg=dark?'#12242b':'#e3ebe3', lawn=dark?'#1b3539':'#d3e3d6',
@@ -95,21 +78,6 @@ function mapGround(h,A,C,dark,lite){
     K.push(h('g',{key:'b'+i,transform:xy(x,y,angle)},
       h('rect',{x:-w/2,y:-ht/2,width:w,height:ht,fill:asphalt,stroke:edge,strokeWidth:1.2}),
       stroke('taxi','M'+(-w*.4)+' 0h'+(w*.7)+'v'+(ht*.24),'#fce090',1.5,{opacity:.95})));
-  }
-  // Small groups of foliage soften the off-site background; no invented streets.
-  if(!lite) {
-    let seed=Array.from(A.id).reduce((a,x)=>a*31+x.charCodeAt(0),0);
-    const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296;
-    for(let i=0;i<24;i++){
-      const u=rnd()*W,v=rnd()*H;
-      for(let j=0;j<5;j++){
-        const x=u+(rnd()-.5)*70,y=v+(rnd()-.5)*30,r=rnd()*5+4;
-        if(x<r||x>W-r||y<r||y>H-r||inside(x,y,A.boundary)||A.water.some(p=>inside(x,y,p))||
-          A.tanks.some(a=>Math.hypot(a.x-x,a.y-y)<a.r+14)||A.buildings.some(a=>hits(x,y,r+10,a))||pads.some(a=>hits(x,y,r+3,a))||
-          roads.some(a=>a.pts.some((p,k)=>k&&lengthTo(x,y,p,a.pts[k-1])<r+5+a.w/2)))continue;
-        K.push(h('circle',{key:'t'+i+'-'+j,cx:x,cy:y,r,fill:dark?'#285552':'#94ba9e',opacity:.42,stroke:dark?'#173c3e':'#85aa93',strokeWidth:1}));
-      }
-    }
   }
   return h('g',{key:'surface',pointerEvents:'none'},...K);
 }

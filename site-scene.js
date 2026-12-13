@@ -1,3 +1,4 @@
+import { harbourField, harbourWater } from './marine-water.js';
 import { addSiteLights } from './site-lighting.js';
 import { trench, insideZone, onRoad } from './site-roads.js';
 import { bayRoutes, feedState, idleBranch } from './site-feeds.js';
@@ -13,7 +14,7 @@ import { storage } from './site-storage.js?v=2';
 import { gantry, equipment } from './site-equipment.js?v=1';
 import * as T from './vendor/three.module.min.js';
 import { route, siteSheds, siteMargins } from './schematic.js?v=45';
-import { W, H, PCX, RY, DY, UY, WATER, OX, hashS } from './sch-base.js?v=42';
+import { W, H, PCX, RY, DY, UY, WATER, OX } from './sch-base.js?v=42';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const tau = Math.PI * 2, clay='#ad4a37', gold='#ebaa37', steel='#497489', white='#eaf1ef', dark='#1f3846', chrome='#acc3ca';
@@ -78,28 +79,15 @@ function yardTexture(L, gx, lite) {
   return tex;
 }
 
-// Three local wave bands, broken highlights and quay foam. Simulation time only
-// affects the artwork. No claim is made about actual water or weather.
-function basin(group) {
-  const shader=new T.ShaderMaterial({
-    uniforms:{time:{value:0},night:{value:0}},
-    vertexShader:'varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 p;uniform float time, night;
-    void main(){
-      float t=time*.65;
-      vec2 s=p*vec2(41.,122.);
-      float f=sin(s.y + sin(s.x*2.3+t)+t)+.6*cos(1.8*s.y-.6*s.x-t)+.42*sin(3.8*s.y+1.8*s.x+t);
-      float sparkle=smoothstep(1.42,2.,f);
-      vec3 c=mix(vec3(.011,.082,.155),vec3(.033,.265,.296),p.x);
-      c+=sparkle*vec3(.16,.22,.24)+.011*f;
-      c+=vec3(.09,.15,.17)*smoothstep(.945,1.,p.x+.006*f);
-      gl_FragColor=vec4(c*mix(1.,.25,night),1.);
-      #include <colorspace_fragment>
-    }`
-  });
-  const sea=new T.Mesh(new T.PlaneGeometry(WATER+112,H),shader);
+function basin(group,lite) {
+  const mask=harbourField(lite);
+  mask.line(WATER,0,WATER,H,76,'#260000');
+  mask.line(WATER,0,WATER,H,12,'#345500');
+  const {material,time,night}=harbourWater(mask,{lite});
+  const sea=new T.Mesh(new T.PlaneGeometry(WATER+112,H),material);
+  sea.receiveShadow=true;
   sea.rotation.x=-Math.PI/2;sea.position.set((WATER-112)/2,-5,H/2);group.add(sea);
-  return shader.uniforms;
+  return {time,night};
 }
 
 function tanker(A,x,z,len,tr,accent,mooringX=118) {
@@ -233,7 +221,7 @@ export function makeSite(D,t,L,snap,lite=false,cache) {
   for(let i=0;i<uv.count;i++)uv.setX(i,start/W+uv.getX(i)*(1-start/W));
   const ground=new T.Mesh(terrain,new T.MeshStandardMaterial({map:yardTexture(L,gx,lite),roughness:.96}));
   ground.receiveShadow=true; ground.position.set((W+start)/2,0,H/2);ground.rotation.x=-Math.PI/2;group.add(ground);
-  const sea=L.marine?basin(group):null;
+  const sea=L.marine?basin(group,lite):null;
   if(sea) {
     box((WATER-112)/2,-16,H/2,WATER+112,20,H,'#1b5162');
     box(WATER+4,1,H/2,9,6,H,concrete);
@@ -386,17 +374,7 @@ export function makeSite(D,t,L,snap,lite=false,cache) {
   }
   box(1350,1,599,107,2,22,steel);
   for(let j=0;j<11;j++)box(1302+j*9.5,2.3,599,2,1,19,chrome);
-  const tree=(x,z,j)=>{
-    const v=9+(j*17)%9;
-    cyl(x,7,z,1.6,14,'#6e6252');put('crown',j%2?'#417566':'#4f8059',V(x,12,z),v,v*1.2,v,hashS(String(j))%6);
-  };
-  for(let j=0;j<44;j++){
-    const x=start+26+j*(W-start-50)/43;
-    tree(x,20+j%4,j);if(j%4)tree(x,864-j%6,j+7);
-  }
-  for(let j=0;j<22;j++)tree(W-13,94+j*34,j);
   for(const z of [north,south])if(z) {
-    for(let i=0;i<38;i++)if(i%8!==2)tree(361+i*21,z+(z===north?-1:1)*(30+i%3),i+4);
     for(let i=0;i<7;i++) {
       const x=371+125*i;
       cyl(x,14,z+15,1,28,steel);box(x,28,z+12,4,2,10,white);
@@ -429,7 +407,7 @@ function atlasScene(D,t,atlas,snap,lite,cache){
   const expanded=coastalExtent(site);
   const sea=site.water.length?water(A,{...site,shore:site.water,water:expanded},lite):null;
   surroundings(A,site,expanded,lite);
-  const {plan,lights}=ground(A,site,lite);
+  const {plan,lights}=ground(A,site,lite,t.tanks);
   group.userData.yardLights=addSiteLights(group,site,lights);
   const tanks={};
   for(const a of site.tanks){

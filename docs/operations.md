@@ -41,7 +41,7 @@ Imported totals remain in page memory. They inform the command forecast and 3D r
 | **Tank cutaway** | **Loading bays** |
 | ![Tank level and projection](previews/tank.webp) | ![Loading gantry with bay selector](previews/gantry.webp) |
 
-Equipment details, surrounding buildings, pipe runs, access roads, vessel shapes and trees are illustrative. Positions use the existing site records where available. A site with no marine berth retains its actual modelled facilities. WebGL availability depends on the device. The schematic remains available if 3D cannot run.
+Equipment details, pipe runs, access roads and vessel shapes are illustrative. Positions use the existing site records where available. For detailed lighting on desktop, choose **User settings → Graphics → Full** before opening the 3D view. Light graphics reduces reflection and shadow costs. The schematic remains available if 3D cannot run.
 
 Open **Sources** under each map or above it on your phone for the [site evidence and limitations](site-atlas.md). The dashed violet rings in 2D identify tanks with no mapped position. Switch to **Process** for the standard flow diagram.
 

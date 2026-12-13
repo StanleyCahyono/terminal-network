@@ -3,10 +3,9 @@ import { laneScale } from './site-roads.js';
 // Terminal equipment for the geographic site view. Positions and headings come
 // from the shared plan. The individual machine and vehicle shapes are illustrative.
 // All parts use the site's instance batches and inherit their bay or area pick ID.
-import { rack, isoTank, pumpDetail, mixerDetail, refinery, equipmentSign } from './hardware3d.js';
+import { rack, isoTank, pumpDetail, mixerDetail, refinery, equipmentSign, truckCab } from './hardware3d.js';
 import { siteTruck } from './bay3d.js?v=46';
 import { color } from './model-parts.js';
-import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import * as T from './vendor/three.module.min.js';
 
 const V = (x,y,z) => new T.Vector3(x,y,z);
@@ -17,9 +16,25 @@ const white='#eef1e9', steel='#475f6f', blue='#186476', zinc='#aabdc2',
       deck='#69838a', yellow='#edb139', orange='#d85033', glass='#153647',
       tyre='#202d34', asphalt='#566369', line='#ffe185';
 
-// Bay numbers on both the canopy fascia and the approach pavement stay sharp
-// when zooming. All digits are made of instanced strokes.
-function number(A,n,x,y,z,size,flat=false){
+// Painted enamel sign at eye level, stencilled approach number from above.
+function fascia(A,n,y,z){
+  const panel=document.createElement('canvas');
+  panel.width=256;panel.height=172;
+  const g=panel.getContext('2d');
+  g.fillStyle='#083041';g.fillRect(0,0,256,172);
+  g.strokeStyle='#b4c8cc';g.lineWidth=4;g.strokeRect(5,5,246,162);
+  g.fillStyle='#fffcf1';g.textAlign='center';g.font='bold 156px Arial, sans-serif';
+  g.fillText(String(n).padStart(2,'0'),128,142,185);
+  for(const x of [16,240])for(const h of [16,156]){
+    g.fillStyle='#93a8ae';g.beginPath();g.arc(x,h,4,0,2*Math.PI);g.fill();
+  }
+  const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const sign=new T.Mesh(new T.PlaneGeometry(1.59,1.068),new T.MeshStandardMaterial({
+    map,metalness:.12,roughness:.37,emissiveMap:map,emissive:0x434343
+  }));
+  sign.position.set(0,y,z);sign.name='Bay sign '+n;A.attach(sign);
+}
+function number(A,n,x,y,z,size){
   const digits=String(n);
   const strokes=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgcde','abc','abcdefg','abcdfg'];
   const segments=[[0,1,1],[.5,.5],[.5,-.5],[0,-1,1],[-.5,-.5],[-.5,.5],[0,0,1]];
@@ -28,8 +43,7 @@ function number(A,n,x,y,z,size,flat=false){
       const [u,v,horizontal]=segments[ch.charCodeAt(0)-97];
       const cx=x+(u+1.65*(j-(digits.length-1)/2))*size;
       const a=(horizontal?1.12:.2)*size,b=(horizontal?.2:.94)*size;
-      if(flat) A.box(cx,y,z-v*size,a,.025,b,white);
-      else A.box(cx,y+v*size,z,a,b,.035,white);
+      A.box(cx,y,z-v*size,a,.025,b,white);
     }
   }
 }
@@ -40,29 +54,12 @@ function truck(A,row,lite,dispenser=false){
   const {box,put}=A,home=row.truck?.livery==='sjip',col=home?'#056ccc':row.prod?.color||blue;
   const len=dispenser?4.7:row.truck.size>=24?9.3:row.truck.size>=16?7.8:6.3;
   const nose=-len*.5-1.5, tail=nose+len+3;
-  const cab=nose+1.27, mid=tail-len*.5-.25;
+  const mid=tail-len*.5-.25;
   box(0,1.08,0,2.08,.45,tail-nose,tyre);
-  const cabPaint=dispenser?yellow:home?'#056ccc':orange;
-  const cabBody=new T.Mesh(new RoundedBoxGeometry(2.43,2.7,2.53,3,.17),new T.MeshStandardMaterial({color:cabPaint,metalness:.12,roughness:.31}));
-  cabBody.position.set(0,2.1,cab);cabBody.castShadow=cabBody.receiveShadow=true;A.attach(cabBody);
-  const windshield=new T.Mesh(new RoundedBoxGeometry(2.23,.94,.07,2,.035),new T.MeshStandardMaterial({color:glass,metalness:.25,roughness:.08}));
-  windshield.position.set(0,2.92,nose-.017);A.attach(windshield);
-  for(const side of [-1,1])box(side*1.22,2.92,cab-.35,.035,.82,1.35,glass);
-  box(0,3.36,nose,.2+2.1,.065,.31,tyre);
-  box(0,1.26,nose,2.5,.32,.21,zinc);
-  box(0,1.78,nose,1.74,.66,.12,tyre);
-  if(!lite){
-    box(0,2.45,nose,2.4,.11,.11,white);
-    for(const s of [-1,1]){
-      box(s*1.19,2.92,cab+.57,.11,.94,1,orange);
-      box(s*1.34,2.75,cab-1.1,.27,.46,.14,steel);
-      box(s*1.02,1.64,nose-.065,.31,.22,.10,white);
-      box(s*.9,1.04,tail,.46,.18,.14,orange);
-      box(s*1.1,.9,cab+2.1,.22,.3,1.32,zinc);
-    }
-  }
-  const axles=[cab,tail-1.12,tail-2.32];
-  if(!dispenser&&row.truck.size>=24) axles.push(cab+2.9);
+  const cabPaint=dispenser?yellow:home?'#046bcc':white;
+  A.local(0,nose,Math.PI,1,()=>truckCab(A,row.truck,cabPaint,lite),.26);
+  const axles=[nose+.65,tail-1.12,tail-2.32];
+  if(!dispenser&&row.truck.size>=24) axles.push(nose+2.55,nose+3.9,tail-3.64);
   for(const z of axles){
     for(const side of [-1,1]){
       put('drum',tyre,V(side*1.08,.79,z),.54,.40,.54,alongX);
@@ -94,18 +91,14 @@ function truck(A,row,lite,dispenser=false){
   }
   box(0,3.75,mid,.81,.13,len-.45,deck);
   for(const side of [-1,1]){
-    box(side*1.34,2.9,nose+.13,.18,.48,.12,steel);
-    box(side*.95,1.58,nose-.08,.29,.38,.06,white);
+    box(side*.9,1.04,tail,.46,.18,.14,orange);
     if(home)equipmentSign(A,'PT. SINARJAYA INTIMPERKASA',side*1.25,2.62,mid,len*.73,.48,side*Math.PI/2);
   }
-  for(let y=1.42;y<1.96;y+=.14)box(0,y,nose-.075,1.46,.046,.035,zinc);
   for(let i=0;i<6;i++)box(0,1.25+.41*i,tail+.12,.68,.065,.07,steel);
   for(const x of [-.33,.33])box(x,2.41,tail+.12,.065,2.61,.075,steel);
   if(!lite){
     const ports=Math.max(1,row.truck.comps?.length||1);
     for(let i=0;i<ports;i++)A.cyl(0,3.87,mid+len*((i+.5)/ports-.5),.25,.1,zinc);
-    for(const x of [-.33,.33])box(x,2.41,tail+.12,.065,2.61,.075,steel);
-    for(let i=0;i<6;i++)box(0,1.25+.41*i,tail+.12,.68,.065,.07,steel);
   }
 }
 
@@ -123,8 +116,8 @@ function lane(A,b,row,w,d,lite,edge,unloading=false,ends){
   for(const s of [-1,1]){
     if(ends&&ends[s>0?1:0]<b.h/2+4.76*b.h/d)continue;
     const end=s*(d/2+2.38);
-    box(0,.088,end,w,.29,4.76,'#737c7c');
-    box(0,.239,end,w*.63,.018,4.76,asphalt);
+    put('concrete','#737c7c',V(0,.088,end),w,.29,4.76);
+    put('asphalt',asphalt,V(0,.239,end),w*.63,.018,4.76);
     box(0,.255,end+s*.96,w*.62,.017,.215,white);
     for(const side of [-1,1])box(side*w*.315,.254,end,.145,.023,4.76,line);
     if(!lite){
@@ -132,18 +125,18 @@ function lane(A,b,row,w,d,lite,edge,unloading=false,ends){
       for(let u=-w*.48;u<w*.48;u+=.095)box(u,.267,end-s*1.47,.043,.014,.261,tyre);
     }
   }
-  box(0,.075,0,w,.34,d,'#899496');
-  box(0,.25,0,w*.63,.046,d-.18,asphalt);
+  put('concrete','#899496',V(0,.075,0),w,.34,d);
+  put('asphalt',asphalt,V(0,.25,0),w*.63,.046,d-.18);
   for(const s of [-1,1]){
     box(s*w*.315,.28,0,.145,.046,d-.27,line);
     box(s*postX,.40,0,.81,.3,2*half+.78,zinc);
     box(s*postX,.59,0,.82,.12,2*half+.78,yellow);
-    if(!lite)box(s*.92,.285,0,.45,.022,d-.4,'#475357');
+    if(!lite)put('asphalt','#475357',V(s*.92,.285,0),.45,.022,d-.4);
   }
   // Keep the pavement number clear of the longest vehicle on short lanes.
   const marking=Math.min(.72,(d/2-6.2)/3.4), stripe=d/2-marking*1.72;
   box(0,.30,stripe,2.28,.045,3.23*marking,blue);
-  number(A,b.no,0,.34,stripe,marking,true);
+  number(A,b.no,0,.34,stripe,marking);
   if(!lite){
     const arrow=1.23-d/2;
     box(0,.3,arrow,.17,.035,1.9,white);
@@ -191,15 +184,17 @@ function lane(A,b,row,w,d,lite,edge,unloading=false,ends){
     }
   }
   box(0,roof+half*pitch+.086,0,w,.12,.29,zinc);
-  box(0,roof-.71,half,1.6,1.13,.2,glass);
-  number(A,b.no,0,roof-.7,half+.123,.39);
-  box(0,roof-1.25,half+.14,1.62,.12,.06,c);
+  box(0,roof-.92,half,1.6,1.13,.2,glass);
+  fascia(A,b.no,roof-.92,half+.13);
+  box(0,roof-1.48,half+.14,1.62,.10,.06,c);
   if(!lite) A.lamp?.(postX-.35,roof-.65,half,.25,occupied?'#bdfbe2':'#ffedc7');
   if(occupied){
     if(lite)A.local(0,0,Math.PI,1,()=>truck(A,row,lite));
     else A.attach(siteTruck(row.truck,color(row.prod?.color||blue),row.prod));
     const n=row.truck.comps?.length||1,active=Math.max(0,row.truck.active||0);
     const len=row.truck.size>=32?11.2:row.truck.size>=24?9.2:6.6;
+    // Full trucks already carry a moving shadow in truckDress.
+    if(lite)put('contact',tyre,V(0,.305,0),4.4,1,(row.truck.size>=24?9.3:row.truck.size>=16?7.8:6.3)+4.6);
     const port=len*(.5-(active+.5)/n)-(row.truck.size>=24?1.35:1.075);
     if(!unloading){
       run([[elbow,4.18,-.47],[0,4.53,port],[0,3.81,port]],.106,zinc);
@@ -230,7 +225,7 @@ export function gantry(A,site,board,active,lite,pads=[]){
 function skid(A,type,live,lite){
   const {box,cyl,pipe,put,run}=A;
   const color=live?blue:steel;
-  box(0,.13,0,15,.36,10.6,'#a7ada8');
+  put('concrete','#a7ada8',V(0,.13,0),15,.36,10.6);
   for(const s of [-1,1]){
     box(0,.41,s*5.1,15,.22,.31,white);
     box(s*7.33,.41,0,.3,.22,10.28,white);
@@ -265,7 +260,7 @@ function skid(A,type,live,lite){
     for(const s of [-1,1]){
       const z=2.4*s;
       if(!lite)pumpDetail(A,z);
-      box(0,.61,z,10,.59,2.55,'#788b8c');
+      put('concrete','#788b8c',V(0,.61,z),10,.59,2.55);
       box(0,1.01,z,8.25,.32,2.16,steel);
       put('drum',color,V(-2.15,2.12,z),.98,3.42,.98,alongX);
       put('post',zinc,V(.22,2.12,z),.45,1.65,.45,alongX);

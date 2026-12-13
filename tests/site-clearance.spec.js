@@ -92,11 +92,14 @@ for(let batch=0;batch<3;batch++){
         if(plan.parcel&&plan.roads.some(r=>r.mapped&&r.kind==='rail'&&
           r.pts.slice(1).some((q,i)=>blockedSpans(r.pts[i],q,[plan.parcel]).length)))
           fail('neighbourhood rail crosses yard');
-        const model=makeSite(D,t,{atlas:site},snap,true);
+        const cache={},model=makeSite(D,t,{atlas:site},snap,true,cache);
         try{
+          // Test both the ground pass (including baked shadows) and the instanced models.
+          if(cache.ground.trees?.length||district.trees?.length)fail('tree placements on ground');
           if(model.group.getObjectByName('District roofs')||model.group.getObjectByName('District facades'))fail('district buildings drawn');
           model.group.updateMatrixWorld(true);
           model.group.traverse(mesh=>{
+            if(/^(?:trees?|shrubs?|leaves|crown|branch|foliage)\b/i.test(mesh.name))fail('vegetation drawn '+mesh.name);
             if(!mesh.matrixWorld.elements.every(Number.isFinite)||
                (mesh.isInstancedMesh&&!mesh.instanceMatrix.array.every(Number.isFinite)))fail('non-finite transform '+mesh.name);
             const {routePoints:pts,bayFeed:no,flowState,sourceTank}=mesh.userData;
@@ -161,6 +164,7 @@ test('Jakarta Bay 12 has paved access and clears the street at the former crossi
       const ground=model.group.getObjectByName('Terminal ground');
       await ground.material.yardReady;
       return {
+        foliage:model.group.children.filter(m=>/^(?:trees?|shrubs?|leaves|crown|branch|foliage)\b/i.test(m.name)).map(m=>m.name),
         tyre:model.group.getObjectByName('tyre rubber')?.geometry.type,
         plate:snap.board.bays[11].truck.plate,
         paved:gap(pad,...approach)===0,
@@ -171,6 +175,7 @@ test('Jakarta Bay 12 has paved access and clears the street at the former crossi
     }finally{model.dispose()}
   });
   expect(result).toMatchObject({tyre:'LatheGeometry',plate:'B 9156 JS',paved:true,crosses:true,conflicts:[]});
+  expect(result.foliage).toEqual([]);
   expect(result.bases).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

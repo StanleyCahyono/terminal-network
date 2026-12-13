@@ -1,4 +1,6 @@
 import { ownedTexture } from './photo-materials.js';
+import { cameraEffects } from './optics.js';
+import { tankPaint } from './tank-paint.js';
 // 3D tank view: one storage tank in cutaway (a quarter of the shell removed, or the whole shell as x-ray), the product at
 // its live level in the product colour, the real roof (fixed cone, internal or external floating deck that rides on the
 // product), the high-level and maximum operating marks, nozzles with their valves, the radar gauge and a level scale.
@@ -192,6 +194,7 @@ class TankView {
     this.dpr = Math.min(lite ? 1 : 1.5, window.devicePixelRatio || 1); rend.setPixelRatio(this.dpr); rend.setSize(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
     rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = P.light ? .85 : 1.08; rend.shadowMap.enabled = !lite; rend.shadowMap.type = THREE.PCFSoftShadowMap;
     stage.appendChild(rend.domElement);
+    this.effects = cameraEffects(rend, lite);
     const sc = this.scene = new THREE.Scene(); sc.background = new THREE.Color(P.bg);
     const pm = new THREE.PMREMGenerator(rend), room = new RoomEnvironment();
     try { this.env = pm.fromScene(room, 0.04); sc.environment = this.env.texture; }
@@ -205,13 +208,15 @@ class TankView {
     const fill = new THREE.PointLight(0xffffff, P.light ? 0.6 : 1.1, span * 3, 1.6); fill.position.set(R * 0.8, H * 1.4, R * 0.8); sc.add(fill); // lights the inside of the cut
     const cam = this.cam = new THREE.PerspectiveCamera(36, (stage.clientWidth || innerWidth) / (stage.clientHeight || innerHeight), 0.2, span * 20);
     const ctl = this.ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.49; ctl.screenSpacePanning = false; ctl.enablePan = false;
+    this.stair = [112 * DEG, clamp(H / (R * 1.1), 0.9, 2.2)];
+    const shape = [R, H, ...this.stair];
     this.mat = {
-      shell: new THREE.MeshStandardMaterial({ color: P.steel, metalness: 0.75, roughness: 0.38 }),
+      shell: tankPaint(new THREE.MeshStandardMaterial({ color: 0xe1e6e5, metalness: .09, roughness: .43 }), 'shell', lite, shape),
       inner: new THREE.MeshStandardMaterial({ color: P.inner, metalness: 0.5, roughness: 0.6, side: THREE.BackSide }), // the inside of the shell and roof reads darker than the outside
       xray: new THREE.MeshStandardMaterial({ color: P.steel, metalness: 0.9, roughness: 0.25, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
       cut: new THREE.MeshStandardMaterial({ color: P.cut, metalness: 0.6, roughness: 0.3 }),
-      roof: new THREE.MeshStandardMaterial({ color: P.roof, metalness: 0.7, roughness: 0.4 }),
-      deck: new THREE.MeshStandardMaterial({ color: P.deck, metalness: 0.8, roughness: 0.32 }),
+      roof: tankPaint(new THREE.MeshStandardMaterial({ color: M.roof === 'ifr' ? 0xdbe3e7 : 0xf0f1ed, metalness: .13, roughness: .51 }), 'roof', lite, [R, H, 0, 0]),
+      deck: tankPaint(new THREE.MeshStandardMaterial({ color: P.deck, metalness: .62, roughness: .36 }), 'roof', lite, [R - .24, H, 0, 0]),
       steel: new THREE.MeshStandardMaterial({ color: P.steel, metalness: 0.85, roughness: 0.3 }),
       dark: new THREE.MeshStandardMaterial({ color: P.steelIn, metalness: 0.6, roughness: 0.5 }),
       conc: new THREE.MeshStandardMaterial({ color: P.conc, roughness: 0.92, metalness: 0 }),
@@ -276,7 +281,7 @@ class TankView {
     this.finishMark.computeLineDistances(); this.scene.add(this.finishMark);
     this.finishL = this.label('t3d-tag', '', new THREE.Vector3());
     // helical stair up the shell to the roof platform (on the left of the cut, so it stays in view)
-    const TS = 112 * DEG, steps = clamp(Math.round(H / 0.24), 20, 90), sweep = clamp(H / (R * 1.1), 0.9, 2.2);
+    const [TS, sweep] = this.stair, steps = clamp(Math.round(H / 0.24), 20, 90);
     const stepG = new THREE.BoxGeometry(0.9, 0.05, 0.28), rail = [];
     for (let i = 0; i <= steps; i++) { const f = i / steps, th = TS + f * sweep, y = B + H * (1 - f); const s = this.m(stepG, mt.dark, null); s.position.copy(polar(R + 0.55, th, y)); s.rotation.y = th; s.castShadow = false; rail.push(polar(R + 1.0, th, y + 0.95)); }
     const railG = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), steps * 2, 0.035, 5, false); this.m(railG, mt.steel, null).castShadow = false;
@@ -336,10 +341,16 @@ class TankView {
     const cut = this.mode === 'cut', a0 = cut ? CUT0 : 0, al = cut ? CUTL : Math.PI * 2, M = this.model, R = M.R, H = M.H, B = this.B, mt = this.mat, P = this.P;
     const xray = this.mode === 'xray', shellM = xray ? mt.xray : mt.shell;
     const shellG = new THREE.CylinderGeometry(R, R, H, 128, 1, true, a0, al), shell = this.m(shellG, shellM, g, 0, B + H / 2, 0); shell.renderOrder = xray ? 6 : 0; if (xray) shell.castShadow = false;
+    if (cut) {
+      // Keep the welds, paint and stair contact in place as the view changes.
+      const uv = shellG.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (a0 + al * uv.getX(i)) / (2 * Math.PI));
+    }
     if (cut) this.m(shellG, mt.inner, g, 0, B + H / 2, 0).castShadow = false;
     this.m(new THREE.CylinderGeometry(R + 0.18, R + 0.18, 0.06, 128, 1, false, a0, al), mt.dark, g, 0, B + 0.03, 0);
     if (cut) { [CUT0, 0].forEach(th => { const e = this.m(new THREE.BoxGeometry(0.09, H, 0.09), mt.cut, g); e.position.copy(polar(R, th, B + H / 2)); e.rotation.y = th; }); }
-    for (let y = 2.4; y < H - 0.4; y += 2.4) this.ring(R + 0.012, 0.022, B + y, a0, al, mt.course, g); // shell courses
+    // The opaque shader supplies the welds. Retain the physical outlines for X-ray.
+    if (xray) for (let y = 2.4; y < H - 0.4; y += 2.4) this.ring(R + 0.012, 0.022, B + y, a0, al, mt.course, g);
     // roof
     if (M.roof === 'efr') {
       this.ring(R + 0.05, 0.09, B + H, a0, al, mt.steel, g); // top angle
@@ -375,7 +386,7 @@ class TankView {
       const d = this.deck = new THREE.Group(); g.add(d);
       const efr = M.roof === 'efr';
       this.m(new THREE.CylinderGeometry(R - 0.24, R - 0.24, efr ? 0.14 : 0.08, 128, 1, false, a0, al), mt.deck, d, 0, 0.05, 0);
-      if (efr) this.ring(R - 0.75, 0.34, 0.3, a0, al, mt.deck, d); // pontoon ring
+      if (efr) this.ring(R - 0.75, 0.34, 0.3, a0, al, mt.steel, d); // pontoon ring
       this.ring(R - 0.17, 0.09, 0.12, a0, al, mt.rubber, d); // rim seal
       [150, 210, 260, 300].forEach(dd => [0.45, 0.8].forEach(f => { const leg = this.m(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), mt.dark, d); leg.position.copy(polar(R * f, dd * DEG, -0.75)); leg.castShadow = false; }));
       this.m(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 16), mt.dark, d, 0, 0.2, 0);
@@ -463,7 +474,7 @@ class TankView {
       this.flowTex.offset.y += dt * 1.4; this.flowTexOut.offset.y -= dt * 1.4; this.jetTex.offset.x -= dt * 0.9; // pulses run toward the tank on the inlet, away on the outlet
       if (this.target != null && Math.abs(this.levelCur - this.target) > 0.0005) { this.levelCur += (this.target - this.levelCur) * Math.min(1, dt * 1.6); this.applyLevel(this.levelCur); }
     }
-    this.ctl.update(); this.rend.render(this.scene, this.cam); this.placeLabels();
+    this.ctl.update(); this.effects.render(this.scene, this.cam, !this.P.light); this.placeLabels();
   }
   placeLabels() {
     const r = this.rend.domElement.getBoundingClientRect(), v = new THREE.Vector3(), items = [];
@@ -483,6 +494,7 @@ class TankView {
     cancelAnimationFrame(this.openFrame); clearTimeout(this.startTimer); clearTimeout(this.focusTimer);
     const done = () => {
       try {
+        this.effects?.dispose();
         this.ctl?.dispose();
         const resources = new Set([this.env, this.key?.shadow, this.flowTex, this.flowTexOut, this.jetTex, ...Object.values(this.mat || {})]);
         this.scene?.traverse(o => {

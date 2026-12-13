@@ -12,6 +12,10 @@ These inspection renders use the scene models, a fixed simulated shift and dayli
 
 ## Physical surfaces and Cycles inspection
 
+For the highest quality on desktop, set **User settings → Graphics → Full** before opening a 3D view. On supported WebGL hardware, the site, bay, tank and superhub cameras render in linear HDR, use the depth buffer to shade nearby surfaces and soften bright highlights before tone mapping. Daylight and night views share the same material scale. Light graphics keeps the material shaders and uses cached ground shadows. Small site windows below 650 pixels wide use this lighter path.
+
+Tank seams follow the shell circumference. Paint grain, moisture, plate joints and wear are illustrative. Water uses wind-driven wave bands and approximate reflections of nearby hulls and lights. The viewers omit decorative trees and shrubs. Older inspection stills below predate these updates.
+
 The live viewers use distinct paint, metal, rubber and masonry finishes. Photographic concrete and asphalt normal and roughness maps retain metre-based detail as the camera moves closer. Outdoor HDR reflections and a photographic sky apply in Full graphics. Shared texture ownership keeps cached maps alive across scene rebuilds and closes. The loading view starts with solid truck exteriors. **Solid exterior** switches to the live compartment cutaway.
 
 ![Blender Cycles equipment inspection](docs/terminal-3d/sjip-gantry-cycles.png)
@@ -81,7 +85,7 @@ The atlas and WebGL viewer share a pavement plan. Each terminal has a single mai
 
 At the superhub the bulk viewer separates the 12 bulk loading positions from the 12 discharge positions. Each shows its own final approach pipe. The model does not locate buried distribution lines.
 
-The district layer combines [EOxCloudless](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2016 & 2017) with procedural vegetation and primary road extensions. See [terrain sources and transforms](assets/terrain/SOURCES.md). Ground detail is projected in world space. The satellite mosaic provides 10 m per pixel context. A generated material atlas supplies about 301 texels per metre of repeating grain at close range. This is material sampling density, not survey accuracy or screen resolution. Texture filtering reduces distant detail.
+The district layer combines [EOxCloudless](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2016 & 2017) with soil tones and primary road extensions. See [terrain sources and transforms](assets/terrain/SOURCES.md). Ground detail is projected in world space. The satellite mosaic provides 10 m per pixel context. A generated material atlas supplies about 301 texels per metre of repeating grain at close range. This measures material sampling density. The underlying geographic resolution stays the same. Texture filtering reduces distant detail.
 
 ## Map credits
 

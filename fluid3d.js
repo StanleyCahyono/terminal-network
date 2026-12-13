@@ -77,25 +77,3 @@ export function pipeline(A,points,r,color,moving,lite,traces){
     coupling(A,path.getPointAt(s/length),path.getTangentAt(s/length),r,moving);
   return sleeve;
 }
-
-// Derivative-filtered aggregate and expansion joints stay sharp at ground level.
-export function pavement(material,pitch=5){
-  material.onBeforeCompile=s=>{
-    s.uniforms.jointPitch={value:pitch};
-    s.vertexShader='varying vec3 grade;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`
-      #include <worldpos_vertex>
-      grade=(modelMatrix * vec4(transformed,1.)).xyz;`);
-    s.fragmentShader='varying vec3 grade; uniform float jointPitch;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 metre=grade.xz/jointPitch;
-      vec2 grain=floor(metre*180.);
-      float noise2d=fract(52.982*fract(dot(grain,vec2(.06711056,.00583715))));
-      vec2 seam=abs(fract(metre+.5)-.5);
-      float dist=min(seam.x,seam.y);
-      float footprint=max(length(fwidth(metre)),.0001);
-      float joint=(1.-smoothstep(.001,.002+footprint,dist))*(1.-smoothstep(.002,.045,footprint));
-      diffuseColor.rgb*=1.-.22*joint+.26*(noise2d-.5)*(1.-smoothstep(.004,.02,footprint));
-    `);
-  };
-  return material;
-}

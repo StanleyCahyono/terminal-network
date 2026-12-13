@@ -1,5 +1,55 @@
 import * as T from './vendor/three.module.min.js';
 
+export const sunDirection=new T.Vector3(-942,688,238);
+
+// Use the installed emitters for specular highlights on steel and glazing.
+// Limit expensive inverse-square lights to the foreground. Distant fixtures
+// retain their instanced glow, pavement pools and water reflections.
+export function inspectionLights(scene) {
+  const lamps=Array.from({length:4},()=>new T.PointLight(0xffffff,0,1,2));
+  scene.add(...lamps);
+  let previous;
+  const fixtures=[];
+  function collect(group) {
+    previous=group;
+    fixtures.length=0;
+    const bars=group.userData.yardLights?.getObjectByName('Canopy luminaires');
+    const matrix=new T.Matrix4();
+    for(let i=0;i<(bars?.count||0);i++){
+      bars.getMatrixAt(i,matrix);
+      const p=new T.Vector3().setFromMatrixPosition(matrix);
+      const size=p.y/6.25;
+      p.y-=.27*size;
+      fixtures.push({p,color:new T.Color(0xfff2d7),reach:size*8.6,power:42*size*size});
+    }
+    const attributes=group.userData.lights?.geometry.attributes;
+    for(let i=0;i<(attributes?.position.count||0);i++){
+      const p=new T.Vector3().fromBufferAttribute(attributes.position,i);
+      const color=new T.Color().fromBufferAttribute(attributes.tint,i);
+      const radius=attributes.radius.getX(i);
+      if(radius<.34)continue;
+      const reach=Math.min(58,Math.max(3.6*radius,p.y*1.66));
+      p.y-=radius*.43;
+      fixtures.push({p,color,reach,power:reach*reach*.32});
+    }
+  }
+  return (group,focus,distance,night)=>{
+    const falloff=night?1-T.MathUtils.smoothstep(distance,350,850):0;
+    for(const lamp of lamps)lamp.intensity=0;
+    if(falloff===0)return;
+    if(group!==previous)collect(group);
+    for(const f of fixtures)f.d=f.p.distanceToSquared(focus);
+    fixtures.sort((a,b)=>a.d-b.d);
+    for(let i=0;i<lamps.length&&i<fixtures.length;i++){
+      const lamp=lamps[i],f=fixtures[i];
+      lamp.position.copy(f.p);
+      lamp.color.copy(f.color);
+      lamp.distance=f.reach;
+      lamp.intensity=f.power*falloff;
+    }
+  };
+}
+
 // The street lamps and canopy strips share two draw calls. Depth testing lets
 // wheels, kerbs and equipment mask the spill without a shadow map per fixture.
 export function addSiteLights(group,site,lights) {

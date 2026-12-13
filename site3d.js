@@ -1,6 +1,8 @@
 // On-demand 3D site explorer. WebGL is optional. Keyboard-accessible text
 // navigation remains available if the browser cannot render the canvas.
 import { outdoorLight } from './photo-materials.js';
+import { cameraEffects } from './optics.js';
+import { inspectionLights, sunDirection } from './site-lighting.js';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { picker, frameFor } from './site-camera.js?v=1';
@@ -191,14 +193,16 @@ export function openSite3D(o) {
   const vec=(x,y,z)=>new T.Vector3(x,y,z), hemi=new T.HemisphereLight(), sun=new T.DirectionalLight(), side=new T.DirectionalLight(0xd5edff);
   const origin=vec(770,12,445), sunCenter=new T.Object3D();
   sunCenter.position.copy(origin);sun.target=sunCenter;
-  sun.position.set(95,820,1050);side.position.set(720,480,-680);
+  // Raking light across the tank rows, with a cooler fill from the sea.
+  sun.position.copy(origin).add(sunDirection);side.position.set(720,480,-680);
   scene.add(sunCenter,hemi,sun,side);
+  const lightForeground=lite?null:inspectionLights(scene);
   // Equirectangular sky for reflections on paint, glass and machined steel.
   // Each viewer has one fixed atlas and graphics mode. During rebuilds the
   // static meshes move into the new group before the old model is disposed.
   let cache={};
   let sky,nightSky;
-  let photographicLight;
+  let photographicLight,effects;
   function skyLight(){
     if(lite)return;
     let texture=night?nightSky:sky;
@@ -220,7 +224,9 @@ export function openSite3D(o) {
         }
       }
       texture=new T.DataTexture(rgba,w,h,T.RGBAFormat,T.FloatType);
-      texture.mapping=T.EquirectangularReflectionMapping;texture.needsUpdate=true;
+      texture.mapping=T.EquirectangularReflectionMapping;
+      if(renderer.extensions.has('OES_texture_float_linear'))texture.minFilter=texture.magFilter=T.LinearFilter;
+      texture.needsUpdate=true;
       if(night)nightSky=texture;else sky=texture;
     }
     scene.environment=texture;
@@ -254,10 +260,12 @@ export function openSite3D(o) {
     $('.light').setAttribute('aria-pressed',String(night));
     scene.background=new T.Color(night?'#21344a':'#c4d4d6');
     scene.fog=new T.Fog(scene.background,1700,5400);
-    hemi.color.set(night?'#afceee':'#edf6ff');hemi.groundColor.set(night?'#64564a':'#8c998e');
-    hemi.intensity=night?.84:.48;sun.color.set(night?'#91b5ec':'#fff1d8');sun.intensity=night?1.22:2.82;
-    side.color.set(night?'#ffdcac':'#d5edff');side.intensity=night?.49:.12;
-    scene.environmentIntensity=night?.81:.68;
+    hemi.color.set(night?'#b7d5f2':'#e1f0ff');hemi.groundColor.set(night?'#75604c':'#a89b81');
+    hemi.intensity=night?.71:lite?1.09:.36;
+    sun.color.set(night?'#9abff5':'#ffebcc');sun.intensity=night?1.09:3.32;
+    side.color.set(night?'#ffd6a4':'#cde4ff');side.intensity=night?.32:lite?.42:.13;
+    scene.environmentIntensity=night?.73:.39;
+    if(renderer)renderer.toneMappingExposure=night?1.03:.96;
     if(renderer)skyLight();
     photographicLight?.apply();
     $('.light').textContent=night?'Day':'Night';
@@ -272,7 +280,7 @@ export function openSite3D(o) {
     model?.dispose();model=null;
     cache=null;
     photographicLight?.dispose();sky?.dispose();nightSky?.dispose();sky=nightSky=null;scene.environment=null;scene.background=null;
-    renderer?.dispose();renderer=null;
+    effects?.dispose();effects=null;renderer?.dispose();renderer=null;
     const assets=new Map(),add=(key,title,type,extra={})=>assets.set(key,{key,title,type,...extra});
     t.tanks.forEach(k=>add('tank:'+k.id,k.id,'tank',{k,est:atlas?.tanks.find(a=>a.id===k.id)?.est}));
     (atlas?.berths||layout2.berths).forEach(b=>add('ship:'+b.name,b.label||b.name,'ship',{berth:b.name,remote:b.remote,tr:snap.active.find(a=>a.berth===b.name)}));
@@ -283,7 +291,7 @@ export function openSite3D(o) {
     if(!run)return;run=false;events.abort();layers.dispose();clearInterval(refresh);cancelAnimationFrame(frame);observer?.disconnect();
     controls?.dispose();hits?.dispose();model?.dispose();marking?.geometry.dispose();marking?.material.dispose();sun.shadow.dispose();
     cache=null;
-    photographicLight?.dispose();sky?.dispose();nightSky?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
+    photographicLight?.dispose();sky?.dispose();nightSky?.dispose();effects?.dispose();renderer?.dispose();renderer?.forceContextLoss();dialog.close();dialog.remove();opened=null;o.onClose?.();
   }
   function choices(){
     const prior=list.value;
@@ -446,7 +454,7 @@ export function openSite3D(o) {
     if(!lite){
       const extent=selected?Math.max(55,Math.min(1030,selected.span*1.65)):1030;
       sunCenter.position.copy(selected?.pos||origin);
-      sun.position.copy(sunCenter.position).add(vec(-675,808,605));
+      sun.position.copy(sunCenter.position).add(sunDirection);
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent});
       sun.shadow.normalBias=extent*.00042;sun.shadow.camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate=true;
@@ -540,8 +548,9 @@ export function openSite3D(o) {
       scene.fog.near=Math.max(1330,dist*.86);
       scene.fog.far=scene.fog.near+3700;
     }
+    if(dirty)lightForeground?.(model.group,controls.target,camera.position.distanceTo(controls.target),night);
     model.animate(reduced?1:now/1000,night);
-    renderer.render(scene,camera);
+    effects.render(scene,camera,night);
     if(dirty)placeMarks();
     latest=now;dirty=false;
   }
@@ -550,7 +559,8 @@ export function openSite3D(o) {
     renderer.setPixelRatio(Math.min(lite?1:1.75,window.devicePixelRatio||1));
     skyLight();
     if(!lite)photographicLight=outdoorLight(renderer,scene,{active:()=>!night,backdrop:true,ready(){if(run){dirty=true;}}});
-    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=night?1.03:.96;
+    effects=cameraEffects(renderer,lite,atlas?.scale||1);
     renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
     sun.castShadow=!lite;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0002;sun.shadow.normalBias=.42;
