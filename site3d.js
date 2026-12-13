@@ -586,7 +586,9 @@ export function openSite3D(o) {
     update();
     if(renderer)resize();
     if(o.asset)focus(o.asset==='risk'?'tanks':o.asset,true);
-    if(renderer)draw(performance.now());
+    // Let the dialog, focus selector and close button paint before the
+    // first GPU upload. A close or a drill-down cancels the pending frame.
+    if(renderer)frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(draw);});
     refresh=setInterval(()=>{if(offset==null)update();},3000);
   }catch(error){close();throw error;}
   return opened;
