@@ -1,0 +1,33 @@
+name: Build satellite crops for offline viewing
+on:
+  push:
+    branches: [codex/yard-terrain-build]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build-terrain.mjs
+      - if: always()
+        name: Emit portable JPEG payloads for the offline asset commit
+        run: |
+          for crop in assets/terrain/???.jpg; do
+            if test -f "$crop"; then
+              echo "CROP:$(basename "$crop"):$(git hash-object "$crop")"
+              base64 -w 6000 "$crop" | sed 's/^/JPEG:/'
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: satellite-crops
+          path: assets/terrain/*.jpg
+          retention-days: 2
