@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 const BASE = `http://localhost:${+(process.env.PORT || 4173)}`;
 
-const PAGES = ['Terminal Network.dc.html', 'Blending.dc.html', 'Configuration.dc.html', 'Insights.dc.html', 'Inventory.dc.html', 'Network.dc.html', 'Performance.dc.html', 'Quality.dc.html', 'Reports.dc.html', 'Scenarios.dc.html', 'Scheduling.dc.html', 'Superhub.dc.html', 'Terminal Workspace.dc.html', 'Transfers.dc.html', 'wall.html', 'login.html', 'index.html', 'app/index.html', 'tools/password.html'];
+const PAGES = ['Terminal Network.dc.html', 'Blending.dc.html', 'Configuration.dc.html', 'Insights.dc.html', 'Inventory.dc.html', 'Network.dc.html', 'Performance.dc.html', 'Quality.dc.html', 'Reports.dc.html', 'Scenarios.dc.html', 'Scheduling.dc.html', 'Superhub.dc.html', 'Terminal Workspace.dc.html', 'Transfers.dc.html', 'wall.html', 'plant.html', 'login.html', 'index.html', 'app/index.html', 'tools/password.html'];
 const links = (html, rel) => [...html.matchAll(/<link\b[^>]*>/g)].map(m => m[0]).filter(t => new RegExp(`rel="${rel}"`).test(t)).map(t => /href="([^"]+)"/.exec(t)[1]);
 // decoded size and corner alpha of an image, measured by the browser
 const measure = (page, url) => page.evaluate(async u => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w: im.naturalWidth, h: im.naturalHeight, corner: g.getImageData(0, 0, 1, 1).data[3] }; }, url);

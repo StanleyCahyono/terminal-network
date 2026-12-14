@@ -44,7 +44,7 @@ float r3dN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 float r3dF(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * r3dN(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
 // bump from a height field, in view space (Mikkelsen's surface gradient)
 vec3 r3dBump(vec3 pos, vec3 n, float h, float amp) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1);
-  vec2 dh = vec2(dFdx(h), dFdy(h)) * amp; vec3 g = sign(det) * (dh.x * r1 + dh.y * r2); return normalize(abs(det) * n - g); }
+  vec2 dh = vec2(dFdx(h), dFdy(h)) * amp; vec3 g = sign(det) * (dh.x * r1 + dh.y * r2), b = abs(det) * n - g; float l = length(b); return l > 1e-30 ? b / l : n; } // degenerate derivatives (far, edge-on faces) keep the normal: a NaN here spreads through bloom
 `;
 function inject(m, kind, o = {}) {
   if (!m || m.userData.r3d || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return m;

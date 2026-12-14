@@ -9,7 +9,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { createStage, realize, detail } from './real3d.js?v=1';
+import { createStage, realize, detail } from './real3d.js?v=2';
 
 let OPEN = null;
 // opts: { D, termId, tankId, theme, reduced, history, onClose }
