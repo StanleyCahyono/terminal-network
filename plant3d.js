@@ -538,28 +538,28 @@ export function openPlant(host, { D, termId, reduced }) {
   const ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 8; ctl.maxDistance = P.extent * 1.6; ctl.screenSpacePanning = false;
   // labels
   const labs = P.labels.map(Lb => { const el = document.createElement('div'); el.className = 'pl-lab ' + (Lb.cls || ''); el.innerHTML = `<b>${Lb.t}</b>${Lb.s ? `<span>${Lb.s}</span>` : ''}`; labEl.appendChild(el); return { ...Lb, el }; });
-  let showLabels = true, fly = null, tour = null, cur = 'overview', timeK = 'morning', raf = 0, frame = 0;
-  const setTime = k => { timeK = k; const T = TIMES.find(x => x[0] === k); if (!lite) { stage.setSun(T[2], T[3]); rend.shadowMap.needsUpdate = true; } host.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === k))); host.dataset.time = k; };
-  const go = (k, ms = 1600) => { const v = P.views[k]; if (!v) return; cur = k; host.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
+  let showLabels = true, fly = null, tour = null, cur = 'overview', timeK = 'morning', raf = 0, frame = 0, dirty = 2; // the scene is still: draw only when the view or the light changes
+  const setTime = k => { timeK = k; dirty = 2; const T = TIMES.find(x => x[0] === k); if (!lite) { stage.setSun(T[2], T[3]); rend.shadowMap.needsUpdate = true; } host.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === k))); host.dataset.time = k; };
+  const go = (k, ms = 1600) => { const v = P.views[k]; if (!v) return; cur = k; dirty = 2; host.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
     if (reduced || ms === 0) { cam.position.copy(v.pos); ctl.target.copy(v.look); fly = null; return; }
     fly = { p0: cam.position.clone(), t0: ctl.target.clone(), p1: v.pos, t1: v.look, s: performance.now(), ms }; };
   const stopTour = () => { if (tour) { clearInterval(tour); tour = null; host.querySelector('[data-tog="tour"]').setAttribute('aria-pressed', 'false'); } };
   host.querySelector('.pl-views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { stopTour(); go(b.dataset.v); } });
   host.querySelector('.pl-seg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTime(b.dataset.t); });
   host.querySelectorAll('.pl-tog').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.tog === 'labels') { showLabels = !showLabels; b.setAttribute('aria-pressed', String(showLabels)); labEl.style.display = showLabels ? '' : 'none'; }
+    if (b.dataset.tog === 'labels') { dirty = 1; showLabels = !showLabels; b.setAttribute('aria-pressed', String(showLabels)); labEl.style.display = showLabels ? '' : 'none'; }
     else if (tour) stopTour(); else { b.setAttribute('aria-pressed', 'true'); const ks = VIEWS.map(v => v[0]); let i = ks.indexOf(cur); tour = setInterval(() => { i = (i + 1) % ks.length; go(ks[i], 3200); }, 7000); go(ks[(i = (i + 1) % ks.length)], 3200); }
   }));
   ctl.addEventListener('start', () => { fly = null; stopTour(); });
   const onKey = e => { if (e.target.closest && e.target.closest('input,textarea')) return; const ks = VIEWS.map(v => v[0]), i = ks.indexOf(cur); if (e.key === 'ArrowRight') { stopTour(); go(ks[(i + 1) % ks.length]); } if (e.key === 'ArrowLeft') { stopTour(); go(ks[(i - 1 + ks.length) % ks.length]); } };
   addEventListener('keydown', onKey);
-  const onResize = () => { const w = stageEl.clientWidth || innerWidth, h = stageEl.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 55 : 38; cam.updateProjectionMatrix(); stage.resize(w, h); };
+  const onResize = () => { dirty = 2; const w = stageEl.clientWidth || innerWidth, h = stageEl.clientHeight || innerHeight; rend.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 55 : 38; cam.updateProjectionMatrix(); stage.resize(w, h); };
   addEventListener('resize', onResize); onResize();
   const v = new THREE.Vector3(), ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   const loop = () => {
     raf = requestAnimationFrame(loop); frame++;
     if (fly) { const f = Math.min(1, (performance.now() - fly.s) / fly.ms), e = ease(f); cam.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (f >= 1) fly = null; }
-    ctl.update(); stage.render();
+    const moved = ctl.update(); if (!moved && !fly && !dirty) return; if (dirty) dirty--; stage.render();
     if (showLabels) { const r = rend.domElement.getBoundingClientRect(), d0 = cam.position.distanceTo(ctl.target), placed = [];
       labs.forEach(L => { L.d = cam.position.distanceToSquared(L.p) * (L.cls === 'pl-area' ? 0.05 : 1); }); labs.sort((a, b) => a.d - b.d);
       labs.forEach(L => { v.copy(L.p).project(cam); const dist = cam.position.distanceTo(L.p), far = L.cls === 'pl-tank' ? d0 > 520 || dist > 380 : L.cls === 'pl-bund' ? dist > 160 : L.cls === 'pl-eq' ? dist > 400 : dist > 1800;
