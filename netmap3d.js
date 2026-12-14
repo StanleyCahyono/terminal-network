@@ -8,7 +8,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { createPost } from './real3d.js?v=1';
+import { createPost } from './real3d.js?v=2';
 import { createWorldLayer } from './netmap-world.js?v=1';
 
 // ── projection: equirectangular around the middle of the archipelago, one unit per degree of latitude ──

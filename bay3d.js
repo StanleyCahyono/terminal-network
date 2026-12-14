@@ -7,7 +7,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { makeTanker, makeWater, makeSea, seededRng } from './ship3d.js?v=10';
-import { createStage, realize, detail, PBR } from './real3d.js?v=1';
+import { createStage, realize, detail, PBR } from './real3d.js?v=2';
 
 let OPEN = null;
 export function openBay3D(opts) { if (OPEN) OPEN.close(true); OPEN = new BayView(opts); return OPEN; }

@@ -7,7 +7,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { makeTanker, makeWater, makeSea } from './ship3d.js?v=10';
-import { createStage, realize, detail } from './real3d.js?v=1';
+import { createStage, realize, detail } from './real3d.js?v=2';
 
 let OPEN = null;
 export function openHub3D(opts) { if (OPEN) OPEN.close(true); OPEN = new HubView(opts); return OPEN; }
